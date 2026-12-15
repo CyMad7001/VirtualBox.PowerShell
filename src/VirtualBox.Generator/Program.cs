@@ -45,7 +45,8 @@ static void WriteJson<T>(string path, T value)
 {
     var fullPath = Path.GetFullPath(path);
     Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
-    File.WriteAllText(fullPath, JsonSerializer.Serialize(value, new JsonSerializerOptions { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull }) + Environment.NewLine);
+    var json = JsonSerializer.Serialize(value, new JsonSerializerOptions { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull });
+    File.WriteAllText(fullPath, json + Environment.NewLine);
     Console.WriteLine($"Wrote {fullPath}");
 }
 static Dictionary<string, string> ParseOptions(string[] values)

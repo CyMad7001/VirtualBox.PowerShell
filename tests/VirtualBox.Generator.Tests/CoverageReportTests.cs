@@ -1,3 +1,4 @@
+using Xunit;
 using VirtualBox.Generator.Discovery;
 
 namespace VirtualBox.Generator.Tests;
