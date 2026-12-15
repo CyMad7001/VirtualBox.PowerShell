@@ -5,32 +5,47 @@ namespace VirtualBox.Generator.Tests;
 public sealed class XidlDiscoveryTests
 {
     [Fact]
-    public void DiscoversInterfaceMethodsPropertiesEnumsAndStructs()
+    public void DiscoversDeclarationsAndRetainsUnrecognizedXidlMetadata()
     {
         var path = Path.GetTempFileName();
         try
         {
             File.WriteAllText(path, """
-                <idl>
-                  <interface name="IMachine" uuid="11111111-1111-1111-1111-111111111111" extends="IUnknown">
-                    <attribute name="Name" type="wstring" getter="getName" setter="setName" />
-                    <method name="LockMachine" return="HRESULT"><param name="session" type="ISession" dir="in" /></method>
-                  </interface>
-                  <enum name="MachineState"><const name="PoweredOff" value="1" /></enum>
-                  <struct name="Point"><field name="X" type="long" /></struct>
-                  <const name="ApiVersion" type="wstring" value="7.2" />
+                <idl xmlns="urn:virtualbox:test" version="7.2">
+                  <library name="VBox">
+                    <interface name="IMachine" uuid="11111111-1111-1111-1111-111111111111" extends="IUnknown" internal="false">
+                      <attribute name="Name" type="wstring" getter="getName" setter="setName" mod="string" />
+                      <method name="LockMachine" return="HRESULT" wrap="1"><param name="session" type="ISession" dir="in" nullable="notnull" /></method>
+                    </interface>
+                    <enum name="MachineState"><const name="PoweredOff" value="1" /></enum>
+                    <struct name="Point"><field name="X" type="long" /></struct>
+                    <const name="ApiVersion" type="wstring" value="7.2" />
+                    <futureConstruct custom="preserve"><nested value="yes" /></futureConstruct>
+                  </library>
                 </idl>
                 """);
-            var result = XidlDiscovery.Discover(path, "test");
+
+            var result = XidlDiscovery.Discover(path, "7.2-test");
             Assert.Single(result.Interfaces);
             Assert.Equal("IMachine", result.Interfaces[0].Name);
+            Assert.Equal("false", result.Interfaces[0].Metadata!["internal"]);
             Assert.Single(result.Interfaces[0].Attributes);
             Assert.Single(result.Interfaces[0].Methods);
+            Assert.Equal("1", result.Interfaces[0].Methods[0].Metadata!["wrap"]);
+            Assert.Equal("notnull", result.Interfaces[0].Methods[0].Parameters[0].Nullable);
             Assert.Single(result.Enums);
             Assert.Single(result.Structs);
             Assert.Single(result.Constants);
+            Assert.Equal("futureConstruct", result.Source.Children[0].Children[^1].Name);
+            Assert.Equal("yes", result.Source.Children[0].Children[^1].Children[0].Attributes["value"]);
             Assert.Equal(64, result.SourceSha256.Length);
         }
         finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void RejectsMissingInput()
+    {
+        Assert.Throws<FileNotFoundException>(() => XidlDiscovery.Discover(Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".xidl"), "test"));
     }
 }
