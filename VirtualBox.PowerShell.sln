@@ -6,6 +6,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VirtualBox.Generator", "src
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VirtualBox.Generator.Tests", "tests\VirtualBox.Generator.Tests\VirtualBox.Generator.Tests.csproj", "{E0D0A2C1-9A31-4E20-9C9B-6A7D8F1A0002}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VirtualBox.ComInspector", "src\VirtualBox.ComInspector\VirtualBox.ComInspector.csproj", "{E0D0A2C1-9A31-4E20-9C9B-6A7D8F1A0003}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -20,5 +22,9 @@ Global
 		{E0D0A2C1-9A31-4E20-9C9B-6A7D8F1A0002}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{E0D0A2C1-9A31-4E20-9C9B-6A7D8F1A0002}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{E0D0A2C1-9A31-4E20-9C9B-6A7D8F1A0002}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E0D0A2C1-9A31-4E20-9C9B-6A7D8F1A0003}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E0D0A2C1-9A31-4E20-9C9B-6A7D8F1A0003}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E0D0A2C1-9A31-4E20-9C9B-6A7D8F1A0003}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E0D0A2C1-9A31-4E20-9C9B-6A7D8F1A0003}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

@@ -20,10 +20,9 @@ try
     var major = ushort.Parse(options.GetValueOrDefault("major", "1"));
     var minor = ushort.Parse(options.GetValueOrDefault("minor", "3"));
     var lcid = int.Parse(options.GetValueOrDefault("lcid", "0"));
-    var hr = LoadRegTypeLib(ref libId, major, minor, lcid, out var typeLib);
+    var hr = NativeMethods.LoadRegTypeLib(ref libId, major, minor, lcid, out var typeLib);
     Marshal.ThrowExceptionForHR(hr);
 
-    var types = new List<TypeRecord>();
     try
     {
         typeLib.GetLibAttr(out var libAttrPtr);
@@ -35,6 +34,7 @@ try
         }
         finally { typeLib.ReleaseTLibAttr(libAttrPtr); }
 
+        var types = new List<TypeRecord>();
         for (var i = 0; i < typeLib.GetTypeInfoCount(); i++)
         {
             typeLib.GetTypeInfo(i, out var info);
@@ -91,7 +91,8 @@ try
         var result = new InspectionManifest("1.0", library, DateTimeOffset.UtcNow, types,
             "Member names, DISPIDs, invocation kinds, function flags, parameter names/directions and top-level VARTYPEs are captured. Nested TYPEDESC decoding and referenced-type resolution are subsequent work.");
         var fullPath = Path.GetFullPath(output);
-        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+        var directory = Path.GetDirectoryName(fullPath);
+        if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
         var json = JsonSerializer.Serialize(result, new JsonSerializerOptions { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull });
         File.WriteAllText(fullPath, json + Environment.NewLine);
         Console.WriteLine($"Wrote {types.Count} COM types to {fullPath}");
@@ -114,8 +115,11 @@ static Dictionary<string, string> ParseOptions(string[] args)
     return result;
 }
 
-[DllImport("oleaut32.dll", PreserveSig = true)]
-static extern int LoadRegTypeLib(ref Guid rguid, ushort wVerMajor, ushort wVerMinor, int lcid, out ITypeLib typeLib);
+internal static class NativeMethods
+{
+    [DllImport("oleaut32.dll", PreserveSig = true)]
+    internal static extern int LoadRegTypeLib(ref Guid rguid, ushort wVerMajor, ushort wVerMinor, int lcid, out ITypeLib typeLib);
+}
 
 internal sealed record InspectionManifest(string SchemaVersion, LibraryRecord Library, DateTimeOffset InspectedUtc, IReadOnlyList<TypeRecord> Types, string Limitations);
 internal sealed record LibraryRecord(Guid Guid, ushort MajorVersion, ushort MinorVersion, int Lcid, string SystemKind);
