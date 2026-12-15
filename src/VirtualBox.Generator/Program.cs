@@ -1,12 +1,14 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using VirtualBox.Generator.Discovery;
+using VirtualBox.Generator.Generation;
 
 if (args.Length == 0 || args[0] is "--help" or "-h")
 {
     Console.WriteLine("Commands:");
     Console.WriteLine("  discover --input <VirtualBox.xidl> --output <manifest.json> [--version <version>]");
     Console.WriteLine("  coverage --xidl <manifest.json> --com <com-typelib.json> --output <coverage.json>");
+    Console.WriteLine("  catalog --xidl <manifest.json> --output <ApiCatalog.g.cs> [--namespace <namespace>]");
     return 0;
 }
 
@@ -35,7 +37,18 @@ try
             Console.WriteLine($"Matched interfaces: {report.MatchedInterfaces}/{report.DeclaredInterfaces}; COM-only types: {report.ComOnlyTypes.Count}; XIDL-only interfaces: {report.XidlOnlyInterfaces.Count}");
             return 0;
         }
-        default: return Fail($"Unknown command '{command}'. Expected 'discover' or 'coverage'.");
+        case "catalog":
+        {
+            if (!options.TryGetValue("xidl", out var xidl) || !File.Exists(xidl)) return Fail("A valid --xidl manifest path is required.");
+            if (!options.TryGetValue("output", out var output)) return Fail("A --output path is required.");
+            var manifest = JsonSerializer.Deserialize<ApiManifest>(File.ReadAllText(xidl), new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+                ?? throw new InvalidDataException("XIDL manifest is empty or invalid.");
+            var ns = options.GetValueOrDefault("namespace", "VirtualBox.Generated.ApiCatalog");
+            CSharpCatalogGenerator.Write(manifest, output, ns);
+            Console.WriteLine($"Generated catalog for {manifest.Interfaces.Count} interfaces at {Path.GetFullPath(output)}");
+            return 0;
+        }
+        default: return Fail($"Unknown command '{command}'. Expected 'discover', 'coverage' or 'catalog'.");
     }
 }
 catch (Exception ex) { return Fail(ex.Message); }
