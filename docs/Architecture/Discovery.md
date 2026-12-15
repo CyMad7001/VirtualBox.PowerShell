@@ -7,7 +7,7 @@ The discovery pipeline uses two independent sources:
 1. A pinned VirtualBox source release containing `src/VBox/Main/idl/VirtualBox.xidl`.
 2. The registered Windows COM type library from the installed VirtualBox runtime.
 
-Oracle's XIDL is the master declaration for the VirtualBox Main API. Oracle's source documentation states that its build transforms XIDL using XSLT into Windows COM IDL, XPCOM IDL, Doxygen input and web-service artifacts. This is a strong reason to preserve XIDL metadata and evaluate the upstream `midl.xsl` transformation rather than inventing a parallel interpretation.
+Oracle's XIDL is the master declaration for the VirtualBox Main API. Oracle's source documentation describes XSLT transformations from XIDL to Windows COM IDL (`midl.xsl`), XPCOM IDL, Doxygen input and other generated artifacts. The VirtualBox Main API exposes the feature set of the virtualization engine; on Windows it is made available through COM. See the Oracle VirtualBox programming interfaces documentation.
 
 The XIDL parser is cross-platform. COM inspection is Windows-only. The source tree is retained loss-minimizing: the manifest stores element names, attributes, text and child nodes, including constructs the typed projection does not yet understand.
 
@@ -27,9 +27,15 @@ Every manifest records the source filename, SHA-256 hash, selected VirtualBox ve
 
 The parser retains unknown XIDL constructs and XML attributes, while projecting common declaration forms into typed records. This is a foundation, not proof of complete semantic interpretation: XIDL has conditional and platform-specific metadata, type modifiers, inheritance, array and ownership semantics, and generator annotations that must be modelled before code generation.
 
-The CLI emits camelCase JSON matching the checked-in manifest schema. The parser test project is part of the solution, so the CI test command discovers it.
+The `VirtualBox.ComInspector` Windows-targeted console project loads the registered VirtualBox type library using its documented LIBID and version, enumerates type information, captures member names, DISPIDs, invocation kinds, function flags, parameter names/flags and top-level VARTYPEs, and releases type descriptors and COM references. It is an inventory increment, not yet a full marshaling-signature exporter: nested `TYPEDESC` graphs, aliases, pointer depth, SAFEARRAY element types and referenced interface resolution remain to be implemented. It has not yet been executed against a Windows VirtualBox installation.
 
-The current PowerShell COM script is an initial inventory prototype only. Its previous attempt to derive a type library from a ProgID-created COM type is not a reliable production discovery path. Replace it with explicit registry resolution of the VirtualBox type-library LIBID/version and `LoadRegTypeLib`, followed by `ITypeLib`/`ITypeInfo` traversal. Capture `TYPEATTR`, `FUNCDESC`, `VARDESC`, `ELEMDESC`, `TYPEDESC`, parameter flags and referenced interface types; release every COM descriptor and RCW deterministically.
+Run it on Windows with the .NET 8 SDK:
+
+```powershell
+dotnet run --project src/VirtualBox.ComInspector -- --output artifacts/com-typelib.json
+```
+
+The default type-library version is 1.3, matching the current upstream XIDL declaration. Use `--major`, `--minor` and `--lcid` to inspect another registered version.
 
 ## Interop generation direction
 
