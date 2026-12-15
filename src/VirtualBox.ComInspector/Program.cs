@@ -13,9 +13,7 @@ if (!OperatingSystem.IsWindows()) return Fail("COM type-library inspection is av
 try
 {
     var options = ParseOptions(args);
-    if (!options.TryGetValue("output", out var output) || string.IsNullOrWhiteSpace(output))
-        return Fail("A valid --output path is required.");
-
+    if (!options.TryGetValue("output", out var output) || string.IsNullOrWhiteSpace(output)) return Fail("A valid --output path is required.");
     var libId = new Guid("d7569351-1750-46f0-936e-bd127d5bc264");
     var major = ushort.Parse(options.GetValueOrDefault("major", "1"));
     var minor = ushort.Parse(options.GetValueOrDefault("minor", "3"));
@@ -38,82 +36,84 @@ try
         for (var i = 0; i < typeLib.GetTypeInfoCount(); i++)
         {
             typeLib.GetTypeInfo(i, out var info);
-            try
-            {
-                info.GetTypeAttr(out var typeAttrPtr);
-                TYPEATTR attr;
-                try { attr = Marshal.PtrToStructure<TYPEATTR>(typeAttrPtr); }
-                finally { info.ReleaseTypeAttr(typeAttrPtr); }
-
-                info.GetDocumentation(-1, out var typeName, out var typeDoc, out _, out _);
-                var functions = new List<MemberRecord>();
-                var variables = new List<MemberRecord>();
-                for (var memberIndex = 0; memberIndex < attr.cFuncs; memberIndex++)
-                {
-                    info.GetFuncDesc(memberIndex, out var funcPtr);
-                    try
-                    {
-                        var func = Marshal.PtrToStructure<FUNCDESC>(funcPtr);
-                        var names = new string[Math.Max(1, func.cParams + 1)];
-                        info.GetNames(func.memid, names, names.Length, out var namesCount);
-                        var parameters = new List<ParameterRecord>();
-                        for (var p = 0; p < func.cParams; p++)
-                        {
-                            var elementPtr = IntPtr.Add(func.lprgelemdescParam, p * Marshal.SizeOf<ELEMDESC>());
-                            var element = Marshal.PtrToStructure<ELEMDESC>(elementPtr);
-                            parameters.Add(new ParameterRecord(p < namesCount - 1 ? names[p + 1] : $"arg{p}",
-                                element.tdesc.vt.ToString(), element.desc.paramdesc.wParamFlags.ToString()));
-                        }
-                        functions.Add(new MemberRecord(namesCount > 0 ? names[0] : $"memid_{func.memid}", func.memid,
-                            func.invkind.ToString(), func.funckind.ToString(), func.callconv.ToString(),
-                            func.elemdescFunc.tdesc.vt.ToString(), func.wFuncFlags.ToString(), parameters));
-                    }
-                    finally { info.ReleaseFuncDesc(funcPtr); }
-                }
-                for (var memberIndex = 0; memberIndex < attr.cVars; memberIndex++)
-                {
-                    info.GetVarDesc(memberIndex, out var varPtr);
-                    try
-                    {
-                        var variable = Marshal.PtrToStructure<VARDESC>(varPtr);
-                        info.GetDocumentation(variable.memid, out var memberName, out _, out _, out _);
-                        variables.Add(new MemberRecord(memberName, variable.memid, "Variable", variable.varkind.ToString(),
-                            null, variable.elemdescVar.tdesc.vt.ToString(), variable.wVarFlags.ToString(), []));
-                    }
-                    finally { info.ReleaseVarDesc(varPtr); }
-                }
-                types.Add(new TypeRecord(typeName, attr.guid, attr.typekind.ToString(), attr.cFuncs, attr.cVars,
-                    typeDoc, functions, variables));
-            }
+            try { types.Add(InspectType(info)); }
             finally { if (Marshal.IsComObject(info)) Marshal.ReleaseComObject(info); }
         }
 
-        var result = new InspectionManifest("1.0", library, DateTimeOffset.UtcNow, types,
-            "Member names, DISPIDs, invocation kinds, function flags, parameter names/directions and top-level VARTYPEs are captured. Nested TYPEDESC decoding and referenced-type resolution are subsequent work.");
+        var result = new InspectionManifest("1.1", library, DateTimeOffset.UtcNow, types,
+            "TYPEDESC decoding covers scalar VARTYPEs, pointers, SAFEARRAYs, C arrays and referenced user-defined types. COM aliases and platform ABI details should still be cross-checked against generated MIDL declarations.");
         var fullPath = Path.GetFullPath(output);
-        var directory = Path.GetDirectoryName(fullPath);
-        if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
-        var json = JsonSerializer.Serialize(result, new JsonSerializerOptions { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull });
-        File.WriteAllText(fullPath, json + Environment.NewLine);
-        Console.WriteLine($"Wrote {types.Count} COM types to {fullPath}");
+        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+        File.WriteAllText(fullPath, JsonSerializer.Serialize(result, JsonOptions) + Environment.NewLine);
+        Console.WriteLine($"Wrote {types.Count} COM types and {types.Sum(t => t.Functions.Count)} functions to {fullPath}");
+        return 0;
     }
     finally { if (Marshal.IsComObject(typeLib)) Marshal.ReleaseComObject(typeLib); }
-    return 0;
 }
 catch (Exception ex) { return Fail(ex.ToString()); }
 
+static TypeRecord InspectType(ITypeInfo info)
+{
+    info.GetTypeAttr(out var typeAttrPtr);
+    TYPEATTR attr;
+    try { attr = Marshal.PtrToStructure<TYPEATTR>(typeAttrPtr); }
+    finally { info.ReleaseTypeAttr(typeAttrPtr); }
+    info.GetDocumentation(-1, out var typeName, out var typeDoc, out _, out _);
+    var functions = new List<MemberRecord>();
+    var variables = new List<MemberRecord>();
+
+    for (var index = 0; index < attr.cFuncs; index++)
+    {
+        info.GetFuncDesc(index, out var ptr);
+        try
+        {
+            var func = Marshal.PtrToStructure<FUNCDESC>(ptr);
+            var names = new string[Math.Max(1, func.cParams + 1)];
+            info.GetNames(func.memid, names, names.Length, out var count);
+            var parameters = new List<ParameterRecord>();
+            for (var p = 0; p < func.cParams; p++)
+            {
+                var elementPtr = IntPtr.Add(func.lprgelemdescParam, p * Marshal.SizeOf<ELEMDESC>());
+                var element = Marshal.PtrToStructure<ELEMDESC>(elementPtr);
+                parameters.Add(new ParameterRecord(p < count - 1 ? names[p + 1] : $"arg{p}",
+                    TypeDescFormatter.Format(info, element.tdesc), element.desc.paramdesc.wParamFlags.ToString()));
+            }
+            functions.Add(new MemberRecord(count > 0 ? names[0] : $"memid_{func.memid}", func.memid,
+                func.invkind.ToString(), func.funckind.ToString(), func.callconv.ToString(),
+                TypeDescFormatter.Format(info, func.elemdescFunc.tdesc), func.wFuncFlags.ToString(), parameters));
+        }
+        finally { info.ReleaseFuncDesc(ptr); }
+    }
+
+    for (var index = 0; index < attr.cVars; index++)
+    {
+        info.GetVarDesc(index, out var ptr);
+        try
+        {
+            var variable = Marshal.PtrToStructure<VARDESC>(ptr);
+            info.GetDocumentation(variable.memid, out var name, out _, out _, out _);
+            variables.Add(new MemberRecord(name, variable.memid, "Variable", variable.varkind.ToString(), null,
+                TypeDescFormatter.Format(info, variable.elemdescVar.tdesc), variable.wVarFlags.ToString(), []));
+        }
+        finally { info.ReleaseVarDesc(ptr); }
+    }
+    return new TypeRecord(typeName, attr.guid, attr.typekind.ToString(), attr.cFuncs, attr.cVars, typeDoc, functions, variables);
+}
+
 static int Fail(string message) { Console.Error.WriteLine($"error: {message}"); return 1; }
-static Dictionary<string, string> ParseOptions(string[] args)
+static Dictionary<string, string> ParseOptions(string[] values)
 {
     var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-    for (var i = 0; i < args.Length; i++)
+    for (var i = 0; i < values.Length; i++)
     {
-        if (!args[i].StartsWith("--", StringComparison.Ordinal) || i + 1 >= args.Length || args[i + 1].StartsWith("--", StringComparison.Ordinal))
-            throw new ArgumentException($"Invalid option near '{args[i]}'.");
-        result[args[i][2..]] = args[++i];
+        if (!values[i].StartsWith("--", StringComparison.Ordinal) || i + 1 >= values.Length || values[i + 1].StartsWith("--", StringComparison.Ordinal))
+            throw new ArgumentException($"Invalid option near '{values[i]}'.");
+        result[values[i][2..]] = values[++i];
     }
     return result;
 }
+
+static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
 
 internal static class NativeMethods
 {
@@ -121,8 +121,48 @@ internal static class NativeMethods
     internal static extern int LoadRegTypeLib(ref Guid rguid, ushort wVerMajor, ushort wVerMinor, int lcid, out ITypeLib typeLib);
 }
 
+internal static class TypeDescFormatter
+{
+    public static string Format(ITypeInfo owner, TYPEDESC desc, int depth = 0)
+    {
+        if (depth > 16) return "<maximum-type-depth>";
+        var vt = (VarEnum)desc.vt;
+        var name = vt.ToString();
+        switch (vt)
+        {
+            case VarEnum.VT_PTR:
+                return $"{FormatNested(owner, desc.lpValue, depth)}*";
+            case VarEnum.VT_SAFEARRAY:
+                return $"SAFEARRAY<{FormatNested(owner, desc.lpValue, depth)}>";
+            case VarEnum.VT_CARRAY:
+                if (desc.lpValue == IntPtr.Zero) return "CARRAY<?>";
+                var array = Marshal.PtrToStructure<ARRAYDESC>(desc.lpValue);
+                var dimensions = string.Join(",", array.rgbounds.Take(array.cDims).Select(b => $"{b.cElements}@{b.lLbound}"));
+                return $"CARRAY<{Format(owner, array.tdescElem, depth + 1)}>[{dimensions}]";
+            case VarEnum.VT_USERDEFINED:
+                if (desc.lpValue == IntPtr.Zero) return "USERDEFINED<?>";
+                owner.GetRefTypeInfo(unchecked((int)desc.lpValue.ToInt64()), out var referenced);
+                try
+                {
+                    referenced.GetDocumentation(-1, out var referencedName, out _, out _, out _);
+                    return $"USERDEFINED:{referencedName}";
+                }
+                finally { if (Marshal.IsComObject(referenced)) Marshal.ReleaseComObject(referenced); }
+            default:
+                return name;
+        }
+    }
+
+    private static string FormatNested(ITypeInfo owner, IntPtr pointer, int depth)
+    {
+        if (pointer == IntPtr.Zero) return "?";
+        var nested = Marshal.PtrToStructure<TYPEDESC>(pointer);
+        return Format(owner, nested, depth + 1);
+    }
+}
+
 internal sealed record InspectionManifest(string SchemaVersion, LibraryRecord Library, DateTimeOffset InspectedUtc, IReadOnlyList<TypeRecord> Types, string Limitations);
 internal sealed record LibraryRecord(Guid Guid, ushort MajorVersion, ushort MinorVersion, int Lcid, string SystemKind);
 internal sealed record TypeRecord(string Name, Guid Guid, string TypeKind, int FunctionCount, int VariableCount, string? Documentation, IReadOnlyList<MemberRecord> Functions, IReadOnlyList<MemberRecord> Variables);
-internal sealed record MemberRecord(string Name, int MemberId, string InvocationKind, string FunctionKind, string? CallingConvention, string ReturnVariantType, string Flags, IReadOnlyList<ParameterRecord> Parameters);
-internal sealed record ParameterRecord(string Name, string VariantType, string Flags);
+internal sealed record MemberRecord(string Name, int MemberId, string InvocationKind, string FunctionKind, string? CallingConvention, string ReturnType, string Flags, IReadOnlyList<ParameterRecord> Parameters);
+internal sealed record ParameterRecord(string Name, string Type, string Flags);

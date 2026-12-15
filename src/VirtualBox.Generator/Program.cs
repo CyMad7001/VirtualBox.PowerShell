@@ -4,48 +4,50 @@ using VirtualBox.Generator.Discovery;
 
 if (args.Length == 0 || args[0] is "--help" or "-h")
 {
-    Console.WriteLine("VirtualBox.Generator discover --input <VirtualBox.xidl> --output <manifest.json> [--version <version>]");
+    Console.WriteLine("Commands:");
+    Console.WriteLine("  discover --input <VirtualBox.xidl> --output <manifest.json> [--version <version>]");
+    Console.WriteLine("  coverage --xidl <manifest.json> --com <com-typelib.json> --output <coverage.json>");
     return 0;
 }
 
 try
 {
-    if (!string.Equals(args[0], "discover", StringComparison.OrdinalIgnoreCase))
-        return Fail($"Unknown command '{args[0]}'. Expected 'discover'.");
-
+    var command = args[0].ToLowerInvariant();
     var options = ParseOptions(args.Skip(1).ToArray());
-    if (!options.TryGetValue("input", out var input) || !File.Exists(input))
-        return Fail("A valid --input path is required.");
-    if (!options.TryGetValue("output", out var output) || string.IsNullOrWhiteSpace(output))
-        return Fail("A --output path is required.");
-
-    var manifest = XidlDiscovery.Discover(input, options.GetValueOrDefault("version", "unknown"));
-    var fullOutput = Path.GetFullPath(output);
-    var outputDirectory = Path.GetDirectoryName(fullOutput);
-    if (!string.IsNullOrEmpty(outputDirectory)) Directory.CreateDirectory(outputDirectory);
-
-    var json = JsonSerializer.Serialize(manifest, new JsonSerializerOptions
+    switch (command)
     {
-        WriteIndented = true,
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
-    });
-    File.WriteAllText(fullOutput, json + Environment.NewLine);
-    Console.WriteLine($"Wrote {fullOutput}");
-    Console.WriteLine($"Interfaces: {manifest.Interfaces.Count}; enums: {manifest.Enums.Count}; structs: {manifest.Structs.Count}; constants: {manifest.Constants.Count}; diagnostics: {manifest.Diagnostics.Count}");
-    return manifest.Diagnostics.Any(d => d.Severity.Equals("Error", StringComparison.OrdinalIgnoreCase)) ? 2 : 0;
+        case "discover":
+        {
+            if (!options.TryGetValue("input", out var input) || !File.Exists(input)) return Fail("A valid --input path is required.");
+            if (!options.TryGetValue("output", out var output)) return Fail("A --output path is required.");
+            var manifest = XidlDiscovery.Discover(input, options.GetValueOrDefault("version", "unknown"));
+            WriteJson(output, manifest);
+            Console.WriteLine($"Interfaces: {manifest.Interfaces.Count}; enums: {manifest.Enums.Count}; structs: {manifest.Structs.Count}; constants: {manifest.Constants.Count}; diagnostics: {manifest.Diagnostics.Count}");
+            return manifest.Diagnostics.Any(d => d.Severity.Equals("Error", StringComparison.OrdinalIgnoreCase)) ? 2 : 0;
+        }
+        case "coverage":
+        {
+            if (!options.TryGetValue("xidl", out var xidl) || !File.Exists(xidl)) return Fail("A valid --xidl manifest path is required.");
+            if (!options.TryGetValue("com", out var com) || !File.Exists(com)) return Fail("A valid --com manifest path is required.");
+            if (!options.TryGetValue("output", out var output)) return Fail("A --output path is required.");
+            var report = CoverageReportGenerator.Generate(xidl, com);
+            WriteJson(output, report);
+            Console.WriteLine($"Matched interfaces: {report.MatchedInterfaces}/{report.DeclaredInterfaces}; COM-only types: {report.ComOnlyTypes.Count}; XIDL-only interfaces: {report.XidlOnlyInterfaces.Count}");
+            return 0;
+        }
+        default: return Fail($"Unknown command '{command}'. Expected 'discover' or 'coverage'.");
+    }
 }
-catch (Exception ex)
-{
-    return Fail(ex.Message);
-}
+catch (Exception ex) { return Fail(ex.Message); }
 
-static int Fail(string message)
+static int Fail(string message) { Console.Error.WriteLine($"error: {message}"); return 1; }
+static void WriteJson<T>(string path, T value)
 {
-    Console.Error.WriteLine($"error: {message}");
-    return 1;
+    var fullPath = Path.GetFullPath(path);
+    Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+    File.WriteAllText(fullPath, JsonSerializer.Serialize(value, new JsonSerializerOptions { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull }) + Environment.NewLine);
+    Console.WriteLine($"Wrote {fullPath}");
 }
-
 static Dictionary<string, string> ParseOptions(string[] values)
 {
     var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
