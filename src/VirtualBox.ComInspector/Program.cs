@@ -44,7 +44,8 @@ try
             "TYPEDESC decoding covers scalar VARTYPEs, pointers, SAFEARRAYs, C arrays and referenced user-defined types. COM aliases and platform ABI details should still be cross-checked against generated MIDL declarations.");
         var fullPath = Path.GetFullPath(output);
         Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
-        File.WriteAllText(fullPath, JsonSerializer.Serialize(result, JsonOptions) + Environment.NewLine);
+        var json = JsonSerializer.Serialize(result, new JsonSerializerOptions { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull });
+        File.WriteAllText(fullPath, json + Environment.NewLine);
         Console.WriteLine($"Wrote {types.Count} COM types and {types.Sum(t => t.Functions.Count)} functions to {fullPath}");
         return 0;
     }
@@ -112,8 +113,6 @@ static Dictionary<string, string> ParseOptions(string[] values)
     }
     return result;
 }
-
-static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
 
 internal static class NativeMethods
 {
