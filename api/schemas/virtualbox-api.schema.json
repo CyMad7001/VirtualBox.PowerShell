@@ -3,16 +3,26 @@
   "$id": "https://cymad7001.github.io/VirtualBox.PowerShell/schemas/virtualbox-api.schema.json",
   "title": "VirtualBox API discovery manifest",
   "type": "object",
-  "required": ["schemaVersion", "sourceFile", "sourceSha256", "virtualBoxVersion", "generatedUtc", "interfaces", "enums", "structs", "constants"],
+  "additionalProperties": false,
+  "required": ["schemaVersion", "sourceFile", "sourceSha256", "virtualBoxVersion", "generatedUtc", "source", "interfaces", "enums", "structs", "constants", "diagnostics"],
   "properties": {
     "schemaVersion": { "type": "string" },
     "sourceFile": { "type": "string" },
     "sourceSha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
     "virtualBoxVersion": { "type": "string" },
     "generatedUtc": { "type": "string", "format": "date-time" },
-    "interfaces": { "type": "array" },
-    "enums": { "type": "array" },
+    "source": { "$ref": "#/$defs/node" },
+    "interfaces": { "type": "array", "items": { "type": "object", "required": ["name", "attributes", "methods"], "properties": { "name": { "type": "string" }, "uuid": { "type": ["string", "null"] }, "extends": { "type": ["string", "null"] }, "description": { "type": ["string", "null"] }, "attributes": { "type": "array", "items": { "$ref": "#/$defs/attribute" } }, "methods": { "type": "array", "items": { "$ref": "#/$defs/method" } }, "metadata": { "$ref": "#/$defs/stringMap" } } } },
+    "enums": { "type": "array", "items": { "type": "object", "required": ["name", "values"], "properties": { "name": { "type": "string" }, "values": { "type": "array", "items": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string" }, "value": { "type": ["string", "null"] }, "description": { "type": ["string", "null"] }, "metadata": { "$ref": "#/$defs/stringMap" } } } }, "metadata": { "$ref": "#/$defs/stringMap" } } } },
     "structs": { "type": "array" },
-    "constants": { "type": "array" }
+    "constants": { "type": "array" },
+    "diagnostics": { "type": "array", "items": { "type": "object", "required": ["code", "severity", "message"], "properties": { "code": { "type": "string" }, "severity": { "type": "string" }, "message": { "type": "string" }, "location": { "type": ["string", "null"] } } } }
+  },
+  "$defs": {
+    "stringMap": { "type": "object", "additionalProperties": { "type": "string" } },
+    "node": { "type": "object", "required": ["name", "attributes", "children"], "properties": { "name": { "type": "string" }, "attributes": { "$ref": "#/$defs/stringMap" }, "text": { "type": ["string", "null"] }, "children": { "type": "array", "items": { "$ref": "#/$defs/node" } } } },
+    "attribute": { "type": "object", "required": ["name", "type"], "properties": { "name": { "type": "string" }, "type": { "type": "string" }, "getter": { "type": ["string", "null"] }, "setter": { "type": ["string", "null"] }, "description": { "type": ["string", "null"] }, "metadata": { "$ref": "#/$defs/stringMap" } } },
+    "parameter": { "type": "object", "required": ["name", "type"], "properties": { "name": { "type": "string" }, "type": { "type": "string" }, "direction": { "type": ["string", "null"] }, "nullable": { "type": ["string", "null"] }, "metadata": { "$ref": "#/$defs/stringMap" } } },
+    "method": { "type": "object", "required": ["name", "parameters"], "properties": { "name": { "type": "string" }, "returnType": { "type": ["string", "null"] }, "description": { "type": ["string", "null"] }, "parameters": { "type": "array", "items": { "$ref": "#/$defs/parameter" } }, "metadata": { "$ref": "#/$defs/stringMap" } } }
   }
 }
