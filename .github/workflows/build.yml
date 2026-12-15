@@ -10,8 +10,13 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  build:
+  build-and-test:
+    name: Build and test (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
@@ -24,7 +29,18 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
+      - name: Verify SDK
+        run: dotnet --info
+      - name: Restore
+        run: dotnet restore VirtualBox.PowerShell.sln
       - name: Build
-        run: dotnet build VirtualBox.PowerShell.sln --configuration Release
+        run: dotnet build VirtualBox.PowerShell.sln --configuration Release --no-restore
       - name: Test
-        run: dotnet test VirtualBox.PowerShell.sln --configuration Release --no-build
+        run: dotnet test VirtualBox.PowerShell.sln --configuration Release --no-build --logger "trx;LogFileName=tests.trx"
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-${{ matrix.os }}
+          path: '**/TestResults/*.trx'
+          if-no-files-found: ignore
