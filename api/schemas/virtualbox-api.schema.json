@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cymad7001.github.io/VirtualBox.PowerShell/schemas/virtualbox-api.schema.json",
+  "title": "VirtualBox API discovery manifest",
+  "type": "object",
+  "required": ["schemaVersion", "sourceFile", "sourceSha256", "virtualBoxVersion", "generatedUtc", "interfaces", "enums", "structs", "constants"],
+  "properties": {
+    "schemaVersion": { "type": "string" },
+    "sourceFile": { "type": "string" },
+    "sourceSha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "virtualBoxVersion": { "type": "string" },
+    "generatedUtc": { "type": "string", "format": "date-time" },
+    "interfaces": { "type": "array" },
+    "enums": { "type": "array" },
+    "structs": { "type": "array" },
+    "constants": { "type": "array" }
+  }
+}
