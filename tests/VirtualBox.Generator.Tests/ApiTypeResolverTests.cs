@@ -33,8 +33,8 @@ public sealed class ApiTypeResolverTests
     {
         var manifest = Manifest(
             interfaces: [new ApiInterface("IMachine", "uuid", "IUnknown", null, [], [])],
-            enums: [new ApiEnum("MachineState", [], [])],
-            structs: [new ApiStruct("GuestInfo", [], [])]);
+            enums: [new ApiEnum("MachineState", [])],
+            structs: [new ApiStruct("GuestInfo", [])]);
 
         var machine = ApiTypeResolver.Resolve(manifest, "IMachine").Type;
         var state = ApiTypeResolver.Resolve(manifest, "MachineState").Type;
@@ -48,9 +48,9 @@ public sealed class ApiTypeResolverTests
     [Fact]
     public void ResolvesTypedefChainsFromPreservedSourceTree()
     {
-        var source = Node("idl", [],
-            Node("typedef", ("name", "MachineId"), ("type", "unsigned long")),
-            Node("typedef", ("name", "MachineIdAlias"), ("type", "MachineId")));
+        var source = NodeWithChildren("idl",
+            NodeWithAttributes("typedef", ("name", "MachineId"), ("type", "unsigned long")),
+            NodeWithAttributes("typedef", ("name", "MachineIdAlias"), ("type", "MachineId")));
         var result = ApiTypeResolver.Resolve(Manifest(source), "MachineIdAlias");
 
         Assert.Equal(ApiTypeKind.Primitive, result.Type.Kind);
@@ -62,9 +62,9 @@ public sealed class ApiTypeResolverTests
     [Fact]
     public void ReportsTypedefCycles()
     {
-        var source = Node("idl", [],
-            Node("typedef", ("name", "First"), ("type", "Second")),
-            Node("typedef", ("name", "Second"), ("type", "First")));
+        var source = NodeWithChildren("idl",
+            NodeWithAttributes("typedef", ("name", "First"), ("type", "Second")),
+            NodeWithAttributes("typedef", ("name", "Second"), ("type", "First")));
         var result = ApiTypeResolver.Resolve(Manifest(source), "First");
 
         Assert.Equal(ApiTypeKind.Unknown, result.Type.Kind);
@@ -87,19 +87,19 @@ public sealed class ApiTypeResolverTests
         IReadOnlyList<ApiEnum>? enums = null,
         IReadOnlyList<ApiStruct>? structs = null) =>
         new("1.1", "VirtualBox.xidl", new string('a', 64), "test",
-            DateTimeOffset.UnixEpoch, source ?? Node("idl", []),
+            DateTimeOffset.UnixEpoch, source ?? NodeWithChildren("idl"),
             interfaces ?? [], enums ?? [], structs ?? [], [], []);
 
-    private static ApiNode Node(string name, params ApiNode[] children) =>
+    private static ApiNode NodeWithChildren(string name, params ApiNode[] children) =>
         new(name, new Dictionary<string, string>(), null, children);
 
-    private static ApiNode Node(string name, (string Key, string Value) first, params (string Key, string Value)[] rest)
+    private static ApiNode NodeWithAttributes(
+        string name, (string Key, string Value) first, params (string Key, string Value)[] rest)
     {
         var attributes = new Dictionary<string, string> { [first.Key] = first.Value };
-        foreach (var item in rest) attributes[item.Key] = item.Value;
-        return new ApiNode(name, attributes, null, []);
-    }
+        foreach (var item in rest)
+            attributes[item.Key] = item.Value;
 
-    private static ApiNode Node(string name, (string Key, string Value) first, (string Key, string Value) second) =>
-        new(name, new Dictionary<string, string> { [first.Key] = first.Value, [second.Key] = second.Value }, null, []);
+        return new ApiNode(name, attributes, null, Array.Empty<ApiNode>());
+    }
 }
