@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.Json.Serialization;
 
 namespace VirtualBox.Generator.Discovery;
 
@@ -22,28 +21,36 @@ public static class CoverageReportGenerator
         var library = root.GetProperty("library");
         var comVersion = $"{library.GetProperty("majorVersion").GetUInt16()}.{library.GetProperty("minorVersion").GetUInt16()}";
         var comTypes = root.GetProperty("types").EnumerateArray().Select(ParseComType).ToArray();
-        var byName = comTypes.ToDictionary(t => Normalize(t.Name), StringComparer.OrdinalIgnoreCase);
+        var byName = comTypes.GroupBy(t => NormalizeTypeName(t.Name), StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
         var entries = new List<CoverageEntry>();
 
         foreach (var api in xidl.Interfaces)
         {
-            var declared = api.Attributes.Select(a => a.Name).Concat(api.Methods.Select(m => m.Name))
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
-            if (!byName.TryGetValue(Normalize(api.Name), out var com))
+            var declared = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var attribute in api.Attributes)
+            {
+                declared.Add(CanonicalMember(attribute.Name));
+                if (!string.IsNullOrWhiteSpace(attribute.Getter)) declared.Add(CanonicalMember(attribute.Getter));
+                if (!string.IsNullOrWhiteSpace(attribute.Setter)) declared.Add(CanonicalMember(attribute.Setter));
+            }
+            foreach (var method in api.Methods) declared.Add(CanonicalMember(method.Name));
+
+            if (!byName.TryGetValue(NormalizeTypeName(api.Name), out var com))
             {
                 entries.Add(new CoverageEntry(api.Name, api.Uuid, false, declared.Count, 0, declared.Order().ToArray(), []));
                 continue;
             }
-            var exposed = com.Members.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var exposed = com.Members.Select(CanonicalMember).ToHashSet(StringComparer.OrdinalIgnoreCase);
             entries.Add(new CoverageEntry(api.Name, api.Uuid, true, declared.Count, exposed.Count,
                 declared.Except(exposed, StringComparer.OrdinalIgnoreCase).Order().ToArray(),
                 exposed.Except(declared, StringComparer.OrdinalIgnoreCase).Order().ToArray()));
         }
 
-        var xidlNames = xidl.Interfaces.Select(i => Normalize(i.Name)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var xidlNames = xidl.Interfaces.Select(i => NormalizeTypeName(i.Name)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         return new CoverageReport("1.0", xidl.VirtualBoxVersion, comVersion, xidl.Interfaces.Count, comTypes.Length,
             entries.Count(e => e.ComTypeFound), entries,
-            comTypes.Where(t => !xidlNames.Contains(Normalize(t.Name))).Select(t => t.Name).Order().ToArray(),
+            comTypes.Where(t => !xidlNames.Contains(NormalizeTypeName(t.Name))).Select(t => t.Name).Order().ToArray(),
             entries.Where(e => !e.ComTypeFound).Select(e => e.Interface).Order().ToArray());
     }
 
@@ -56,6 +63,19 @@ public static class CoverageReportGenerator
         return new ComType(type.GetProperty("name").GetString() ?? "", members);
     }
 
-    private static string Normalize(string name) => name.StartsWith('I') && name.Length > 1 && char.IsUpper(name[1]) ? name[1..] : name;
+    private static string NormalizeTypeName(string name) => name.StartsWith('I') && name.Length > 1 && char.IsUpper(name[1]) ? name[1..] : name;
+
+    private static string CanonicalMember(string name)
+    {
+        var member = name.Trim();
+        foreach (var prefix in new[] { "get_", "set_", "put_", "get", "set", "put" })
+        {
+            if (!member.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) || member.Length == prefix.Length) continue;
+            var suffix = member[prefix.Length..];
+            if (prefix.EndsWith('_') || char.IsUpper(suffix[0])) return suffix.TrimStart('_');
+        }
+        return member;
+    }
+
     private sealed record ComType(string Name, IReadOnlyList<string> Members);
 }

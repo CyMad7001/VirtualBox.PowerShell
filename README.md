@@ -2,53 +2,69 @@
 
 A version-aware PowerShell SDK for Oracle VirtualBox. The project aims to expose the VirtualBox Main API comprehensively through Windows COM, with a PowerShell-native administration layer and an extensible transport boundary for future remote management.
 
-> **Early development:** v0.1 is focused on API discovery and reproducible interop generation. No claim of complete runtime API coverage is made yet.
+> **Early development:** v0.1 focuses on API discovery, COM type-library inspection and reproducible interop generation. Runtime API coverage and generated bindings are not complete yet.
 
 ## Goals
 
-- Discover the complete API described by Oracle's `VirtualBox.xidl` for multiple VirtualBox releases.
-- Inspect the installed Windows COM type library and compare it with source metadata.
-- Generate strongly typed .NET interop bindings from official API definitions.
+- Discover the API declared by Oracle's `VirtualBox.xidl` across multiple VirtualBox releases.
+- Inspect the installed Windows COM type library and compare it with source declarations.
+- Generate strongly typed .NET interop bindings from authoritative API definitions.
 - Support Windows PowerShell 5.1 and PowerShell 7.
 - Keep generated code separate from handwritten runtime code.
-- Provide direct low-level SDK access as well as idiomatic PowerShell cmdlets.
+- Expose both low-level API access and idiomatic PowerShell cmdlets.
 
 ## Repository layout
 
-- `src/VirtualBox.Generator` — XIDL parsing and API manifest generation.
-- `tools` — discovery and validation scripts, including Windows COM inspection.
-- `api` — manifest schema and generated release manifests.
-- `docs` — architecture and implementation notes.
-- `tests` — generator and compatibility tests.
+- `src/VirtualBox.Generator/` — XIDL parsing, API manifest and coverage analysis.
+- `src/VirtualBox.ComInspector/` — Windows-only COM type-library inspection.
+- `api/schemas/` — versioned manifest schema.
+- `tools/` — discovery and validation scripts.
+- `docs/Architecture/` — architecture and implementation notes.
+- `tests/` — parser, coverage and compatibility tests.
 
-## First discovery run
+## Discover XIDL
 
-Requires .NET 8 SDK:
+Requires the .NET 8 SDK. Obtain `VirtualBox.xidl` from a pinned VirtualBox source release; record its tag/commit and verify the source archive before use.
 
 ```powershell
 dotnet run --project src/VirtualBox.Generator -- discover `
-  --input C:\src\virtualbox\src\VBox\Main\idl\VirtualBox.xidl `
-  --output api\manifests\local.json `
-  --version 7.2-local
+  --input C:\src\VirtualBox\src\VBox\Main\idl\VirtualBox.xidl `
+  --output artifacts\xidl-manifest.json `
+  --version 7.2.0
 ```
 
-On a Windows machine with VirtualBox installed, inspect its registered COM type library:
+## Inspect registered Windows COM type library
+
+Run on Windows with a matching VirtualBox installation and registered Main API type library:
 
 ```powershell
-.\tools\Get-VBoxComTypeLibrary.ps1 -OutputPath .\artifacts\com-typelib.json
+dotnet run --project src/VirtualBox.ComInspector -- `
+  --output artifacts\com-typelib.json `
+  --major 1 --minor 3
 ```
 
-The COM inspector is Windows-only. XIDL parsing and manifest generation are cross-platform.
+The inspector is Windows-only. XIDL parsing and coverage comparison are cross-platform. Type-library version defaults are explicit inputs; do not assume every installed VirtualBox release registers the same version.
 
-## Development
+## Compare API coverage
 
 ```powershell
-dotnet build VirtualBox.PowerShell.sln
-dotnet test VirtualBox.PowerShell.sln
+dotnet run --project src/VirtualBox.Generator -- coverage `
+  --xidl artifacts\xidl-manifest.json `
+  --com artifacts\com-typelib.json `
+  --output artifacts\coverage.json
 ```
 
-See [docs/Architecture/Discovery.md](docs/Architecture/Discovery.md) for the discovery model and [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidance.
+The first coverage pass compares interface names and member names, including property accessor normalization. It is a discovery aid, not proof of ABI equivalence: full validation must compare IIDs, inheritance, vtable order, invocation kind, parameter direction, HRESULT/retval behavior, pointer depth, SAFEARRAY element types and marshaling metadata.
+
+## Build and test
+
+```powershell
+dotnet build VirtualBox.PowerShell.sln --configuration Release
+dotnet test VirtualBox.PowerShell.sln --configuration Release --no-build
+```
+
+The COM inspector can be compiled using Windows targeting from supported CI agents, but execution requires Windows and an installed VirtualBox runtime.
 
 ## Licensing
 
-Project licensing and generated-artifact redistribution are being reviewed. The repository's MIT license applies to original project code; it does not grant rights to Oracle VirtualBox source, SDK binaries, or generated artifacts derived from them. See [LICENSE-NOTICE.md](LICENSE-NOTICE.md).
+The repository's MIT license applies to original project code only. It does not grant rights to Oracle VirtualBox source, XIDL, XSLT, SDK binaries or generated artifacts derived from them. Review the upstream license and redistribution requirements for each input and generated output; see [LICENSE-NOTICE.md](LICENSE-NOTICE.md).
