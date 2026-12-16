@@ -202,8 +202,8 @@ public static class ComMethodReconciler
 
             foreach (var attribute in api.Attributes)
             {
-                ReconcileAccessor(attribute.Getter, "INVOKE_PROPERTYGET", attribute.Name + ".get");
-                ReconcileAccessor(attribute.Setter, "INVOKE_PROPERTYPUT", attribute.Name + ".set", "INVOKE_PROPERTYPUTREF");
+                ReconcileAccessor(attribute, attribute.Getter, "INVOKE_PROPERTYGET", attribute.Name + ".get");
+                ReconcileAccessor(attribute, attribute.Setter, "INVOKE_PROPERTYPUT", attribute.Name + ".set", "INVOKE_PROPERTYPUTREF");
             }
 
             bool ReadAttributeSafeArray(ApiAttribute item) => item.Metadata is not null &&
@@ -212,7 +212,7 @@ public static class ComMethodReconciler
                  (item.Metadata.TryGetValue("array", out var array) &&
                     (array.Equals("true", StringComparison.OrdinalIgnoreCase) || array.Equals("yes", StringComparison.OrdinalIgnoreCase))));
 
-            void ReconcileAccessor(string? accessorName, string expectedInvocation, string displayName, string? alternative = null)
+            void ReconcileAccessor(ApiAttribute attribute, string? accessorName, string expectedInvocation, string displayName, string? alternative = null)
             {
                 if (string.IsNullOrWhiteSpace(accessorName)) return;
                 var accessorCandidates = functions.Where(function => string.Equals(function.Name, accessorName, StringComparison.OrdinalIgnoreCase) &&
