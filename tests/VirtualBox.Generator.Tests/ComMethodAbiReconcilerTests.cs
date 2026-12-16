@@ -19,6 +19,14 @@ public sealed class ComMethodAbiReconcilerTests
     }
 
     [Fact]
+    public void RejectsNonStdcallComMethod()
+    {
+        var com = Function("Reset", "VT_HRESULT") with { CallingConvention = "CC_CDECL" };
+        var result = ComMethodAbiReconciler.Reconcile(Method("Reset", "void"), com);
+        Assert.Contains(result.Diagnostics, item => item.Code == "COM616");
+    }
+
+    [Fact]
     public void ReportsMissingRetvalForNonVoidXidlMethod()
     {
         var result = ComMethodAbiReconciler.Reconcile(Method("GetValue", "long"),

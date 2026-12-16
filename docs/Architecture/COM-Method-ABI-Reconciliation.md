@@ -9,7 +9,7 @@ Methods are matched within the already IID-matched interface by exact case-insen
 For a unique method match, the reconciler verifies:
 
 - The COM function is virtual/pure-virtual and uses `INVOKE_FUNC`.
-- The type-library return is explicitly `VT_HRESULT`/`HRESULT`.
+- The type-library return is explicitly `VT_HRESULT`/`HRESULT`, and the calling convention is `CC_STDCALL` as required by the Windows COM ABI.
 - A non-void XIDL return projects to exactly one `[out, retval]` parameter; a void return projects to none.
 - The retval is output, pointer-valued, and has a compatible underlying type.
 - Explicit parameter count and directions agree after excluding retval.
@@ -24,4 +24,4 @@ XIDL `getter` and `setter` names are matched independently. Getters must be `INV
 
 ## Remaining boundary
 
-This stage does not emit COM declarations. It does not yet validate complete user-defined record layouts, interface pointer identity/ownership, SAFEARRAY element ABI for all element kinds, default values for optional parameters, `PARAMDESCEX` defaults, LCID/retval special parameters, or every platform-specific calling convention. Such methods remain unfit for callable code generation until those checks are implemented and backed by real VirtualBox type-library fixtures.
+This stage does not emit COM declarations. It does not yet validate complete user-defined record layouts, interface pointer identity/ownership, SAFEARRAY element ABI for all element kinds, default values for optional parameters, `PARAMDESCEX` defaults, LCID/retval special parameters, or every platform-specific ABI detail beyond the required stdcall convention. Such methods remain unfit for callable code generation until those checks are implemented and backed by real VirtualBox type-library fixtures.

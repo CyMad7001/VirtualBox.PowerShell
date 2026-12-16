@@ -31,6 +31,8 @@ public static class ComMethodAbiReconciler
             Add("COM602", "Error", $"XIDL method '{xidl.Name}' maps to COM invocation kind '{com.InvocationKind}', not INVOKE_FUNC.");
         if (!IsHResult(com.ReturnType))
             Add("COM603", "Error", $"COM method '{com.Name}' does not expose a verified HRESULT return type (observed '{com.ReturnType ?? "<missing>"}').");
+        if (!string.Equals(com.CallingConvention, "CC_STDCALL", StringComparison.OrdinalIgnoreCase))
+            Add("COM616", "Error", $"COM method '{com.Name}' does not use the expected Windows COM stdcall convention (observed '{com.CallingConvention ?? "<missing>"}').");
 
         var observed = com.Parameters ?? Array.Empty<ComFunctionParameterEvidence>();
         var retvalIndices = observed.Select((parameter, index) => (parameter, index))
@@ -235,6 +237,8 @@ public static class ComMethodReconciler
                     local.Add(new("COM624", "Error", $"Property accessor '{api.Name}.{displayName}' is not virtual.", displayName));
                 if (!string.Equals(function.ReturnType, "VT_HRESULT", StringComparison.OrdinalIgnoreCase))
                     local.Add(new("COM625", "Error", $"Property accessor '{api.Name}.{displayName}' does not expose HRESULT.", displayName));
+                if (!string.Equals(function.CallingConvention, "CC_STDCALL", StringComparison.OrdinalIgnoreCase))
+                    local.Add(new("COM630", "Error", $"Property accessor '{api.Name}.{displayName}' does not use stdcall.", displayName));
 
                 var accessorParameters = function.Parameters ?? Array.Empty<ComFunctionParameterEvidence>();
                 if (expectedInvocation.Equals("INVOKE_PROPERTYGET", StringComparison.OrdinalIgnoreCase))
