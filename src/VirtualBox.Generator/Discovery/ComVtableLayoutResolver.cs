@@ -158,7 +158,8 @@ public static class ComVtableLayoutResolver
                 .Where(item => IsKind(item, "TKIND_INTERFACE") || IsKind(item, "TKIND_DISPATCH"))
                 .ToArray();
             var baseReference = baseReferences.FirstOrDefault(item => item.Guid == IUnknownId || item.Guid == IDispatchId)
-                ?? baseReferences.FirstOrDefault(item => byId.ContainsKey(item.Guid));
+                ?? baseReferences.FirstOrDefault(item => byId.ContainsKey(item.Guid))
+                ?? baseReferences.FirstOrDefault();
             var inheritedSlots = new List<ComVtableSlot>();
             Guid? baseId = baseReference?.Guid ?? IUnknownId;
             bool complete = pointerSize.HasValue && !duplicateIds.Contains(type.Guid);
