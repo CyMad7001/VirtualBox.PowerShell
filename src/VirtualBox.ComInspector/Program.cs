@@ -47,8 +47,8 @@ try
             finally { if (Marshal.IsComObject(info)) Marshal.ReleaseComObject(info); }
         }
 
-        var result = new InspectionManifest("1.2", library, DateTimeOffset.UtcNow, types,
-            "TYPEDESC decoding covers scalar VARTYPEs, pointers, SAFEARRAYs, C arrays and referenced user-defined types. Implemented-interface references and FUNCDESC byte offsets are recorded. Vtable slots are emitted only for virtual functions when the type library declares a supported Windows target ABI and the byte offset is pointer-aligned; inherited layout must be validated against the referenced base interface. COM aliases and platform ABI details should still be cross-checked against generated MIDL declarations.");
+        var result = new InspectionManifest("1.3", library, DateTimeOffset.UtcNow, types,
+            "TYPEDESC decoding covers scalar VARTYPEs, pointers, SAFEARRAYs, C arrays and referenced user-defined types. Implemented-interface references, dual-interface vtable views, and FUNCDESC byte offsets are recorded. Vtable slots are emitted only for virtual functions when the type library declares a supported Windows target ABI and the byte offset is pointer-aligned; inherited layout must be validated against the referenced base interface. COM aliases and platform ABI details should still be cross-checked against generated MIDL declarations.");
         var fullPath = Path.GetFullPath(output);
         Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
         var json = JsonSerializer.Serialize(result, new JsonSerializerOptions { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull });
@@ -60,7 +60,7 @@ try
 }
 catch (Exception ex) { return Fail(ex.ToString()); }
 
-static TypeRecord InspectType(ITypeInfo info, int? pointerSizeBytes)
+static TypeRecord InspectType(ITypeInfo info, int? pointerSizeBytes, bool inspectDualView = true)
 {
     info.GetTypeAttr(out var typeAttrPtr);
     TYPEATTR attr;
@@ -87,6 +87,21 @@ static TypeRecord InspectType(ITypeInfo info, int? pointerSizeBytes)
                 implementedAttr.typekind.ToString(), implementationFlags.ToString()));
         }
         finally { if (Marshal.IsComObject(implementedInfo)) Marshal.ReleaseComObject(implementedInfo); }
+    }
+
+    var isDualInterface = (attr.wTypeFlags & TYPEFLAGS.TYPEFLAG_FDUAL) != 0;
+    VtableInterfaceRecord? vtableInterface = null;
+    if (isDualInterface && inspectDualView)
+    {
+        info.GetRefTypeOfImplType(-1, out var vtableReferenceHandle);
+        info.GetRefTypeInfo(vtableReferenceHandle, out var vtableInfo);
+        try
+        {
+            var vtableType = InspectType(vtableInfo, pointerSizeBytes, false);
+            vtableInterface = new VtableInterfaceRecord(vtableType.Name, vtableType.Guid, vtableType.TypeKind,
+                vtableType.TypeFlags, vtableType.ImplementedInterfaces, vtableType.Functions);
+        }
+        finally { if (Marshal.IsComObject(vtableInfo)) Marshal.ReleaseComObject(vtableInfo); }
     }
 
     for (var index = 0; index < attr.cFuncs; index++)
@@ -134,7 +149,7 @@ static TypeRecord InspectType(ITypeInfo info, int? pointerSizeBytes)
         finally { info.ReleaseVarDesc(ptr); }
     }
     return new TypeRecord(typeName, attr.guid, attr.typekind.ToString(), attr.wTypeFlags.ToString(),
-        attr.cFuncs, attr.cVars, typeDoc, implementedInterfaces, functions, variables);
+        attr.cFuncs, attr.cVars, typeDoc, implementedInterfaces, functions, variables, isDualInterface, vtableInterface);
 }
 
 static int Fail(string message) { Console.Error.WriteLine($"error: {message}"); return 1; }
@@ -204,7 +219,8 @@ internal static class TypeDescFormatter
 
 internal sealed record InspectionManifest(string SchemaVersion, LibraryRecord Library, DateTimeOffset InspectedUtc, IReadOnlyList<TypeRecord> Types, string Limitations);
 internal sealed record LibraryRecord(Guid Guid, ushort MajorVersion, ushort MinorVersion, int Lcid, string SystemKind);
-internal sealed record TypeRecord(string Name, Guid Guid, string TypeKind, string TypeFlags, int FunctionCount, int VariableCount, string? Documentation, IReadOnlyList<ImplementedInterfaceRecord> ImplementedInterfaces, IReadOnlyList<MemberRecord> Functions, IReadOnlyList<MemberRecord> Variables);
+internal sealed record TypeRecord(string Name, Guid Guid, string TypeKind, string TypeFlags, int FunctionCount, int VariableCount, string? Documentation, IReadOnlyList<ImplementedInterfaceRecord> ImplementedInterfaces, IReadOnlyList<MemberRecord> Functions, IReadOnlyList<MemberRecord> Variables, bool IsDualInterface, VtableInterfaceRecord? VtableInterface);
+internal sealed record VtableInterfaceRecord(string Name, Guid Guid, string TypeKind, string TypeFlags, IReadOnlyList<ImplementedInterfaceRecord> ImplementedInterfaces, IReadOnlyList<MemberRecord> Functions);
 internal sealed record ImplementedInterfaceRecord(string Name, Guid Guid, string TypeKind, string Flags);
 internal sealed record MemberRecord(string Name, int MemberId, string InvocationKind, string FunctionKind, string? CallingConvention, string ReturnType, string Flags, IReadOnlyList<ParameterRecord> Parameters, int? VtableOffsetBytes = null, int? VtableSlot = null, int? OptionalParameterCount = null, IReadOnlyList<int>? StatusCodes = null);
 internal sealed record ParameterRecord(string Name, string Type, string Flags);

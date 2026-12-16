@@ -1,6 +1,6 @@
-# COM type-library inventory schema 1.2
+# COM type-library inventory schema 1.3
 
-`VirtualBox.ComInspector` records the registered VirtualBox Main type library and every exposed `ITypeInfo`. Schema 1.2 adds the metadata required to reconstruct interface relationships and verify ABI layout without guessing from XIDL names.
+`VirtualBox.ComInspector` records the registered VirtualBox Main type library and every exposed `ITypeInfo`. Schema 1.3 adds the metadata required to reconstruct interface relationships and verify ABI layout without guessing from XIDL names.
 
 ## Type records
 
@@ -17,3 +17,8 @@ The type library's `SYSKIND` is retained in the library record. Unsupported targ
 The inspector records direct implemented-interface references and per-function offsets supplied by the type library. It does not synthesize inherited functions, assume `IUnknown` offsets for arbitrary interfaces, or emit callable declarations. A later layout resolver must validate each referenced base IID, detect cycles/missing references, reconcile inherited slot ownership, and report gaps or duplicate offsets before code generation. XIDL UUID/`extends` metadata remains an independent source to compare against this inventory.
 
 `TYPEDESC` strings remain descriptive evidence, not a complete managed signature. Alias chains, pointer indirection, SAFEARRAY element representation, `[out, retval]` transformations, marshaling attributes, and architecture-specific calling details still require explicit reconciliation.
+
+
+## Dual interfaces
+
+For a `TYPEFLAG_FDUAL` dispatch type, the inspector follows the special `GetRefTypeOfImplType(-1)` reference and records the associated vtable interface identity, type flags, implemented-interface references, and function descriptors as `vtableInterface`. This is distinct from the ordinary `cImplTypes` list. Consumers must not classify a dual `TKIND_DISPATCH` record as dispatch-only: its nested vtable view is the evidence for callable slot layout.
