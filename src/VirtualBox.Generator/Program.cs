@@ -8,6 +8,7 @@ if (args.Length == 0 || args[0] is "--help" or "-h")
     Console.WriteLine("Commands:");
     Console.WriteLine("  discover --input <VirtualBox.xidl> --output <manifest.json> [--version <version>]");
     Console.WriteLine("  coverage --xidl <manifest.json> --com <com-typelib.json> --output <coverage.json>");
+    Console.WriteLine("  reconcile --xidl <manifest.json> --com <com-typelib.json> --output <reconciliation.json>");
     Console.WriteLine("  catalog --xidl <manifest.json> --output <ApiCatalog.g.cs> [--namespace <namespace>]");
     return 0;
 }
@@ -37,6 +38,25 @@ try
             Console.WriteLine($"Matched interfaces: {report.MatchedInterfaces}/{report.DeclaredInterfaces}; COM-only types: {report.ComOnlyTypes.Count}; XIDL-only interfaces: {report.XidlOnlyInterfaces.Count}");
             return 0;
         }
+        case "reconcile":
+        {
+            if (!options.TryGetValue("xidl", out var xidl) || !File.Exists(xidl)) return Fail("A valid --xidl manifest path is required.");
+            if (!options.TryGetValue("com", out var com) || !File.Exists(com)) return Fail("A valid --com inventory path is required.");
+            if (!options.TryGetValue("output", out var output)) return Fail("A --output path is required.");
+            var xidlManifest = JsonSerializer.Deserialize<ApiManifest>(File.ReadAllText(xidl), new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+                ?? throw new InvalidDataException("XIDL manifest is empty or invalid.");
+            var comEvidence = ComTypeLibraryEvidenceReader.Read(com);
+            var interfaceResult = ComInterfaceReconciler.Reconcile(xidlManifest, comEvidence);
+            var layoutResult = ComVtableLayoutResolver.Resolve(comEvidence);
+            var diagnostics = interfaceResult.Diagnostics.Concat(layoutResult.Diagnostics).ToArray();
+            var isCompatible = interfaceResult.IsCompatible && layoutResult.Interfaces.All(item => item.IsComplete || item.IsDispatchOnly) &&
+                layoutResult.Diagnostics.All(item => !item.Severity.Equals("Error", StringComparison.OrdinalIgnoreCase));
+            var report = new ComDiscoveryReport("1.0", xidlManifest.VirtualBoxVersion, comEvidence.SchemaVersion,
+                interfaceResult, layoutResult, diagnostics, isCompatible);
+            WriteJson(output, report);
+            Console.WriteLine($"XIDL/COM interfaces: {xidlManifest.Interfaces.Count}; resolved COM layouts: {layoutResult.Interfaces.Count}; diagnostics: {diagnostics.Length}; compatible: {isCompatible}");
+            return isCompatible ? 0 : 2;
+        }
         case "catalog":
         {
             if (!options.TryGetValue("xidl", out var xidl) || !File.Exists(xidl)) return Fail("A valid --xidl manifest path is required.");
@@ -48,7 +68,7 @@ try
             Console.WriteLine($"Generated catalog for {manifest.Interfaces.Count} interfaces at {Path.GetFullPath(output)}");
             return 0;
         }
-        default: return Fail($"Unknown command '{command}'. Expected 'discover', 'coverage' or 'catalog'.");
+        default: return Fail($"Unknown command '{command}'. Expected 'discover', 'coverage', 'reconcile' or 'catalog'.");
     }
 }
 catch (Exception ex) { return Fail(ex.Message); }

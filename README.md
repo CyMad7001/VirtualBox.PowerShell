@@ -60,3 +60,16 @@ CI builds and tests on Windows and Linux. Actual COM inspection requires a Windo
 ## Architecture and licensing
 
 See [Discovery architecture](docs/Architecture/Discovery.md) and [Versioning](docs/Architecture/Versioning.md). The MIT license applies to original project code only; it does not relicense Oracle's upstream source, XIDL, XSLT or generated artifacts. Review upstream licensing before redistributing derived outputs.
+
+## Reconcile XIDL and COM interface metadata
+
+After producing the XIDL manifest and the schema 1.3 COM type-library inventory, run the cross-source identity and vtable checks:
+
+```powershell
+dotnet run --project src/VirtualBox.Generator -- reconcile `
+  --xidl artifacts\xidl-manifest.json `
+  --com artifacts\com-typelib.json `
+  --output artifacts\reconciliation.json
+```
+
+The report compares XIDL UUIDs with COM IIDs, verifies declared base-interface relationships (including dual-interface vtable views), resolves inherited vtable slots from type-library offsets, and records diagnostics. Exit code `0` means the checked interfaces/layouts are compatible; `2` means reconciliation found errors. The command does not generate callable COM declarations.
