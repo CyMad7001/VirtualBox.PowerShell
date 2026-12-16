@@ -32,16 +32,23 @@ try
         }
         finally { typeLib.ReleaseTLibAttr(libAttrPtr); }
 
+        var pointerSizeBytes = library.SystemKind switch
+        {
+            "SYS_WIN16" => 2,
+            "SYS_WIN32" => 4,
+            "SYS_WIN64" => 8,
+            _ => (int?)null
+        };
         var types = new List<TypeRecord>();
         for (var i = 0; i < typeLib.GetTypeInfoCount(); i++)
         {
             typeLib.GetTypeInfo(i, out var info);
-            try { types.Add(InspectType(info)); }
+            try { types.Add(InspectType(info, pointerSizeBytes)); }
             finally { if (Marshal.IsComObject(info)) Marshal.ReleaseComObject(info); }
         }
 
-        var result = new InspectionManifest("1.1", library, DateTimeOffset.UtcNow, types,
-            "TYPEDESC decoding covers scalar VARTYPEs, pointers, SAFEARRAYs, C arrays and referenced user-defined types. COM aliases and platform ABI details should still be cross-checked against generated MIDL declarations.");
+        var result = new InspectionManifest("1.2", library, DateTimeOffset.UtcNow, types,
+            "TYPEDESC decoding covers scalar VARTYPEs, pointers, SAFEARRAYs, C arrays and referenced user-defined types. Implemented-interface references and FUNCDESC byte offsets are recorded. Vtable slots are emitted only for virtual functions when the type library declares a supported Windows target ABI and the byte offset is pointer-aligned; inherited layout must be validated against the referenced base interface. COM aliases and platform ABI details should still be cross-checked against generated MIDL declarations.");
         var fullPath = Path.GetFullPath(output);
         Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
         var json = JsonSerializer.Serialize(result, new JsonSerializerOptions { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull });
@@ -53,7 +60,7 @@ try
 }
 catch (Exception ex) { return Fail(ex.ToString()); }
 
-static TypeRecord InspectType(ITypeInfo info)
+static TypeRecord InspectType(ITypeInfo info, int? pointerSizeBytes)
 {
     info.GetTypeAttr(out var typeAttrPtr);
     TYPEATTR attr;
@@ -62,6 +69,25 @@ static TypeRecord InspectType(ITypeInfo info)
     info.GetDocumentation(-1, out var typeName, out var typeDoc, out _, out _);
     var functions = new List<MemberRecord>();
     var variables = new List<MemberRecord>();
+    var implementedInterfaces = new List<ImplementedInterfaceRecord>();
+
+    for (var index = 0; index < attr.cImplTypes; index++)
+    {
+        info.GetRefTypeOfImplType(index, out var referenceHandle);
+        info.GetRefTypeInfo(referenceHandle, out var implementedInfo);
+        try
+        {
+            implementedInfo.GetTypeAttr(out var implementedAttrPtr);
+            TYPEATTR implementedAttr;
+            try { implementedAttr = Marshal.PtrToStructure<TYPEATTR>(implementedAttrPtr); }
+            finally { implementedInfo.ReleaseTypeAttr(implementedAttrPtr); }
+            implementedInfo.GetDocumentation(-1, out var implementedName, out _, out _, out _);
+            info.GetImplTypeFlags(index, out var implementationFlags);
+            implementedInterfaces.Add(new ImplementedInterfaceRecord(implementedName, implementedAttr.guid,
+                implementedAttr.typekind.ToString(), implementationFlags.ToString()));
+        }
+        finally { if (Marshal.IsComObject(implementedInfo)) Marshal.ReleaseComObject(implementedInfo); }
+    }
 
     for (var index = 0; index < attr.cFuncs; index++)
     {
@@ -79,9 +105,18 @@ static TypeRecord InspectType(ITypeInfo info)
                 parameters.Add(new ParameterRecord(p < count - 1 ? names[p + 1] : $"arg{p}",
                     TypeDescFormatter.Format(info, element.tdesc), element.desc.paramdesc.wParamFlags.ToString()));
             }
+            var statusCodes = new List<int>();
+            if (func.lprgscode != IntPtr.Zero)
+                for (var statusIndex = 0; statusIndex < func.cScodes; statusIndex++)
+                    statusCodes.Add(Marshal.ReadInt32(func.lprgscode, statusIndex * sizeof(int)));
+            var isVirtual = func.funckind is FUNCKIND.FUNC_VIRTUAL or FUNCKIND.FUNC_PUREVIRTUAL;
+            int? vtableOffsetBytes = isVirtual ? func.oVft : null;
+            int? vtableSlot = vtableOffsetBytes is int offset && pointerSizeBytes is int pointerSize &&
+                offset >= 0 && offset % pointerSize == 0 ? offset / pointerSize : null;
             functions.Add(new MemberRecord(count > 0 ? names[0] : $"memid_{func.memid}", func.memid,
                 func.invkind.ToString(), func.funckind.ToString(), func.callconv.ToString(),
-                TypeDescFormatter.Format(info, func.elemdescFunc.tdesc), func.wFuncFlags.ToString(), parameters));
+                TypeDescFormatter.Format(info, func.elemdescFunc.tdesc), func.wFuncFlags.ToString(), parameters,
+                vtableOffsetBytes, vtableSlot, func.cParamsOpt, statusCodes));
         }
         finally { info.ReleaseFuncDesc(ptr); }
     }
@@ -98,7 +133,8 @@ static TypeRecord InspectType(ITypeInfo info)
         }
         finally { info.ReleaseVarDesc(ptr); }
     }
-    return new TypeRecord(typeName, attr.guid, attr.typekind.ToString(), attr.cFuncs, attr.cVars, typeDoc, functions, variables);
+    return new TypeRecord(typeName, attr.guid, attr.typekind.ToString(), attr.wTypeFlags.ToString(),
+        attr.cFuncs, attr.cVars, typeDoc, implementedInterfaces, functions, variables);
 }
 
 static int Fail(string message) { Console.Error.WriteLine($"error: {message}"); return 1; }
@@ -168,8 +204,9 @@ internal static class TypeDescFormatter
 
 internal sealed record InspectionManifest(string SchemaVersion, LibraryRecord Library, DateTimeOffset InspectedUtc, IReadOnlyList<TypeRecord> Types, string Limitations);
 internal sealed record LibraryRecord(Guid Guid, ushort MajorVersion, ushort MinorVersion, int Lcid, string SystemKind);
-internal sealed record TypeRecord(string Name, Guid Guid, string TypeKind, int FunctionCount, int VariableCount, string? Documentation, IReadOnlyList<MemberRecord> Functions, IReadOnlyList<MemberRecord> Variables);
-internal sealed record MemberRecord(string Name, int MemberId, string InvocationKind, string FunctionKind, string? CallingConvention, string ReturnType, string Flags, IReadOnlyList<ParameterRecord> Parameters);
+internal sealed record TypeRecord(string Name, Guid Guid, string TypeKind, string TypeFlags, int FunctionCount, int VariableCount, string? Documentation, IReadOnlyList<ImplementedInterfaceRecord> ImplementedInterfaces, IReadOnlyList<MemberRecord> Functions, IReadOnlyList<MemberRecord> Variables);
+internal sealed record ImplementedInterfaceRecord(string Name, Guid Guid, string TypeKind, string Flags);
+internal sealed record MemberRecord(string Name, int MemberId, string InvocationKind, string FunctionKind, string? CallingConvention, string ReturnType, string Flags, IReadOnlyList<ParameterRecord> Parameters, int? VtableOffsetBytes = null, int? VtableSlot = null, int? OptionalParameterCount = null, IReadOnlyList<int>? StatusCodes = null);
 internal sealed record ParameterRecord(string Name, string Type, string Flags);
 
 [StructLayout(LayoutKind.Sequential)]

@@ -1,0 +1,19 @@
+# COM type-library inventory schema 1.2
+
+`VirtualBox.ComInspector` records the registered VirtualBox Main type library and every exposed `ITypeInfo`. Schema 1.2 adds the metadata required to reconstruct interface relationships and verify ABI layout without guessing from XIDL names.
+
+## Type records
+
+Each type record includes its GUID, `TYPEKIND`, `TYPEFLAGS`, declared function/variable counts, and `implementedInterfaces`. Each implemented-interface record contains the referenced type name, IID/GUID, type kind, and `IMPLTYPEFLAGS`. These references are obtained through `GetRefTypeOfImplType`, `GetRefTypeInfo`, and `GetImplTypeFlags`; they are not inferred from names. They preserve coclass implementation relationships and interface base references.
+
+## Function records
+
+Each function retains its member ID, invocation kind, function kind, calling convention, return `TYPEDESC`, function flags, parameter flags/types, and optional-parameter count. For virtual and pure-virtual functions, `vtableOffsetBytes` records `FUNCDESC.oVft`. `vtableSlot` is derived only when the type library's `SYSKIND` identifies a supported Windows pointer width and the byte offset is aligned to that width. The width comes from the inspected type library, not the inspector process, so cross-bitness inspection does not silently produce incorrect slot numbers.
+
+The type library's `SYSKIND` is retained in the library record. Unsupported target kinds still retain the raw byte offset while leaving the derived slot null. A null slot is therefore not evidence that the function is absent from the vtable.
+
+## Inheritance and safety boundaries
+
+The inspector records direct implemented-interface references and per-function offsets supplied by the type library. It does not synthesize inherited functions, assume `IUnknown` offsets for arbitrary interfaces, or emit callable declarations. A later layout resolver must validate each referenced base IID, detect cycles/missing references, reconcile inherited slot ownership, and report gaps or duplicate offsets before code generation. XIDL UUID/`extends` metadata remains an independent source to compare against this inventory.
+
+`TYPEDESC` strings remain descriptive evidence, not a complete managed signature. Alias chains, pointer indirection, SAFEARRAY element representation, `[out, retval]` transformations, marshaling attributes, and architecture-specific calling details still require explicit reconciliation.
