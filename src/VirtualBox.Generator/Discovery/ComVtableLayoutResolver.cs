@@ -33,7 +33,17 @@ public sealed record ComFunctionEvidence(
     int MemberId,
     string FunctionKind,
     int? VtableOffsetBytes,
-    int? VtableSlot);
+    int? VtableSlot,
+    string InvocationKind = "INVOKE_FUNC",
+    string? CallingConvention = null,
+    string? ReturnType = null,
+    string? Flags = null,
+    IReadOnlyList<ComFunctionParameterEvidence>? Parameters = null,
+    int? OptionalParameterCount = null,
+    IReadOnlyList<int>? StatusCodes = null);
+
+/// <summary>Raw ELEMDESC parameter data retained from FUNCDESC.</summary>
+public sealed record ComFunctionParameterEvidence(string Name, string Type, string Flags);
 
 public sealed record ComVtableSlot(
     int Slot,

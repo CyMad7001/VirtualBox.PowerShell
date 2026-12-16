@@ -7,5 +7,6 @@ public sealed record ComDiscoveryReport(
     string ComInventorySchemaVersion,
     ComInterfaceReconciliation InterfaceReconciliation,
     ComVtableLayoutResolution VtableLayouts,
+    ComMethodReconciliation MethodReconciliation,
     IReadOnlyList<DiscoveryDiagnostic> Diagnostics,
     bool IsCompatible);

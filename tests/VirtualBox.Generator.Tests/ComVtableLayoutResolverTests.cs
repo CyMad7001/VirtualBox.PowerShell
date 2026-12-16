@@ -117,7 +117,7 @@ public sealed class ComVtableLayoutResolverTests
           "types": [{
             "name": "IVm", "guid": "11111111-1111-1111-1111-111111111111", "typeKind": "TKIND_INTERFACE", "typeFlags": "",
             "implementedInterfaces": [{ "name": "IUnknown", "guid": "00000000-0000-0000-C000-000000000046", "typeKind": "TKIND_INTERFACE", "flags": "" }],
-            "functions": [{ "name": "Launch", "memberId": 1, "functionKind": "FUNC_VIRTUAL", "vtableOffsetBytes": 12, "vtableSlot": 3 }]
+            "functions": [{ "name": "Launch", "memberId": 1, "functionKind": "FUNC_VIRTUAL", "invocationKind": "INVOKE_FUNC", "callingConvention": "CC_STDCALL", "returnType": "VT_HRESULT", "flags": "", "parameters": [], "vtableOffsetBytes": 12, "vtableSlot": 3, "optionalParameterCount": 0, "statusCodes": [] }]
           }]
         }
         """);

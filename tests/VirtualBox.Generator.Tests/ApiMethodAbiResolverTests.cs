@@ -37,6 +37,24 @@ public sealed class ApiMethodAbiResolverTests
     }
 
     [Fact]
+    public void PreservesOptionalParameterMetadata()
+    {
+        var metadata = new Dictionary<string, string> { ["optional"] = "true" };
+        var result = ApiMethodAbiResolver.Resolve(Manifest(),
+            Method(new ApiParameter("value", "long", "in", null, metadata)));
+        Assert.True(Assert.Single(result.Parameters).IsOptional);
+    }
+
+    [Fact]
+    public void ReportsInvalidOptionalMetadata()
+    {
+        var metadata = new Dictionary<string, string> { ["optional"] = "perhaps" };
+        var result = ApiMethodAbiResolver.Resolve(Manifest(),
+            Method(new ApiParameter("value", "long", "in", null, metadata)));
+        Assert.Contains(result.Diagnostics, diagnostic => diagnostic.Code == "XIDL206");
+    }
+
+    [Fact]
     public void ReportsInvalidDirectionAndNullableMetadata()
     {
         var result = ApiMethodAbiResolver.Resolve(Manifest(),

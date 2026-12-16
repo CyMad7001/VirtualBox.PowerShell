@@ -48,13 +48,15 @@ try
             var comEvidence = ComTypeLibraryEvidenceReader.Read(com);
             var interfaceResult = ComInterfaceReconciler.Reconcile(xidlManifest, comEvidence);
             var layoutResult = ComVtableLayoutResolver.Resolve(comEvidence);
-            var diagnostics = interfaceResult.Diagnostics.Concat(layoutResult.Diagnostics).ToArray();
-            var isCompatible = interfaceResult.IsCompatible && layoutResult.Interfaces.All(item => item.IsComplete || item.IsDispatchOnly) &&
+            var methodResult = ComMethodReconciler.Reconcile(xidlManifest, comEvidence);
+            var diagnostics = interfaceResult.Diagnostics.Concat(layoutResult.Diagnostics).Concat(methodResult.Diagnostics).ToArray();
+            var isCompatible = interfaceResult.IsCompatible && methodResult.IsCompatible &&
+                layoutResult.Interfaces.All(item => item.IsComplete || item.IsDispatchOnly) &&
                 layoutResult.Diagnostics.All(item => !item.Severity.Equals("Error", StringComparison.OrdinalIgnoreCase));
-            var report = new ComDiscoveryReport("1.0", xidlManifest.VirtualBoxVersion, comEvidence.SchemaVersion,
-                interfaceResult, layoutResult, diagnostics, isCompatible);
+            var report = new ComDiscoveryReport("1.1", xidlManifest.VirtualBoxVersion, comEvidence.SchemaVersion,
+                interfaceResult, layoutResult, methodResult, diagnostics, isCompatible);
             WriteJson(output, report);
-            Console.WriteLine($"XIDL/COM interfaces: {xidlManifest.Interfaces.Count}; resolved COM layouts: {layoutResult.Interfaces.Count}; diagnostics: {diagnostics.Length}; compatible: {isCompatible}");
+            Console.WriteLine($"XIDL/COM interfaces: {xidlManifest.Interfaces.Count}; resolved COM layouts: {layoutResult.Interfaces.Count}; method/accessor matches: {methodResult.Matches.Count}; diagnostics: {diagnostics.Length}; compatible: {isCompatible}");
             return isCompatible ? 0 : 2;
         }
         case "catalog":

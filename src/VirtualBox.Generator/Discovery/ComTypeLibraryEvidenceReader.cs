@@ -28,8 +28,16 @@ public static class ComTypeLibraryEvidenceReader
         if (evidence.Types is null)
             throw new InvalidDataException("COM inventory is missing its types collection.");
         if (evidence.Types.Any(type => type is null || type.ImplementedInterfaces is null || type.Functions is null ||
-            (type.IsDualInterface && (type.VtableInterface is null || type.VtableInterface.ImplementedInterfaces is null || type.VtableInterface.Functions is null))))
-            throw new InvalidDataException("COM inventory contains a type without implemented-interface or function collections.");
+            type.Functions.Any(function => function is null || string.IsNullOrWhiteSpace(function.Name) ||
+                string.IsNullOrWhiteSpace(function.FunctionKind) || string.IsNullOrWhiteSpace(function.InvocationKind) ||
+                string.IsNullOrWhiteSpace(function.ReturnType) || function.Parameters is null ||
+                function.Parameters.Any(parameter => parameter is null || parameter.Name is null || parameter.Type is null || parameter.Flags is null)) ||
+            (type.IsDualInterface && (type.VtableInterface is null || type.VtableInterface.ImplementedInterfaces is null ||
+                type.VtableInterface.Functions is null || type.VtableInterface.Functions.Any(function => function is null ||
+                    string.IsNullOrWhiteSpace(function.Name) || string.IsNullOrWhiteSpace(function.FunctionKind) ||
+                    string.IsNullOrWhiteSpace(function.InvocationKind) || string.IsNullOrWhiteSpace(function.ReturnType) ||
+                    function.Parameters is null || function.Parameters.Any(parameter => parameter is null || parameter.Name is null || parameter.Type is null || parameter.Flags is null))))))
+            throw new InvalidDataException("COM inventory contains incomplete function ABI evidence or missing interface/function collections.");
 
         return evidence;
     }

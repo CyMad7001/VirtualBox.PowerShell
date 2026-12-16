@@ -72,4 +72,4 @@ dotnet run --project src/VirtualBox.Generator -- reconcile `
   --output artifacts\reconciliation.json
 ```
 
-The report compares XIDL UUIDs with COM IIDs, verifies declared base-interface relationships (including dual-interface vtable views), resolves inherited vtable slots from type-library offsets, and records diagnostics. Exit code `0` means the checked interfaces/layouts are compatible; `2` means reconciliation found errors. The command does not generate callable COM declarations.
+The report compares XIDL UUIDs with COM IIDs, verifies declared base-interface relationships (including dual-interface vtable views), resolves inherited vtable slots from type-library offsets, matches methods and property accessors, and checks HRESULT/retval projection, parameter directions/types, pointer depth, SAFEARRAY markers and optional flags. Exit code `0` means the checked interfaces/layouts/members are compatible; `2` means reconciliation found errors. The command does not generate callable COM declarations. See [COM method ABI reconciliation](docs/Architecture/COM-Method-ABI-Reconciliation.md) for the checks and remaining limitations.

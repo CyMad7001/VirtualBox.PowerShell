@@ -34,6 +34,11 @@ public static class ApiMethodAbiResolver
             var isSafeArray = ReadMetadataBoolean(parameter.Metadata, "safearray")
                 ?? ReadMetadataBoolean(parameter.Metadata, "array") ?? false;
             var pointerDepth = ReadMetadataInteger(parameter.Metadata, "pointerDepth") ?? 0;
+            var optionalMetadata = ReadMetadataBoolean(parameter.Metadata, "optional");
+            var isOptional = optionalMetadata ?? false;
+            if (parameter.Metadata is not null && parameter.Metadata.TryGetValue("optional", out var optionalValue) && optionalMetadata is null)
+                diagnostics.Add(new DiscoveryDiagnostic("XIDL206", "Error",
+                    "Parameter '" + parameter.Name + "' has invalid optional metadata value '" + optionalValue + "'.", parameter.Name));
 
             if (pointerDepth < 0)
             {
@@ -44,7 +49,7 @@ public static class ApiMethodAbiResolver
             }
 
             parameters.Add(new ApiParameterAbi(parameter.Name, resolvedType.Type,
-                direction, nullable, isSafeArray, pointerDepth, parameter.Metadata));
+                direction, nullable, isSafeArray, pointerDepth, parameter.Metadata, isOptional));
         }
 
         return new ApiMethodAbi(method.Name, returnType.Type, parameters, diagnostics);
@@ -110,7 +115,8 @@ public sealed record ApiParameterAbi(
     bool? Nullable,
     bool IsSafeArray,
     int PointerDepth,
-    IReadOnlyDictionary<string, string>? SourceMetadata);
+    IReadOnlyDictionary<string, string>? SourceMetadata,
+    bool IsOptional = false);
 
 public sealed record ApiMethodAbi(
     string Name,
