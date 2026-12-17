@@ -17,6 +17,7 @@ public sealed class XidlDiscoveryTests
                     <interface name="IMachine" uuid="11111111-1111-1111-1111-111111111111" extends="IUnknown" internal="false">
                       <attribute name="Name" type="wstring" getter="getName" setter="setName" mod="string" />
                       <method name="LockMachine" return="HRESULT" wrap="1"><param name="session" type="ISession" dir="in" nullable="notnull" /></method>
+                      <method name="getProgress"><param name="progress" type="IProgress" dir="return" /></method>
                     </interface>
                     <enum name="MachineState"><const name="PoweredOff" value="1" /></enum>
                     <struct name="Point"><field name="X" type="long" /></struct>
@@ -31,9 +32,11 @@ public sealed class XidlDiscoveryTests
             Assert.Equal("IMachine", result.Interfaces[0].Name);
             Assert.Equal("false", result.Interfaces[0].Metadata!["internal"]);
             Assert.Single(result.Interfaces[0].Attributes);
-            Assert.Single(result.Interfaces[0].Methods);
+            Assert.Equal(2, result.Interfaces[0].Methods.Count);
             Assert.Equal("1", result.Interfaces[0].Methods[0].Metadata!["wrap"]);
             Assert.Equal("notnull", result.Interfaces[0].Methods[0].Parameters[0].Nullable);
+            Assert.Equal("IProgress", result.Interfaces[0].Methods[1].ReturnType);
+            Assert.Equal("return", result.Interfaces[0].Methods[1].Parameters[0].Direction);
             Assert.Single(result.Enums);
             Assert.Single(result.Structs);
             Assert.Single(result.Constants);

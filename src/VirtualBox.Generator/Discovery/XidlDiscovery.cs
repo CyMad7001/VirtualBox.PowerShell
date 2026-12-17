@@ -4,7 +4,7 @@ using System.Xml.Linq;
 
 namespace VirtualBox.Generator.Discovery;
 
-/// <summary>Discovers VirtualBox API declarations while retaining the full source syntax tree.</summary>
+/// <summary>Discovers VirtualBox API declarations while retaining the source XML tree.</summary>
 public static class XidlDiscovery
 {
     private static readonly string[] KnownTopLevelDeclarations = ["interface", "enum", "struct", "const"];
@@ -62,14 +62,24 @@ public static class XidlDiscovery
         var attributes = e.Elements().Where(x => Is(x, "attribute")).Select(x => new ApiAttribute(
             Attr(x, "name") ?? "", Attr(x, "type") ?? "", Attr(x, "getter"), Attr(x, "setter"), Description(x), Metadata(x))).ToArray();
         var methods = e.Elements().Where(x => Is(x, "method")).Select(ParseMethod).ToArray();
-        return new ApiInterface(Attr(e, "name") ?? "", Attr(e, "uuid"), Attr(e, "extends"), Description(e), attributes, methods, Metadata(e));
+        return new ApiInterface(Attr(e, "name") ?? "", Attr(e, "uuid"), Attr(e, "extends"), Description(e),
+            attributes, methods, Metadata(e));
     }
 
     private static ApiMethod ParseMethod(XElement e)
     {
         var parameters = e.Elements().Where(x => Is(x, "param") || Is(x, "parameter"))
-            .Select(x => new ApiParameter(Attr(x, "name") ?? "", Attr(x, "type") ?? "", Attr(x, "dir"), Attr(x, "nullable"), Metadata(x))).ToArray();
-        return new ApiMethod(Attr(e, "name") ?? "", Attr(e, "return") ?? Attr(e, "type"), Description(e), parameters, Metadata(e));
+            .Select(x => new ApiParameter(Attr(x, "name") ?? "", Attr(x, "type") ?? "",
+                Attr(x, "dir"), Attr(x, "nullable"), Metadata(x))).ToArray();
+
+        // VirtualBox XIDL commonly models the logical return value as a param
+        // with dir="return", rather than as a method-level return attribute.
+        // Preserve the parameter in the source inventory while also exposing
+        // its type as the method's logical return type.
+        var returnType = Attr(e, "return") ?? Attr(e, "type") ??
+            parameters.FirstOrDefault(p => string.Equals(p.Direction, "return", StringComparison.OrdinalIgnoreCase))?.Type;
+
+        return new ApiMethod(Attr(e, "name") ?? "", returnType, Description(e), parameters, Metadata(e));
     }
 
     private static ApiEnum ParseEnum(XElement e) => new(Attr(e, "name") ?? "",
@@ -80,13 +90,11 @@ public static class XidlDiscovery
         e.Elements().Where(x => Is(x, "field") || Is(x, "member"))
             .Select(x => new ApiField(Attr(x, "name") ?? "", Attr(x, "type") ?? "", Metadata(x))).ToArray(), Metadata(e));
 
-    private static ApiConstant ParseConstant(XElement e) => new(
-        Attr(e, "name") ?? "", Attr(e, "type") ?? "", Attr(e, "value"), Metadata(e));
-
+    private static ApiConstant ParseConstant(XElement e) => new(Attr(e, "name") ?? "", Attr(e, "type") ?? "", Attr(e, "value"), Metadata(e));
     private static IReadOnlyDictionary<string, string> Metadata(XElement e) => e.Attributes()
-        .Where(a => !a.IsNamespaceDeclaration && !new[] { "name", "type", "uuid", "extends", "getter", "setter", "return", "dir", "nullable", "value" }.Contains(a.Name.LocalName, StringComparer.OrdinalIgnoreCase))
+        .Where(a => !a.IsNamespaceDeclaration && !new[] { "name", "type", "uuid", "extends", "getter", "setter", "return", "dir", "nullable", "value" }
+            .Contains(a.Name.LocalName, StringComparer.OrdinalIgnoreCase))
         .ToDictionary(a => a.Name.LocalName, a => a.Value, StringComparer.Ordinal);
-
     private static string? Description(XElement e) => Attr(e, "doc") ?? e.Elements().FirstOrDefault(x => Is(x, "desc"))?.Value.Trim();
     private static bool IsInside(XElement e, string ancestor) => e.Ancestors().Any(a => Is(a, ancestor));
     private static string? Location(XElement e) => e is IXmlLineInfo line && line.HasLineInfo() ? $"line {line.LineNumber}" : null;
