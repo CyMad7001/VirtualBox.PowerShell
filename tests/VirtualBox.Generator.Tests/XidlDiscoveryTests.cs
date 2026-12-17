@@ -14,13 +14,14 @@ public sealed class XidlDiscoveryTests
             File.WriteAllText(path, """
                 <idl xmlns="urn:virtualbox:test" version="7.2">
                   <library name="VBox">
-                    <interface name="IMachine" uuid="11111111-1111-1111-1111-111111111111" extends="IUnknown" internal="false">
-                      <attribute name="Name" type="wstring" getter="getName" setter="setName" mod="string" />
-                      <method name="LockMachine" return="HRESULT" wrap="1"><param name="session" type="ISession" dir="in" nullable="notnull" /></method>
+                    <interface name="IVirtualBox" uuid="2ce10519-3c09-45d8-a12d-e887786146b7" extends="$unknown" wsmap="managed" reservedMethods="6">
+                      <attribute name="machines" type="IMachine" readonly="yes" safearray="yes" />
+                      <attribute name="machineGroups" type="wstring" readonly="yes" safearray="yes" />
+                      <method name="LockMachine" wrap="1"><param name="session" type="ISession" dir="in" nullable="notnull" /></method>
                       <method name="getProgress"><param name="progress" type="IProgress" dir="return" /></method>
                       <method name="listNames"><param name="names" type="wstring" dir="out" safearray="yes" /></method>
                     </interface>
-                    <enum name="MachineState" uuid="22222222-2222-2222-2222-222222222222"><const name="PoweredOff" value="1" /></enum>
+                    <enum name="MachineState" uuid="00bc01b5-00a4-48db-000a-9061008357aa"><const name="PoweredOff" value="1" /></enum>
                     <struct name="Point" uuid="33333333-3333-3333-3333-333333333333"><field name="X" type="long" /></struct>
                     <const name="ApiVersion" type="wstring" value="7.2" />
                     <futureConstruct custom="preserve"><nested value="yes" /></futureConstruct>
@@ -29,19 +30,25 @@ public sealed class XidlDiscoveryTests
                 """);
 
             var result = XidlDiscovery.Discover(path, "7.2-test");
-            Assert.Single(result.Interfaces);
-            Assert.Equal("IMachine", result.Interfaces[0].Name);
-            Assert.Equal("false", result.Interfaces[0].Metadata!["internal"]);
-            Assert.Single(result.Interfaces[0].Attributes);
-            Assert.Equal(3, result.Interfaces[0].Methods.Count);
-            Assert.Equal("1", result.Interfaces[0].Methods[0].Metadata!["wrap"]);
-            Assert.Equal("notnull", result.Interfaces[0].Methods[0].Parameters[0].Nullable);
-            Assert.Equal("IProgress", result.Interfaces[0].Methods[1].ReturnType);
-            Assert.Equal("return", result.Interfaces[0].Methods[1].Parameters[0].Direction);
-            Assert.Equal("yes", result.Interfaces[0].Methods[2].Parameters[0].Metadata!["safearray"]);
-            Assert.Equal("out", result.Interfaces[0].Methods[2].Parameters[0].Direction);
+            var api = Assert.Single(result.Interfaces);
+            Assert.Equal("IVirtualBox", api.Name);
+            Assert.Equal("2ce10519-3c09-45d8-a12d-e887786146b7", api.Uuid);
+            Assert.Equal("$unknown", api.Extends);
+            Assert.Equal("managed", api.Metadata!["wsmap"]);
+            Assert.Equal("6", api.Metadata["reservedMethods"]);
+            Assert.Equal(2, api.Attributes.Count);
+            Assert.Equal("yes", api.Attributes[0].Metadata!["readonly"]);
+            Assert.Equal("yes", api.Attributes[0].Metadata["safearray"]);
+            Assert.Equal("IMachine", api.Attributes[0].Type);
+            Assert.Equal(3, api.Methods.Count);
+            Assert.Equal("1", api.Methods[0].Metadata!["wrap"]);
+            Assert.Equal("notnull", api.Methods[0].Parameters[0].Nullable);
+            Assert.Equal("IProgress", api.Methods[1].ReturnType);
+            Assert.Equal("return", api.Methods[1].Parameters[0].Direction);
+            Assert.Equal("yes", api.Methods[2].Parameters[0].Metadata!["safearray"]);
+            Assert.Equal("out", api.Methods[2].Parameters[0].Direction);
             Assert.Single(result.Enums);
-            Assert.Equal("22222222-2222-2222-2222-222222222222", result.Enums[0].Metadata!["uuid"]);
+            Assert.Equal("00bc01b5-00a4-48db-000a-9061008357aa", result.Enums[0].Metadata!["uuid"]);
             Assert.Single(result.Structs);
             Assert.Equal("33333333-3333-3333-3333-333333333333", result.Structs[0].Metadata!["uuid"]);
             Assert.Single(result.Constants);
