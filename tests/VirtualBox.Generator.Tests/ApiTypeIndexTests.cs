@@ -80,6 +80,26 @@ public sealed class ApiTypeIndexTests
         finally { File.Delete(path); }
     }
 
+    [Fact]
+    public void Build_ReportsDuplicateInterfaceNamesWithoutThrowing()
+    {
+        var path = WriteXidl("""
+            <idl version="7.2">
+              <library name="VBox">
+                <interface name="IDuplicate" uuid="11111111-1111-1111-1111-111111111111" />
+                <interface name="IDuplicate" uuid="22222222-2222-2222-2222-222222222222" />
+              </library>
+            </idl>
+            """);
+
+        try
+        {
+            var index = ApiTypeIndex.Build(XidlDiscovery.Discover(path, "7.2"));
+            Assert.Contains(index.Diagnostics, x => x.Code == "XIDL101");
+        }
+        finally { File.Delete(path); }
+    }
+
     private static string WriteXidl(string xml)
     {
         var path = Path.GetTempFileName();

@@ -109,9 +109,11 @@ public sealed record ApiTypeIndex(
             foreach (var field in item.Fields.OrderBy(x => x.Name, StringComparer.Ordinal))
                 Reference(item.Name, field.Name, field.Type, "field");
 
-        // Detect cycles in the declared interface inheritance graph. Unknown and unresolved
-        // bases are diagnosed separately and are deliberately not treated as graph vertices.
-        var interfaceByName = interfaces.ToDictionary(x => x.Name, StringComparer.Ordinal);
+        // Duplicate names are already reported above. Keep the first declaration for graph
+        // traversal so malformed input produces diagnostics rather than an index-construction exception.
+        var interfaceByName = interfaces
+            .GroupBy(x => x.Name, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
         var visitState = new Dictionary<string, byte>(StringComparer.Ordinal);
         var reportedCycles = new HashSet<string>(StringComparer.Ordinal);
         void Visit(string name, List<string> path)
@@ -141,8 +143,8 @@ public sealed record ApiTypeIndex(
             visitState[name] = 2;
         }
 
-        foreach (var item in interfaces)
-            Visit(item.Name, new List<string>());
+        foreach (var item in interfaceByName.Keys.OrderBy(x => x, StringComparer.Ordinal))
+            Visit(item, new List<string>());
 
         return new(
             manifest.SchemaVersion,
