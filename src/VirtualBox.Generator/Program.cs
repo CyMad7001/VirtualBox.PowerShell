@@ -51,7 +51,7 @@ try
             var userDefinedTypeLayouts = ComUserDefinedTypeLayoutResolver.Resolve(comEvidence);
             var typeReferences = ComUserDefinedTypeReferenceResolver.Resolve(comEvidence);
             var arrayShapes = ComArrayShapeResolver.Resolve(comEvidence);
-            var safeArrayMarshaling = ComSafeArrayMarshalingResolver.Resolve(EnumerateTypeDescriptors(comEvidence));
+            var safeArrayMarshaling = ComSafeArrayMarshalingResolver.Resolve(EnumerateTypeDescriptors(comEvidence), typeReferences);
             var methodResult = ComMethodReconciler.Reconcile(xidlManifest, comEvidence);
             var diagnostics = interfaceResult.Diagnostics.Concat(layoutResult.Diagnostics).Concat(userDefinedTypeLayouts.Diagnostics).Concat(typeReferences.Diagnostics).Concat(arrayShapes.Diagnostics).Concat(safeArrayMarshaling.Diagnostics).Concat(methodResult.Diagnostics).ToArray();
             var isCompatible = interfaceResult.IsCompatible && methodResult.IsCompatible &&
