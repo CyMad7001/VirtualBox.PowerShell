@@ -7,6 +7,7 @@ if (args.Length == 0 || args[0] is "--help" or "-h")
 {
     Console.WriteLine("Commands:");
     Console.WriteLine("  discover --input <VirtualBox.xidl> --output <manifest.json> [--version <version>]");
+    Console.WriteLine("  validate --xidl <manifest.json> --output <type-index.json>");
     Console.WriteLine("  coverage --xidl <manifest.json> --com <com-typelib.json> --output <coverage.json>");
     Console.WriteLine("  reconcile --xidl <manifest.json> --com <com-typelib.json> --output <reconciliation.json>");
     Console.WriteLine("  catalog --xidl <manifest.json> --output <ApiCatalog.g.cs> [--namespace <namespace>]");
@@ -27,6 +28,19 @@ try
             WriteJson(output, manifest);
             Console.WriteLine($"Interfaces: {manifest.Interfaces.Count}; enums: {manifest.Enums.Count}; structs: {manifest.Structs.Count}; constants: {manifest.Constants.Count}; diagnostics: {manifest.Diagnostics.Count}");
             return manifest.Diagnostics.Any(d => d.Severity.Equals("Error", StringComparison.OrdinalIgnoreCase)) ? 2 : 0;
+        }
+        case "validate":
+        {
+            if (!options.TryGetValue("xidl", out var xidl) || !File.Exists(xidl)) return Fail("A valid --xidl manifest path is required.");
+            if (!options.TryGetValue("output", out var output)) return Fail("A --output path is required.");
+            var manifest = JsonSerializer.Deserialize<ApiManifest>(File.ReadAllText(xidl), new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+                ?? throw new InvalidDataException("XIDL manifest is empty or invalid.");
+            var index = ApiTypeIndex.Build(manifest);
+            WriteJson(output, index);
+            foreach (var diagnostic in index.Diagnostics.OrderBy(x => x.Code, StringComparer.Ordinal).ThenBy(x => x.Message, StringComparer.Ordinal))
+                Console.WriteLine($"{diagnostic.Severity} {diagnostic.Code}: {diagnostic.Message}");
+            Console.WriteLine($"Indexed types: {index.ByName.Count}; UUIDs: {index.ByUuid.Count}; references: {index.References.Count}; diagnostics: {index.Diagnostics.Count}");
+            return index.Diagnostics.Any(d => d.Severity.Equals("Error", StringComparison.OrdinalIgnoreCase)) ? 2 : 0;
         }
         case "coverage":
         {
@@ -79,7 +93,7 @@ try
             Console.WriteLine($"Generated catalog for {manifest.Interfaces.Count} interfaces at {Path.GetFullPath(output)}");
             return 0;
         }
-        default: return Fail($"Unknown command '{command}'. Expected 'discover', 'coverage', 'reconcile' or 'catalog'.");
+        default: return Fail($"Unknown command '{command}'. Expected 'discover', 'validate', 'coverage', 'reconcile' or 'catalog'.");
     }
 }
 catch (Exception ex) { return Fail(ex.Message); }

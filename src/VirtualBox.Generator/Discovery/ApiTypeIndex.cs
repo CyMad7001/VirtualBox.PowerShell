@@ -26,7 +26,7 @@ public sealed record ApiTypeIndex(
         "wstring", "string", "boolean", "bool", "octet", "byte", "char",
         "short", "unsigned short", "long", "unsigned long", "long long",
         "unsigned long long", "long double", "float", "double", "uuid",
-        "resultcode", "HRESULT", "SAFEARRAY", "IUnknown", "IDispatch",
+        "resultcode", "result", "any", "HRESULT", "SAFEARRAY", "IUnknown", "IDispatch",
         "void", "unsigned char", "unsigned", "int", "unsigned int"
     };
 
@@ -71,6 +71,20 @@ public sealed record ApiTypeIndex(
         foreach (var item in manifest.Structs.OrderBy(x => x.Name, StringComparer.Ordinal))
             Add(item.Name, "struct", GetUuid(item.Metadata), item);
 
+        // XIDL typedefs are represented in the loss-minimizing source tree. Index them
+        // alongside named declarations so uses can be resolved without discarding aliases.
+        var aliases = new List<ApiNode>();
+        void CollectAliases(ApiNode node)
+        {
+            if (node.Name.Equals("typedef", StringComparison.OrdinalIgnoreCase))
+                aliases.Add(node);
+            foreach (var child in node.Children)
+                CollectAliases(child);
+        }
+        CollectAliases(manifest.Source);
+        foreach (var alias in aliases.OrderBy(x => GetAttribute(x, "name"), StringComparer.Ordinal))
+            Add(GetAttribute(alias, "name") ?? string.Empty, "typedef", null, alias);
+
         var references = new List<ApiTypeReference>();
         void Reference(string owner, string member, string? type, string sourceKind)
         {
@@ -86,6 +100,43 @@ public sealed record ApiTypeIndex(
                 diagnostics.Add(new("XIDL104", "Warning",
                     $"Unresolved XIDL type '{normalized}' used by '{owner}.{member}'."));
         }
+
+        var aliasTargets = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var alias in aliases)
+        {
+            var name = GetAttribute(alias, "name");
+            var target = GetAttribute(alias, "type");
+            if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(target))
+            {
+                diagnostics.Add(new("XIDL106", "Warning", "A typedef declaration is missing its name or target type."));
+                continue;
+            }
+            aliasTargets.TryAdd(name, target.Trim());
+            Reference(name, "typedef", target, "typedef-target");
+        }
+
+        var aliasVisitState = new Dictionary<string, byte>(StringComparer.Ordinal);
+        void VisitAlias(string name, List<string> path)
+        {
+            if (aliasVisitState.TryGetValue(name, out var state))
+            {
+                if (state == 1)
+                {
+                    var start = path.IndexOf(name);
+                    var cycle = path.Skip(Math.Max(start, 0)).Append(name);
+                    diagnostics.Add(new("XIDL107", "Error", $"XIDL typedef cycle detected: {string.Join(" -> ", cycle)}."));
+                }
+                return;
+            }
+            aliasVisitState[name] = 1;
+            path.Add(name);
+            if (aliasTargets.TryGetValue(name, out var target) && aliasTargets.ContainsKey(target))
+                VisitAlias(target, path);
+            path.RemoveAt(path.Count - 1);
+            aliasVisitState[name] = 2;
+        }
+        foreach (var name in aliasTargets.Keys.OrderBy(x => x, StringComparer.Ordinal))
+            VisitAlias(name, new List<string>());
 
         var interfaces = manifest.Interfaces.OrderBy(x => x.Name, StringComparer.Ordinal).ToArray();
         foreach (var item in interfaces)
@@ -157,4 +208,7 @@ public sealed record ApiTypeIndex(
 
     private static string? GetUuid(IReadOnlyDictionary<string, string>? metadata) =>
         metadata is not null && metadata.TryGetValue("uuid", out var uuid) ? uuid : null;
+
+    private static string? GetAttribute(ApiNode node, string name) =>
+        node.Attributes.FirstOrDefault(x => x.Key.Equals(name, StringComparison.OrdinalIgnoreCase)).Value;
 }
