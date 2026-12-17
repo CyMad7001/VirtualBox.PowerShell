@@ -10,13 +10,14 @@ public static class ComSafeArrayMarshalingResolver
         var diagnostics = result.Diagnostics.ToList();
         foreach (var plan in result.Plans.Where(item => item.UserDefinedTypeGuid.HasValue))
         {
-            var matches = references.References.Where(item => item.TypeId == plan.UserDefinedTypeGuid.Value).ToArray();
+            var userDefinedTypeGuid = plan.UserDefinedTypeGuid.GetValueOrDefault();
+            var matches = references.References.Where(item => item.TypeId == userDefinedTypeGuid).ToArray();
             if (matches.Length == 0 || matches.Any(item => !item.IsResolved))
                 diagnostics.Add(new DiscoveryDiagnostic("COM914", "Error",
-                    $"SAFEARRAY user-defined element GUID '{plan.UserDefinedTypeGuid}' does not resolve in the captured type-library graph.", plan.Location));
+                    $"SAFEARRAY user-defined element GUID '{userDefinedTypeGuid}' does not resolve in the captured type-library graph.", plan.Location));
             else if (matches.Any(item => string.IsNullOrWhiteSpace(item.DeclaredTypeKind)))
                 diagnostics.Add(new DiscoveryDiagnostic("COM915", "Error",
-                    $"SAFEARRAY user-defined element GUID '{plan.UserDefinedTypeGuid}' has no declared TYPEKIND evidence.", plan.Location));
+                    $"SAFEARRAY user-defined element GUID '{userDefinedTypeGuid}' has no declared TYPEKIND evidence.", plan.Location));
         }
         return new ComSafeArrayMarshalingResolution(result.SchemaVersion, result.Plans,
             diagnostics.OrderBy(item => item.Code, StringComparer.Ordinal).ThenBy(item => item.Location, StringComparer.Ordinal).ToArray());
