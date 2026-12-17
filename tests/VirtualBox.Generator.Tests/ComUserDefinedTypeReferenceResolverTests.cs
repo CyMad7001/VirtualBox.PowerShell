@@ -1,0 +1,62 @@
+using VirtualBox.Generator.Discovery;
+using Xunit;
+
+namespace VirtualBox.Generator.Tests;
+
+public sealed class ComUserDefinedTypeReferenceResolverTests
+{
+    [Fact]
+    public void ResolvesUserDefinedReferenceByGuidRatherThanName()
+    {
+        var targetId = Guid.NewGuid();
+        var source = Type("Source", Guid.NewGuid(), variables: [Variable("Value", new("UserDefined", "VT_USERDEFINED", "WrongName", targetId, "TKIND_ENUM"))]);
+        var target = Type("ActualName", targetId, "TKIND_ENUM");
+        var result = ComUserDefinedTypeReferenceResolver.Resolve(Evidence(source, target));
+        Assert.Empty(result.Diagnostics);
+        var reference = Assert.Single(result.References);
+        Assert.Equal("WrongName", reference.Name);
+        Assert.True(reference.IsResolved);
+    }
+
+    [Fact]
+    public void ReportsMissingGuidAndDoesNotFallbackToName()
+    {
+        var source = Type("Source", Guid.NewGuid(), variables: [Variable("Value", new("UserDefined", "VT_USERDEFINED", "ExistingByName", Guid.NewGuid(), "TKIND_ENUM"))]);
+        var target = Type("ExistingByName", Guid.NewGuid(), "TKIND_ENUM");
+        var result = ComUserDefinedTypeReferenceResolver.Resolve(Evidence(source, target));
+        Assert.Contains(result.Diagnostics, item => item.Code == "COM802");
+        Assert.False(Assert.Single(result.References).IsResolved);
+    }
+
+    [Fact]
+    public void ReportsDuplicateTypeGuidsAndAmbiguousReferences()
+    {
+        var duplicateId = Guid.NewGuid();
+        var source = Type("Source", Guid.NewGuid(), variables: [Variable("Value", new("UserDefined", "VT_USERDEFINED", "Duplicate", duplicateId, "TKIND_ENUM"))]);
+        var first = Type("DuplicateA", duplicateId, "TKIND_ENUM");
+        var second = Type("DuplicateB", duplicateId, "TKIND_ENUM");
+        var result = ComUserDefinedTypeReferenceResolver.Resolve(Evidence(source, first, second));
+        Assert.Contains(result.Diagnostics, item => item.Code == "COM801");
+        Assert.Contains(result.Diagnostics, item => item.Code == "COM803");
+    }
+
+    [Fact]
+    public void TraversesArrayAndAliasDescriptors()
+    {
+        var targetId = Guid.NewGuid();
+        var nested = new ComTypeDescriptorEvidence("SafeArray", "VT_SAFEARRAY", ElementType:
+            new("UserDefined", "VT_USERDEFINED", "Enum", targetId, "TKIND_ENUM"));
+        var source = Type("Source", Guid.NewGuid(), variables: [Variable("Items", nested)]);
+        var target = Type("Enum", targetId, "TKIND_ENUM");
+        var result = ComUserDefinedTypeReferenceResolver.Resolve(Evidence(source, target));
+        Assert.Empty(result.Diagnostics);
+        Assert.Equal("Items[]", Assert.Single(result.References).Owner);
+    }
+
+    private static ComTypeLibraryEvidence Evidence(params ComTypeEvidence[] types) =>
+        new("1.4", new(Guid.NewGuid(), 1, 0, 0, "SYS_WIN64"), types);
+    private static ComTypeEvidence Type(string name, Guid id, string kind = "TKIND_RECORD", IReadOnlyList<ComVariableEvidence>? variables = null) =>
+        new(name, id, kind, "", [], [], Variables: variables);
+    private static ComVariableEvidence Variable(string name, ComTypeDescriptorEvidence descriptor) =>
+        new(name, 1, "VAR_PERINSTANCE", "USERDEFINED", "", descriptor, 0);
+}
