@@ -6,6 +6,12 @@
 
 Each type also records `instanceSizeBytes` and `alignmentBytes` from `TYPEATTR.cbSizeInstance` and `TYPEATTR.cbAlignment`. Variable records retain their structured descriptor, `VARKIND`, and (for `VAR_PERINSTANCE`) `VARDESC.oInst` as `fieldOffsetBytes`. `VAR_CONST` values are captured as invariant-culture strings. This provides layout evidence for enums and records without assuming that display names encode their representation.
 
+## Enum and record layout resolution
+
+`ComUserDefinedTypeLayoutResolver` consumes the structured inventory without deriving field offsets from declaration order. For `TKIND_RECORD` and `TKIND_UNION`, it checks the captured per-instance offsets against `cbSizeInstance`, resolves known scalar/pointer/array storage widths using the typelib `SYSKIND`, validates record-field overlaps, and permits overlapping union members. Referenced interfaces are pointer-sized; referenced enum/record/union types use their own declared instance size and are linked by GUID. For `TKIND_ENUM`, it preserves captured constant names and values and requires the typelib-declared size/alignment.
+
+The resolver intentionally does not infer compiler packing, synthesize offsets, or claim complete layouts when a field type cannot be sized. Unsupported aliases, unknown scalar types, missing referenced GUIDs, and unsupported pointer widths produce diagnostics rather than guessed sizes. Its results are evidence validation, not a substitute for comparison with the VirtualBox SDK's generated MIDL headers.
+
 ## Structured type descriptors
 
 Every function return, parameter, and variable includes a recursive `typeDescriptor` alongside its display string. It identifies scalar `VARTYPE`s, pointer and SAFEARRAY element types, C-array element types and bounds, and referenced user-defined type name/GUID/`TYPEKIND`. Alias references include their recursively described alias target. A depth limit prevents malformed or cyclic metadata from causing unbounded recursion. The referenced GUID is the identity key; names remain descriptive.
