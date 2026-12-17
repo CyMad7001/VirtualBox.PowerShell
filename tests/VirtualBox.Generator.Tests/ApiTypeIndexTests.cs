@@ -1,4 +1,3 @@
-using System.Xml.Linq;
 using Xunit;
 using VirtualBox.Generator.Discovery;
 
@@ -28,6 +27,8 @@ public sealed class ApiTypeIndexTests
             var index = ApiTypeIndex.Build(manifest);
 
             Assert.Equal(3, index.ByName.Count);
+            Assert.Equal(manifest.SchemaVersion, index.SchemaVersion);
+            Assert.Equal(manifest.VirtualBoxVersion, index.VirtualBoxVersion);
             Assert.Contains("22222222-2222-2222-2222-222222222222", index.ByUuid.Keys);
             Assert.All(index.References.Where(x => x.TypeName is "ThingState" or "Point"), x => Assert.NotNull(x.ResolvedType));
             Assert.DoesNotContain(index.Diagnostics, x => x.Code == "XIDL104");
@@ -55,6 +56,26 @@ public sealed class ApiTypeIndexTests
             var index = ApiTypeIndex.Build(XidlDiscovery.Discover(path, "7.2"));
             Assert.Contains(index.Diagnostics, x => x.Code == "XIDL101");
             Assert.Contains(index.Diagnostics, x => x.Code == "XIDL104" && x.Message.Contains("INotDeclared", StringComparison.Ordinal));
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void Build_ReportsInterfaceInheritanceCycles()
+    {
+        var path = WriteXidl("""
+            <idl version="7.2">
+              <library name="VBox">
+                <interface name="IFirst" uuid="11111111-1111-1111-1111-111111111111" extends="ISecond" />
+                <interface name="ISecond" uuid="22222222-2222-2222-2222-222222222222" extends="IFirst" />
+              </library>
+            </idl>
+            """);
+
+        try
+        {
+            var index = ApiTypeIndex.Build(XidlDiscovery.Discover(path, "7.2"));
+            Assert.Contains(index.Diagnostics, x => x.Code == "XIDL105" && x.Severity == "Error");
         }
         finally { File.Delete(path); }
     }

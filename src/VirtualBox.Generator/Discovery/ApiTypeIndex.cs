@@ -2,30 +2,20 @@ using System.Collections.ObjectModel;
 
 namespace VirtualBox.Generator.Discovery;
 
-/// <summary>
-/// A declaration indexed from the VirtualBox XIDL manifest.
-/// </summary>
-public sealed record ApiTypeSymbol(
-    string Name,
-    string Kind,
-    string? Uuid,
-    object Declaration);
+/// <summary>A declaration indexed from a VirtualBox XIDL manifest.</summary>
+public sealed record ApiTypeSymbol(string Name, string Kind, string? Uuid, object Declaration);
 
-/// <summary>
-/// A type use discovered in an interface, method, or structure declaration.
-/// </summary>
+/// <summary>A type use discovered in an interface, method, or structure declaration.</summary>
 public sealed record ApiTypeReference(
-    string Owner,
-    string Member,
-    string TypeName,
-    string SourceKind,
-    ApiTypeSymbol? ResolvedType);
+    string Owner, string Member, string TypeName, string SourceKind, ApiTypeSymbol? ResolvedType);
 
 /// <summary>
-/// Deterministic name and UUID index for XIDL declarations and their type uses.
-/// This is a discovery aid; it does not assert that a declaration has a valid COM ABI.
+/// Deterministic, version-stamped name and UUID index for XIDL declarations.
+/// This is discovery evidence only; it does not assert that a declaration has a valid COM ABI.
 /// </summary>
 public sealed record ApiTypeIndex(
+    string SchemaVersion,
+    string VirtualBoxVersion,
     IReadOnlyDictionary<string, ApiTypeSymbol> ByName,
     IReadOnlyDictionary<string, ApiTypeSymbol> ByUuid,
     IReadOnlyList<ApiTypeReference> References,
@@ -82,7 +72,6 @@ public sealed record ApiTypeIndex(
             Add(item.Name, "struct", GetUuid(item.Metadata), item);
 
         var references = new List<ApiTypeReference>();
-
         void Reference(string owner, string member, string? type, string sourceKind)
         {
             if (string.IsNullOrWhiteSpace(type))
@@ -92,11 +81,14 @@ public sealed record ApiTypeIndex(
             var resolved = byName.TryGetValue(normalized, out var symbol) ? symbol : null;
             references.Add(new(owner, member, normalized, sourceKind, resolved));
 
-            if (resolved is null && !BuiltInTypes.Contains(normalized) && !normalized.StartsWith("$", StringComparison.Ordinal))
-                diagnostics.Add(new("XIDL104", "Warning", $"Unresolved XIDL type '{normalized}' used by '{owner}.{member}'."));
+            if (resolved is null && !BuiltInTypes.Contains(normalized) &&
+                !normalized.StartsWith("$", StringComparison.Ordinal))
+                diagnostics.Add(new("XIDL104", "Warning",
+                    $"Unresolved XIDL type '{normalized}' used by '{owner}.{member}'."));
         }
 
-        foreach (var item in manifest.Interfaces.OrderBy(x => x.Name, StringComparer.Ordinal))
+        var interfaces = manifest.Interfaces.OrderBy(x => x.Name, StringComparer.Ordinal).ToArray();
+        foreach (var item in interfaces)
         {
             if (!string.IsNullOrWhiteSpace(item.Extends) &&
                 !string.Equals(item.Extends, "$unknown", StringComparison.Ordinal))
@@ -117,7 +109,44 @@ public sealed record ApiTypeIndex(
             foreach (var field in item.Fields.OrderBy(x => x.Name, StringComparer.Ordinal))
                 Reference(item.Name, field.Name, field.Type, "field");
 
+        // Detect cycles in the declared interface inheritance graph. Unknown and unresolved
+        // bases are diagnosed separately and are deliberately not treated as graph vertices.
+        var interfaceByName = interfaces.ToDictionary(x => x.Name, StringComparer.Ordinal);
+        var visitState = new Dictionary<string, byte>(StringComparer.Ordinal);
+        var reportedCycles = new HashSet<string>(StringComparer.Ordinal);
+        void Visit(string name, List<string> path)
+        {
+            if (visitState.TryGetValue(name, out var state))
+            {
+                if (state == 1)
+                {
+                    var start = path.IndexOf(name);
+                    var cycle = path.Skip(start).Append(name).ToArray();
+                    var key = string.Join(" -> ", cycle);
+                    if (reportedCycles.Add(key))
+                        diagnostics.Add(new("XIDL105", "Error",
+                            $"XIDL interface inheritance cycle detected: {key}."));
+                }
+                return;
+            }
+
+            visitState[name] = 1;
+            path.Add(name);
+            var parent = interfaceByName[name].Extends;
+            if (!string.IsNullOrWhiteSpace(parent) &&
+                !string.Equals(parent, "$unknown", StringComparison.Ordinal) &&
+                interfaceByName.ContainsKey(parent))
+                Visit(parent, path);
+            path.RemoveAt(path.Count - 1);
+            visitState[name] = 2;
+        }
+
+        foreach (var item in interfaces)
+            Visit(item.Name, new List<string>());
+
         return new(
+            manifest.SchemaVersion,
+            manifest.VirtualBoxVersion,
             new ReadOnlyDictionary<string, ApiTypeSymbol>(byName),
             new ReadOnlyDictionary<string, ApiTypeSymbol>(byUuid),
             references.AsReadOnly(),
