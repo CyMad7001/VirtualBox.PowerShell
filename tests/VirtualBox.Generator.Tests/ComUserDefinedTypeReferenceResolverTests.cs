@@ -50,7 +50,7 @@ public sealed class ComUserDefinedTypeReferenceResolverTests
         var target = Type("Enum", targetId, "TKIND_ENUM");
         var result = ComUserDefinedTypeReferenceResolver.Resolve(Evidence(source, target));
         Assert.Empty(result.Diagnostics);
-        Assert.Equal("Items[]", Assert.Single(result.References).Owner);
+        Assert.Equal("Source.Items[]", Assert.Single(result.References).Owner);
     }
 
     private static ComTypeLibraryEvidence Evidence(params ComTypeEvidence[] types) =>
