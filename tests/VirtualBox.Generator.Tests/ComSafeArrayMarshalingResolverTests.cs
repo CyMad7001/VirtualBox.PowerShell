@@ -35,8 +35,10 @@ public sealed class ComSafeArrayMarshalingResolverTests
     [Fact]
     public void RejectsUnresolvedAndPointerElementTypes()
     {
-        var unresolved = new ComTypeDescriptorEvidence("SafeArray", "VT_SAFEARRAY", ElementType: new("UserDefined", "VT_USERDEFINED"));
-        var pointer = new ComTypeDescriptorEvidence("SafeArray", "VT_SAFEARRAY", ElementType: new("Pointer", "VT_PTR", ElementType: new("Scalar", "VT_I4")));
+        var unresolved = new ComTypeDescriptorEvidence("SafeArray", "VT_SAFEARRAY",
+            ElementType: new("UserDefined", "VT_USERDEFINED"));
+        var pointer = new ComTypeDescriptorEvidence("SafeArray", "VT_SAFEARRAY",
+            ElementType: new("Pointer", "VT_PTR", ElementType: new("Scalar", "VT_I4")));
         var result = ComSafeArrayMarshalingResolver.Resolve([unresolved, pointer]);
         Assert.Equal(2, result.Plans.Count);
         Assert.Contains(result.Diagnostics, d => d.Code == "COM913");
@@ -44,4 +46,70 @@ public sealed class ComSafeArrayMarshalingResolverTests
         Assert.Contains(result.Plans, p => p.Classification == "Unsupported");
     }
 
+    [Fact]
+    public void ReportsMissingGuidResolutionForUserDefinedSafeArrayElement()
+    {
+        var id = Guid.NewGuid();
+        var descriptor = SafeArrayOfUserType(id, "TKIND_ENUM");
+        var references = new ComTypeReferenceResolution("1.4",
+            [new("Widget.Values[]", "Value", id, "TKIND_ENUM", "Variable.Element", false)], []);
+        var result = ComSafeArrayMarshalingResolver.Resolve([descriptor], references);
+        Assert.Contains(result.Diagnostics, d => d.Code == "COM914");
+    }
+
+    [Fact]
+    public void AcceptsResolvedGuidForUserDefinedSafeArrayElement()
+    {
+        var id = Guid.NewGuid();
+        var descriptor = SafeArrayOfUserType(id, "TKIND_ENUM");
+        var references = new ComTypeReferenceResolution("1.4",
+            [new("Widget.Values[]", "Value", id, "TKIND_ENUM", "Variable.Element", true)], []);
+        var result = ComSafeArrayMarshalingResolver.Resolve([descriptor], references);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code is "COM914" or "COM915");
+    }
+
+    [Fact]
+    public void ReportsMissingDeclaredTypeKindForResolvedGuid()
+    {
+        var id = Guid.NewGuid();
+        var descriptor = SafeArrayOfUserType(id, "TKIND_ENUM");
+        var references = new ComTypeReferenceResolution("1.4",
+            [new("Widget.Values[]", "Value", id, null, "Variable.Element", true)], []);
+        var result = ComSafeArrayMarshalingResolver.Resolve([descriptor], references);
+        Assert.Contains(result.Diagnostics, d => d.Code == "COM915");
+    }
+
+    [Fact]
+    public void RequiresEveryReferenceToTheGuidToResolve()
+    {
+        var id = Guid.NewGuid();
+        var descriptor = SafeArrayOfUserType(id, "TKIND_RECORD");
+        var references = new ComTypeReferenceResolution("1.4",
+        [
+            new("Widget.First[]", "Value", id, "TKIND_RECORD", "Variable.Element", true),
+            new("Widget.Second[]", "Value", id, "TKIND_RECORD", "Parameter.Element", false)
+        ], []);
+        var result = ComSafeArrayMarshalingResolver.Resolve([descriptor], references);
+        Assert.Contains(result.Diagnostics, d => d.Code == "COM914");
+    }
+
+    [Fact]
+    public void FollowsAliasTargetToUserDefinedElementIdentity()
+    {
+        var id = Guid.NewGuid();
+        var alias = new ComTypeDescriptorEvidence("Alias", "VT_USERDEFINED",
+            AliasTarget: new("UserDefined", "VT_USERDEFINED", ReferencedTypeGuid: id, ReferencedTypeKind: "TKIND_RECORD"));
+        var descriptor = new ComTypeDescriptorEvidence("SafeArray", "VT_SAFEARRAY", ElementType: alias);
+        var references = new ComTypeReferenceResolution("1.4",
+            [new("Widget.Items[]", "Item", id, "TKIND_RECORD", "Variable.Element.Alias", true)], []);
+        var result = ComSafeArrayMarshalingResolver.Resolve([descriptor], references);
+        var plan = Assert.Single(result.Plans);
+        Assert.Equal("UserDefinedRecord", plan.Classification);
+        Assert.Equal(id, plan.UserDefinedTypeGuid);
+        Assert.DoesNotContain(result.Diagnostics, d => d.Code == "COM914");
+    }
+
+    private static ComTypeDescriptorEvidence SafeArrayOfUserType(Guid id, string typeKind) =>
+        new("SafeArray", "VT_SAFEARRAY",
+            ElementType: new("UserDefined", "VT_USERDEFINED", ReferencedTypeGuid: id, ReferencedTypeKind: typeKind));
 }
