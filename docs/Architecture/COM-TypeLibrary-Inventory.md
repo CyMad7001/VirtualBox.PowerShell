@@ -1,8 +1,15 @@
-# COM type-library inventory schema 1.3
+# COM type-library inventory schema 1.4
 
-`VirtualBox.ComInspector` records the registered VirtualBox Main type library and every exposed `ITypeInfo`. Schema 1.3 adds the metadata required to reconstruct interface relationships and verify ABI layout without guessing from XIDL names.
+`VirtualBox.ComInspector` records the registered VirtualBox Main type library and every exposed `ITypeInfo`. Schema 1.4 adds the metadata required to reconstruct interface relationships and verify ABI layout without guessing from XIDL names.
 
 ## Type records
+
+Each type also records `instanceSizeBytes` and `alignmentBytes` from `TYPEATTR.cbSizeInstance` and `TYPEATTR.cbAlignment`. Variable records retain their structured descriptor, `VARKIND`, and (for `VAR_PERINSTANCE`) `VARDESC.oInst` as `fieldOffsetBytes`. `VAR_CONST` values are captured as invariant-culture strings. This provides layout evidence for enums and records without assuming that display names encode their representation.
+
+## Structured type descriptors
+
+Every function return, parameter, and variable includes a recursive `typeDescriptor` alongside its display string. It identifies scalar `VARTYPE`s, pointer and SAFEARRAY element types, C-array element types and bounds, and referenced user-defined type name/GUID/`TYPEKIND`. Alias references include their recursively described alias target. A depth limit prevents malformed or cyclic metadata from causing unbounded recursion. The referenced GUID is the identity key; names remain descriptive.
+
 
 Each type record includes its GUID, `TYPEKIND`, `TYPEFLAGS`, declared function/variable counts, and `implementedInterfaces`. Each implemented-interface record contains the referenced type name, IID/GUID, type kind, and `IMPLTYPEFLAGS`. These references are obtained through `GetRefTypeOfImplType`, `GetRefTypeInfo`, and `GetImplTypeFlags`; they are not inferred from names. They preserve coclass implementation relationships and interface base references.
 
@@ -16,7 +23,7 @@ The type library's `SYSKIND` is retained in the library record. Unsupported targ
 
 The inspector records direct implemented-interface references and per-function offsets supplied by the type library. It does not synthesize inherited functions, assume `IUnknown` offsets for arbitrary interfaces, or emit callable declarations. A later layout resolver must validate each referenced base IID, detect cycles/missing references, reconcile inherited slot ownership, and report gaps or duplicate offsets before code generation. XIDL UUID/`extends` metadata remains an independent source to compare against this inventory.
 
-`TYPEDESC` strings remain descriptive evidence, not a complete managed signature. Alias chains, pointer indirection, SAFEARRAY element representation, `[out, retval]` transformations, marshaling attributes, and architecture-specific calling details still require explicit reconciliation.
+Structured descriptors are still evidence, not a complete managed signature. `[out, retval]` transformations, marshaling attributes, interface ownership/lifetime, SAFEARRAY marshaling rules, and architecture-specific calling details still require explicit reconciliation.
 
 
 ## Dual interfaces

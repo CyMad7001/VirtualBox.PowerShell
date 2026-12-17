@@ -107,17 +107,17 @@ public sealed class ComVtableLayoutResolverTests
     }
 
     [Fact]
-    public void ReaderLoadsInspectorSchema13Json()
+    public void ReaderLoadsInspectorSchema14Json()
     {
         var path = Path.Combine(Path.GetTempPath(), $"vbox-com-{Guid.NewGuid():N}.json");
         File.WriteAllText(path, """
         {
-          "schemaVersion": "1.3",
+          "schemaVersion": "1.4",
           "library": { "guid": "d7569351-1750-46f0-936e-bd127d5bc264", "majorVersion": 1, "minorVersion": 3, "lcid": 0, "systemKind": "SYS_WIN32" },
           "types": [{
-            "name": "IVm", "guid": "11111111-1111-1111-1111-111111111111", "typeKind": "TKIND_INTERFACE", "typeFlags": "",
+            "name": "IVm", "guid": "11111111-1111-1111-1111-111111111111", "typeKind": "TKIND_INTERFACE", "typeFlags": "", "instanceSizeBytes": 0, "alignmentBytes": 1, "variables": [{ "name": "Count", "memberId": 2, "variableKind": "VAR_PERINSTANCE", "type": "VT_I4", "flags": "", "typeDescriptor": { "kind": "Scalar", "varType": "VT_I4" }, "fieldOffsetBytes": 8 }],
             "implementedInterfaces": [{ "name": "IUnknown", "guid": "00000000-0000-0000-C000-000000000046", "typeKind": "TKIND_INTERFACE", "flags": "" }],
-            "functions": [{ "name": "Launch", "memberId": 1, "functionKind": "FUNC_VIRTUAL", "invocationKind": "INVOKE_FUNC", "callingConvention": "CC_STDCALL", "returnType": "VT_HRESULT", "flags": "", "parameters": [], "vtableOffsetBytes": 12, "vtableSlot": 3, "optionalParameterCount": 0, "statusCodes": [] }]
+            "functions": [{ "name": "Launch", "memberId": 1, "functionKind": "FUNC_VIRTUAL", "invocationKind": "INVOKE_FUNC", "callingConvention": "CC_STDCALL", "returnType": "VT_HRESULT", "typeDescriptor": { "kind": "Pointer", "varType": "VT_PTR", "elementType": { "kind": "UserDefined", "varType": "VT_USERDEFINED", "referencedTypeName": "IVm", "referencedTypeGuid": "11111111-1111-1111-1111-111111111111", "referencedTypeKind": "TKIND_INTERFACE" } }, "flags": "", "parameters": [], "vtableOffsetBytes": 12, "vtableSlot": 3, "optionalParameterCount": 0, "statusCodes": [] }]
           }]
         }
         """);
@@ -127,6 +127,12 @@ public sealed class ComVtableLayoutResolverTests
             var layout = Assert.Single(ComVtableLayoutResolver.Resolve(evidence).Interfaces);
             Assert.Equal("IVm", layout.Name);
             Assert.Equal("Launch", layout.Slots[3].Name);
+            var function = Assert.Single(evidence.Types[0].Functions);
+            Assert.Equal("Pointer", function.TypeDescriptor!.Kind);
+            Assert.Equal("IVm", function.TypeDescriptor.ElementType!.ReferencedTypeName);
+            var variable = Assert.Single(evidence.Types[0].Variables!);
+            Assert.Equal(8, variable.FieldOffsetBytes);
+            Assert.Equal("VT_I4", variable.TypeDescriptor!.VarType);
         }
         finally { File.Delete(path); }
     }

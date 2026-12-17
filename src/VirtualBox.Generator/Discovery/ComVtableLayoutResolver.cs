@@ -16,7 +16,10 @@ public sealed record ComTypeEvidence(
     IReadOnlyList<ComImplementedInterfaceEvidence> ImplementedInterfaces,
     IReadOnlyList<ComFunctionEvidence> Functions,
     bool IsDualInterface = false,
-    ComVtableInterfaceEvidence? VtableInterface = null);
+    ComVtableInterfaceEvidence? VtableInterface = null,
+    int? InstanceSizeBytes = null,
+    int? AlignmentBytes = null,
+    IReadOnlyList<ComVariableEvidence>? Variables = null);
 
 public sealed record ComVtableInterfaceEvidence(
     string Name,
@@ -40,10 +43,20 @@ public sealed record ComFunctionEvidence(
     string? Flags = null,
     IReadOnlyList<ComFunctionParameterEvidence>? Parameters = null,
     int? OptionalParameterCount = null,
-    IReadOnlyList<int>? StatusCodes = null);
+    IReadOnlyList<int>? StatusCodes = null,
+    ComTypeDescriptorEvidence? TypeDescriptor = null);
 
 /// <summary>Raw ELEMDESC parameter data retained from FUNCDESC.</summary>
-public sealed record ComFunctionParameterEvidence(string Name, string Type, string Flags);
+public sealed record ComFunctionParameterEvidence(string Name, string Type, string Flags, ComTypeDescriptorEvidence? TypeDescriptor = null);
+
+public sealed record ComVariableEvidence(string Name, int MemberId, string VariableKind, string Type,
+    string Flags, ComTypeDescriptorEvidence? TypeDescriptor = null, int? FieldOffsetBytes = null, string? ConstantValue = null);
+
+public sealed record ComTypeDescriptorEvidence(string Kind, string VarType, string? ReferencedTypeName = null,
+    Guid? ReferencedTypeGuid = null, string? ReferencedTypeKind = null, ComTypeDescriptorEvidence? ElementType = null,
+    IReadOnlyList<ComArrayDimensionEvidence>? Dimensions = null, ComTypeDescriptorEvidence? AliasTarget = null);
+
+public sealed record ComArrayDimensionEvidence(uint ElementCount, int LowerBound);
 
 public sealed record ComVtableSlot(
     int Slot,
