@@ -8,5 +8,6 @@ public sealed record ComDiscoveryReport(
     ComInterfaceReconciliation InterfaceReconciliation,
     ComVtableLayoutResolution VtableLayouts,
     ComMethodReconciliation MethodReconciliation,
+    ComTypeLayoutResolution UserDefinedTypeLayouts,
     IReadOnlyList<DiscoveryDiagnostic> Diagnostics,
     bool IsCompatible);
