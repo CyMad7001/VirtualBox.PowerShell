@@ -148,9 +148,9 @@ static TypeRecord InspectType(ITypeInfo info, int? pointerSizeBytes, bool inspec
             variables.Add(new MemberRecord(name, variable.memid, "Variable", variable.varkind.ToString(), null,
                 TypeDescFormatter.Format(info, variable.elemdescVar.tdesc), variable.wVarFlags.ToString(), [],
                 TypeDescriptor: TypeDescFormatter.Describe(info, variable.elemdescVar.tdesc),
-                FieldOffsetBytes: variable.varkind == VARKIND.VAR_PERINSTANCE ? variable.oInst : null,
-                ConstantValue: variable.varkind == VARKIND.VAR_CONST && variable.lpvarValue != IntPtr.Zero
-                    ? Convert.ToString(Marshal.GetObjectForNativeVariant(variable.lpvarValue), CultureInfo.InvariantCulture) : null));
+                FieldOffsetBytes: variable.varkind == VARKIND.VAR_PERINSTANCE ? variable.desc.oInst : null,
+                ConstantValue: variable.varkind == VARKIND.VAR_CONST && variable.desc.lpvarValue != IntPtr.Zero
+                    ? Convert.ToString(Marshal.GetObjectForNativeVariant(variable.desc.lpvarValue), CultureInfo.InvariantCulture) : null));
         }
         finally { info.ReleaseVarDesc(ptr); }
     }
