@@ -72,10 +72,7 @@ public static class XidlDiscovery
             .Select(x => new ApiParameter(Attr(x, "name") ?? "", Attr(x, "type") ?? "",
                 Attr(x, "dir"), Attr(x, "nullable"), Metadata(x))).ToArray();
 
-        // VirtualBox XIDL commonly models the logical return value as a param
-        // with dir="return", rather than as a method-level return attribute.
-        // Preserve the parameter in the source inventory while also exposing
-        // its type as the method's logical return type.
+        // VirtualBox XIDL models the logical return value as a param with dir="return".
         var returnType = Attr(e, "return") ?? Attr(e, "type") ??
             parameters.FirstOrDefault(p => string.Equals(p.Direction, "return", StringComparison.OrdinalIgnoreCase))?.Type;
 
@@ -91,10 +88,14 @@ public static class XidlDiscovery
             .Select(x => new ApiField(Attr(x, "name") ?? "", Attr(x, "type") ?? "", Metadata(x))).ToArray(), Metadata(e));
 
     private static ApiConstant ParseConstant(XElement e) => new(Attr(e, "name") ?? "", Attr(e, "type") ?? "", Attr(e, "value"), Metadata(e));
+
+    // Keep UUIDs and all version-specific attributes in metadata for declarations
+    // whose public model does not yet expose a dedicated identity property.
     private static IReadOnlyDictionary<string, string> Metadata(XElement e) => e.Attributes()
-        .Where(a => !a.IsNamespaceDeclaration && !new[] { "name", "type", "uuid", "extends", "getter", "setter", "return", "dir", "nullable", "value" }
+        .Where(a => !a.IsNamespaceDeclaration && !new[] { "name", "type", "extends", "getter", "setter", "return", "dir", "nullable", "value" }
             .Contains(a.Name.LocalName, StringComparer.OrdinalIgnoreCase))
         .ToDictionary(a => a.Name.LocalName, a => a.Value, StringComparer.Ordinal);
+
     private static string? Description(XElement e) => Attr(e, "doc") ?? e.Elements().FirstOrDefault(x => Is(x, "desc"))?.Value.Trim();
     private static bool IsInside(XElement e, string ancestor) => e.Ancestors().Any(a => Is(a, ancestor));
     private static string? Location(XElement e) => e is IXmlLineInfo line && line.HasLineInfo() ? $"line {line.LineNumber}" : null;
