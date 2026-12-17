@@ -50,18 +50,20 @@ try
             var layoutResult = ComVtableLayoutResolver.Resolve(comEvidence);
             var userDefinedTypeLayouts = ComUserDefinedTypeLayoutResolver.Resolve(comEvidence);
             var typeReferences = ComUserDefinedTypeReferenceResolver.Resolve(comEvidence);
+            var arrayShapes = ComArrayShapeResolver.Resolve(comEvidence);
             var methodResult = ComMethodReconciler.Reconcile(xidlManifest, comEvidence);
-            var diagnostics = interfaceResult.Diagnostics.Concat(layoutResult.Diagnostics).Concat(userDefinedTypeLayouts.Diagnostics).Concat(typeReferences.Diagnostics).Concat(methodResult.Diagnostics).ToArray();
+            var diagnostics = interfaceResult.Diagnostics.Concat(layoutResult.Diagnostics).Concat(userDefinedTypeLayouts.Diagnostics).Concat(typeReferences.Diagnostics).Concat(arrayShapes.Diagnostics).Concat(methodResult.Diagnostics).ToArray();
             var isCompatible = interfaceResult.IsCompatible && methodResult.IsCompatible &&
                 layoutResult.Interfaces.All(item => item.IsComplete || item.IsDispatchOnly) &&
                 layoutResult.Diagnostics.All(item => !item.Severity.Equals("Error", StringComparison.OrdinalIgnoreCase)) &&
                 userDefinedTypeLayouts.Types.All(item => item.IsComplete) &&
                 userDefinedTypeLayouts.Diagnostics.All(item => !item.Severity.Equals("Error", StringComparison.OrdinalIgnoreCase)) &&
-                typeReferences.Diagnostics.All(item => !item.Severity.Equals("Error", StringComparison.OrdinalIgnoreCase));
+                typeReferences.Diagnostics.All(item => !item.Severity.Equals("Error", StringComparison.OrdinalIgnoreCase)) &&
+                arrayShapes.Diagnostics.All(item => !item.Severity.Equals("Error", StringComparison.OrdinalIgnoreCase));
             var report = new ComDiscoveryReport("1.1", xidlManifest.VirtualBoxVersion, comEvidence.SchemaVersion,
-                interfaceResult, layoutResult, methodResult, userDefinedTypeLayouts, typeReferences, diagnostics, isCompatible);
+                interfaceResult, layoutResult, methodResult, userDefinedTypeLayouts, typeReferences, arrayShapes, diagnostics, isCompatible);
             WriteJson(output, report);
-            Console.WriteLine($"XIDL/COM interfaces: {xidlManifest.Interfaces.Count}; resolved COM layouts: {layoutResult.Interfaces.Count}; method/accessor matches: {methodResult.Matches.Count}; user-defined layouts: {userDefinedTypeLayouts.Types.Count}; type references: {typeReferences.References.Count}; diagnostics: {diagnostics.Length}; compatible: {isCompatible}");
+            Console.WriteLine($"XIDL/COM interfaces: {xidlManifest.Interfaces.Count}; resolved COM layouts: {layoutResult.Interfaces.Count}; method/accessor matches: {methodResult.Matches.Count}; user-defined layouts: {userDefinedTypeLayouts.Types.Count}; type references: {typeReferences.References.Count}; arrays: {arrayShapes.Arrays.Count}; diagnostics: {diagnostics.Length}; compatible: {isCompatible}");
             return isCompatible ? 0 : 2;
         }
         case "catalog":

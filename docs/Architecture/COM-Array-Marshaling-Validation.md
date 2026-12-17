@@ -1,0 +1,3 @@
+# COM array marshaling validation
+
+Reconciliation now validates array descriptors separately from record storage layout. SAFEARRAY requires a captured element TYPEDESC; its rank is intentionally not inferred from the type library because SAFEARRAY bounds and rank are runtime descriptor metadata. CARRAY requires an element descriptor and one or more fixed dimensions; zero element counts and lower/upper bounds outside the signed 32-bit range are errors. Nested array and alias descriptors are traversed, with a recursion-depth guard. Any array-shape diagnostic with error severity makes the reconciliation incompatible. This validates structural evidence; it does not yet emit CLR marshalling declarations or prove runtime marshalling compatibility.

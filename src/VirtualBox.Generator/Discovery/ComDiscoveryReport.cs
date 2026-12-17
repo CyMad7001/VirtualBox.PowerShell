@@ -10,5 +10,6 @@ public sealed record ComDiscoveryReport(
     ComMethodReconciliation MethodReconciliation,
     ComTypeLayoutResolution UserDefinedTypeLayouts,
     ComTypeReferenceResolution TypeReferences,
+    ComArrayShapeResolution ArrayShapes,
     IReadOnlyList<DiscoveryDiagnostic> Diagnostics,
     bool IsCompatible);
