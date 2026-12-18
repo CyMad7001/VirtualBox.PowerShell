@@ -156,6 +156,7 @@ public sealed class ApiTypeIndexTests
                 <interface name="IBad" uuid="not-a-guid" />
                 <enum name="First" uuid="11111111-1111-1111-1111-111111111111" />
                 <struct name="Second" uuid="11111111-1111-1111-1111-111111111111" />
+                <typedef name="BrokenAlias" />
               </library>
             </idl>
             """);
@@ -163,7 +164,8 @@ public sealed class ApiTypeIndexTests
         try
         {
             var index = ApiTypeIndex.Build(XidlDiscovery.Discover(path, "7.2"));
-            Assert.Contains(index.Diagnostics, x => x.Code == "XIDL102");
+            Assert.Contains(index.Diagnostics, x => x.Code == "XIDL102" && x.Severity == "Error");
+            Assert.Contains(index.Diagnostics, x => x.Code == "XIDL106" && x.Severity == "Error");
             Assert.Contains(index.Diagnostics, x => x.Code == "XIDL103");
         }
         finally { File.Delete(path); }

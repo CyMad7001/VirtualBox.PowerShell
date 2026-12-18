@@ -55,7 +55,7 @@ public sealed record ApiTypeIndex(
 
             if (!Guid.TryParse(uuid, out var parsed))
             {
-                diagnostics.Add(new("XIDL102", "Warning", $"Declaration '{name}' has malformed UUID '{uuid}'."));
+                diagnostics.Add(new("XIDL102", "Error", $"Declaration '{name}' has malformed UUID '{uuid}'."));
                 return;
             }
 
@@ -108,7 +108,7 @@ public sealed record ApiTypeIndex(
             var target = GetAttribute(alias, "type");
             if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(target))
             {
-                diagnostics.Add(new("XIDL106", "Warning", "A typedef declaration is missing its name or target type."));
+                diagnostics.Add(new("XIDL106", "Error", "A typedef declaration is missing its name or target type."));
                 continue;
             }
             aliasTargets.TryAdd(name, target.Trim());

@@ -20,7 +20,7 @@ public sealed class ComTypeValidationGateTests
     }
 
     [Fact]
-    public void Evaluate_BlocksDuplicateDeclarationsAndTypedefCycles()
+    public void Evaluate_BlocksMalformedDeclarationsAndTypedefCycles()
     {
         var index = new ApiTypeIndex("1.0", "7.2",
             new Dictionary<string, ApiTypeSymbol>(), new Dictionary<string, ApiTypeSymbol>(),
@@ -28,12 +28,15 @@ public sealed class ComTypeValidationGateTests
             new[]
             {
                 new DiscoveryDiagnostic("XIDL101", "Error", "Duplicate declaration."),
+                new DiscoveryDiagnostic("XIDL102", "Error", "Malformed UUID."),
+                new DiscoveryDiagnostic("XIDL106", "Error", "Malformed typedef."),
                 new DiscoveryDiagnostic("XIDL107", "Error", "Typedef cycle.")
             });
 
         var result = ComTypeValidationGate.Evaluate(index);
 
         Assert.False(result.IsEligible);
-        Assert.Equal(new[] { "XIDL101", "XIDL107" }, result.BlockingDiagnostics.Select(x => x.Code));
+        Assert.Equal(new[] { "XIDL101", "XIDL102", "XIDL106", "XIDL107" },
+            result.BlockingDiagnostics.Select(x => x.Code));
     }
 }
