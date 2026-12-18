@@ -60,6 +60,8 @@ try
             var xidlManifest = JsonSerializer.Deserialize<ApiManifest>(File.ReadAllText(xidl), new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
                 ?? throw new InvalidDataException("XIDL manifest is empty or invalid.");
             var comEvidence = ComTypeLibraryEvidenceReader.Read(com);
+            var typeIndex = ApiTypeIndex.Build(xidlManifest);
+            var typeValidation = ComTypeValidationGate.Evaluate(typeIndex);
             var interfaceResult = ComInterfaceReconciler.Reconcile(xidlManifest, comEvidence);
             var layoutResult = ComVtableLayoutResolver.Resolve(comEvidence);
             var userDefinedTypeLayouts = ComUserDefinedTypeLayoutResolver.Resolve(comEvidence);
@@ -67,8 +69,8 @@ try
             var arrayShapes = ComArrayShapeResolver.Resolve(comEvidence);
             var safeArrayMarshaling = ComSafeArrayMarshalingResolver.Resolve(EnumerateTypeDescriptors(comEvidence), typeReferences);
             var methodResult = ComMethodReconciler.Reconcile(xidlManifest, comEvidence);
-            var diagnostics = interfaceResult.Diagnostics.Concat(layoutResult.Diagnostics).Concat(userDefinedTypeLayouts.Diagnostics).Concat(typeReferences.Diagnostics).Concat(arrayShapes.Diagnostics).Concat(safeArrayMarshaling.Diagnostics).Concat(methodResult.Diagnostics).ToArray();
-            var isCompatible = interfaceResult.IsCompatible && methodResult.IsCompatible &&
+            var diagnostics = typeIndex.Diagnostics.Concat(interfaceResult.Diagnostics).Concat(layoutResult.Diagnostics).Concat(userDefinedTypeLayouts.Diagnostics).Concat(typeReferences.Diagnostics).Concat(arrayShapes.Diagnostics).Concat(safeArrayMarshaling.Diagnostics).Concat(methodResult.Diagnostics).ToArray();
+            var isCompatible = typeValidation.IsEligible && interfaceResult.IsCompatible && methodResult.IsCompatible &&
                 layoutResult.Interfaces.All(item => item.IsComplete || item.IsDispatchOnly) &&
                 layoutResult.Diagnostics.All(item => !item.Severity.Equals("Error", StringComparison.OrdinalIgnoreCase)) &&
                 userDefinedTypeLayouts.Types.All(item => item.IsComplete) &&
@@ -76,10 +78,10 @@ try
                 typeReferences.Diagnostics.All(item => !item.Severity.Equals("Error", StringComparison.OrdinalIgnoreCase)) &&
                 arrayShapes.Diagnostics.All(item => !item.Severity.Equals("Error", StringComparison.OrdinalIgnoreCase)) &&
                 safeArrayMarshaling.Diagnostics.All(item => !item.Severity.Equals("Error", StringComparison.OrdinalIgnoreCase));
-            var report = new ComDiscoveryReport("1.2", xidlManifest.VirtualBoxVersion, comEvidence.SchemaVersion,
-                interfaceResult, layoutResult, methodResult, userDefinedTypeLayouts, typeReferences, arrayShapes, safeArrayMarshaling, diagnostics, isCompatible);
+            var report = new ComDiscoveryReport("1.3", xidlManifest.VirtualBoxVersion, comEvidence.SchemaVersion,
+                typeIndex, interfaceResult, layoutResult, methodResult, userDefinedTypeLayouts, typeReferences, arrayShapes, safeArrayMarshaling, diagnostics, isCompatible);
             WriteJson(output, report);
-            Console.WriteLine($"XIDL/COM interfaces: {xidlManifest.Interfaces.Count}; resolved COM layouts: {layoutResult.Interfaces.Count}; method/accessor matches: {methodResult.Matches.Count}; user-defined layouts: {userDefinedTypeLayouts.Types.Count}; type references: {typeReferences.References.Count}; arrays: {arrayShapes.Arrays.Count}; SAFEARRAY marshaling plans: {safeArrayMarshaling.Plans.Count}; diagnostics: {diagnostics.Length}; compatible: {isCompatible}");
+            Console.WriteLine($"XIDL types: {typeIndex.ByName.Count}; blocking XIDL diagnostics: {typeValidation.BlockingDiagnostics.Count}; interfaces: {xidlManifest.Interfaces.Count}; resolved COM layouts: {layoutResult.Interfaces.Count}; method/accessor matches: {methodResult.Matches.Count}; user-defined layouts: {userDefinedTypeLayouts.Types.Count}; type references: {typeReferences.References.Count}; arrays: {arrayShapes.Arrays.Count}; SAFEARRAY marshaling plans: {safeArrayMarshaling.Plans.Count}; diagnostics: {diagnostics.Length}; compatible: {isCompatible}");
             return isCompatible ? 0 : 2;
         }
         case "catalog":

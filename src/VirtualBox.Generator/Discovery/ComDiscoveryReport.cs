@@ -1,10 +1,11 @@
 namespace VirtualBox.Generator.Discovery;
 
-/// <summary>Combined output of XIDL/COM identity and COM vtable layout reconciliation.</summary>
+/// <summary>Combined XIDL type validation and XIDL/COM ABI reconciliation evidence.</summary>
 public sealed record ComDiscoveryReport(
     string SchemaVersion,
     string XidlVersion,
     string ComInventorySchemaVersion,
+    ApiTypeIndex TypeIndex,
     ComInterfaceReconciliation InterfaceReconciliation,
     ComVtableLayoutResolution VtableLayouts,
     ComMethodReconciliation MethodReconciliation,
