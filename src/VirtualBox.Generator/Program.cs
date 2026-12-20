@@ -26,7 +26,7 @@ try
             if (!options.TryGetValue("output", out var output)) return Fail("A --output path is required.");
             var manifest = XidlDiscovery.Discover(input, options.GetValueOrDefault("version", "unknown"));
             WriteJson(output, manifest);
-            Console.WriteLine($"Interfaces: {manifest.Interfaces.Count}; enums: {manifest.Enums.Count}; structs: {manifest.Structs.Count}; constants: {manifest.Constants.Count}; diagnostics: {manifest.Diagnostics.Count}");
+            Console.WriteLine($"Interfaces: {manifest.Interfaces.Count}; enums: {manifest.Enums.Count}; structs: {manifest.Structs.Count}; typedefs: {manifest.Typedefs.Count}; constants: {manifest.Constants.Count}; diagnostics: {manifest.Diagnostics.Count}");
             return manifest.Diagnostics.Any(DiscoveryDiagnosticPolicy.IsBlocking) ? 2 : 0;
         }
         case "validate":
@@ -94,7 +94,7 @@ try
                 ?? throw new InvalidDataException("XIDL manifest is empty or invalid.");
             var ns = options.GetValueOrDefault("namespace", "VirtualBox.Generated.ApiCatalog");
             CSharpCatalogGenerator.Write(manifest, output, ns);
-            Console.WriteLine($"Generated catalog for {manifest.Interfaces.Count} interfaces at {Path.GetFullPath(output)}");
+            Console.WriteLine($"Generated catalog for {manifest.Interfaces.Count} interfaces and {manifest.Typedefs.Count} typedefs at {Path.GetFullPath(output)}");
             return 0;
         }
         default: return Fail($"Unknown command '{command}'. Expected 'discover', 'validate', 'coverage', 'reconcile' or 'catalog'.");

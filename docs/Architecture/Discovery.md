@@ -3,7 +3,9 @@
 The discovery stage preserves the source XIDL syntax tree and projects known
 declarations into a versioned API manifest. Unknown XML constructs and
 unrecognized attributes remain available through the loss-minimizing
-`ApiNode` tree.
+`ApiNode` tree. The version 1.2 manifest also projects typedef aliases into a
+first-class `ApiTypedef` collection, so semantic validation and catalog generation
+consume the same parsed declaration data instead of independently walking XML.
 
 ## Interface inheritance
 
