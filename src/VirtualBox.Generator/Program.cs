@@ -27,7 +27,7 @@ try
             var manifest = XidlDiscovery.Discover(input, options.GetValueOrDefault("version", "unknown"));
             WriteJson(output, manifest);
             Console.WriteLine($"Interfaces: {manifest.Interfaces.Count}; enums: {manifest.Enums.Count}; structs: {manifest.Structs.Count}; constants: {manifest.Constants.Count}; diagnostics: {manifest.Diagnostics.Count}");
-            return manifest.Diagnostics.Any(d => d.Severity.Equals("Error", StringComparison.OrdinalIgnoreCase)) ? 2 : 0;
+            return manifest.Diagnostics.Any(DiscoveryDiagnosticPolicy.IsBlocking) ? 2 : 0;
         }
         case "validate":
         {
@@ -40,7 +40,7 @@ try
             foreach (var diagnostic in index.Diagnostics.OrderBy(x => x.Code, StringComparer.Ordinal).ThenBy(x => x.Message, StringComparer.Ordinal))
                 Console.WriteLine($"{diagnostic.Severity} {diagnostic.Code}: {diagnostic.Message}");
             Console.WriteLine($"Indexed types: {index.ByName.Count}; UUIDs: {index.ByUuid.Count}; references: {index.References.Count}; diagnostics: {index.Diagnostics.Count}");
-            return index.Diagnostics.Any(d => d.Severity.Equals("Error", StringComparison.OrdinalIgnoreCase)) ? 2 : 0;
+            return index.Diagnostics.Any(DiscoveryDiagnosticPolicy.IsBlocking) ? 2 : 0;
         }
         case "coverage":
         {
@@ -72,12 +72,12 @@ try
             var diagnostics = typeIndex.Diagnostics.Concat(interfaceResult.Diagnostics).Concat(layoutResult.Diagnostics).Concat(userDefinedTypeLayouts.Diagnostics).Concat(typeReferences.Diagnostics).Concat(arrayShapes.Diagnostics).Concat(safeArrayMarshaling.Diagnostics).Concat(methodResult.Diagnostics).ToArray();
             var isCompatible = typeValidation.IsEligible && interfaceResult.IsCompatible && methodResult.IsCompatible &&
                 layoutResult.Interfaces.All(item => item.IsComplete || item.IsDispatchOnly) &&
-                layoutResult.Diagnostics.All(item => !item.Severity.Equals("Error", StringComparison.OrdinalIgnoreCase)) &&
+                layoutResult.Diagnostics.All(item => !DiscoveryDiagnosticPolicy.IsBlocking(item)) &&
                 userDefinedTypeLayouts.Types.All(item => item.IsComplete) &&
-                userDefinedTypeLayouts.Diagnostics.All(item => !item.Severity.Equals("Error", StringComparison.OrdinalIgnoreCase)) &&
-                typeReferences.Diagnostics.All(item => !item.Severity.Equals("Error", StringComparison.OrdinalIgnoreCase)) &&
-                arrayShapes.Diagnostics.All(item => !item.Severity.Equals("Error", StringComparison.OrdinalIgnoreCase)) &&
-                safeArrayMarshaling.Diagnostics.All(item => !item.Severity.Equals("Error", StringComparison.OrdinalIgnoreCase));
+                userDefinedTypeLayouts.Diagnostics.All(item => !DiscoveryDiagnosticPolicy.IsBlocking(item)) &&
+                typeReferences.Diagnostics.All(item => !DiscoveryDiagnosticPolicy.IsBlocking(item)) &&
+                arrayShapes.Diagnostics.All(item => !DiscoveryDiagnosticPolicy.IsBlocking(item)) &&
+                safeArrayMarshaling.Diagnostics.All(item => !DiscoveryDiagnosticPolicy.IsBlocking(item));
             var report = new ComDiscoveryReport("1.4", xidlManifest.VirtualBoxVersion, comEvidence.SchemaVersion,
                 typeIndex, typeValidation, interfaceResult, layoutResult, methodResult, userDefinedTypeLayouts, typeReferences, arrayShapes, safeArrayMarshaling, diagnostics, isCompatible);
             WriteJson(output, report);

@@ -8,7 +8,7 @@ public static class ComTypeValidationGate
     {
         ArgumentNullException.ThrowIfNull(index);
         var blocking = index.Diagnostics
-            .Where(d => !string.Equals(d.Severity, "Warning", StringComparison.OrdinalIgnoreCase))
+            .Where(DiscoveryDiagnosticPolicy.IsBlocking)
             .OrderBy(d => d.Code, StringComparer.Ordinal)
             .ThenBy(d => d.Message, StringComparer.Ordinal)
             .ToArray();
