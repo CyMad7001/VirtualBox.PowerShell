@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Xunit;
 using VirtualBox.Generator.Discovery;
 using VirtualBox.Generator.Generation;
@@ -60,6 +61,13 @@ public sealed class XidlDiscoveryTests
             Assert.Equal("managed", typedef.Metadata!["wsmap"]);
             var generatedCatalog = CSharpCatalogGenerator.Generate(result);
             Assert.Contains("new(\"MachineId\", \"wstring\", new ApiMetadataEntry[] { new ApiMetadataEntry(\"wsmap\", \"managed\") })", generatedCatalog);
+            var persistedManifest = JsonSerializer.Serialize(result);
+            var restoredManifest = JsonSerializer.Deserialize<ApiManifest>(persistedManifest);
+            Assert.NotNull(restoredManifest);
+            Assert.Equal("1.2", restoredManifest.SchemaVersion);
+            var restoredTypedef = Assert.Single(restoredManifest.Typedefs);
+            Assert.Equal("MachineId", restoredTypedef.Name);
+            Assert.Equal("managed", restoredTypedef.Metadata!["wsmap"]);
             Assert.Equal("futureConstruct", result.Source.Children[0].Children[^1].Name);
             Assert.Equal("yes", result.Source.Children[0].Children[^1].Children[0].Attributes["value"]);
             Assert.Equal(64, result.SourceSha256.Length);
