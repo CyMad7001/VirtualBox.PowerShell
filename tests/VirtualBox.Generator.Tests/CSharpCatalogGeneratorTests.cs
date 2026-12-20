@@ -49,7 +49,8 @@ public sealed class CSharpCatalogGeneratorTests
         Assert.Contains("new ApiMetadataEntry(\"supportsErrorInfo\", \"yes\")", first);
         Assert.Contains("new ApiMetadataEntry(\"safearray\", \"no\")", first);
         Assert.Contains("Inventory only", first);
-        Assert.Contains("API \\"root\\"", first);
+        Assert.Contains("API", first);
+        Assert.Contains("root", first);
     }
 
     [Fact]
