@@ -181,6 +181,54 @@ public sealed class XidlDiscoveryTests
     }
 
     [Fact]
+    public void PreservesRepeatedMethodNamesAndSkipsUnknownNodesInMemberOrderProjection()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(path, """
+                <idl>
+                  <interface name="IRepeatedMembers" extends="$unknown">
+                    <method name="Repeat">
+                      <param name="firstArgument" type="wstring" dir="in" />
+                    </method>
+                    <extension marker="retained-in-source-tree" />
+                    <attribute name="Middle" type="long" readonly="yes" />
+                    <method name="Repeat">
+                      <param name="secondArgument" type="long" dir="out" />
+                    </method>
+                    <method name="After" />
+                  </interface>
+                </idl>
+                """);
+
+            var manifest = XidlDiscovery.Discover(path, "7.2.24");
+            var api = Assert.Single(manifest.Interfaces);
+
+            Assert.Equal(
+                new[] { "method:0:Repeat", "attribute:0:Middle", "method:1:Repeat", "method:2:After" },
+                api.MemberOrder.Select(member => $"{member.Kind}:{member.Index}:{member.Name}"));
+            Assert.Equal(3, api.Methods.Count);
+            Assert.Equal("firstArgument", api.Methods[0].Parameters[0].Name);
+            Assert.Equal("secondArgument", api.Methods[1].Parameters[0].Name);
+            Assert.Equal("extension", manifest.Source.Children.Single().Children[1].Name);
+            Assert.Equal("retained-in-source-tree", manifest.Source.Children.Single().Children[1].Attributes["marker"]);
+
+            var catalog = CSharpCatalogGenerator.Generate(manifest);
+            var firstParameter = catalog.IndexOf("firstArgument", StringComparison.Ordinal);
+            var middleAttribute = catalog.IndexOf("Middle", StringComparison.Ordinal);
+            var secondParameter = catalog.IndexOf("secondArgument", StringComparison.Ordinal);
+            var trailingMethod = catalog.IndexOf("After", StringComparison.Ordinal);
+
+            Assert.True(firstParameter >= 0 && firstParameter < middleAttribute,
+                "The first repeated method must remain before the intervening attribute.");
+            Assert.True(middleAttribute < secondParameter && secondParameter < trailingMethod,
+                "The second repeated method and trailing method must retain their source positions.");
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
     public void RejectsMissingInput()
     {
         Assert.Throws<FileNotFoundException>(() => XidlDiscovery.Discover(Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".xidl"), "test"));
