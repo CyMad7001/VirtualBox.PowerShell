@@ -29,6 +29,7 @@ public static class CSharpCatalogGenerator
         output.AppendLine("public sealed record ApiField(string Name, string Type, IReadOnlyList<ApiMetadataEntry> Metadata);");
         output.AppendLine("public sealed record ApiStruct(string Name, IReadOnlyList<ApiMetadataEntry> Metadata, IReadOnlyList<ApiField> Fields);");
         output.AppendLine("public sealed record ApiConstant(string Name, string Type, string? Value, IReadOnlyList<ApiMetadataEntry> Metadata);");
+        output.AppendLine("public sealed record ApiTypedef(string? Name, string? Type, IReadOnlyList<ApiMetadataEntry> Metadata);");
         output.AppendLine();
         output.AppendLine("public static class VirtualBoxApiCatalog");
         output.AppendLine("{");
@@ -77,6 +78,19 @@ public static class CSharpCatalogGenerator
             output.AppendLine("        }),");
         }
         output.AppendLine("    };");
+        output.AppendLine("    public static IReadOnlyList<ApiTypedef> Typedefs { get; } = new ApiTypedef[]");
+        output.AppendLine("    {");
+        foreach (var typedef in EnumerateNodes(manifest.Source)
+            .Where(node => string.Equals(node.Name, "typedef", StringComparison.Ordinal)))
+        {
+            var name = typedef.Attributes.TryGetValue("name", out var typedefName) ? typedefName : null;
+            var type = typedef.Attributes.TryGetValue("type", out var typedefType) ? typedefType : null;
+            var metadata = typedef.Attributes
+                .Where(pair => pair.Key is not "name" and not "type")
+                .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
+            output.AppendLine($"        new({LiteralOrNull(name)}, {LiteralOrNull(type)}, {Metadata(metadata)}),");
+        }
+        output.AppendLine("    };");
         output.AppendLine("    public static IReadOnlyList<ApiConstant> Constants { get; } = new ApiConstant[]");
         output.AppendLine("    {");
         foreach (var item in manifest.Constants.OrderBy(x => x.Name, StringComparer.Ordinal))
@@ -92,6 +106,16 @@ public static class CSharpCatalogGenerator
         var fullPath = Path.GetFullPath(outputPath);
         Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
         File.WriteAllText(fullPath, Generate(manifest, namespaceName), new UTF8Encoding(false));
+    }
+
+    private static IEnumerable<ApiNode> EnumerateNodes(ApiNode node)
+    {
+        yield return node;
+        foreach (var child in node.Children)
+        {
+            foreach (var descendant in EnumerateNodes(child))
+                yield return descendant;
+        }
     }
 
     private static string Metadata(IReadOnlyDictionary<string, string>? metadata)

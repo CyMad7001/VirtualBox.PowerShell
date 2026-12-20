@@ -10,7 +10,16 @@ public sealed class CSharpCatalogGeneratorTests
     public void EmitsStableTypedInventoryForEveryXidlDeclarationKindAndMetadata()
     {
         var manifest = new ApiManifest("1.1", "VirtualBox.xidl", new string('a', 64), "7.2.0", DateTimeOffset.UnixEpoch,
-            new ApiNode("idl", new Dictionary<string, string>(), null, Array.Empty<ApiNode>()),
+            new ApiNode("idl", new Dictionary<string, string>(), null, new[]
+            {
+                new ApiNode("library", new Dictionary<string, string>(), null, new[]
+                {
+                    new ApiNode("typedef", new Dictionary<string, string>
+                    {
+                        ["name"] = "MachineId", ["type"] = "wstring", ["wsmap"] = "managed"
+                    }, null, Array.Empty<ApiNode>())
+                })
+            }),
             new[]
             {
                 new ApiInterface("IVirtualBox", "11111111-1111-1111-1111-111111111111", "IUnknown", "API \"root\"",
@@ -43,6 +52,8 @@ public sealed class CSharpCatalogGeneratorTests
         Assert.Contains("public static IReadOnlyList<ApiStruct> Structs", first);
         Assert.Contains("new(\"NameValue\"", first);
         Assert.Contains("new(\"name\", \"wstring\"", first);
+        Assert.Contains("public static IReadOnlyList<ApiTypedef> Typedefs", first);
+        Assert.Contains("new(\"MachineId\", \"wstring\", new ApiMetadataEntry[] { new ApiMetadataEntry(\"wsmap\", \"managed\") })", first);
         Assert.Contains("public static IReadOnlyList<ApiConstant> Constants", first);
         Assert.Contains("new(\"GlobalFlag\", \"unsigned long\", \"42\"", first);
         Assert.Contains("new ApiMetadataEntry(\"wsmap\", \"managed\")", first);
