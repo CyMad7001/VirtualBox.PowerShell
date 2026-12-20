@@ -28,7 +28,7 @@ public sealed record ApiNode(
     /// <summary>Namespace URI of this element; empty for elements in no namespace.</summary>
     public string NamespaceUri { get; init; } = string.Empty;
 
-    /// <summary>Prefix used by this element, or an empty value for the default namespace.</summary>
+    /// <summary>Prefix used by this element, or null when the element uses the default namespace or no namespace.</summary>
     public string? Prefix { get; init; }
 
     /// <summary>Namespace declarations introduced on this element, keyed by prefix (empty for the default namespace).</summary>

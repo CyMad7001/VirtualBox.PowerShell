@@ -38,7 +38,7 @@ public sealed class XidlDiscoveryTests
             Assert.Equal("2ce10519-3c09-45d8-a12d-e887786146b7", api.Uuid);
             Assert.Equal("$unknown", api.Extends);
             Assert.Equal("managed", api.Metadata!["wsmap"]);
-            Assert.Equal("6", api.Metadata["reservedMethods"]);
+            Assert.Equal("6", api.Metadata!["reservedMethods"]);
             Assert.Equal(2, api.Attributes.Count);
             Assert.Equal("yes", api.Attributes[0].Metadata!["readonly"]);
             Assert.Equal("yes", api.Attributes[0].Metadata["safearray"]);
@@ -102,7 +102,7 @@ public sealed class XidlDiscoveryTests
             Assert.Equal("futureConstruct", result.Source.Children[0].Children[^1].Name);
             Assert.Equal("yes", result.Source.Children[0].Children[^1].Children[0].Attributes["value"]);
             Assert.Equal("urn:virtualbox:test", result.Source.NamespaceUri);
-            Assert.Equal(string.Empty, result.Source.Prefix);
+            Assert.Null(result.Source.Prefix);
             Assert.Equal("urn:virtualbox:test", result.Source.NamespaceDeclarations[string.Empty]);
             Assert.Equal("urn:virtualbox:extension", result.Source.NamespaceDeclarations["ext"]);
             Assert.Equal("urn:virtualbox:test", result.Source.Children[0].NamespaceUri);
