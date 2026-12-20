@@ -18,6 +18,7 @@ $artifactRoot = if ([string]::IsNullOrWhiteSpace($env:RUNNER_TEMP)) { [System.IO
 $reportPath = Join-Path $artifactRoot "virtualbox-$version-com-report.json"
 $inventoryPath = Join-Path $artifactRoot "virtualbox-$version-com-inventory.json"
 $temporaryRoot = Join-Path ([System.IO.Path]::GetTempPath()) ('VirtualBox-Com-Integration-' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $temporaryRoot -Force | Out-Null
 
 try {
     $sdkArchivePath = Join-Path $artifactRoot $sdkArchiveName
