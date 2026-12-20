@@ -103,6 +103,31 @@ public static class CSharpCatalogGenerator
     }
 
     private static bool IsIdentifier(string value) => value.Length > 0 && (char.IsLetter(value[0]) || value[0] == '_') && value.Skip(1).All(c => char.IsLetterOrDigit(c) || c == '_');
-    private static string Literal(string value) => "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "\\r").Replace("\n", "\\n").Replace("\t", "\\t").Replace("\0", "\\0") + "\"";
+    private static string Literal(string value)
+    {
+        var output = new StringBuilder(value.Length + 2);
+        output.Append('"');
+        foreach (var character in value)
+        {
+            output.Append(character switch
+            {
+                '\\' => "\\\\",
+                '\"' => "\\\"",
+                '\0' => "\\0",
+                '\b' => "\\b",
+                '\f' => "\\f",
+                '\n' => "\\n",
+                '\r' => "\\r",
+                '\t' => "\\t",
+                '\v' => "\\v",
+                '\u2028' => "\\u2028",
+                '\u2029' => "\\u2029",
+                _ when char.IsControl(character) => "\\u" + ((int)character).ToString("X4", System.Globalization.CultureInfo.InvariantCulture),
+                _ => character.ToString()
+            });
+        }
+        output.Append('"');
+        return output.ToString();
+    }
     private static string LiteralOrNull(string? value) => value is null ? "null" : Literal(value);
 }

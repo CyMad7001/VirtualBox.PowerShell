@@ -54,6 +54,20 @@ public sealed class CSharpCatalogGeneratorTests
     }
 
     [Fact]
+    public void EscapesControlCharactersAndUnicodeLineSeparatorsInStringLiterals()
+    {
+        var manifest = new ApiManifest("1.1", "x", new string('a', 64), "7.2", DateTimeOffset.UnixEpoch,
+            new ApiNode("idl", new Dictionary<string, string>(), null, Array.Empty<ApiNode>()),
+            Array.Empty<ApiInterface>(), Array.Empty<ApiEnum>(), Array.Empty<ApiStruct>(),
+            new[] { new ApiConstant("Control", "wstring", "before\b\f\v\u0001\u2028\u2029after", new Dictionary<string, string>()) },
+            Array.Empty<DiscoveryDiagnostic>());
+
+        var generated = CSharpCatalogGenerator.Generate(manifest);
+
+        Assert.Contains("before\\b\\f\\v\\u0001\\u2028\\u2029after", generated);
+    }
+
+    [Fact]
     public void RejectsInvalidNamespace()
     {
         var manifest = new ApiManifest("1.1", "x", new string('a', 64), "7.2", DateTimeOffset.UnixEpoch,
