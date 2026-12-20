@@ -42,9 +42,9 @@ public static class CSharpCatalogGenerator
             output.AppendLine($"            {Literal(api.Name)}, {LiteralOrNull(api.Uuid)}, {LiteralOrNull(api.Extends)}, {LiteralOrNull(api.Description)}, {Metadata(api.Metadata)},");
             output.AppendLine("            new ApiMember[]");
             output.AppendLine("            {");
-            foreach (var attribute in api.Attributes.OrderBy(x => x.Name, StringComparer.Ordinal))
+            foreach (var attribute in api.Attributes)
                 output.AppendLine($"                new({Literal(attribute.Name)}, \"Attribute\", {LiteralOrNull(attribute.Type)}, {LiteralOrNull(attribute.Description)}, {Metadata(attribute.Metadata)}, Array.Empty<ApiParameter>()),");
-            foreach (var method in api.Methods.OrderBy(x => x.Name, StringComparer.Ordinal))
+            foreach (var method in api.Methods)
             {
                 output.AppendLine($"                new({Literal(method.Name)}, \"Method\", {LiteralOrNull(method.ReturnType)}, {LiteralOrNull(method.Description)}, {Metadata(method.Metadata)}, new ApiParameter[]");
                 output.AppendLine("                {");
@@ -61,7 +61,7 @@ public static class CSharpCatalogGenerator
         {
             output.AppendLine($"        new({Literal(item.Name)}, {Metadata(item.Metadata)}, new ApiEnumValue[]");
             output.AppendLine("        {");
-            foreach (var value in item.Values.OrderBy(x => x.Name, StringComparer.Ordinal))
+            foreach (var value in item.Values)
                 output.AppendLine($"            new({Literal(value.Name)}, {LiteralOrNull(value.Value)}, {LiteralOrNull(value.Description)}, {Metadata(value.Metadata)}),");
             output.AppendLine("        }),");
         }
@@ -72,7 +72,7 @@ public static class CSharpCatalogGenerator
         {
             output.AppendLine($"        new({Literal(item.Name)}, {Metadata(item.Metadata)}, new ApiField[]");
             output.AppendLine("        {");
-            foreach (var field in item.Fields.OrderBy(x => x.Name, StringComparer.Ordinal))
+            foreach (var field in item.Fields)
                 output.AppendLine($"            new({Literal(field.Name)}, {Literal(field.Type)}, {Metadata(field.Metadata)}),");
             output.AppendLine("        }),");
         }

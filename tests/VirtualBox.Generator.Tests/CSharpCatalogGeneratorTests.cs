@@ -53,6 +53,50 @@ public sealed class CSharpCatalogGeneratorTests
         Assert.Contains("root", first);
     }
 
+
+    [Fact]
+    public void PreservesSourceOrderForVtableMethodsEnumValuesAndStructFields()
+    {
+        var manifest = new ApiManifest("1.1", "x", new string('a', 64), "7.2", DateTimeOffset.UnixEpoch,
+            new ApiNode("idl", new Dictionary<string, string>(), null, Array.Empty<ApiNode>()),
+            new[]
+            {
+                new ApiInterface("IZ", "11111111-1111-1111-1111-111111111111", null, null,
+                    Array.Empty<ApiAttribute>(),
+                    new[]
+                    {
+                        new ApiMethod("ZFirst", "void", null, Array.Empty<ApiParameter>()),
+                        new ApiMethod("ASecond", "void", null, Array.Empty<ApiParameter>())
+                    })
+            },
+            new[]
+            {
+                new ApiEnum("E", new[]
+                {
+                    new ApiEnumValue("ZFirst", "0", null),
+                    new ApiEnumValue("ASecond", "1", null)
+                })
+            },
+            new[]
+            {
+                new ApiStruct("S", new[]
+                {
+                    new ApiField("ZFirst", "long"),
+                    new ApiField("ASecond", "long")
+                })
+            },
+            Array.Empty<ApiConstant>(), Array.Empty<DiscoveryDiagnostic>());
+
+        var generated = CSharpCatalogGenerator.Generate(manifest);
+
+        Assert.True(generated.IndexOf("new(\"ZFirst\", \"0\"", StringComparison.Ordinal) <
+                    generated.IndexOf("new(\"ASecond\", \"1\"", StringComparison.Ordinal));
+        Assert.True(generated.IndexOf("new(\"ZFirst\", \"long\"", StringComparison.Ordinal) <
+                    generated.IndexOf("new(\"ASecond\", \"long\"", StringComparison.Ordinal));
+        Assert.True(generated.IndexOf("new(\"ZFirst\", \"void\"", StringComparison.Ordinal) <
+                    generated.IndexOf("new(\"ASecond\", \"void\"", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void EscapesControlCharactersAndUnicodeLineSeparatorsInStringLiterals()
     {
