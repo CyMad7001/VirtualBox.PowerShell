@@ -13,7 +13,7 @@ methods fallback.
 
 ## Pinned upstream release corpus
 
-`tools/Test-XidlReleaseCorpus.ps1` downloads the upstream XIDL at immutable Git tags and runs the real discovery CLI against four release baselines. It verifies the downloaded SHA-256, projected declaration counts, the `IVirtualBox` UUID, reserved-method metadata and manifest provenance. The script runs on both Windows and Ubuntu in CI and deletes its temporary downloads and generated manifests afterward; no Oracle XIDL source is vendored or published by this repository.
+`tools/Test-XidlReleaseCorpus.ps1` downloads the upstream XIDL at immutable Git tags and runs the real discovery CLI against four release baselines. It verifies the downloaded SHA-256, projected declaration counts, the `IVirtualBox` UUID, reserved-method metadata and manifest provenance. It also builds the semantic type index and generates the catalog for each release; the latest catalog is compiled with implicit usings disabled. The script runs on both Windows and Ubuntu in CI and deletes its temporary downloads and generated manifests afterward; no Oracle XIDL source is vendored or published by this repository.
 
 | Upstream tag | Interfaces | Enums | Enum values | Methods | Attributes | Parameters |
 |---|---:|---:|---:|---:|---:|---:|

@@ -62,7 +62,52 @@ try {
             throw ('Manifest provenance mismatch for VirtualBox ' + $release.Version)
         }
 
-        Write-Host ('PASS ' + $release.Version + ': ' + $actual.Interfaces + ' interfaces, ' + $actual.Methods + ' methods, ' + $actual.Attributes + ' attributes, ' + $actual.Parameters + ' parameters, ' + $actual.EnumValues + ' enum values.')
+        $typeIndexPath = Join-Path $temporaryRoot ('type-index-' + $release.Version + '.json')
+        & dotnet run --project $generatorProject --configuration Release --no-build -- validate --xidl $manifestPath --output $typeIndexPath
+        if ($LASTEXITCODE -ne 0) {
+            throw ('Type-index validation failed for VirtualBox ' + $release.Version + ' with exit code ' + $LASTEXITCODE)
+        }
+        $typeIndex = Get-Content -LiteralPath $typeIndexPath -Raw | ConvertFrom-Json
+        $expectedTypeCount = [int]$release.Interfaces + [int]$release.Enums
+        $actualTypeCount = $typeIndex.byName.PSObject.Properties.Count
+        if ($actualTypeCount -ne $expectedTypeCount) {
+            throw ('VirtualBox ' + $release.Version + ' type-index count mismatch: expected ' + $expectedTypeCount + ', got ' + $actualTypeCount)
+        }
+        if (@($typeIndex.diagnostics | Where-Object code -eq 'XIDL101').Count -ne 0) {
+            throw ('Unexpected duplicate type declarations remain in VirtualBox ' + $release.Version)
+        }
+
+        $catalogPath = Join-Path $temporaryRoot ('ApiCatalog-' + $release.Version + '.g.cs')
+        $catalogNamespace = 'VirtualBox.Generated.Release_' + $release.Version.Replace('.', '_')
+        & dotnet run --project $generatorProject --configuration Release --no-build -- catalog --xidl $manifestPath --output $catalogPath --namespace $catalogNamespace
+        if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $catalogPath)) {
+            throw ('Catalog generation failed for VirtualBox ' + $release.Version)
+        }
+
+        if ($release.Version -eq '7.2.4') {
+            $compileProjectPath = Join-Path $temporaryRoot 'CatalogCompile.csproj'
+            $compileProject = @'
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="ApiCatalog-7.2.4.g.cs" />
+  </ItemGroup>
+</Project>
+'@
+            Set-Content -LiteralPath $compileProjectPath -Value $compileProject -Encoding utf8
+            Copy-Item -LiteralPath $catalogPath -Destination (Join-Path $temporaryRoot 'ApiCatalog-7.2.4.g.cs')
+            & dotnet build $compileProjectPath --configuration Release --verbosity quiet
+            if ($LASTEXITCODE -ne 0) {
+                throw 'The generated VirtualBox 7.2.4 API catalog did not compile without implicit usings.'
+            }
+        }
+
+        Write-Host ('PASS ' + $release.Version + ': ' + $actual.Interfaces + ' interfaces, ' + $actual.Methods + ' methods, ' + $actual.Attributes + ' attributes, ' + $actual.Parameters + ' parameters, ' + $actual.EnumValues + ' enum values; type index and catalog passed.')
     }
 
     Write-Host ('Validated ' + $releases.Count + ' pinned upstream VirtualBox XIDL releases.')
