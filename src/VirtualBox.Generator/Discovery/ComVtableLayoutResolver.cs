@@ -91,6 +91,7 @@ public static class ComVtableLayoutResolver
 {
     public static readonly Guid IUnknownId = new("00000000-0000-0000-C000-000000000046");
     public static readonly Guid IDispatchId = new("00020400-0000-0000-C000-000000000046");
+    public static readonly Guid IErrorInfoId = new("1CF2B120-547D-101B-8E65-08002B2BD119");
 
     public static ComVtableLayoutResolution Resolve(ComTypeLibraryEvidence evidence)
     {
@@ -119,6 +120,7 @@ public static class ComVtableLayoutResolver
 
         foreach (var type in evidence.Types)
         {
+            if (!IsKind(type, "TKIND_INTERFACE") && !IsKind(type, "TKIND_DISPATCH")) continue;
             if (type.IsDualInterface && IsKind(type, "TKIND_DISPATCH")) continue;
             if (type.Guid == Guid.Empty)
             {
@@ -205,6 +207,10 @@ public static class ComVtableLayoutResolver
             {
                 inheritedSlots.AddRange(RuntimeBaseSlots(IDispatchId, "IDispatch"));
             }
+            else if (baseReference.Guid == IErrorInfoId)
+            {
+                inheritedSlots.AddRange(RuntimeBaseSlots(IErrorInfoId, "IErrorInfo"));
+            }
             else if (byId.TryGetValue(baseReference.Guid, out var baseType))
             {
                 var baseLayout = Visit(baseType);
@@ -277,7 +283,9 @@ public static class ComVtableLayoutResolver
     {
         var methods = id == IDispatchId
             ? new[] { "QueryInterface", "AddRef", "Release", "GetTypeInfoCount", "GetTypeInfo", "GetIDsOfNames", "Invoke" }
-            : new[] { "QueryInterface", "AddRef", "Release" };
+            : id == IErrorInfoId
+                ? new[] { "QueryInterface", "AddRef", "Release", "GetGUID", "GetSource", "GetDescription", "GetHelpFile", "GetHelpContext" }
+                : new[] { "QueryInterface", "AddRef", "Release" };
         return methods.Select((method, slot) => new ComVtableSlot(slot, method, null, id, name, true, true)).ToArray();
     }
 }

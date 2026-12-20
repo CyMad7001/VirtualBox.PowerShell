@@ -44,6 +44,34 @@ public sealed class ComInterfaceReconcilerTests
     }
 
     [Fact]
+    public void AcceptsDualInterfaceDispatchBaseForXidlIUnknownRoot()
+    {
+        var id = Guid.NewGuid();
+        var xidl = Manifest(Interface("IAutomation", id, "IUnknown"));
+        var dual = new ComTypeEvidence("IAutomation", id, "TKIND_DISPATCH", "TYPEFLAG_FDUAL", [], [], true,
+            new ComVtableInterfaceEvidence("IAutomation", id, "TKIND_INTERFACE", "",
+                [new("IDispatch", ComVtableLayoutResolver.IDispatchId, "TKIND_INTERFACE", "")], []));
+
+        var result = ComInterfaceReconciler.Reconcile(xidl, Evidence(dual));
+
+        Assert.True(result.IsCompatible);
+        Assert.Empty(result.Diagnostics);
+    }
+
+    [Fact]
+    public void AcceptsErrorInfoSpecialBaseAsImplicitSystemInterface()
+    {
+        var id = Guid.NewGuid();
+        var xidl = Manifest(Interface("IVirtualBoxErrorInfo", id, "$errorinfo"));
+        var com = Evidence(ComType("IVirtualBoxErrorInfo", id));
+
+        var result = ComInterfaceReconciler.Reconcile(xidl, com);
+
+        Assert.True(result.IsCompatible);
+        Assert.Empty(result.Diagnostics);
+    }
+
+    [Fact]
     public void ReportsMismatchedBaseInterface()
     {
         var baseId = Guid.NewGuid();

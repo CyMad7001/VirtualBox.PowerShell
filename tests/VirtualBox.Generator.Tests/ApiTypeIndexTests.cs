@@ -81,6 +81,17 @@ public sealed class ApiTypeIndexTests
     }
 
     [Fact]
+    public void Build_TreatsErrorInfoInheritanceMarkerAsExternalSystemBase()
+    {
+        var manifest = Manifest(Interface("IVirtualBoxErrorInfo", Guid.NewGuid(), "$errorinfo"));
+
+        var index = ApiTypeIndex.Build(manifest);
+
+        Assert.DoesNotContain(index.Diagnostics, diagnostic => diagnostic.Code == "XIDL104");
+        Assert.DoesNotContain(index.References, reference => reference.Role == "inheritance" && reference.TargetName == "$errorinfo");
+    }
+
+    [Fact]
     public void Build_ReportsDuplicateInterfaceNamesWithoutThrowing()
     {
         var path = WriteXidl("""

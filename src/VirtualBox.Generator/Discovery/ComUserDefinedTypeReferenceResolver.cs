@@ -53,11 +53,23 @@ public static class ComUserDefinedTypeReferenceResolver
         {
             if (id is null || id == Guid.Empty)
             {
-                diagnostics.Add(Error("COM802", $"{role} reference '{name}' has no valid GUID; names are not used as an identity fallback.", owner));
+                var namedCandidates = evidence.Types.Where(type =>
+                    type.Name.Equals(name, StringComparison.OrdinalIgnoreCase) && KindMatches(declaredKind, type)).ToArray();
+                if (namedCandidates.Length == 1)
+                {
+                    var namedTarget = namedCandidates[0];
+                    references.Add(new(owner, name, namedTarget.Guid == Guid.Empty ? null : namedTarget.Guid,
+                        declaredKind ?? namedTarget.TypeKind, role, true));
+                    return;
+                }
+                var ambiguous = namedCandidates.Length > 1;
+                diagnostics.Add(Error(ambiguous ? "COM803" : "COM802", ambiguous
+                    ? $"{role} reference '{name}' without a GUID is ambiguous across {namedCandidates.Length} same-name/same-TYPEKIND entries."
+                    : $"{role} reference '{name}' has no GUID and no unique same-name/same-TYPEKIND target.", owner));
                 references.Add(new(owner, name, null, declaredKind, role, false));
                 return;
             }
-            if (id == ComVtableLayoutResolver.IUnknownId || id == ComVtableLayoutResolver.IDispatchId)
+            if (id == ComVtableLayoutResolver.IUnknownId || id == ComVtableLayoutResolver.IDispatchId || id == ComVtableLayoutResolver.IErrorInfoId)
             {
                 references.Add(new(owner, name, id, declaredKind, role, true));
                 return;
@@ -71,10 +83,18 @@ public static class ComUserDefinedTypeReferenceResolver
                 references.Add(new(owner, name, id, declaredKind, role, false));
                 return;
             }
-            if (!string.IsNullOrWhiteSpace(declaredKind) && !declaredKind.Equals(target.TypeKind, StringComparison.OrdinalIgnoreCase))
+            if (!string.IsNullOrWhiteSpace(declaredKind) && !KindMatches(declaredKind, target))
                 diagnostics.Add(Error("COM805", $"{role} reference '{name}' declares kind '{declaredKind}', but GUID '{id}' resolves to '{target.Name}' of kind '{target.TypeKind}'.", owner));
             references.Add(new(owner, name, id, declaredKind, role, true));
         }
+        static bool KindMatches(string? declaredKind, ComTypeEvidence target)
+        {
+            if (string.IsNullOrWhiteSpace(declaredKind)) return false;
+            if (declaredKind.Equals(target.TypeKind, StringComparison.OrdinalIgnoreCase)) return true;
+            return declaredKind.Equals("TKIND_INTERFACE", StringComparison.OrdinalIgnoreCase) &&
+                target.TypeKind.Equals("TKIND_DISPATCH", StringComparison.OrdinalIgnoreCase) && target.IsDualInterface;
+        }
+
         static DiscoveryDiagnostic Error(string code, string message, string location) => new(code, "Error", message, location);
     }
 }

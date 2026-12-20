@@ -84,6 +84,11 @@ public static class ComInterfaceReconciler
                 var actualIds = actualBases.Select(baseItem => baseItem.Guid).ToHashSet();
                 if (actualIds.Count == 0 && expected == ComVtableLayoutResolver.IUnknownId)
                     actualIds.Add(ComVtableLayoutResolver.IUnknownId); // COM's implicit IUnknown root.
+                if (comType.IsDualInterface && expected == ComVtableLayoutResolver.IUnknownId && actualIds.Contains(ComVtableLayoutResolver.IDispatchId))
+                    actualIds.Add(ComVtableLayoutResolver.IUnknownId); // A dual interface exposes IDispatch over the IUnknown COM root.
+                if (string.Equals(item.Extends, "$errorinfo", StringComparison.OrdinalIgnoreCase) && expected == ComVtableLayoutResolver.IErrorInfoId &&
+                    (actualIds.Count == 0 || (comType.IsDualInterface && actualIds.Contains(ComVtableLayoutResolver.IDispatchId))))
+                    actualIds.Add(ComVtableLayoutResolver.IErrorInfoId); // IErrorInfo is a system interface, not always emitted in the local typelib.
                 if (!actualIds.Contains(expected))
                     Add("COM508", "Error", $"XIDL interface '{item.Name}' extends IID '{expected}', but the COM type library does not reference that base IID.", item.Name);
             }
@@ -115,6 +120,8 @@ public static class ComInterfaceReconciler
             return ComVtableLayoutResolver.IUnknownId;
         if (item.Extends.Equals("IDispatch", StringComparison.OrdinalIgnoreCase))
             return ComVtableLayoutResolver.IDispatchId;
+        if (string.Equals(item.Extends, "$errorinfo", StringComparison.OrdinalIgnoreCase))
+            return ComVtableLayoutResolver.IErrorInfoId;
         if (!xidlByName.TryGetValue(item.Extends, out var baseInterface))
         {
             diagnostics.Add(new("COM510", "Error", $"XIDL base interface '{item.Extends}' for '{item.Name}' is not declared in the manifest.", item.Name));

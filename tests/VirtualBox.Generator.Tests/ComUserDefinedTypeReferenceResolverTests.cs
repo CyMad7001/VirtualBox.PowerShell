@@ -19,13 +19,39 @@ public sealed class ComUserDefinedTypeReferenceResolverTests
     }
 
     [Fact]
-    public void ReportsMissingGuidAndDoesNotFallbackToName()
+    public void ResolvesMissingGuidByUniqueNameAndTypeKind()
     {
-        var source = Type("Source", Guid.NewGuid(), variables: [Variable("Value", new("UserDefined", "VT_USERDEFINED", "ExistingByName", Guid.NewGuid(), "TKIND_ENUM"))]);
-        var target = Type("ExistingByName", Guid.NewGuid(), "TKIND_ENUM");
+        var targetId = Guid.NewGuid();
+        var source = Type("Source", Guid.NewGuid(), variables: [Variable("Value", new("UserDefined", "VT_USERDEFINED", "ExistingByName", Guid.Empty, "TKIND_ENUM"))]);
+        var target = Type("ExistingByName", targetId, "TKIND_ENUM");
         var result = ComUserDefinedTypeReferenceResolver.Resolve(Evidence(source, target));
-        Assert.Contains(result.Diagnostics, item => item.Code == "COM802");
+        Assert.Empty(result.Diagnostics);
+        var reference = Assert.Single(result.References);
+        Assert.Equal(targetId, reference.TypeId);
+        Assert.True(reference.IsResolved);
+    }
+
+    [Fact]
+    public void RejectsAmbiguousNameFallback()
+    {
+        var source = Type("Source", Guid.NewGuid(), variables: [Variable("Value", new("UserDefined", "VT_USERDEFINED", "Duplicate", Guid.Empty, "TKIND_ENUM"))]);
+        var first = Type("Duplicate", Guid.NewGuid(), "TKIND_ENUM");
+        var second = Type("Duplicate", Guid.NewGuid(), "TKIND_ENUM");
+        var result = ComUserDefinedTypeReferenceResolver.Resolve(Evidence(source, first, second));
+        Assert.Contains(result.Diagnostics, item => item.Code == "COM803");
         Assert.False(Assert.Single(result.References).IsResolved);
+    }
+
+    [Fact]
+    public void AcceptsInterfaceReferenceToDualDispatchType()
+    {
+        var id = Guid.NewGuid();
+        var source = Type("Source", Guid.NewGuid(), variables: [Variable("Value", new("UserDefined", "VT_USERDEFINED", "IWidget", id, "TKIND_INTERFACE"))]);
+        var dual = new ComTypeEvidence("IWidget", id, "TKIND_DISPATCH", "TYPEFLAG_FDUAL", [], [], true,
+            new ComVtableInterfaceEvidence("IWidget", id, "TKIND_INTERFACE", "", [], []));
+        var result = ComUserDefinedTypeReferenceResolver.Resolve(Evidence(source, dual));
+        Assert.DoesNotContain(result.Diagnostics, item => item.Code == "COM805");
+        Assert.True(Assert.Single(result.References).IsResolved);
     }
 
     [Fact]

@@ -53,7 +53,8 @@ public static class ComMethodAbiReconciler
             var direction = ReadDirection(retval.Flags);
             if (direction != ApiParameterDirection.Out)
                 Add("COM607", "Error", $"COM retval parameter '{retval.Name}' must be OUT-only.");
-            var expectedRetvalPointerDepth = (xidl.ReturnParameter?.PointerDepth ?? 0) + 1;
+            var expectedRetvalPointerDepth = (xidl.ReturnParameter?.PointerDepth ?? 0) +
+                IntrinsicPointerDepth(xidl.ReturnType, xidl.ReturnParameter?.IsSafeArray ?? false, isReturn: true) + 1;
             var actualRetvalPointerDepth = PointerDepth(retval.Type);
             if (actualRetvalPointerDepth != expectedRetvalPointerDepth)
                 Add("COM608", "Error", $"COM retval parameter '{retval.Name}' pointer depth is {actualRetvalPointerDepth}; expected {expectedRetvalPointerDepth} from the XIDL return shape ('{retval.Type}').");
@@ -78,7 +79,7 @@ public static class ComMethodAbiReconciler
             if (!TypesCompatible(expected.Type, actual.Type, expected.IsSafeArray))
                 Add("COM612", "Error", $"Parameter {index} ('{expected.Name}') type differs: XIDL '{expected.Type.OriginalName}', COM '{actual.Type}'.", expected.Name);
 
-            var expectedPointerDepth = expected.PointerDepth +
+            var expectedPointerDepth = expected.PointerDepth + IntrinsicPointerDepth(expected.Type, expected.IsSafeArray) +
                 (expected.Direction is ApiParameterDirection.Out or ApiParameterDirection.InOut ? 1 : 0);
             var actualPointerDepth = PointerDepth(actual.Type);
             if (expectedPointerDepth != actualPointerDepth)
@@ -118,7 +119,7 @@ public static class ComMethodAbiReconciler
     private static bool IsVoid(ResolvedApiType type) => type.OriginalName.Equals("void", StringComparison.OrdinalIgnoreCase) ||
         type.ClrType.Equals("void", StringComparison.OrdinalIgnoreCase);
     internal static int PointerDepth(string? type) => type?.Reverse().TakeWhile(character => character == '*').Count() ?? 0;
-    private static string RemovePointers(string type, int count)
+    internal static string RemovePointers(string type, int count)
     {
         var trimmed = type.TrimEnd();
         return count <= 0 || count > trimmed.Length ? trimmed : trimmed[..^count];
@@ -126,16 +127,16 @@ public static class ComMethodAbiReconciler
 
     internal static bool TypesCompatible(ResolvedApiType expected, string observed, bool expectedSafeArray)
     {
-        var unpointed = observed.TrimEnd('*');
+        var unpointed = observed.TrimEnd().TrimEnd('*').TrimEnd();
         var safeArray = unpointed.StartsWith("SAFEARRAY<", StringComparison.OrdinalIgnoreCase);
         if (safeArray != expectedSafeArray) return false;
-        var baseType = safeArray && unpointed.EndsWith('>') ? unpointed[10..^1] : unpointed;
+        var baseType = safeArray && unpointed.EndsWith('>') ? unpointed[10..^1].Trim().TrimEnd('*').TrimEnd() : unpointed;
         var clr = expected.ClrType.ToLowerInvariant();
         var vartype = baseType.ToUpperInvariant();
         var primitiveMatch = (clr, vartype) switch
         {
             ("void", "VT_VOID") => true,
-            ("bool", "VT_BOOL") => true,
+            ("bool", "VT_I4") => true,
             ("byte", "VT_UI1") => true,
             ("sbyte", "VT_I1") => true,
             ("short", "VT_I2") => true,
@@ -151,14 +152,23 @@ public static class ComMethodAbiReconciler
             _ => false
         };
         if (primitiveMatch) return true;
+        if (expected.Kind == ApiTypeKind.Unknown && vartype is "VT_UNKNOWN" or "VT_DISPATCH" or "VT_VARIANT") return true;
         if (baseType.StartsWith("USERDEFINED:", StringComparison.OrdinalIgnoreCase))
         {
-            var observedName = baseType[12..];
+            var observedName = baseType[12..].TrimEnd('*').TrimEnd();
             return string.Equals(observedName, expected.TargetName, StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(observedName, expected.OriginalName, StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(observedName, expected.ClrType, StringComparison.OrdinalIgnoreCase);
         }
         return false;
+    }
+
+    internal static int IntrinsicPointerDepth(ResolvedApiType type, bool isSafeArray, bool isReturn = false)
+    {
+        if (isReturn)
+            return type.Kind is ApiTypeKind.Interface or ApiTypeKind.Unknown ? 1 : 0;
+        if (isSafeArray || type.Kind is ApiTypeKind.Interface or ApiTypeKind.Unknown) return 1;
+        return string.Equals(type.MarshalAs, "BStr", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
     }
 }
 
@@ -282,10 +292,11 @@ public static class ComMethodReconciler
                         local.AddRange(propertyResolution.Diagnostics);
                         var retval = retvalParameters[0];
                         var safeArray = ReadAttributeSafeArray(attribute);
+                        var expectedPointerDepth = 1 + ComMethodAbiReconciler.IntrinsicPointerDepth(propertyResolution.Type, safeArray, isReturn: true);
                         if (ComMethodAbiReconciler.ReadDirection(retval.Flags) != ApiParameterDirection.Out ||
-                            ComMethodAbiReconciler.PointerDepth(retval.Type) != 1 ||
+                            ComMethodAbiReconciler.PointerDepth(retval.Type) != expectedPointerDepth ||
                             !ComMethodAbiReconciler.TypesCompatible(propertyResolution.Type,
-                                retval.Type.TrimEnd().EndsWith('*') ? retval.Type.TrimEnd()[..^1] : retval.Type, safeArray))
+                                ComMethodAbiReconciler.RemovePointers(retval.Type, expectedPointerDepth), safeArray))
                             local.Add(new("COM627", "Error", $"Property getter '{api.Name}.{displayName}' retval type/direction '{retval.Type}' does not match XIDL attribute type '{attribute.Type}'.", displayName));
                     }
                 }
@@ -304,8 +315,9 @@ public static class ComMethodReconciler
                         local.AddRange(propertyResolution.Diagnostics);
                         var valueParameter = valueParameters[0];
                         var safeArray = ReadAttributeSafeArray(attribute);
+                        var expectedPointerDepth = ComMethodAbiReconciler.IntrinsicPointerDepth(propertyResolution.Type, safeArray);
                         if (ComMethodAbiReconciler.ReadDirection(valueParameter.Flags) != ApiParameterDirection.In ||
-                            ComMethodAbiReconciler.PointerDepth(valueParameter.Type) != 0 ||
+                            ComMethodAbiReconciler.PointerDepth(valueParameter.Type) != expectedPointerDepth ||
                             !ComMethodAbiReconciler.TypesCompatible(propertyResolution.Type, valueParameter.Type, safeArray))
                             local.Add(new("COM629", "Error", $"Property setter '{api.Name}.{displayName}' value type/direction '{valueParameter.Type}' does not match XIDL attribute type '{attribute.Type}'.", displayName));
                     }

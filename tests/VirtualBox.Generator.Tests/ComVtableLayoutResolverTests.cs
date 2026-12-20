@@ -107,6 +107,32 @@ public sealed class ComVtableLayoutResolverTests
     }
 
     [Fact]
+    public void IgnoresGuidlessNonInterfaceTypesWhenBuildingVtableGraph()
+    {
+        var record = new ComTypeEvidence("GUID", Guid.Empty, "TKIND_RECORD", "", [], [],
+            InstanceSizeBytes: 16, AlignmentBytes: 4);
+
+        var result = ComVtableLayoutResolver.Resolve(Evidence(record));
+
+        Assert.Empty(result.Interfaces);
+        Assert.Empty(result.Diagnostics);
+    }
+
+    [Fact]
+    public void UsesIErrorInfoRuntimeBaseSlots()
+    {
+        var item = Interface("IVirtualBoxErrorInfo", Guid.NewGuid(),
+            [Ref("IErrorInfo", ComVtableLayoutResolver.IErrorInfoId, "TKIND_INTERFACE")],
+            [Function("GetCode", 1, 8, 32)]);
+
+        var layout = Assert.Single(ComVtableLayoutResolver.Resolve(Evidence(item)).Interfaces);
+
+        Assert.True(layout.IsComplete);
+        Assert.Equal("GetHelpContext", layout.Slots[7].Name);
+        Assert.Equal("GetCode", layout.Slots[8].Name);
+    }
+
+    [Fact]
     public void ReaderLoadsInspectorSchema14Json()
     {
         var path = Path.Combine(Path.GetTempPath(), $"vbox-com-{Guid.NewGuid():N}.json");

@@ -6,7 +6,7 @@ namespace VirtualBox.Generator.Tests;
 public sealed class ApiTypeResolverTests
 {
     [Theory]
-    [InlineData("boolean", "bool", "VariantBool")]
+    [InlineData("boolean", "bool", "I4")]
     [InlineData("octet", "byte", "U1")]
     [InlineData("short", "short", "I2")]
     [InlineData("unsigned short", "ushort", "UI2")]
@@ -17,7 +17,7 @@ public sealed class ApiTypeResolverTests
     [InlineData("float", "float", "R4")]
     [InlineData("double", "double", "R8")]
     [InlineData("wstring", "string", "BStr")]
-    [InlineData("uuid", "global::System.Guid", "Struct")]
+    [InlineData("uuid", "string", "BStr")]
     public void MapsXidlPrimitivesToClrAndComTypes(string xidl, string clr, string marshalAs)
     {
         var result = ApiTypeResolver.Resolve(Manifest(), xidl);

@@ -11,7 +11,7 @@ public static class ApiTypeResolver
         new Dictionary<string, PrimitiveType>(StringComparer.OrdinalIgnoreCase)
         {
             ["void"] = new("void", "Void", null),
-            ["boolean"] = new("bool", "VariantBool", null),
+            ["boolean"] = new("bool", "I4", null),
             ["octet"] = new("byte", "U1", null),
             ["short"] = new("short", "I2", null),
             ["unsigned short"] = new("ushort", "UI2", null),
@@ -22,7 +22,7 @@ public static class ApiTypeResolver
             ["float"] = new("float", "R4", null),
             ["double"] = new("double", "R8", null),
             ["wstring"] = new("string", "BStr", null),
-            ["uuid"] = new("global::System.Guid", "Struct", null),
+            ["uuid"] = new("string", "BStr", null),
             ["result"] = new("int", "I4", null),
             ["any"] = new("object", "Struct", null)
         };

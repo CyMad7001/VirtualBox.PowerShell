@@ -47,6 +47,37 @@ public sealed class ComSafeArrayMarshalingResolverTests
     }
 
     [Fact]
+    public void ResolvesGuidlessSafeArrayElementByUniqueNameAndTypeKind()
+    {
+        var descriptor = new ComTypeDescriptorEvidence("SafeArray", "VT_SAFEARRAY",
+            ElementType: new("UserDefined", "VT_USERDEFINED", "IWidget", Guid.Empty, "TKIND_INTERFACE"));
+        var references = new ComTypeReferenceResolution("1.4",
+            [new("Widget.Items[]", "IWidget", null, "TKIND_INTERFACE", "Parameter.Element", true)], []);
+
+        var result = ComSafeArrayMarshalingResolver.Resolve([descriptor], references);
+
+        var plan = Assert.Single(result.Plans);
+        Assert.Equal("IWidget", plan.UserDefinedTypeName);
+        Assert.Equal("UserDefinedInterface", plan.Classification);
+        Assert.DoesNotContain(result.Diagnostics, diagnostic => diagnostic.Code is "COM914" or "COM915");
+    }
+
+    [Fact]
+    public void ClassifiesPointerToInterfaceSafeArrayElement()
+    {
+        var descriptor = new ComTypeDescriptorEvidence("SafeArray", "VT_SAFEARRAY",
+            ElementType: new("Pointer", "VT_PTR", ElementType:
+                new("UserDefined", "VT_USERDEFINED", "IWidget", Guid.Empty, "TKIND_INTERFACE")));
+        var references = new ComTypeReferenceResolution("1.4",
+            [new("Widget.Items[]", "IWidget", null, "TKIND_INTERFACE", "Parameter.Element", true)], []);
+
+        var result = ComSafeArrayMarshalingResolver.Resolve([descriptor], references);
+
+        Assert.Equal("UserDefinedInterface", Assert.Single(result.Plans).Classification);
+        Assert.DoesNotContain(result.Diagnostics, diagnostic => diagnostic.Code is "COM913" or "COM914" or "COM915");
+    }
+
+    [Fact]
     public void ReportsMissingGuidResolutionForUserDefinedSafeArrayElement()
     {
         var id = Guid.NewGuid();

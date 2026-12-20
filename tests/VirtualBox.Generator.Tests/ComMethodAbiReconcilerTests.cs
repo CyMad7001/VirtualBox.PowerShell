@@ -34,6 +34,54 @@ public sealed class ComMethodAbiReconcilerTests
     }
 
     [Fact]
+    public void ReconcilesInterfaceParameterAndReturnPointerIndirection()
+    {
+        var interfaceType = new ResolvedApiType("IMachine", ApiTypeKind.Interface, "IMachine", "Interface", "IMachine");
+        var parameterApi = new ApiMethodAbi("SetMachine", Type("void"),
+            [new ApiParameterAbi("machine", interfaceType, ApiParameterDirection.In, null, false, 0, null)], []);
+        var parameterCom = Function("SetMachine", "VT_HRESULT",
+            ParameterEvidence("machine", "USERDEFINED:IMachine*", "PARAMFLAG_FIN"));
+
+        var parameterResult = ComMethodAbiReconciler.Reconcile(parameterApi, parameterCom);
+
+        Assert.True(parameterResult.IsCompatible);
+        Assert.Empty(parameterResult.Diagnostics);
+
+        var returnApi = new ApiMethodAbi("GetMachine", interfaceType, [], []);
+        var returnCom = Function("GetMachine", "VT_HRESULT",
+            ParameterEvidence("result", "USERDEFINED:IMachine**", "PARAMFLAG_FOUT, PARAMFLAG_FRETVAL"));
+        var returnResult = ComMethodAbiReconciler.Reconcile(returnApi, returnCom);
+
+        Assert.True(returnResult.IsCompatible);
+        Assert.Empty(returnResult.Diagnostics);
+    }
+
+    [Fact]
+    public void ReconcilesBStrParameterPointerIndirection()
+    {
+        var stringType = ApiTypeResolver.Resolve(Manifest(), "wstring").Type;
+        var api = new ApiMethodAbi("SetDescription", Type("void"),
+            [new ApiParameterAbi("description", stringType, ApiParameterDirection.In, null, false, 0, null)], []);
+        var com = Function("SetDescription", "VT_HRESULT",
+            ParameterEvidence("description", "VT_BSTR*", "PARAMFLAG_FIN"));
+
+        var result = ComMethodAbiReconciler.Reconcile(api, com);
+
+        Assert.True(result.IsCompatible);
+        Assert.Empty(result.Diagnostics);
+    }
+
+    [Fact]
+    public void MapsVirtualBoxBooleanAndUuidToTheirObservedComTypes()
+    {
+        var boolean = ApiTypeResolver.Resolve(Manifest(), "boolean").Type;
+        var uuid = ApiTypeResolver.Resolve(Manifest(), "uuid").Type;
+
+        Assert.True(ComMethodAbiReconciler.TypesCompatible(boolean, "VT_I4", false));
+        Assert.True(ComMethodAbiReconciler.TypesCompatible(uuid, "VT_BSTR", false));
+    }
+
+    [Fact]
     public void RejectsNonStdcallComMethod()
     {
         var com = Function("Reset", "VT_HRESULT") with { CallingConvention = "CC_CDECL" };
@@ -67,7 +115,7 @@ public sealed class ComMethodAbiReconcilerTests
         var api = Method("SetItems", "void", new ApiParameterAbi("items", Type("wstring"),
             ApiParameterDirection.Out, null, true, 0, null));
         var com = Function("SetItems", "VT_HRESULT",
-            ParameterEvidence("items", "SAFEARRAY<VT_BSTR>*", "PARAMFLAG_FOUT"));
+            ParameterEvidence("items", "SAFEARRAY<VT_BSTR>**", "PARAMFLAG_FOUT"));
         var result = ComMethodAbiReconciler.Reconcile(api, com);
         Assert.True(result.IsCompatible);
         Assert.Empty(result.Diagnostics);

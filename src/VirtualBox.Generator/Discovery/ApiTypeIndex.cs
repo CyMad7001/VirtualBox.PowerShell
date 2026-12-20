@@ -27,7 +27,7 @@ public sealed record ApiTypeIndex(
         "short", "unsigned short", "long", "unsigned long", "long long",
         "unsigned long long", "long double", "float", "double", "uuid",
         "resultcode", "result", "any", "HRESULT", "SAFEARRAY", "IUnknown", "IDispatch",
-        "void", "unsigned char", "unsigned", "int", "unsigned int"
+        "void", "unsigned char", "unsigned", "int", "unsigned int", "$errorinfo"
     };
 
     public static ApiTypeIndex Build(ApiManifest manifest)
@@ -135,7 +135,8 @@ public sealed record ApiTypeIndex(
         foreach (var item in interfaces)
         {
             if (!string.IsNullOrWhiteSpace(item.Extends) &&
-                !string.Equals(item.Extends, "$unknown", StringComparison.Ordinal))
+                !string.Equals(item.Extends, "$unknown", StringComparison.Ordinal) &&
+                !string.Equals(item.Extends, "$errorinfo", StringComparison.Ordinal))
                 Reference(item.Name, "extends", item.Extends, "inheritance");
 
             foreach (var attribute in item.Attributes.OrderBy(x => x.Name, StringComparer.Ordinal))

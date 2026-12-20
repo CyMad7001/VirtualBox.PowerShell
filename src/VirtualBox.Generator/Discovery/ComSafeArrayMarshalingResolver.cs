@@ -8,16 +8,19 @@ public static class ComSafeArrayMarshalingResolver
         ArgumentNullException.ThrowIfNull(references);
         var result = Resolve(descriptors);
         var diagnostics = result.Diagnostics.ToList();
-        foreach (var plan in result.Plans.Where(item => item.UserDefinedTypeGuid.HasValue))
+        foreach (var plan in result.Plans.Where(item => item.UserDefinedTypeGuid.HasValue || !string.IsNullOrWhiteSpace(item.UserDefinedTypeName)))
         {
             var userDefinedTypeGuid = plan.UserDefinedTypeGuid.GetValueOrDefault();
-            var matches = references.References.Where(item => item.TypeId == userDefinedTypeGuid).ToArray();
+            var matches = references.References.Where(item =>
+                (userDefinedTypeGuid != Guid.Empty && item.TypeId == userDefinedTypeGuid) ||
+                (!string.IsNullOrWhiteSpace(plan.UserDefinedTypeName) && item.Name.Equals(plan.UserDefinedTypeName, StringComparison.OrdinalIgnoreCase))).ToArray();
+            var identity = userDefinedTypeGuid != Guid.Empty ? $"GUID '{userDefinedTypeGuid}'" : $"name '{plan.UserDefinedTypeName}'";
             if (matches.Length == 0 || matches.Any(item => !item.IsResolved))
                 diagnostics.Add(new DiscoveryDiagnostic("COM914", "Error",
-                    $"SAFEARRAY user-defined element GUID '{userDefinedTypeGuid}' does not resolve in the captured type-library graph.", plan.Location));
+                    $"SAFEARRAY user-defined element {identity} does not resolve in the captured type-library graph.", plan.Location));
             else if (matches.Any(item => string.IsNullOrWhiteSpace(item.DeclaredTypeKind)))
                 diagnostics.Add(new DiscoveryDiagnostic("COM915", "Error",
-                    $"SAFEARRAY user-defined element GUID '{userDefinedTypeGuid}' has no declared TYPEKIND evidence.", plan.Location));
+                    $"SAFEARRAY user-defined element {identity} has no declared TYPEKIND evidence.", plan.Location));
         }
         return new ComSafeArrayMarshalingResolution(result.SchemaVersion, result.Plans,
             diagnostics.OrderBy(item => item.Code, StringComparer.Ordinal).ThenBy(item => item.Location, StringComparer.Ordinal).ToArray());
@@ -50,7 +53,9 @@ public static class ComSafeArrayMarshalingResolver
             {
                 var element = descriptor.ElementType;
                 var classification = Classify(element, out var subtype, out var userGuid, out var explanation);
-                plans.Add(new(location, classification, subtype, userGuid, element is not null, explanation));
+                var userDefined = FindUserDefined(element);
+                plans.Add(new(location, classification, subtype, userGuid, element is not null, explanation,
+                    userDefined?.ReferencedTypeName, userDefined?.ReferencedTypeKind));
                 if (element is null)
                     diagnostics.Add(new("COM912", "Error", "SAFEARRAY has no captured element descriptor; no marshaling subtype can be selected.", location));
                 else if (classification is "Unsupported" or "UnresolvedUserDefined" or "Unknown")
@@ -71,7 +76,19 @@ public static class ComSafeArrayMarshalingResolver
         var kind = element.Kind;
         var vt = element.VarType;
         if (kind.Equals("Pointer", StringComparison.OrdinalIgnoreCase))
-        { explanation = "Pointer-valued SAFEARRAY elements require explicit ABI and ownership analysis; no CLR subtype is inferred."; return "Unsupported"; }
+        {
+            var userDefined = FindUserDefined(element.ElementType);
+            if (userDefined is not null &&
+                (userDefined.ReferencedTypeKind?.Equals("TKIND_INTERFACE", StringComparison.OrdinalIgnoreCase) == true ||
+                 userDefined.ReferencedTypeKind?.Equals("TKIND_DISPATCH", StringComparison.OrdinalIgnoreCase) == true))
+            {
+                userGuid = userDefined.ReferencedTypeGuid;
+                explanation = "Pointer-valued SAFEARRAY element resolves to a COM interface; generated interface and ownership policy are required.";
+                return "UserDefinedInterface";
+            }
+            explanation = "Pointer-valued SAFEARRAY elements require explicit ABI and ownership analysis; no CLR subtype is inferred.";
+            return "Unsupported";
+        }
         if (kind.Equals("SafeArray", StringComparison.OrdinalIgnoreCase) || vt.Equals("VT_SAFEARRAY", StringComparison.OrdinalIgnoreCase))
         { subtype = "VT_SAFEARRAY"; explanation = "Nested SAFEARRAY element descriptor captured; runtime and CLR nested-array behavior still requires target-runtime validation."; return "NestedSafeArray"; }
         if (vt.Equals("VT_BSTR", StringComparison.OrdinalIgnoreCase)) { subtype = vt; explanation = "BSTR element subtype is identified by the type library."; return "BStr"; }
@@ -81,14 +98,14 @@ public static class ComSafeArrayMarshalingResolver
         if (kind.Equals("UserDefined", StringComparison.OrdinalIgnoreCase))
         {
             userGuid = element.ReferencedTypeGuid;
-            if (userGuid is null || userGuid == Guid.Empty || string.IsNullOrWhiteSpace(element.ReferencedTypeKind))
-            { explanation = "User-defined SAFEARRAY element lacks a resolvable GUID or TYPEKIND."; return "UnresolvedUserDefined"; }
+            if (string.IsNullOrWhiteSpace(element.ReferencedTypeKind))
+            { explanation = "User-defined SAFEARRAY element lacks a declared TYPEKIND."; return "UnresolvedUserDefined"; }
             if (element.ReferencedTypeKind.Equals("TKIND_ENUM", StringComparison.OrdinalIgnoreCase))
-            { explanation = "Enum SAFEARRAY element resolved by GUID; emitted subtype requires the generated enum type."; return "UserDefinedEnum"; }
+            { explanation = "Enum SAFEARRAY element resolved by type identity; emitted subtype requires the generated enum type."; return "UserDefinedEnum"; }
             if (element.ReferencedTypeKind.Equals("TKIND_RECORD", StringComparison.OrdinalIgnoreCase) || element.ReferencedTypeKind.Equals("TKIND_UNION", StringComparison.OrdinalIgnoreCase))
-            { explanation = "Record/union SAFEARRAY element resolved by GUID; CLR user-defined subtype requires verified generated layout."; return "UserDefinedRecord"; }
+            { explanation = "Record/union SAFEARRAY element resolved by type identity; CLR user-defined subtype requires verified generated layout."; return "UserDefinedRecord"; }
             if (element.ReferencedTypeKind.Equals("TKIND_INTERFACE", StringComparison.OrdinalIgnoreCase) || element.ReferencedTypeKind.Equals("TKIND_DISPATCH", StringComparison.OrdinalIgnoreCase))
-            { explanation = "Interface SAFEARRAY element resolved by GUID; generated COM interface and ownership policy are required."; return "UserDefinedInterface"; }
+            { explanation = "Interface SAFEARRAY element resolved by type identity; generated COM interface and ownership policy are required."; return "UserDefinedInterface"; }
             explanation = "User-defined SAFEARRAY element TYPEKIND is not supported by the current marshaling planner.";
             return "Unsupported";
         }
@@ -98,6 +115,13 @@ public static class ComSafeArrayMarshalingResolver
         return "Unsupported";
     }
 
+    private static ComTypeDescriptorEvidence? FindUserDefined(ComTypeDescriptorEvidence? descriptor, int depth = 0)
+    {
+        if (descriptor is null || depth > 32) return null;
+        if (descriptor.Kind.Equals("UserDefined", StringComparison.OrdinalIgnoreCase)) return descriptor;
+        return FindUserDefined(descriptor.AliasTarget ?? descriptor.ElementType, depth + 1);
+    }
+
     private static bool IsSupportedScalar(string vt) => vt.ToUpperInvariant() is
         "VT_I1" or "VT_UI1" or "VT_I2" or "VT_UI2" or "VT_I4" or "VT_UI4" or
         "VT_INT" or "VT_UINT" or "VT_I8" or "VT_UI8" or "VT_R4" or "VT_R8" or
@@ -105,6 +129,7 @@ public static class ComSafeArrayMarshalingResolver
 }
 
 public sealed record ComSafeArrayMarshalingPlan(string Location, string Classification, string? SafeArraySubType,
-    Guid? UserDefinedTypeGuid, bool HasElementDescriptor, string Explanation);
+    Guid? UserDefinedTypeGuid, bool HasElementDescriptor, string Explanation,
+    string? UserDefinedTypeName = null, string? UserDefinedTypeKind = null);
 public sealed record ComSafeArrayMarshalingResolution(string SchemaVersion,
     IReadOnlyList<ComSafeArrayMarshalingPlan> Plans, IReadOnlyList<DiscoveryDiagnostic> Diagnostics);
