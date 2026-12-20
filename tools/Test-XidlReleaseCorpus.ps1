@@ -6,10 +6,10 @@ $temporaryRoot = Join-Path ([System.IO.Path]::GetTempPath()) ('VirtualBox-Xidl-C
 New-Item -ItemType Directory -Path $temporaryRoot -Force | Out-Null
 
 $releases = @(
-    [pscustomobject]@{ Version = '6.1.4'; Sha256 = '19463d9fd26bde03585dc2d36bbe5519d4af06b7313d3d3d6451d75a0c679b49'; Interfaces = 196; Enums = 122; EnumValues = 825; Methods = 571; Attributes = 958; Parameters = 1370; VirtualBoxUuid = 'd0a0163f-e254-4e5b-a1f2-011cf991c38d'; ReservedMethods = '8' },
-    [pscustomobject]@{ Version = '7.0.6'; Sha256 = '0c89e1d4f1232663e73937bfe674de0cdcc5215ac0bfa9284451b4cab46c345d'; Interfaces = 226; Enums = 139; EnumValues = 1096; Methods = 632; Attributes = 1120; Parameters = 1507; VirtualBoxUuid = '7682d5eb-f00e-44f1-8ca2-99d08b1cd607'; ReservedMethods = '8' },
-    [pscustomobject]@{ Version = '7.1.8'; Sha256 = '10172e9509f47ced75536c84b25b1ebcc9b0509b10d8c5bdfc2007381e6c2a49'; Interfaces = 242; Enums = 144; EnumValues = 1143; Methods = 654; Attributes = 1169; Parameters = 1562; VirtualBoxUuid = 'd644ad1e-c501-4fc7-9ab6-aa6d763bc540'; ReservedMethods = '8' },
-    [pscustomobject]@{ Version = '7.2.4'; Sha256 = 'a32df9bce202516583ebebb189e3609ffe40ae3753153e0da2d46f2b6fb0f567'; Interfaces = 242; Enums = 147; EnumValues = 1164; Methods = 658; Attributes = 1177; Parameters = 1572; VirtualBoxUuid = '2ce10519-3c09-45d8-a12d-e887786146b7'; ReservedMethods = '6' }
+    [pscustomobject]@{ Version = '6.1.4'; Sha256 = '19463d9fd26bde03585dc2d36bbe5519d4af06b7313d3d3d6451d75a0c679b49'; Interfaces = 196; Enums = 122; EnumValues = 825; Methods = 571; Attributes = 958; Parameters = 1370; Coclasses = 4; LibraryUuid = 'd7569351-1750-46f0-936e-bd127d5bc264'; LibraryVersion = '1.3'; ApplicationUuid = '819B4D85-9CEE-493C-B6FC-64FFE759B3C9'; VirtualBoxClassUuid = 'B1A7A4F2-47B9-4A1E-82B2-07CCD5323C3F'; VirtualBoxUuid = 'd0a0163f-e254-4e5b-a1f2-011cf991c38d'; ReservedMethods = '8' },
+    [pscustomobject]@{ Version = '7.0.6'; Sha256 = '0c89e1d4f1232663e73937bfe674de0cdcc5215ac0bfa9284451b4cab46c345d'; Interfaces = 226; Enums = 139; EnumValues = 1096; Methods = 632; Attributes = 1120; Parameters = 1507; Coclasses = 4; LibraryUuid = 'd7569351-1750-46f0-936e-bd127d5bc264'; LibraryVersion = '1.3'; ApplicationUuid = '819B4D85-9CEE-493C-B6FC-64FFE759B3C9'; VirtualBoxClassUuid = 'B1A7A4F2-47B9-4A1E-82B2-07CCD5323C3F'; VirtualBoxUuid = '7682d5eb-f00e-44f1-8ca2-99d08b1cd607'; ReservedMethods = '8' },
+    [pscustomobject]@{ Version = '7.1.8'; Sha256 = '10172e9509f47ced75536c84b25b1ebcc9b0509b10d8c5bdfc2007381e6c2a49'; Interfaces = 242; Enums = 144; EnumValues = 1143; Methods = 654; Attributes = 1169; Parameters = 1562; Coclasses = 4; LibraryUuid = 'd7569351-1750-46f0-936e-bd127d5bc264'; LibraryVersion = '1.3'; ApplicationUuid = '61ff179a-5f10-4077-81f4-060beba09dec'; VirtualBoxClassUuid = 'B1A7A4F2-47B9-4A1E-82B2-07CCD5323C3F'; VirtualBoxUuid = 'd644ad1e-c501-4fc7-9ab6-aa6d763bc540'; ReservedMethods = '8' },
+    [pscustomobject]@{ Version = '7.2.4'; Sha256 = 'a32df9bce202516583ebebb189e3609ffe40ae3753153e0da2d46f2b6fb0f567'; Interfaces = 242; Enums = 147; EnumValues = 1164; Methods = 658; Attributes = 1177; Parameters = 1572; Coclasses = 4; LibraryUuid = 'd7569351-1750-46f0-936e-bd127d5bc264'; LibraryVersion = '1.3'; ApplicationUuid = '61ff179a-5f10-4077-81f4-060beba09dec'; VirtualBoxClassUuid = 'B1A7A4F2-47B9-4A1E-82B2-07CCD5323C3F'; VirtualBoxUuid = '2ce10519-3c09-45d8-a12d-e887786146b7'; ReservedMethods = '6' }
 )
 
 try {
@@ -38,6 +38,7 @@ try {
             Methods = (@($manifest.interfaces) | ForEach-Object { @($_.methods).Count } | Measure-Object -Sum).Sum
             Attributes = (@($manifest.interfaces) | ForEach-Object { @($_.attributes).Count } | Measure-Object -Sum).Sum
             Parameters = (@($manifest.interfaces) | ForEach-Object { @($_.methods) } | ForEach-Object { @($_.parameters).Count } | Measure-Object -Sum).Sum
+            Coclasses = @($manifest.coclasses).Count
         }
 
         foreach ($property in $actual.Keys) {
@@ -60,6 +61,20 @@ try {
         }
         if ($manifest.sourceSha256 -ne $release.Sha256 -or $manifest.virtualBoxVersion -ne $release.Version) {
             throw ('Manifest provenance mismatch for VirtualBox ' + $release.Version)
+        }
+        if ($manifest.library.name -ne 'VirtualBox' -or $manifest.library.uuid -ne $release.LibraryUuid -or $manifest.library.version -ne $release.LibraryVersion) {
+            throw ('Type-library identity mismatch for VirtualBox ' + $release.Version)
+        }
+        $virtualBoxCoclass = @($manifest.coclasses | Where-Object name -eq 'VirtualBox')
+        if ($virtualBoxCoclass.Count -ne 1 -or $virtualBoxCoclass[0].uuid -ne $release.VirtualBoxClassUuid) {
+            throw ('VirtualBox coclass identity mismatch for VirtualBox ' + $release.Version)
+        }
+        if ($virtualBoxCoclass[0].applicationUuid -ne $release.ApplicationUuid -or $virtualBoxCoclass[0].moduleName -ne 'VBoxSVC' -or $virtualBoxCoclass[0].moduleContext -ne 'LocalServer') {
+            throw ('VirtualBox COM server registration metadata mismatch for VirtualBox ' + $release.Version)
+        }
+        $defaultInterface = @($virtualBoxCoclass[0].interfaces | Where-Object isDefault)
+        if ($defaultInterface.Count -ne 1 -or $defaultInterface[0].name -ne 'IVirtualBox') {
+            throw ('VirtualBox default interface binding mismatch for VirtualBox ' + $release.Version)
         }
 
         $typeIndexPath = Join-Path $temporaryRoot ('type-index-' + $release.Version + '.json')
@@ -100,7 +115,6 @@ try {
 </Project>
 '@
             Set-Content -LiteralPath $compileProjectPath -Value $compileProject -Encoding utf8
-            Copy-Item -LiteralPath $catalogPath -Destination (Join-Path $temporaryRoot 'ApiCatalog-7.2.4.g.cs')
             & dotnet build $compileProjectPath --configuration Release --verbosity quiet
             if ($LASTEXITCODE -ne 0) {
                 throw 'The generated VirtualBox 7.2.4 API catalog did not compile without implicit usings.'

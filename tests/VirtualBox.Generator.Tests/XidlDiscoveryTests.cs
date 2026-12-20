@@ -30,6 +30,7 @@ public sealed class XidlDiscoveryTests
                     <const name="ApiVersion" type="wstring" value="7.2"><desc>API version constant.</desc></const>
                     <typedef name="MachineId" type="wstring" wsmap="managed"><desc>Machine identifier.</desc></typedef>
                     <ext:interface name="ExtensionOnly" extends="$unknown" />
+                    <ext:class />
                     <futureConstruct custom="preserve" ext:marker="qualified" xmlns:local="urn:virtualbox:local"><nested value="yes" ext:value="qualified" local:code="L1" /><ext:futureElement ext:marker="prefixed" /></futureConstruct>
                   </library>
                 </idl>
@@ -59,6 +60,7 @@ public sealed class XidlDiscoveryTests
             Assert.Equal("Session object to lock.", api.Methods[0].Parameters[0].Description);
             Assert.Equal("First paragraph with inline markup and a second line.", api.Methods[1].Description);
             Assert.DoesNotContain(result.Interfaces, item => item.Name == "ExtensionOnly");
+            Assert.DoesNotContain(result.Diagnostics, diagnostic => diagnostic.Code == "XIDL002");
             Assert.Equal("IProgress", api.Methods[2].ReturnType);
             Assert.Equal("return", api.Methods[2].Parameters[0].Direction);
             Assert.Equal("yes", api.Methods[3].Parameters[0].Metadata!["safearray"]);
@@ -73,6 +75,9 @@ public sealed class XidlDiscoveryTests
             Assert.Equal("33333333-3333-3333-3333-333333333333", result.Structs[0].Metadata!["uuid"]);
             Assert.Single(result.Constants);
             Assert.Equal("API version constant.", result.Constants[0].Description);
+            Assert.NotNull(result.Library);
+            Assert.Equal("VirtualBox", result.Library.Name);
+            Assert.Empty(result.Coclasses);
             var typedef = Assert.Single(result.Typedefs);
             Assert.Equal("MachineId", typedef.Name);
             Assert.Equal("wstring", typedef.Type);
@@ -97,7 +102,13 @@ public sealed class XidlDiscoveryTests
             var persistedManifest = JsonSerializer.Serialize(result);
             var restoredManifest = JsonSerializer.Deserialize<ApiManifest>(persistedManifest);
             Assert.NotNull(restoredManifest);
-            Assert.Equal("1.5", restoredManifest.SchemaVersion);
+            Assert.Equal("1.6", restoredManifest.SchemaVersion);
+            Assert.Equal(result.Library?.Name, restoredManifest.Library?.Name);
+            Assert.Equal(result.Library?.Uuid, restoredManifest.Library?.Uuid);
+            Assert.Equal(result.Library?.Version, restoredManifest.Library?.Version);
+            Assert.Equal(result.Coclasses.Select(item => item.Name), restoredManifest.Coclasses.Select(item => item.Name));
+            Assert.Equal(result.Coclasses.SelectMany(item => item.Interfaces).Select(item => item.Name),
+                restoredManifest.Coclasses.SelectMany(item => item.Interfaces).Select(item => item.Name));
             var restoredTypedef = Assert.Single(restoredManifest.Typedefs);
             Assert.Equal("MachineId", restoredTypedef.Name);
             Assert.Equal("managed", restoredTypedef.Metadata!["wsmap"]);
@@ -255,6 +266,49 @@ public sealed class XidlDiscoveryTests
                 "The first repeated method must remain before the intervening attribute.");
             Assert.True(middleAttribute < secondParameter && secondParameter < trailingMethod,
                 "The second repeated method and trailing method must retain their source positions.");
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void ProjectsTypeLibraryAndCoclassActivationMetadata()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(path, """
+                <idl>
+                  <library name="VirtualBox" uuid="d7569351-1750-46f0-936e-bd127d5bc264" version="1.3">
+                    <application name="VirtualBox" uuid="819B4D85-9CEE-493C-B6FC-64FFE759B3C9">
+                      <module name="VBoxSVC" context="LocalServer">
+                        <class name="VirtualBox" uuid="B1A7A4F2-47B9-4A1E-82B2-07CCD5323C3F" namespace="virtualbox.org">
+                          <interface name="IVirtualBox" default="yes" />
+                        </class>
+                      </module>
+                    </application>
+                  </library>
+                </idl>
+                """);
+
+            var manifest = XidlDiscovery.Discover(path, "7.2.4");
+            Assert.Equal("1.6", manifest.SchemaVersion);
+            Assert.NotNull(manifest.Library);
+            Assert.Equal("VirtualBox", manifest.Library.Name);
+            Assert.Equal("d7569351-1750-46f0-936e-bd127d5bc264", manifest.Library.Uuid);
+            Assert.Equal("1.3", manifest.Library.Version);
+            Assert.Empty(manifest.Interfaces);
+
+            var coclass = Assert.Single(manifest.Coclasses);
+            Assert.Equal("VirtualBox", coclass.Name);
+            Assert.Equal("B1A7A4F2-47B9-4A1E-82B2-07CCD5323C3F", coclass.Uuid);
+            Assert.Equal("virtualbox.org", coclass.Namespace);
+            Assert.Equal("VirtualBox", coclass.ApplicationName);
+            Assert.Equal("819B4D85-9CEE-493C-B6FC-64FFE759B3C9", coclass.ApplicationUuid);
+            Assert.Equal("VBoxSVC", coclass.ModuleName);
+            Assert.Equal("LocalServer", coclass.ModuleContext);
+            var defaultInterface = Assert.Single(coclass.Interfaces);
+            Assert.Equal("IVirtualBox", defaultInterface.Name);
+            Assert.True(defaultInterface.IsDefault);
         }
         finally { File.Delete(path); }
     }

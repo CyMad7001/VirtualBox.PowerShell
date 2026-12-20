@@ -33,11 +33,29 @@ public static class CSharpCatalogGenerator
         output.AppendLine("public sealed record ApiStruct(string Name, IReadOnlyList<ApiMetadataEntry> Metadata, IReadOnlyList<ApiField> Fields, string? Description = null);");
         output.AppendLine("public sealed record ApiConstant(string Name, string Type, string? Value, IReadOnlyList<ApiMetadataEntry> Metadata, string? Description = null);");
         output.AppendLine("public sealed record ApiTypedef(string? Name, string? Type, IReadOnlyList<ApiMetadataEntry> Metadata, string? Description = null);");
+        output.AppendLine("public sealed record ApiLibrary(string Name, string? Uuid, string? Version, IReadOnlyList<ApiMetadataEntry> Metadata, string? Description = null);");
+        output.AppendLine("public sealed record ApiCoclassInterface(string Name, bool IsDefault, IReadOnlyList<ApiMetadataEntry> Metadata);");
+        output.AppendLine("public sealed record ApiCoclass(string Name, string? ClassId, string? Namespace, string? ApplicationName, string? ApplicationId, string? ModuleName, string? ModuleContext, IReadOnlyList<ApiMetadataEntry> Metadata, IReadOnlyList<ApiCoclassInterface> Interfaces, string? Description = null);");
         output.AppendLine();
         output.AppendLine("public static class VirtualBoxApiCatalog");
         output.AppendLine("{");
         output.AppendLine($"    public const string ApiVersion = {Literal(manifest.VirtualBoxVersion)};");
         output.AppendLine($"    public const string SourceSha256 = {Literal(manifest.SourceSha256)};");
+        if (manifest.Library is { } library)
+            output.AppendLine($"    public static ApiLibrary? Library {{ get; }} = new({Literal(library.Name)}, {LiteralOrNull(library.Uuid)}, {LiteralOrNull(library.Version)}, {Metadata(library.Metadata)}, {LiteralOrNull(library.Description)});");
+        else
+            output.AppendLine("    public static ApiLibrary? Library { get; } = null;");
+        output.AppendLine("    public static IReadOnlyList<ApiCoclass> Coclasses { get; } = new ApiCoclass[]");
+        output.AppendLine("    {");
+        foreach (var item in manifest.Coclasses.OrderBy(x => x.Name, StringComparer.Ordinal))
+        {
+            output.AppendLine($"        new({Literal(item.Name)}, {LiteralOrNull(item.Uuid)}, {LiteralOrNull(item.Namespace)}, {LiteralOrNull(item.ApplicationName)}, {LiteralOrNull(item.ApplicationUuid)}, {LiteralOrNull(item.ModuleName)}, {LiteralOrNull(item.ModuleContext)}, {Metadata(item.Metadata)}, new ApiCoclassInterface[]");
+            output.AppendLine("        {");
+            foreach (var binding in item.Interfaces)
+                output.AppendLine($"            new({Literal(binding.Name)}, {(binding.IsDefault ? "true" : "false")}, {Metadata(binding.Metadata)}),");
+            output.AppendLine($"        }}, {LiteralOrNull(item.Description)}),");
+        }
+        output.AppendLine("    };");
         output.AppendLine("    public static IReadOnlyList<ApiInterface> Interfaces { get; } = new ApiInterface[]");
         output.AppendLine("    {");
         foreach (var api in manifest.Interfaces.OrderBy(x => x.Name, StringComparer.Ordinal))

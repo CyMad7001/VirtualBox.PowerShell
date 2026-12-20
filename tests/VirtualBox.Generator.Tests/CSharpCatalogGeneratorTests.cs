@@ -47,7 +47,14 @@ public sealed class CSharpCatalogGeneratorTests
             new[] { new ApiConstant("GlobalFlag", "unsigned long", "42", new Dictionary<string, string> { ["scope"] = "global" }) },
             Array.Empty<DiscoveryDiagnostic>())
         {
-            Typedefs = new[] { new ApiTypedef("MachineId", "wstring", new Dictionary<string, string> { ["wsmap"] = "managed" }) }
+            Typedefs = new[] { new ApiTypedef("MachineId", "wstring", new Dictionary<string, string> { ["wsmap"] = "managed" }) },
+            Library = new ApiLibrary("VirtualBox", "d7569351-1750-46f0-936e-bd127d5bc264", "1.3"),
+            Coclasses = new[]
+            {
+                new ApiCoclass("VirtualBox", "B1A7A4F2-47B9-4A1E-82B2-07CCD5323C3F", "virtualbox.org",
+                    "VirtualBox", "819B4D85-9CEE-493C-B6FC-64FFE759B3C9", "VBoxSVC", "LocalServer",
+                    new[] { new ApiCoclassInterface("IVirtualBox", true, new Dictionary<string, string> { ["default"] = "yes" }) })
+            }
         };
 
         var first = CSharpCatalogGenerator.Generate(manifest);
@@ -56,6 +63,11 @@ public sealed class CSharpCatalogGeneratorTests
         Assert.Equal(first, second);
         Assert.Contains("using System;", first);
         Assert.Contains("using System.Collections.Generic;", first);
+        Assert.Contains("public static ApiLibrary? Library", first);
+        Assert.Contains("new(\"VirtualBox\", \"d7569351-1750-46f0-936e-bd127d5bc264\", \"1.3\"", first);
+        Assert.Contains("public static IReadOnlyList<ApiCoclass> Coclasses", first);
+        Assert.Contains("new(\"VirtualBox\", \"B1A7A4F2-47B9-4A1E-82B2-07CCD5323C3F\"", first);
+        Assert.Contains("new(\"IVirtualBox\", true", first);
         Assert.Contains("public static IReadOnlyList<ApiEnum> Enums", first);
         Assert.Contains("new(\"MachineState\"", first);
         Assert.Contains("new(\"Running\", \"5\", \"Machine is running\"", first);
@@ -139,7 +151,14 @@ public sealed class CSharpCatalogGeneratorTests
             new[] { new ApiConstant("GlobalFlag", "unsigned long", "42", new Dictionary<string, string>(), "Global flag") },
             Array.Empty<DiscoveryDiagnostic>())
         {
-            Typedefs = new[] { new ApiTypedef("MachineId", "wstring", new Dictionary<string, string>(), "Machine identifier") }
+            Typedefs = new[] { new ApiTypedef("MachineId", "wstring", new Dictionary<string, string>(), "Machine identifier") },
+            Library = new ApiLibrary("VirtualBox", "d7569351-1750-46f0-936e-bd127d5bc264", "1.3"),
+            Coclasses = new[]
+            {
+                new ApiCoclass("VirtualBox", "B1A7A4F2-47B9-4A1E-82B2-07CCD5323C3F", "virtualbox.org",
+                    "VirtualBox", "819B4D85-9CEE-493C-B6FC-64FFE759B3C9", "VBoxSVC", "LocalServer",
+                    new[] { new ApiCoclassInterface("IVirtualBox", true, new Dictionary<string, string>()) })
+            }
         };
 
         var source = CSharpCatalogGenerator.Generate(manifest, "Generated.Api");

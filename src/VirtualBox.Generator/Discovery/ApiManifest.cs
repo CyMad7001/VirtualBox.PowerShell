@@ -16,6 +16,12 @@ public sealed record ApiManifest(
 {
     /// <summary>Named XIDL aliases parsed from typedef declarations.</summary>
     public IReadOnlyList<ApiTypedef> Typedefs { get; init; } = Array.Empty<ApiTypedef>();
+
+    /// <summary>Type-library identity and version metadata from the root library declaration.</summary>
+    public ApiLibrary? Library { get; init; }
+
+    /// <summary>COM coclass registrations and their default/interface bindings.</summary>
+    public IReadOnlyList<ApiCoclass> Coclasses { get; init; } = Array.Empty<ApiCoclass>();
 }
 
 /// <summary>Loss-minimizing syntax node. Unknown XIDL constructs and metadata are retained.</summary>
@@ -61,3 +67,17 @@ public sealed record ApiConstant(string Name, string Type, string? Value,
 public sealed record DiscoveryDiagnostic(string Code, string Severity, string Message, string? Location = null);
 
 public sealed record ApiTypedef(string Name, string? Type, IReadOnlyDictionary<string, string>? Metadata = null, string? Description = null);
+
+/// <summary>COM type-library identity declared by the XIDL library element.</summary>
+public sealed record ApiLibrary(string Name, string? Uuid, string? Version,
+    IReadOnlyDictionary<string, string>? Metadata = null, string? Description = null);
+
+/// <summary>COM coclass activation metadata, including its application/module registration context.</summary>
+public sealed record ApiCoclass(string Name, string? Uuid, string? Namespace,
+    string? ApplicationName, string? ApplicationUuid, string? ModuleName, string? ModuleContext,
+    IReadOnlyList<ApiCoclassInterface> Interfaces, IReadOnlyDictionary<string, string>? Metadata = null,
+    string? Description = null);
+
+/// <summary>Interface exposed by a coclass and whether it is the default interface.</summary>
+public sealed record ApiCoclassInterface(string Name, bool IsDefault,
+    IReadOnlyDictionary<string, string>? Metadata = null);

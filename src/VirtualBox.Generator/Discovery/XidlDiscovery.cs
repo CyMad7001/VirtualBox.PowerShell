@@ -7,7 +7,7 @@ namespace VirtualBox.Generator.Discovery;
 /// <summary>Discovers VirtualBox API declarations while retaining the source XML tree.</summary>
 public static class XidlDiscovery
 {
-    private static readonly string[] KnownTopLevelDeclarations = ["interface", "enum", "struct", "const", "typedef"];
+    private static readonly string[] KnownTopLevelDeclarations = ["library", "interface", "enum", "struct", "const", "typedef", "class"];
 
     public static ApiManifest Discover(string path, string version)
     {
@@ -40,19 +40,24 @@ public static class XidlDiscovery
         var structs = semanticDeclarations.Where(e => Is(e, "struct")).Select(ParseStruct).ToArray();
         var constants = semanticDeclarations.Where(e => Is(e, "const") && !IsInside(e, "enum")).Select(ParseConstant).ToArray();
         var typedefs = semanticDeclarations.Where(e => Is(e, "typedef")).Select(ParseTypedef).ToArray();
+        var libraryElement = root.Elements().FirstOrDefault(e => Is(e, "library"));
+        var library = libraryElement is null ? null : ParseLibrary(libraryElement);
+        var coclasses = semanticDeclarations.Where(e => Is(e, "class")).Select(ParseCoclass).ToArray();
         var diagnostics = new List<DiscoveryDiagnostic>();
 
         if (interfaces.Length == 0)
             diagnostics.Add(new("XIDL001", "Warning", "No interface declarations were found. Confirm that the input is the VirtualBox Main API XIDL file."));
-        foreach (var declaration in semanticDeclarations.Where(e => KnownTopLevelDeclarations.Contains(e.Name.LocalName, StringComparer.OrdinalIgnoreCase)))
+        foreach (var declaration in semanticDeclarations.Where(e => KnownTopLevelDeclarations.Any(name => Is(e, name))))
             if (string.IsNullOrWhiteSpace(Attr(declaration, "name")))
                 diagnostics.Add(new("XIDL002", "Warning", $"A {declaration.Name.LocalName} declaration has no name.", Location(declaration)));
 
         var bytes = File.ReadAllBytes(fullPath);
-        return new ApiManifest("1.5", Path.GetFileName(fullPath), Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant(),
+        return new ApiManifest("1.6", Path.GetFileName(fullPath), Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant(),
             version, DateTimeOffset.UtcNow, source, interfaces, enums, structs, constants, diagnostics)
         {
-            Typedefs = typedefs
+            Typedefs = typedefs,
+            Library = library,
+            Coclasses = coclasses
         };
     }
 
@@ -71,6 +76,23 @@ public static class XidlDiscovery
             Prefix = element.GetPrefixOfNamespace(element.Name.Namespace),
             NamespaceDeclarations = namespaceDeclarations
         };
+    }
+
+    private static ApiLibrary ParseLibrary(XElement e) => new(
+        Attr(e, "name") ?? "", Attr(e, "uuid"), Attr(e, "version"), Metadata(e), Description(e));
+
+    private static ApiCoclass ParseCoclass(XElement e)
+    {
+        var application = e.Ancestors().FirstOrDefault(a => Is(a, "application"));
+        var module = e.Ancestors().FirstOrDefault(a => Is(a, "module"));
+        var interfaces = e.Elements().Where(x => Is(x, "interface"))
+            .Select(x => new ApiCoclassInterface(Attr(x, "name") ?? "",
+                string.Equals(Attr(x, "default"), "yes", StringComparison.OrdinalIgnoreCase), Metadata(x)))
+            .ToArray();
+        return new ApiCoclass(Attr(e, "name") ?? "", Attr(e, "uuid"), Attr(e, "namespace"),
+            application is null ? null : Attr(application, "name"), application is null ? null : Attr(application, "uuid"),
+            module is null ? null : Attr(module, "name"), module is null ? null : Attr(module, "context"),
+            interfaces, Metadata(e), Description(e));
     }
 
     private static ApiInterface ParseInterface(XElement e)
