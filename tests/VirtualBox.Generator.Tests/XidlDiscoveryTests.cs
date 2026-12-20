@@ -285,7 +285,7 @@ public sealed class XidlDiscoveryTests
             Assert.DoesNotContain(typeIndex.Diagnostics, diagnostic => diagnostic.Code == "XIDL101");
 
             var application = Assert.Single(Assert.Single(manifest.Source.Children).Children);
-            var classNode = Assert.Single(application.Children.Where(node => node.Name == "class"));
+            var classNode = Assert.Single(application.Children, node => node.Name == "class");
             Assert.Equal("interface", Assert.Single(classNode.Children).Name);
         }
         finally { File.Delete(path); }

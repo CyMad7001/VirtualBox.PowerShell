@@ -67,13 +67,13 @@ try {
         if ($LASTEXITCODE -ne 0) {
             throw ('Type-index validation failed for VirtualBox ' + $release.Version + ' with exit code ' + $LASTEXITCODE)
         }
-        $typeIndex = Get-Content -LiteralPath $typeIndexPath -Raw | ConvertFrom-Json
+        $typeIndex = Get-Content -LiteralPath $typeIndexPath -Raw | ConvertFrom-Json -AsHashtable
         $expectedTypeCount = [int]$release.Interfaces + [int]$release.Enums
-        $actualTypeCount = $typeIndex.byName.PSObject.Properties.Count
+        $actualTypeCount = $typeIndex['byName'].Count
         if ($actualTypeCount -ne $expectedTypeCount) {
             throw ('VirtualBox ' + $release.Version + ' type-index count mismatch: expected ' + $expectedTypeCount + ', got ' + $actualTypeCount)
         }
-        if (@($typeIndex.diagnostics | Where-Object code -eq 'XIDL101').Count -ne 0) {
+        if (@($typeIndex['diagnostics'] | Where-Object { $_['code'] -eq 'XIDL101' }).Count -ne 0) {
             throw ('Unexpected duplicate type declarations remain in VirtualBox ' + $release.Version)
         }
 
