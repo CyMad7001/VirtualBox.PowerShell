@@ -79,7 +79,7 @@ static TypeRecord InspectType(ITypeInfo info, int? pointerSizeBytes, bool inspec
     finally { info.ReleaseTypeAttr(typeAttrPtr); }
     info.GetDocumentation(-1, out var typeName, out var typeDoc, out _, out _);
     var functions = new List<MemberRecord>();
-    var variables = new List<MemberRecord>();
+    var variables = new List<VariableRecord>();
     var implementedInterfaces = new List<ImplementedInterfaceRecord>();
 
     for (var index = 0; index < attr.cImplTypes; index++)
@@ -155,11 +155,11 @@ static TypeRecord InspectType(ITypeInfo info, int? pointerSizeBytes, bool inspec
         {
             var variable = Marshal.PtrToStructure<VARDESC>(ptr);
             info.GetDocumentation(variable.memid, out var name, out _, out _, out _);
-            variables.Add(new MemberRecord(name, variable.memid, "Variable", variable.varkind.ToString(), null,
-                TypeDescFormatter.Format(info, variable.elemdescVar.tdesc), variable.wVarFlags.ToString(), [],
-                TypeDescriptor: TypeDescFormatter.Describe(info, variable.elemdescVar.tdesc),
-                FieldOffsetBytes: variable.varkind == VARKIND.VAR_PERINSTANCE ? variable.desc.oInst : null,
-                ConstantValue: variable.varkind == VARKIND.VAR_CONST && variable.desc.lpvarValue != IntPtr.Zero
+            variables.Add(new VariableRecord(name, variable.memid, variable.varkind.ToString(),
+                TypeDescFormatter.Format(info, variable.elemdescVar.tdesc), variable.wVarFlags.ToString(),
+                TypeDescFormatter.Describe(info, variable.elemdescVar.tdesc),
+                variable.varkind == VARKIND.VAR_PERINSTANCE ? variable.desc.oInst : null,
+                variable.varkind == VARKIND.VAR_CONST && variable.desc.lpvarValue != IntPtr.Zero
                     ? Convert.ToString(Marshal.GetObjectForNativeVariant(variable.desc.lpvarValue), CultureInfo.InvariantCulture) : null));
         }
         finally { info.ReleaseVarDesc(ptr); }
@@ -285,10 +285,11 @@ internal static class TypeDescFormatter
 
 internal sealed record InspectionManifest(string SchemaVersion, LibraryRecord Library, DateTimeOffset InspectedUtc, IReadOnlyList<TypeRecord> Types, string Limitations);
 internal sealed record LibraryRecord(Guid Guid, ushort MajorVersion, ushort MinorVersion, int Lcid, string SystemKind);
-internal sealed record TypeRecord(string Name, Guid Guid, string TypeKind, string TypeFlags, int FunctionCount, int VariableCount, string? Documentation, IReadOnlyList<ImplementedInterfaceRecord> ImplementedInterfaces, IReadOnlyList<MemberRecord> Functions, IReadOnlyList<MemberRecord> Variables, bool IsDualInterface, VtableInterfaceRecord? VtableInterface, int InstanceSizeBytes, int AlignmentBytes);
+internal sealed record TypeRecord(string Name, Guid Guid, string TypeKind, string TypeFlags, int FunctionCount, int VariableCount, string? Documentation, IReadOnlyList<ImplementedInterfaceRecord> ImplementedInterfaces, IReadOnlyList<MemberRecord> Functions, IReadOnlyList<VariableRecord> Variables, bool IsDualInterface, VtableInterfaceRecord? VtableInterface, int InstanceSizeBytes, int AlignmentBytes);
 internal sealed record VtableInterfaceRecord(string Name, Guid Guid, string TypeKind, string TypeFlags, IReadOnlyList<ImplementedInterfaceRecord> ImplementedInterfaces, IReadOnlyList<MemberRecord> Functions);
 internal sealed record ImplementedInterfaceRecord(string Name, Guid Guid, string TypeKind, string Flags);
 internal sealed record MemberRecord(string Name, int MemberId, string InvocationKind, string FunctionKind, string? CallingConvention, string ReturnType, string Flags, IReadOnlyList<ParameterRecord> Parameters, int? VtableOffsetBytes = null, int? VtableSlot = null, int? OptionalParameterCount = null, IReadOnlyList<int>? StatusCodes = null, TypeDescriptorRecord? TypeDescriptor = null, int? FieldOffsetBytes = null, string? ConstantValue = null);
+internal sealed record VariableRecord(string Name, int MemberId, string VariableKind, string Type, string Flags, TypeDescriptorRecord? TypeDescriptor = null, int? FieldOffsetBytes = null, string? ConstantValue = null);
 internal sealed record ParameterRecord(string Name, string Type, string Flags, TypeDescriptorRecord? TypeDescriptor = null);
 internal sealed record TypeDescriptorRecord(string Kind, string VarType, string? ReferencedTypeName = null, Guid? ReferencedTypeGuid = null, string? ReferencedTypeKind = null, TypeDescriptorRecord? ElementType = null, IReadOnlyList<ArrayDimensionRecord>? Dimensions = null, TypeDescriptorRecord? AliasTarget = null);
 internal sealed record ArrayDimensionRecord(uint ElementCount, int LowerBound);

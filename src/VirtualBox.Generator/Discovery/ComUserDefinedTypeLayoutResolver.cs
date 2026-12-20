@@ -27,7 +27,7 @@ public static class ComUserDefinedTypeLayoutResolver
             {
                 foreach (var item in type.Variables ?? Array.Empty<ComVariableEvidence>())
                 {
-                    if (!item.VariableKind.Equals("VAR_CONST", StringComparison.OrdinalIgnoreCase) || item.ConstantValue is null)
+                    if (!string.Equals(item.VariableKind, "VAR_CONST", StringComparison.OrdinalIgnoreCase) || item.ConstantValue is null)
                     {
                         Add("COM706", $"Enum member '{type.Name}.{item.Name}' has no captured VAR_CONST value.", item.Name);
                         continue;
@@ -39,7 +39,7 @@ public static class ComUserDefinedTypeLayoutResolver
             {
                 foreach (var field in type.Variables ?? Array.Empty<ComVariableEvidence>())
                 {
-                    if (!field.VariableKind.Equals("VAR_PERINSTANCE", StringComparison.OrdinalIgnoreCase)) continue;
+                    if (!string.Equals(field.VariableKind, "VAR_PERINSTANCE", StringComparison.OrdinalIgnoreCase)) continue;
                     if (field.FieldOffsetBytes is not int offset || offset < 0)
                     {
                         Add("COM702", $"Record field '{type.Name}.{field.Name}' has no valid VARDESC instance offset.", field.Name);

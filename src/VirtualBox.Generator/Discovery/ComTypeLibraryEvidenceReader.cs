@@ -35,7 +35,9 @@ public static class ComTypeLibraryEvidenceReader
     private static bool IsInvalidType(ComTypeEvidence type) => type is null ||
         type.ImplementedInterfaces is null || type.Functions is null || type.Variables is null ||
         type.InstanceSizeBytes is null || type.AlignmentBytes is null ||
-        type.Functions.Any(IsInvalidFunction) || type.Variables.Any(variable => variable is null || variable.TypeDescriptor is null) ||
+        type.Functions.Any(IsInvalidFunction) || type.Variables.Any(variable => variable is null ||
+            string.IsNullOrWhiteSpace(variable.Name) || string.IsNullOrWhiteSpace(variable.VariableKind) ||
+            string.IsNullOrWhiteSpace(variable.Type) || variable.Flags is null || variable.TypeDescriptor is null) ||
         (type.IsDualInterface && (type.VtableInterface is null || type.VtableInterface.ImplementedInterfaces is null ||
             type.VtableInterface.Functions is null || type.VtableInterface.Functions.Any(IsInvalidFunction)));
 

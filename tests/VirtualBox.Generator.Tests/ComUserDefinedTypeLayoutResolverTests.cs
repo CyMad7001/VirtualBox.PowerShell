@@ -52,6 +52,18 @@ public sealed class ComUserDefinedTypeLayoutResolverTests
     }
 
     [Fact]
+    public void ReportsMissingEnumVariableKindWithoutThrowing()
+    {
+        var type = Type("TInvalidEnum", "TKIND_ENUM", 4, 4,
+            new ComVariableEvidence("Ready", 0, null!, "VT_INT", "", Scalar("VT_INT"), ConstantValue: "1"));
+
+        var result = ComUserDefinedTypeLayoutResolver.Resolve(Evidence(type));
+
+        Assert.False(Assert.Single(result.Types).IsComplete);
+        Assert.Contains(result.Diagnostics, item => item.Code == "COM706");
+    }
+
+    [Fact]
     public void UsesTypeLibraryPointerWidthForPointerFields()
     {
         var pointer = new ComTypeDescriptorEvidence("Pointer", "VT_PTR", ElementType: Scalar("VT_I4"));
