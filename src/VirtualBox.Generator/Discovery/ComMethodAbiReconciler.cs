@@ -53,9 +53,12 @@ public static class ComMethodAbiReconciler
             var direction = ReadDirection(retval.Flags);
             if (direction != ApiParameterDirection.Out)
                 Add("COM607", "Error", $"COM retval parameter '{retval.Name}' must be OUT-only.");
-            if (PointerDepth(retval.Type) != 1)
-                Add("COM608", "Error", $"COM retval parameter '{retval.Name}' is not represented by a pointer type ('{retval.Type}').");
-            if (!TypesCompatible(xidl.ReturnType, RemoveOnePointer(retval.Type), false))
+            var expectedRetvalPointerDepth = (xidl.ReturnParameter?.PointerDepth ?? 0) + 1;
+            var actualRetvalPointerDepth = PointerDepth(retval.Type);
+            if (actualRetvalPointerDepth != expectedRetvalPointerDepth)
+                Add("COM608", "Error", $"COM retval parameter '{retval.Name}' pointer depth is {actualRetvalPointerDepth}; expected {expectedRetvalPointerDepth} from the XIDL return shape ('{retval.Type}').");
+            var observedReturnType = RemovePointers(retval.Type, expectedRetvalPointerDepth);
+            if (!TypesCompatible(xidl.ReturnType, observedReturnType, xidl.ReturnParameter?.IsSafeArray ?? false))
                 Add("COM609", "Error", $"XIDL return type '{xidl.ReturnType.OriginalName}' does not match COM retval type '{retval.Type}'.");
         }
 
@@ -115,10 +118,10 @@ public static class ComMethodAbiReconciler
     private static bool IsVoid(ResolvedApiType type) => type.OriginalName.Equals("void", StringComparison.OrdinalIgnoreCase) ||
         type.ClrType.Equals("void", StringComparison.OrdinalIgnoreCase);
     internal static int PointerDepth(string? type) => type?.Reverse().TakeWhile(character => character == '*').Count() ?? 0;
-    private static string RemoveOnePointer(string type)
+    private static string RemovePointers(string type, int count)
     {
         var trimmed = type.TrimEnd();
-        return trimmed.EndsWith('*') ? trimmed[..^1] : trimmed;
+        return count <= 0 || count > trimmed.Length ? trimmed : trimmed[..^count];
     }
 
     internal static bool TypesCompatible(ResolvedApiType expected, string observed, bool expectedSafeArray)

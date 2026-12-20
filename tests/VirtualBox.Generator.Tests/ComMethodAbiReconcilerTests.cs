@@ -19,6 +19,21 @@ public sealed class ComMethodAbiReconcilerTests
     }
 
     [Fact]
+    public void ReconcilesSafeArrayReturnParameterAndPointerDepth()
+    {
+        var returnParameter = new ApiParameterAbi("items", Type("wstring"),
+            ApiParameterDirection.Unspecified, null, true, 1, null);
+        var api = new ApiMethodAbi("GetItems", Type("wstring"), [], [], returnParameter);
+        var com = Function("GetItems", "VT_HRESULT",
+            ParameterEvidence("result", "SAFEARRAY<VT_BSTR>**", "PARAMFLAG_FOUT, PARAMFLAG_FRETVAL"));
+
+        var result = ComMethodAbiReconciler.Reconcile(api, com);
+
+        Assert.True(result.IsCompatible);
+        Assert.Empty(result.Diagnostics);
+    }
+
+    [Fact]
     public void RejectsNonStdcallComMethod()
     {
         var com = Function("Reset", "VT_HRESULT") with { CallingConvention = "CC_CDECL" };

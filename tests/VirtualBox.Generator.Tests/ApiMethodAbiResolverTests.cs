@@ -20,6 +20,45 @@ public sealed class ApiMethodAbiResolverTests
     }
 
     [Fact]
+    public void ProjectsReturnParameterMetadataAndExcludesItFromExplicitArguments()
+    {
+        var metadata = new Dictionary<string, string>
+        {
+            ["safearray"] = "yes", ["pointerDepth"] = "1"
+        };
+        var method = new ApiMethod("GetItems", "void", null,
+        [
+            new ApiParameter("items", "wstring", "return", "true", metadata),
+            new ApiParameter("filter", "wstring", "in", null)
+        ]);
+
+        var result = ApiMethodAbiResolver.Resolve(Manifest(), method);
+
+        Assert.NotNull(result.ReturnParameter);
+        Assert.Equal("items", result.ReturnParameter!.Name);
+        Assert.True(result.ReturnParameter.IsSafeArray);
+        Assert.Equal(1, result.ReturnParameter.PointerDepth);
+        Assert.True(result.ReturnParameter.Nullable);
+        Assert.Equal("filter", Assert.Single(result.Parameters).Name);
+        Assert.Empty(result.Diagnostics);
+    }
+
+    [Fact]
+    public void ReportsMultipleReturnParameters()
+    {
+        var method = new ApiMethod("GetValue", "long", null,
+        [
+            new ApiParameter("first", "long", "return", null),
+            new ApiParameter("second", "long", "return", null)
+        ]);
+
+        var result = ApiMethodAbiResolver.Resolve(Manifest(), method);
+
+        Assert.Contains(result.Diagnostics, diagnostic => diagnostic.Code == "XIDL207");
+        Assert.Empty(result.Parameters);
+    }
+
+    [Fact]
     public void PreservesArrayPointerAndNullableSemantics()
     {
         var metadata = new Dictionary<string, string>
