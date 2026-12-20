@@ -1,0 +1,131 @@
+$ErrorActionPreference = 'Stop'
+
+if (-not [OperatingSystem]::IsWindows()) {
+    throw 'Real VirtualBox COM type-library inspection requires Windows.'
+}
+
+$version = '7.2.24'
+$revision = '175303'
+$libraryId = 'd7569351-1750-46f0-936e-bd127d5bc264'
+$installerName = "VirtualBox-$version-$revision-Win.exe"
+$msiName = "VirtualBox-$version-$revision-Win.msi"
+$installerSha256 = '689ce8e01977ebbc083ff2b7ba330f827d96e4a2d571738ef7882edf2a454bb5'
+$xidlSha256 = '023c4153575e8059d3f83b218979ae81e8de78751c3c650304e768bbcdff14eb'
+
+$repositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$generatorProject = Join-Path $repositoryRoot 'src/VirtualBox.Generator/VirtualBox.Generator.csproj'
+$inspectorProject = Join-Path $repositoryRoot 'src/VirtualBox.ComInspector/VirtualBox.ComInspector.csproj'
+$artifactRoot = if ([string]::IsNullOrWhiteSpace($env:RUNNER_TEMP)) { [System.IO.Path]::GetTempPath() } else { $env:RUNNER_TEMP }
+$reportPath = Join-Path $artifactRoot "virtualbox-$version-com-report.json"
+$inventoryPath = Join-Path $artifactRoot "virtualbox-$version-com-inventory.json"
+$temporaryRoot = Join-Path ([System.IO.Path]::GetTempPath()) ('VirtualBox-Com-Integration-' + [guid]::NewGuid().ToString('N'))
+$extractRoot = Join-Path $temporaryRoot 'extract'
+New-Item -ItemType Directory -Path $extractRoot -Force | Out-Null
+
+try {
+    $installerPath = Join-Path $temporaryRoot $installerName
+    $xidlPath = Join-Path $temporaryRoot 'VirtualBox.xidl'
+    $manifestPath = Join-Path $temporaryRoot 'manifest.json'
+    $installerUri = "https://download.virtualbox.org/virtualbox/$version/$installerName"
+    $xidlUri = "https://raw.githubusercontent.com/VirtualBox/virtualbox/v$version/src/VBox/Main/idl/VirtualBox.xidl"
+
+    Write-Host "Downloading official VirtualBox $version Windows installer."
+    Invoke-WebRequest -Uri $installerUri -OutFile $installerPath -TimeoutSec 900
+    $actualInstallerHash = (Get-FileHash -LiteralPath $installerPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($actualInstallerHash -ne $installerSha256) {
+        throw "VirtualBox installer SHA-256 mismatch: expected $installerSha256, got $actualInstallerHash."
+    }
+
+    Write-Host "Downloading matching VirtualBox $version XIDL source."
+    Invoke-WebRequest -Uri $xidlUri -OutFile $xidlPath -TimeoutSec 180
+    $actualXidlHash = (Get-FileHash -LiteralPath $xidlPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($actualXidlHash -ne $xidlSha256) {
+        throw "VirtualBox XIDL SHA-256 mismatch: expected $xidlSha256, got $actualXidlHash."
+    }
+
+    & dotnet run --project $generatorProject --configuration Release --no-build -- discover --input $xidlPath --output $manifestPath --version $version
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $manifestPath)) {
+        throw "XIDL discovery failed for VirtualBox $version."
+    }
+
+    Write-Host 'Extracting the official installer to a temporary directory.'
+    $previousTemp = $env:TEMP
+    $previousTmp = $env:TMP
+    try {
+        $env:TEMP = $extractRoot
+        $env:TMP = $extractRoot
+        Push-Location $extractRoot
+        try {
+            & $installerPath -extract
+            if ($LASTEXITCODE -ne 0) {
+                throw "VirtualBox installer extraction failed with exit code $LASTEXITCODE."
+            }
+        }
+        finally {
+            Pop-Location
+        }
+    }
+    finally {
+        $env:TEMP = $previousTemp
+        $env:TMP = $previousTmp
+    }
+
+    $msi = Get-ChildItem -LiteralPath $extractRoot -Filter $msiName -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($null -eq $msi) {
+        throw "The extracted VirtualBox MSI '$msiName' was not found under '$extractRoot'."
+    }
+
+    Write-Host 'Installing only VBoxApplication (main binaries; no USB/network drivers).'
+    $msiArguments = "/i `"$($msi.FullName)`" /qn ADDLOCAL=VBoxApplication REBOOT=ReallySuppress VBOX_START=0"
+    $install = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32/msiexec.exe') -ArgumentList $msiArguments -Wait -PassThru
+    if ($install.ExitCode -notin @(0, 3010)) {
+        throw "VirtualBox MSI installation failed with exit code $($install.ExitCode)."
+    }
+
+    $typeLibraryRegistryPath = "Registry::HKEY_CLASSES_ROOT\TypeLib\{$libraryId}\1.3"
+    if (-not (Test-Path -LiteralPath $typeLibraryRegistryPath)) {
+        throw "VirtualBox $version did not register type library $libraryId version 1.3."
+    }
+
+    Write-Host 'Inspecting the registered COM type library using VirtualBox.ComInspector.'
+    & dotnet run --project $inspectorProject --configuration Release --no-build -- --output $inventoryPath --major 1 --minor 3 --lcid 0
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $inventoryPath)) {
+        throw 'VirtualBox.ComInspector failed to produce a COM inventory.'
+    }
+
+    $inventory = Get-Content -LiteralPath $inventoryPath -Raw | ConvertFrom-Json
+    if ($inventory.library.guid -ne $libraryId -or $inventory.library.majorVersion -ne 1 -or $inventory.library.minorVersion -ne 3) {
+        throw 'The inspected COM inventory does not match the expected VirtualBox type-library identity/version.'
+    }
+    if (@($inventory.types | Where-Object typeKind -eq 'TKIND_COCLASS').Count -lt 4) {
+        throw 'The inspected type library did not expose the expected VirtualBox coclass entries.'
+    }
+
+    Write-Host 'Reconciling the real COM inventory against the matching XIDL manifest.'
+    & dotnet run --project $generatorProject --configuration Release --no-build -- reconcile --xidl $manifestPath --com $inventoryPath --output $reportPath
+    $reconcileExitCode = $LASTEXITCODE
+    if (-not (Test-Path -LiteralPath $reportPath)) {
+        throw "The reconciliation command did not produce a report (exit code $reconcileExitCode)."
+    }
+
+    $report = Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json
+    if (-not $report.isCompatible) {
+        Write-Host 'Real COM reconciliation diagnostics:'
+        foreach ($diagnostic in $report.diagnostics) {
+            Write-Host ("{0} [{1}] {2}" -f $diagnostic.code, $diagnostic.severity, $diagnostic.message)
+        }
+        throw "VirtualBox $version COM reconciliation is not yet compatible (exit code $reconcileExitCode)."
+    }
+    if ($reconcileExitCode -ne 0) {
+        throw "Reconciliation reported compatibility but returned exit code $reconcileExitCode."
+    }
+
+    Write-Host "PASS: VirtualBox $version real COM type library reconciled successfully."
+    Write-Host "Report: $reportPath"
+    Write-Host "Inventory: $inventoryPath"
+}
+finally {
+    if (Test-Path -LiteralPath $temporaryRoot) {
+        Remove-Item -LiteralPath $temporaryRoot -Recurse -Force
+    }
+}

@@ -38,6 +38,18 @@ jobs:
       - name: Verify upstream XIDL release corpus
         shell: pwsh
         run: ./tools/Test-XidlReleaseCorpus.ps1
+      - name: Validate PowerShell automation scripts
+        shell: pwsh
+        run: |
+          $scripts = @('tools/Test-XidlReleaseCorpus.ps1', 'tools/Test-RealVirtualBoxComInventory.ps1')
+          foreach ($script in $scripts) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $script), [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count -gt 0) {
+              $errors | ForEach-Object { Write-Error $_.Message }
+            }
+          }
       - name: Test
         run: dotnet test VirtualBox.PowerShell.sln --configuration Release --no-build --logger "trx;LogFileName=tests.trx"
       - name: Upload test results
@@ -47,3 +59,17 @@ jobs:
           name: test-results-${{ matrix.os }}
           path: '**/TestResults/*.trx'
           if-no-files-found: ignore
+      - name: Verify real VirtualBox COM type library (manual Windows run)
+        if: runner.os == 'Windows' && github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        run: ./tools/Test-RealVirtualBoxComInventory.ps1
+      - name: Upload real COM reconciliation evidence
+        if: always() && runner.os == 'Windows' && github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: virtualbox-7.2.24-com-evidence
+          path: |
+            ${{ runner.temp }}/virtualbox-7.2.24-com-report.json
+            ${{ runner.temp }}/virtualbox-7.2.24-com-inventory.json
+          if-no-files-found: ignore
+          retention-days: 14
