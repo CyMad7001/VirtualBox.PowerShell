@@ -126,13 +126,13 @@ public sealed class CSharpCatalogGeneratorTests
             new[]
             {
                 new ApiInterface("IVirtualBox", "11111111-1111-1111-1111-111111111111", "$unknown", "Root API",
-                    new Dictionary<string, string> { ["wsmap"] = "managed" },
                     new[] { new ApiAttribute("Version", "wstring", "get_Version", null, "API version", new Dictionary<string, string>()) },
                     new[]
                     {
                         new ApiMethod("FindMachine", "IMachine", "Finds a machine",
                             new[] { new ApiParameter("name", "wstring", "in", "notnull", new Dictionary<string, string>(), "Machine name") })
-                    })
+                    },
+                    new Dictionary<string, string> { ["wsmap"] = "managed" })
             },
             new[] { new ApiEnum("MachineState", new[] { new ApiEnumValue("Running", "5", "Running", new Dictionary<string, string>()) }, Description: "Machine states") },
             new[] { new ApiStruct("NameValue", new[] { new ApiField("name", "wstring", new Dictionary<string, string>(), "Field name") }, Description: "Name/value pair") },
