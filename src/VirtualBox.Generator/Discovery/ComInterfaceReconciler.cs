@@ -86,7 +86,7 @@ public static class ComInterfaceReconciler
         }
 
         return new ComInterfaceReconciliation(
-            diagnostics.All(item => item.Severity != "Error"),
+            !DiscoveryDiagnosticPolicy.HasBlocking(diagnostics),
             diagnostics.OrderBy(item => item.Code, StringComparer.Ordinal)
                 .ThenBy(item => item.Location, StringComparer.Ordinal).ToArray());
 
