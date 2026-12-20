@@ -71,19 +71,10 @@ public sealed record ApiTypeIndex(
         foreach (var item in manifest.Structs.OrderBy(x => x.Name, StringComparer.Ordinal))
             Add(item.Name, "struct", GetUuid(item.Metadata), item);
 
-        // XIDL typedefs are represented in the loss-minimizing source tree. Index them
-        // alongside named declarations so uses can be resolved without discarding aliases.
-        var aliases = new List<ApiNode>();
-        void CollectAliases(ApiNode node)
-        {
-            if (node.Name.Equals("typedef", StringComparison.OrdinalIgnoreCase))
-                aliases.Add(node);
-            foreach (var child in node.Children)
-                CollectAliases(child);
-        }
-        CollectAliases(manifest.Source);
-        foreach (var alias in aliases.OrderBy(x => GetAttribute(x, "name"), StringComparer.Ordinal))
-            Add(GetAttribute(alias, "name") ?? string.Empty, "typedef", null, alias);
+        // Typedefs are first-class manifest declarations, not reparsed from the raw XML tree.
+        var aliases = manifest.Typedefs;
+        foreach (var alias in aliases.OrderBy(x => x.Name, StringComparer.Ordinal))
+            Add(alias.Name, "typedef", null, alias);
 
         var references = new List<ApiTypeReference>();
         void Reference(string owner, string member, string? type, string sourceKind)
@@ -104,15 +95,13 @@ public sealed record ApiTypeIndex(
         var aliasTargets = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var alias in aliases)
         {
-            var name = GetAttribute(alias, "name");
-            var target = GetAttribute(alias, "type");
-            if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(target))
+            if (string.IsNullOrWhiteSpace(alias.Name) || string.IsNullOrWhiteSpace(alias.Type))
             {
                 diagnostics.Add(new("XIDL106", "Error", "A typedef declaration is missing its name or target type."));
                 continue;
             }
-            aliasTargets.TryAdd(name, target.Trim());
-            Reference(name, "typedef", target, "typedef-target");
+            aliasTargets.TryAdd(alias.Name, alias.Type.Trim());
+            Reference(alias.Name, "typedef", alias.Type, "typedef-target");
         }
 
         var aliasVisitState = new Dictionary<string, byte>(StringComparer.Ordinal);
@@ -209,6 +198,4 @@ public sealed record ApiTypeIndex(
     private static string? GetUuid(IReadOnlyDictionary<string, string>? metadata) =>
         metadata is not null && metadata.TryGetValue("uuid", out var uuid) ? uuid : null;
 
-    private static string? GetAttribute(ApiNode node, string name) =>
-        node.Attributes.FirstOrDefault(x => x.Key.Equals(name, StringComparison.OrdinalIgnoreCase)).Value;
 }

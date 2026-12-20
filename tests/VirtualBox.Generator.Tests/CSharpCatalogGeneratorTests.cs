@@ -40,7 +40,10 @@ public sealed class CSharpCatalogGeneratorTests
                     new Dictionary<string, string> { ["wsmap"] = "struct" })
             },
             new[] { new ApiConstant("GlobalFlag", "unsigned long", "42", new Dictionary<string, string> { ["scope"] = "global" }) },
-            Array.Empty<DiscoveryDiagnostic>());
+            Array.Empty<DiscoveryDiagnostic>())
+        {
+            Typedefs = new[] { new ApiTypedef("MachineId", "wstring", new Dictionary<string, string> { ["wsmap"] = "managed" }) }
+        };
 
         var first = CSharpCatalogGenerator.Generate(manifest);
         var second = CSharpCatalogGenerator.Generate(manifest);

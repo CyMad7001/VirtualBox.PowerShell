@@ -12,7 +12,11 @@ public sealed record ApiManifest(
     IReadOnlyList<ApiEnum> Enums,
     IReadOnlyList<ApiStruct> Structs,
     IReadOnlyList<ApiConstant> Constants,
-    IReadOnlyList<DiscoveryDiagnostic> Diagnostics);
+    IReadOnlyList<DiscoveryDiagnostic> Diagnostics)
+{
+    /// <summary>Named XIDL aliases parsed from typedef declarations.</summary>
+    public IReadOnlyList<ApiTypedef> Typedefs { get; init; } = Array.Empty<ApiTypedef>();
+}
 
 /// <summary>Loss-minimizing syntax node. Unknown XIDL constructs and metadata are retained.</summary>
 public sealed record ApiNode(
@@ -40,3 +44,5 @@ public sealed record ApiField(string Name, string Type, IReadOnlyDictionary<stri
 public sealed record ApiConstant(string Name, string Type, string? Value,
     IReadOnlyDictionary<string, string>? Metadata = null);
 public sealed record DiscoveryDiagnostic(string Code, string Severity, string Message, string? Location = null);
+
+public sealed record ApiTypedef(string Name, string? Type, IReadOnlyDictionary<string, string>? Metadata = null);

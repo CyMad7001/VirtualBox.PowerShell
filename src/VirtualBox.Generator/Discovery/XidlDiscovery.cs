@@ -7,7 +7,7 @@ namespace VirtualBox.Generator.Discovery;
 /// <summary>Discovers VirtualBox API declarations while retaining the source XML tree.</summary>
 public static class XidlDiscovery
 {
-    private static readonly string[] KnownTopLevelDeclarations = ["interface", "enum", "struct", "const"];
+    private static readonly string[] KnownTopLevelDeclarations = ["interface", "enum", "struct", "const", "typedef"];
 
     public static ApiManifest Discover(string path, string version)
     {
@@ -35,6 +35,7 @@ public static class XidlDiscovery
         var enums = declarations.Where(e => Is(e, "enum")).Select(ParseEnum).ToArray();
         var structs = declarations.Where(e => Is(e, "struct")).Select(ParseStruct).ToArray();
         var constants = declarations.Where(e => Is(e, "const") && !IsInside(e, "enum")).Select(ParseConstant).ToArray();
+        var typedefs = declarations.Where(e => Is(e, "typedef")).Select(ParseTypedef).ToArray();
         var diagnostics = new List<DiscoveryDiagnostic>();
 
         if (interfaces.Length == 0)
@@ -44,8 +45,11 @@ public static class XidlDiscovery
                 diagnostics.Add(new("XIDL002", "Warning", $"A {declaration.Name.LocalName} declaration has no name.", Location(declaration)));
 
         var bytes = File.ReadAllBytes(fullPath);
-        return new ApiManifest("1.1", Path.GetFileName(fullPath), Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant(),
-            version, DateTimeOffset.UtcNow, source, interfaces, enums, structs, constants, diagnostics);
+        return new ApiManifest("1.2", Path.GetFileName(fullPath), Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant(),
+            version, DateTimeOffset.UtcNow, source, interfaces, enums, structs, constants, diagnostics)
+        {
+            Typedefs = typedefs
+        };
     }
 
     private static ApiNode ParseNode(XElement element)
@@ -88,6 +92,8 @@ public static class XidlDiscovery
             .Select(x => new ApiField(Attr(x, "name") ?? "", Attr(x, "type") ?? "", Metadata(x))).ToArray(), Metadata(e));
 
     private static ApiConstant ParseConstant(XElement e) => new(Attr(e, "name") ?? "", Attr(e, "type") ?? "", Attr(e, "value"), Metadata(e));
+
+    private static ApiTypedef ParseTypedef(XElement e) => new(Attr(e, "name") ?? "", Attr(e, "type"), Metadata(e));
 
     // Keep UUIDs and all version-specific attributes in metadata for declarations
     // whose public model does not yet expose a dedicated identity property.

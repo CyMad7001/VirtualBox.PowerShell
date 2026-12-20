@@ -46,7 +46,7 @@ dotnet run --project src/VirtualBox.Generator -- catalog `
   --namespace VirtualBox.Interop.Generated
 ```
 
-The generated catalog deterministically inventories interfaces, attributes, methods, parameters, enums and their values, structures and fields, and constants. It retains XIDL metadata as typed key/value entries. It is deliberately **not** a callable COM interface declaration. Callable interop generation remains gated on complete XIDL semantic resolution and verified COM ABI metadata: IIDs, inheritance, vtable order, invocation kind, parameter direction, HRESULT/retval semantics, pointer depth, SAFEARRAY types and marshaling attributes.
+The generated catalog deterministically inventories interfaces, attributes, methods, parameters, enums and their values, structures and fields, typedef aliases, and constants. It retains XIDL metadata as typed key/value entries. It is deliberately **not** a callable COM interface declaration. Callable interop generation remains gated on complete XIDL semantic resolution and verified COM ABI metadata: IIDs, inheritance, vtable order, invocation kind, parameter direction, HRESULT/retval semantics, pointer depth, SAFEARRAY types and marshaling attributes.
 
 ## Build and test
 

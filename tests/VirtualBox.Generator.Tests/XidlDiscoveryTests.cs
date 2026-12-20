@@ -1,5 +1,6 @@
 using Xunit;
 using VirtualBox.Generator.Discovery;
+using VirtualBox.Generator.Generation;
 
 namespace VirtualBox.Generator.Tests;
 
@@ -24,6 +25,7 @@ public sealed class XidlDiscoveryTests
                     <enum name="MachineState" uuid="00bc01b5-00a4-48db-000a-9061008357aa"><const name="PoweredOff" value="1" /></enum>
                     <struct name="Point" uuid="33333333-3333-3333-3333-333333333333"><field name="X" type="long" /></struct>
                     <const name="ApiVersion" type="wstring" value="7.2" />
+                    <typedef name="MachineId" type="wstring" wsmap="managed" />
                     <futureConstruct custom="preserve"><nested value="yes" /></futureConstruct>
                   </library>
                 </idl>
@@ -52,6 +54,12 @@ public sealed class XidlDiscoveryTests
             Assert.Single(result.Structs);
             Assert.Equal("33333333-3333-3333-3333-333333333333", result.Structs[0].Metadata!["uuid"]);
             Assert.Single(result.Constants);
+            var typedef = Assert.Single(result.Typedefs);
+            Assert.Equal("MachineId", typedef.Name);
+            Assert.Equal("wstring", typedef.Type);
+            Assert.Equal("managed", typedef.Metadata!["wsmap"]);
+            var generatedCatalog = CSharpCatalogGenerator.Generate(result);
+            Assert.Contains("new(\"MachineId\", \"wstring\", new ApiMetadataEntry[] { new ApiMetadataEntry(\"wsmap\", \"managed\") })", generatedCatalog);
             Assert.Equal("futureConstruct", result.Source.Children[0].Children[^1].Name);
             Assert.Equal("yes", result.Source.Children[0].Children[^1].Children[0].Attributes["value"]);
             Assert.Equal(64, result.SourceSha256.Length);
