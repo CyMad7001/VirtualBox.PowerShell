@@ -378,6 +378,34 @@ public sealed class XidlDiscoveryTests
     }
 
     [Fact]
+    public void PreservesInheritedConditionalTargetsForTopLevelInterfaces()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(path, """
+                <idl>
+                  <library name="VirtualBox">
+                    <if target="wsdl">
+                      <interface name="IWebsessionManager" uuid="930c8fea-453a-4a65-aca9-19ed9a872f88" extends="$unknown" />
+                    </if>
+                    <interface name="IVirtualBox" uuid="2ce10519-3c09-45d8-a12d-e887786146b7" extends="$unknown" />
+                  </library>
+                </idl>
+                """);
+
+            var manifest = XidlDiscovery.Discover(path, "7.2.24");
+            var webServiceInterface = Assert.Single(manifest.Interfaces, item => item.Name == "IWebsessionManager");
+            var comInterface = Assert.Single(manifest.Interfaces, item => item.Name == "IVirtualBox");
+
+            Assert.Equal("wsdl", webServiceInterface.Metadata!["xidlConditionalTarget"]);
+            Assert.Equal(ComXidlTargetApplicability.Excluded, ComXidlTargetPolicy.Classify(webServiceInterface.Metadata));
+            Assert.Equal(ComXidlTargetApplicability.Applicable, ComXidlTargetPolicy.Classify(comInterface.Metadata));
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
     public void DoesNotPromoteDeclarationLikeMarkupInsideDocumentation()
     {
         var path = Path.GetTempFileName();

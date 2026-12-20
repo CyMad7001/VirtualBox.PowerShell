@@ -173,6 +173,14 @@ public static class ComMethodReconciler
 
         foreach (var api in xidl.Interfaces)
         {
+            var interfaceTarget = ComXidlTargetPolicy.Classify(api.Metadata);
+            if (interfaceTarget == ComXidlTargetApplicability.Excluded) continue;
+            if (interfaceTarget == ComXidlTargetApplicability.Unknown)
+            {
+                diagnostics.Add(new DiscoveryDiagnostic("COM954", "Error",
+                    $"XIDL interface '{api.Name}' uses an unsupported conditional target and cannot be reconciled to Windows COM.", api.Name));
+                continue;
+            }
             if (!Guid.TryParse(api.Uuid, out var iid) || !types.TryGetValue(iid, out var candidates) || candidates.Length != 1)
                 continue;
             var type = candidates[0];
@@ -181,6 +189,14 @@ public static class ComMethodReconciler
 
             foreach (var method in api.Methods)
             {
+                var methodTarget = ComXidlTargetPolicy.Classify(method.Metadata);
+                if (methodTarget == ComXidlTargetApplicability.Excluded) continue;
+                if (methodTarget == ComXidlTargetApplicability.Unknown)
+                {
+                    diagnostics.Add(new DiscoveryDiagnostic("COM954", "Error",
+                        $"XIDL method '{api.Name}.{method.Name}' uses an unsupported conditional target and cannot be reconciled to Windows COM.", method.Name));
+                    continue;
+                }
                 var candidatesByName = functions.Where(function => string.Equals(function.Name, method.Name, StringComparison.OrdinalIgnoreCase) &&
                     string.Equals(function.InvocationKind, "INVOKE_FUNC", StringComparison.OrdinalIgnoreCase)).ToArray();
                 if (candidatesByName.Length != 1)
@@ -204,6 +220,14 @@ public static class ComMethodReconciler
 
             foreach (var attribute in api.Attributes)
             {
+                var attributeTarget = ComXidlTargetPolicy.Classify(attribute.Metadata);
+                if (attributeTarget == ComXidlTargetApplicability.Excluded) continue;
+                if (attributeTarget == ComXidlTargetApplicability.Unknown)
+                {
+                    diagnostics.Add(new DiscoveryDiagnostic("COM954", "Error",
+                        $"XIDL attribute '{api.Name}.{attribute.Name}' uses an unsupported conditional target and cannot be reconciled to Windows COM.", attribute.Name));
+                    continue;
+                }
                 ReconcileAccessor(attribute, attribute.Getter, "INVOKE_PROPERTYGET", attribute.Name + ".get");
                 ReconcileAccessor(attribute, attribute.Setter, "INVOKE_PROPERTYPUT", attribute.Name + ".set", "INVOKE_PROPERTYPUTREF");
             }

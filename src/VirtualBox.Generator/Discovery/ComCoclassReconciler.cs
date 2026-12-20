@@ -62,9 +62,27 @@ public static class ComCoclassReconciler
             }
         }
 
-        var interfacesByName = xidl.Interfaces
+        var comInterfaces = new List<ApiInterface>();
+        foreach (var candidate in xidl.Interfaces)
+        {
+            var applicability = ComXidlTargetPolicy.Classify(candidate.Metadata);
+            if (applicability == ComXidlTargetApplicability.Applicable)
+                comInterfaces.Add(candidate);
+            else if (applicability == ComXidlTargetApplicability.Unknown)
+                Add("COM954", "Error", $"XIDL interface '{candidate.Name}' uses an unsupported conditional target and cannot be reconciled to Windows COM.", candidate.Name);
+        }
+        var interfacesByName = comInterfaces
             .GroupBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
+        var applicableCoclasses = new List<ApiCoclass>();
+        foreach (var candidate in xidl.Coclasses)
+        {
+            var applicability = ComXidlTargetPolicy.Classify(candidate.Metadata);
+            if (applicability == ComXidlTargetApplicability.Applicable)
+                applicableCoclasses.Add(candidate);
+            else if (applicability == ComXidlTargetApplicability.Unknown)
+                Add("COM954", "Error", $"XIDL coclass '{candidate.Name}' uses an unsupported conditional target and cannot be reconciled to Windows COM.", candidate.Name);
+        }
         var coclassesById = com.Types
             .Where(item => item.Guid != Guid.Empty)
             .GroupBy(item => item.Guid)
@@ -72,7 +90,7 @@ public static class ComCoclassReconciler
         var matches = new List<ComCoclassMatch>();
         var matchedCoclasses = 0;
 
-        foreach (var coclass in xidl.Coclasses.OrderBy(item => item.Name, StringComparer.Ordinal))
+        foreach (var coclass in applicableCoclasses.OrderBy(item => item.Name, StringComparer.Ordinal))
         {
             if (!Guid.TryParse(coclass.Uuid, out var classId) || classId == Guid.Empty)
             {
@@ -167,8 +185,8 @@ public static class ComCoclassReconciler
             if (coclassMatched) matchedCoclasses++;
         }
 
-        if (xidl.Coclasses.Count == 0)
-            Add("COM953", "Error", "XIDL manifest contains no coclass activation declarations.", null);
+        if (applicableCoclasses.Count == 0)
+            Add("COM953", "Error", "XIDL manifest contains no COM/MIDL coclass activation declarations.", null);
 
         var orderedDiagnostics = diagnostics.OrderBy(item => item.Code, StringComparer.Ordinal)
             .ThenBy(item => item.Location, StringComparer.Ordinal).ToArray();

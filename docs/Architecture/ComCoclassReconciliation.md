@@ -10,6 +10,8 @@ The `reconcile` command now includes `ComCoclassReconciler` and emits its result
 - XIDL `default="yes"` against `IMPLTYPEFLAG_FDEFAULT` on the matching COM implemented-interface entry.
 - Coclass application UUID, module name and module context are retained in the XIDL manifest and generated catalog for activation planning; the reconciler does not infer server registration from interface order.
 
+The COM projection includes unconditional and `target="midl"` declarations. `target="xpidl"` and `target="wsdl"` declarations remain fully represented in the manifest and generated catalog but are excluded from COM ABI matching. Any unrecognized conditional target produces blocking diagnostic `COM954` rather than being assumed to be MIDL-compatible.
+
 COM IIDs and CLSIDs are the identity keys. Name differences are warnings when the identifier matches. Additional COM implemented interfaces not listed by XIDL are warnings because source/event interfaces may be exposed by the type library without appearing in the class binding list. Missing expected interfaces, incorrect default flags, duplicate identifiers, a wrong type kind, or mismatched LIBID/version are blocking.
 
 ## Diagnostics

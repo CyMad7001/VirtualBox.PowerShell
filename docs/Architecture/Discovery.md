@@ -15,13 +15,13 @@ methods fallback.
 
 `tools/Test-XidlReleaseCorpus.ps1` downloads the upstream XIDL at immutable Git tags and runs the real discovery CLI against five release baselines. It verifies the downloaded SHA-256, projected declaration counts, the `IVirtualBox` UUID, reserved-method metadata and manifest provenance. It also builds the semantic type index and generates the catalog for each release; the latest catalog is compiled with implicit usings disabled. The script runs on both Windows and Ubuntu in CI and deletes its temporary downloads and generated manifests afterward; no Oracle XIDL source is vendored or published by this repository.
 
-| Upstream tag | Interfaces | Enums | Enum values | Methods | Attributes | Parameters | Coclasses |
-|---|---:|---:|---:|---:|---:|---:|
-| `v6.1.4` | 196 | 122 | 825 | 571 | 958 | 1,370 | 4 |
-| `v7.0.6` | 226 | 139 | 1,096 | 632 | 1,120 | 1,507 | 4 |
-| `v7.1.8` | 242 | 144 | 1,143 | 654 | 1,169 | 1,562 | 4 |
-| `v7.2.4` | 242 | 147 | 1,164 | 658 | 1,177 | 1,572 | 4 |
-| `v7.2.24` | 242 | 147 | 1,165 | 659 | 1,178 | 1,574 | 4 |
+| Upstream tag | XIDL interfaces | COM/MIDL interfaces | Enums | Enum values | Methods | Attributes | Parameters | Coclasses |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `v6.1.4` | 196 | 194 | 122 | 825 | 571 | 958 | 1,370 | 4 |
+| `v7.0.6` | 226 | 222 | 139 | 1,096 | 632 | 1,120 | 1,507 | 4 |
+| `v7.1.8` | 242 | 238 | 144 | 1,143 | 654 | 1,169 | 1,562 | 4 |
+| `v7.2.4` | 242 | 240 | 147 | 1,164 | 658 | 1,177 | 1,572 | 4 |
+| `v7.2.24` | 242 | 240 | 147 | 1,165 | 659 | 1,178 | 1,574 | 4 |
 
 These are deliberately separated release lines, not a claim that every maintenance release has been tested. The tag and source hash are pinned in the verifier so changes to upstream tags or download content fail closed. The fixtures exercise actual version-specific `IVirtualBox` UUID and reserved-method changes, rather than assuming one API identity across releases.
 

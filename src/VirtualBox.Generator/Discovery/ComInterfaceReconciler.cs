@@ -13,12 +13,22 @@ public static class ComInterfaceReconciler
         ArgumentNullException.ThrowIfNull(com);
 
         var diagnostics = new List<DiscoveryDiagnostic>();
-        var xidlByName = xidl.Interfaces.GroupBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
+        var comInterfaces = new List<ApiInterface>();
+        foreach (var candidate in xidl.Interfaces)
+        {
+            var applicability = ComXidlTargetPolicy.Classify(candidate.Metadata);
+            if (applicability == ComXidlTargetApplicability.Applicable)
+                comInterfaces.Add(candidate);
+            else if (applicability == ComXidlTargetApplicability.Unknown)
+                diagnostics.Add(new DiscoveryDiagnostic("COM954", "Error",
+                    $"XIDL interface '{candidate.Name}' uses an unsupported conditional target and cannot be reconciled to Windows COM.", candidate.Name));
+        }
+        var xidlByName = comInterfaces.GroupBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
         var comById = com.Types.Where(item => item.Guid != Guid.Empty)
             .GroupBy(item => item.Guid).ToDictionary(group => group.Key, group => group.ToArray());
 
-        foreach (var item in xidl.Interfaces.OrderBy(item => item.Name, StringComparer.Ordinal))
+        foreach (var item in comInterfaces.OrderBy(item => item.Name, StringComparer.Ordinal))
         {
             if (!Guid.TryParse(item.Uuid, out var interfaceId) || interfaceId == Guid.Empty)
             {

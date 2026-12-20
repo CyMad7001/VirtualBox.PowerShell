@@ -79,7 +79,7 @@ public static class XidlDiscovery
     }
 
     private static ApiLibrary ParseLibrary(XElement e) => new(
-        Attr(e, "name") ?? "", Attr(e, "uuid"), Attr(e, "version"), Metadata(e), Description(e));
+        Attr(e, "name") ?? "", Attr(e, "uuid"), Attr(e, "version"), Metadata(e, ConditionalTarget(e)), Description(e));
 
     private static ApiCoclass ParseCoclass(XElement e)
     {
@@ -87,17 +87,17 @@ public static class XidlDiscovery
         var module = e.Ancestors().FirstOrDefault(a => Is(a, "module"));
         var interfaces = e.Elements().Where(x => Is(x, "interface"))
             .Select(x => new ApiCoclassInterface(Attr(x, "name") ?? "",
-                string.Equals(Attr(x, "default"), "yes", StringComparison.OrdinalIgnoreCase), Metadata(x)))
+                string.Equals(Attr(x, "default"), "yes", StringComparison.OrdinalIgnoreCase), Metadata(x, ConditionalTarget(x))))
             .ToArray();
         return new ApiCoclass(Attr(e, "name") ?? "", Attr(e, "uuid"), Attr(e, "namespace"),
             application is null ? null : Attr(application, "name"), application is null ? null : Attr(application, "uuid"),
             module is null ? null : Attr(module, "name"), module is null ? null : Attr(module, "context"),
-            interfaces, Metadata(e), Description(e));
+            interfaces, Metadata(e, ConditionalTarget(e)), Description(e));
     }
 
     private static ApiInterface ParseInterface(XElement e)
     {
-        var members = EnumerateInterfaceMembers(e).ToArray();
+        var members = EnumerateInterfaceMembers(e, ConditionalTarget(e)).ToArray();
         var attributes = members.Where(x => Is(x.Element, "attribute")).Select(x => new ApiAttribute(
             Attr(x.Element, "name") ?? "", Attr(x.Element, "type") ?? "", Attr(x.Element, "getter"), Attr(x.Element, "setter"),
             Description(x.Element), Metadata(x.Element, x.ConditionalTarget))).ToArray();
@@ -109,7 +109,7 @@ public static class XidlDiscovery
             : new ApiMemberOrder("method", methodIndex++, Attr(x.Element, "name") ?? ""))
             .ToArray();
         return new ApiInterface(Attr(e, "name") ?? "", Attr(e, "uuid"), Attr(e, "extends"), Description(e),
-            attributes, methods, Metadata(e))
+            attributes, methods, Metadata(e, ConditionalTarget(e)))
         {
             MemberOrder = memberOrder
         };
@@ -151,15 +151,24 @@ public static class XidlDiscovery
 
     private static ApiEnum ParseEnum(XElement e) => new(Attr(e, "name") ?? "",
         e.Elements().Where(x => Is(x, "const") || Is(x, "enumvalue") || Is(x, "value"))
-            .Select(x => new ApiEnumValue(Attr(x, "name") ?? "", Attr(x, "value"), Description(x), Metadata(x))).ToArray(), Metadata(e), Description(e));
+            .Select(x => new ApiEnumValue(Attr(x, "name") ?? "", Attr(x, "value"), Description(x), Metadata(x, ConditionalTarget(x)))).ToArray(), Metadata(e, ConditionalTarget(e)), Description(e));
 
     private static ApiStruct ParseStruct(XElement e) => new(Attr(e, "name") ?? "",
         e.Elements().Where(x => Is(x, "field") || Is(x, "member"))
-            .Select(x => new ApiField(Attr(x, "name") ?? "", Attr(x, "type") ?? "", Metadata(x), Description(x))).ToArray(), Metadata(e), Description(e));
+            .Select(x => new ApiField(Attr(x, "name") ?? "", Attr(x, "type") ?? "", Metadata(x, ConditionalTarget(x)), Description(x))).ToArray(), Metadata(e, ConditionalTarget(e)), Description(e));
 
-    private static ApiConstant ParseConstant(XElement e) => new(Attr(e, "name") ?? "", Attr(e, "type") ?? "", Attr(e, "value"), Metadata(e), Description(e));
+    private static ApiConstant ParseConstant(XElement e) => new(Attr(e, "name") ?? "", Attr(e, "type") ?? "", Attr(e, "value"), Metadata(e, ConditionalTarget(e)), Description(e));
 
-    private static ApiTypedef ParseTypedef(XElement e) => new(Attr(e, "name") ?? "", Attr(e, "type"), Metadata(e), Description(e));
+    private static ApiTypedef ParseTypedef(XElement e) => new(Attr(e, "name") ?? "", Attr(e, "type"), Metadata(e, ConditionalTarget(e)), Description(e));
+
+    private static string? ConditionalTarget(XElement e)
+    {
+        var targets = e.Ancestors().Where(ancestor => Is(ancestor, "if"))
+            .Select(ancestor => Attr(ancestor, "target"))
+            .Where(target => !string.IsNullOrWhiteSpace(target))
+            .Reverse().ToArray();
+        return targets.Length == 0 ? null : string.Join("/", targets);
+    }
 
     // Keep UUIDs and all version-specific attributes in metadata for declarations
     // whose public model does not yet expose a dedicated identity property.
