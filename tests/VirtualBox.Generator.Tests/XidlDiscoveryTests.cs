@@ -252,6 +252,40 @@ public sealed class XidlDiscoveryTests
     }
 
     [Fact]
+    public void DoesNotPromoteDeclarationLikeMarkupInsideDocumentation()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(path, """
+                <idl>
+                  <library>
+                    <interface name="IReal" extends="$unknown">
+                      <method name="Describe">
+                        <desc>Text before <interface name="DocumentationOnly" extends="$unknown" /> text after.</desc>
+                      </method>
+                    </interface>
+                  </library>
+                </idl>
+                """);
+
+            var manifest = XidlDiscovery.Discover(path, "7.2.24");
+
+            Assert.Equal("IReal", Assert.Single(manifest.Interfaces).Name);
+            Assert.DoesNotContain(manifest.Interfaces, item => item.Name == "DocumentationOnly");
+            var libraryNode = Assert.Single(manifest.Source.Children);
+            var interfaceNode = Assert.Single(libraryNode.Children);
+            var methodNode = Assert.Single(interfaceNode.Children);
+            var descriptionNode = Assert.Single(methodNode.Children);
+            var embeddedInterface = Assert.Single(descriptionNode.Children);
+            Assert.Equal("desc", descriptionNode.Name);
+            Assert.Equal("interface", embeddedInterface.Name);
+            Assert.Equal("DocumentationOnly", embeddedInterface.Attributes["name"]);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
     public void RejectsMissingInput()
     {
         Assert.Throws<FileNotFoundException>(() => XidlDiscovery.Discover(Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".xidl"), "test"));

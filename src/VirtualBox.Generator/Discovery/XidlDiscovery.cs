@@ -31,16 +31,17 @@ public static class XidlDiscovery
         var root = document.Root ?? throw new InvalidDataException("XIDL document has no root element.");
         var source = ParseNode(root);
         var declarations = root.DescendantsAndSelf().ToArray();
-        var interfaces = declarations.Where(e => Is(e, "interface")).Select(ParseInterface).ToArray();
-        var enums = declarations.Where(e => Is(e, "enum")).Select(ParseEnum).ToArray();
-        var structs = declarations.Where(e => Is(e, "struct")).Select(ParseStruct).ToArray();
-        var constants = declarations.Where(e => Is(e, "const") && !IsInside(e, "enum")).Select(ParseConstant).ToArray();
-        var typedefs = declarations.Where(e => Is(e, "typedef")).Select(ParseTypedef).ToArray();
+        var semanticDeclarations = declarations.Where(e => !IsInDocumentation(e)).ToArray();
+        var interfaces = semanticDeclarations.Where(e => Is(e, "interface")).Select(ParseInterface).ToArray();
+        var enums = semanticDeclarations.Where(e => Is(e, "enum")).Select(ParseEnum).ToArray();
+        var structs = semanticDeclarations.Where(e => Is(e, "struct")).Select(ParseStruct).ToArray();
+        var constants = semanticDeclarations.Where(e => Is(e, "const") && !IsInside(e, "enum")).Select(ParseConstant).ToArray();
+        var typedefs = semanticDeclarations.Where(e => Is(e, "typedef")).Select(ParseTypedef).ToArray();
         var diagnostics = new List<DiscoveryDiagnostic>();
 
         if (interfaces.Length == 0)
             diagnostics.Add(new("XIDL001", "Warning", "No interface declarations were found. Confirm that the input is the VirtualBox Main API XIDL file."));
-        foreach (var declaration in declarations.Where(e => KnownTopLevelDeclarations.Contains(e.Name.LocalName, StringComparer.OrdinalIgnoreCase)))
+        foreach (var declaration in semanticDeclarations.Where(e => KnownTopLevelDeclarations.Contains(e.Name.LocalName, StringComparer.OrdinalIgnoreCase)))
             if (string.IsNullOrWhiteSpace(Attr(declaration, "name")))
                 diagnostics.Add(new("XIDL002", "Warning", $"A {declaration.Name.LocalName} declaration has no name.", Location(declaration)));
 
@@ -128,6 +129,8 @@ public static class XidlDiscovery
 
     private static string? Description(XElement e) => Attr(e, "doc") ?? e.Elements().FirstOrDefault(x => Is(x, "desc"))?.Value.Trim();
     private static bool IsInside(XElement e, string ancestor) => e.Ancestors().Any(a => Is(a, ancestor));
+
+    private static bool IsInDocumentation(XElement e) => IsInside(e, "desc") || IsInside(e, "doc");
     private static string? Location(XElement e) => e is IXmlLineInfo line && line.HasLineInfo() ? $"line {line.LineNumber}" : null;
     private static bool Is(XElement e, string name) => e.Name.LocalName.Equals(name, StringComparison.OrdinalIgnoreCase);
     private static string? Attr(XElement e, string name) => e.Attributes().FirstOrDefault(a => a.Name.LocalName.Equals(name, StringComparison.OrdinalIgnoreCase))?.Value;
