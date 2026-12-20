@@ -16,9 +16,11 @@ public sealed class XidlDiscoveryTests
             File.WriteAllText(path, """
                 <idl xmlns="urn:virtualbox:test" xmlns:ext="urn:virtualbox:extension" version="7.2">
                   <library name="VBox">
-                    <interface name="IVirtualBox" uuid="2ce10519-3c09-45d8-a12d-e887786146b7" extends="$unknown" wsmap="managed" reservedMethods="6">
+                    <interface name="IVirtualBox" uuid="2ce10519-3c09-45d8-a12d-e887786146b7" extends="$unknown" wsmap="managed" reservedMethods="6" doc="  Main   API interface  ">
                       <attribute name="machines" type="IMachine" getter="getMachines" setter="setMachines" readonly="yes" ext:readonly="extension-value" safearray="yes" />
-                      <method name="LockMachine" wrap="1"><param name="session" type="ISession" dir="in" nullable="notnull"><desc>Session object to lock.</desc></param></method>
+                      <method name="LockMachine" wrap="1" doc="  Lock   a machine  "><desc>This nested description loses to the non-empty doc attribute.</desc><param name="session" type="ISession" dir="in" nullable="notnull" doc="   "><desc>Session   object to <em>lock</em>.</desc></param></method>
+                      <method name="documented"><desc>  First   paragraph <em>with inline markup</em>
+                         and a second line. </desc></method>
                       <attribute name="machineGroups" type="wstring" readonly="yes" safearray="yes" />
                       <method name="getProgress"><param name="progress" type="IProgress" dir="return" /></method>
                       <method name="listNames"><param name="names" type="wstring" dir="out" safearray="yes" /></method>
@@ -27,6 +29,7 @@ public sealed class XidlDiscoveryTests
                     <struct name="Point" uuid="33333333-3333-3333-3333-333333333333"><desc>Two-dimensional point.</desc><field name="X" type="long"><desc>Horizontal coordinate.</desc></field></struct>
                     <const name="ApiVersion" type="wstring" value="7.2"><desc>API version constant.</desc></const>
                     <typedef name="MachineId" type="wstring" wsmap="managed"><desc>Machine identifier.</desc></typedef>
+                    <ext:interface name="ExtensionOnly" extends="$unknown" />
                     <futureConstruct custom="preserve" ext:marker="qualified" xmlns:local="urn:virtualbox:local"><nested value="yes" ext:value="qualified" local:code="L1" /><ext:futureElement ext:marker="prefixed" /></futureConstruct>
                   </library>
                 </idl>
@@ -35,6 +38,7 @@ public sealed class XidlDiscoveryTests
             var result = XidlDiscovery.Discover(path, "7.2-test");
             var api = Assert.Single(result.Interfaces);
             Assert.Equal("IVirtualBox", api.Name);
+            Assert.Equal("Main API interface", api.Description);
             Assert.Equal("2ce10519-3c09-45d8-a12d-e887786146b7", api.Uuid);
             Assert.Equal("$unknown", api.Extends);
             Assert.Equal("managed", api.Metadata!["wsmap"]);
@@ -46,16 +50,19 @@ public sealed class XidlDiscoveryTests
             Assert.Equal("IMachine", api.Attributes[0].Type);
             Assert.Equal("getMachines", api.Attributes[0].Getter);
             Assert.Equal("setMachines", api.Attributes[0].Setter);
-            Assert.Equal(new[] { "attribute:0:machines", "method:0:LockMachine", "attribute:1:machineGroups", "method:1:getProgress", "method:2:listNames" },
+            Assert.Equal(new[] { "attribute:0:machines", "method:0:LockMachine", "method:1:documented", "attribute:1:machineGroups", "method:2:getProgress", "method:3:listNames" },
                 api.MemberOrder.Select(x => x.Kind + ":" + x.Index + ":" + x.Name));
-            Assert.Equal(3, api.Methods.Count);
+            Assert.Equal(4, api.Methods.Count);
             Assert.Equal("1", api.Methods[0].Metadata!["wrap"]);
             Assert.Equal("notnull", api.Methods[0].Parameters[0].Nullable);
+            Assert.Equal("Lock a machine", api.Methods[0].Description);
             Assert.Equal("Session object to lock.", api.Methods[0].Parameters[0].Description);
-            Assert.Equal("IProgress", api.Methods[1].ReturnType);
-            Assert.Equal("return", api.Methods[1].Parameters[0].Direction);
-            Assert.Equal("yes", api.Methods[2].Parameters[0].Metadata!["safearray"]);
-            Assert.Equal("out", api.Methods[2].Parameters[0].Direction);
+            Assert.Equal("First paragraph with inline markup and a second line.", api.Methods[1].Description);
+            Assert.DoesNotContain(result.Interfaces, item => item.Name == "ExtensionOnly");
+            Assert.Equal("IProgress", api.Methods[2].ReturnType);
+            Assert.Equal("return", api.Methods[2].Parameters[0].Direction);
+            Assert.Equal("yes", api.Methods[3].Parameters[0].Metadata!["safearray"]);
+            Assert.Equal("out", api.Methods[3].Parameters[0].Direction);
             Assert.Single(result.Enums);
             Assert.Equal("Machine state choices.", result.Enums[0].Description);
             Assert.Equal("Machine is powered off.", result.Enums[0].Values[0].Description);
@@ -100,6 +107,7 @@ public sealed class XidlDiscoveryTests
             Assert.Equal("API version constant.", restoredManifest.Constants.Single().Description);
             Assert.Equal("Machine identifier.", restoredManifest.Typedefs.Single().Description);
             Assert.Equal("Session object to lock.", restoredManifest.Interfaces.Single().Methods[0].Parameters[0].Description);
+            Assert.Equal("First paragraph with inline markup and a second line.", restoredManifest.Interfaces.Single().Methods[1].Description);
             Assert.Equal("futureConstruct", result.Source.Children[0].Children[^1].Name);
             Assert.Equal("yes", result.Source.Children[0].Children[^1].Children[0].Attributes["value"]);
             Assert.Equal("urn:virtualbox:test", result.Source.NamespaceUri);

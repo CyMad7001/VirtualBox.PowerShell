@@ -127,11 +127,29 @@ public static class XidlDiscovery
         ? attribute.Name.LocalName
         : $"{{{attribute.Name.NamespaceName}}}{attribute.Name.LocalName}";
 
-    private static string? Description(XElement e) => Attr(e, "doc") ?? e.Elements().FirstOrDefault(x => Is(x, "desc"))?.Value.Trim();
+    private static string? Description(XElement e)
+    {
+        var attribute = Attr(e, "doc");
+        if (!string.IsNullOrWhiteSpace(attribute)) return NormalizeDescription(attribute);
+        var description = e.Elements().FirstOrDefault(x => Is(x, "desc"))?.Value;
+        return NormalizeDescription(description);
+    }
+
+    private static string? NormalizeDescription(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        return string.Join(" ", value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+    }
+
     private static bool IsInside(XElement e, string ancestor) => e.Ancestors().Any(a => Is(a, ancestor));
 
     private static bool IsInDocumentation(XElement e) => IsInside(e, "desc") || IsInside(e, "doc");
     private static string? Location(XElement e) => e is IXmlLineInfo line && line.HasLineInfo() ? $"line {line.LineNumber}" : null;
-    private static bool Is(XElement e, string name) => e.Name.LocalName.Equals(name, StringComparison.OrdinalIgnoreCase);
-    private static string? Attr(XElement e, string name) => e.Attributes().FirstOrDefault(a => a.Name.LocalName.Equals(name, StringComparison.OrdinalIgnoreCase))?.Value;
+    private static bool Is(XElement e, string name) =>
+        e.Name.LocalName.Equals(name, StringComparison.OrdinalIgnoreCase) &&
+        (e.Parent is null || e.Name.Namespace == e.Parent.Name.Namespace);
+
+    private static string? Attr(XElement e, string name) => e.Attributes()
+        .FirstOrDefault(a => !a.IsNamespaceDeclaration && a.Name.Namespace == XNamespace.None &&
+            a.Name.LocalName.Equals(name, StringComparison.OrdinalIgnoreCase))?.Value;
 }
