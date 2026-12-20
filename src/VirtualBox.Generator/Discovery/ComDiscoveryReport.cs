@@ -6,6 +6,7 @@ public sealed record ComDiscoveryReport(
     string XidlVersion,
     string ComInventorySchemaVersion,
     ApiTypeIndex TypeIndex,
+    ComTypeValidationResult TypeValidation,
     ComInterfaceReconciliation InterfaceReconciliation,
     ComVtableLayoutResolution VtableLayouts,
     ComMethodReconciliation MethodReconciliation,
