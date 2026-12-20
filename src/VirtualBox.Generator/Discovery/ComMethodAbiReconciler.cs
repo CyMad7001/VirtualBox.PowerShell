@@ -265,9 +265,12 @@ public static class ComMethodReconciler
                     local.Add(new("COM630", "Error", $"Property accessor '{api.Name}.{displayName}' does not use stdcall.", displayName));
 
                 var accessorParameters = function.Parameters ?? Array.Empty<ComFunctionParameterEvidence>();
+                var retvalParameters = accessorParameters.Where(parameter => ComMethodAbiReconciler.HasFlag(parameter.Flags, "FRETVAL")).ToArray();
+                var valueParameters = accessorParameters.Where(parameter => !ComMethodAbiReconciler.HasFlag(parameter.Flags, "FRETVAL")).ToArray();
                 if (expectedInvocation.Equals("INVOKE_PROPERTYGET", StringComparison.OrdinalIgnoreCase))
                 {
-                    var retvalParameters = accessorParameters.Where(parameter => ComMethodAbiReconciler.HasFlag(parameter.Flags, "FRETVAL")).ToArray();
+                    if (valueParameters.Length != 0)
+                        local.Add(new("COM632", "Error", $"Property getter '{api.Name}.{displayName}' must not expose indexed or explicit value parameters; found {valueParameters.Length}.", displayName));
                     if (retvalParameters.Length != 1)
                         local.Add(new("COM626", "Error", $"Property getter '{api.Name}.{displayName}' must expose exactly one [out, retval] parameter.", displayName));
                     else
@@ -285,14 +288,18 @@ public static class ComMethodReconciler
                 }
                 else
                 {
-                    var valueParameters = accessorParameters.Where(parameter => !ComMethodAbiReconciler.HasFlag(parameter.Flags, "FRETVAL")).ToArray();
-                    if (valueParameters.Length == 0)
-                        local.Add(new("COM628", "Error", $"Property setter '{api.Name}.{displayName}' has no value parameter.", displayName));
+                    if (retvalParameters.Length != 0)
+                        local.Add(new("COM633", "Error", $"Property setter '{api.Name}.{displayName}' must not expose [out, retval] parameters; found {retvalParameters.Length}.", displayName));
+                    if (valueParameters.Length != 1)
+                    {
+                        var code = valueParameters.Length == 0 ? "COM628" : "COM631";
+                        local.Add(new(code, "Error", $"Property setter '{api.Name}.{displayName}' must expose exactly one value parameter; found {valueParameters.Length}.", displayName));
+                    }
                     else
                     {
                         var propertyResolution = ApiTypeResolver.Resolve(xidl, attribute.Type);
                         local.AddRange(propertyResolution.Diagnostics);
-                        var valueParameter = valueParameters[^1];
+                        var valueParameter = valueParameters[0];
                         var safeArray = ReadAttributeSafeArray(attribute);
                         if (ComMethodAbiReconciler.ReadDirection(valueParameter.Flags) != ApiParameterDirection.In ||
                             ComMethodAbiReconciler.PointerDepth(valueParameter.Type) != 0 ||
