@@ -1,14 +1,14 @@
 namespace VirtualBox.Generator.Discovery;
 
-/// <summary>Determines whether XIDL declarations are structurally safe to consider for COM generation.</summary>
+/// <summary>Determines whether XIDL type declarations are structurally safe to consider for COM generation.</summary>
 public static class ComTypeValidationGate
 {
-    /// <summary>Errors in the XIDL type index block generation; warnings remain visible but non-blocking.</summary>
+    /// <summary>Only warnings are non-blocking; errors and unrecognised severities fail closed.</summary>
     public static ComTypeValidationResult Evaluate(ApiTypeIndex index)
     {
         ArgumentNullException.ThrowIfNull(index);
         var blocking = index.Diagnostics
-            .Where(d => d.Severity.Equals("Error", StringComparison.OrdinalIgnoreCase))
+            .Where(d => !string.Equals(d.Severity, "Warning", StringComparison.OrdinalIgnoreCase))
             .OrderBy(d => d.Code, StringComparer.Ordinal)
             .ThenBy(d => d.Message, StringComparer.Ordinal)
             .ToArray();

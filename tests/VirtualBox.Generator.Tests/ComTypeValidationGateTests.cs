@@ -18,7 +18,7 @@ public sealed class ComTypeValidationGateTests
         var index = new ApiTypeIndex("1.0", "7.2",
             new Dictionary<string, ApiTypeSymbol>(), new Dictionary<string, ApiTypeSymbol>(),
             Array.Empty<ApiTypeReference>(),
-            new[] { new DiscoveryDiagnostic("XIDL104", "Warning", "Unknown external type.") });
+            new[] { new DiscoveryDiagnostic("XIDL104", "warning", "Unknown external type.") });
 
         var result = ComTypeValidationGate.Evaluate(index);
 
@@ -45,5 +45,20 @@ public sealed class ComTypeValidationGateTests
         Assert.False(result.IsEligible);
         Assert.Equal(new[] { "XIDL101", "XIDL102", "XIDL106", "XIDL107" },
             result.BlockingDiagnostics.Select(x => x.Code));
+    }
+
+    [Fact]
+    public void Evaluate_FailsClosedForUnrecognisedDiagnosticSeverity()
+    {
+        var index = new ApiTypeIndex("1.0", "7.2",
+            new Dictionary<string, ApiTypeSymbol>(), new Dictionary<string, ApiTypeSymbol>(),
+            Array.Empty<ApiTypeReference>(),
+            new[] { new DiscoveryDiagnostic("XIDL999", "Fatal", "Unrecognised diagnostic severity.") });
+
+        var result = ComTypeValidationGate.Evaluate(index);
+
+        Assert.False(result.IsEligible);
+        Assert.Single(result.BlockingDiagnostics);
+        Assert.Equal("XIDL999", result.BlockingDiagnostics[0].Code);
     }
 }
