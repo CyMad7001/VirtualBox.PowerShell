@@ -18,8 +18,8 @@ public sealed class XidlDiscoveryTests
                   <library name="VBox">
                     <interface name="IVirtualBox" uuid="2ce10519-3c09-45d8-a12d-e887786146b7" extends="$unknown" wsmap="managed" reservedMethods="6">
                       <attribute name="machines" type="IMachine" getter="getMachines" setter="setMachines" readonly="yes" safearray="yes" />
-                      <attribute name="machineGroups" type="wstring" readonly="yes" safearray="yes" />
                       <method name="LockMachine" wrap="1"><param name="session" type="ISession" dir="in" nullable="notnull" /></method>
+                      <attribute name="machineGroups" type="wstring" readonly="yes" safearray="yes" />
                       <method name="getProgress"><param name="progress" type="IProgress" dir="return" /></method>
                       <method name="listNames"><param name="names" type="wstring" dir="out" safearray="yes" /></method>
                     </interface>
@@ -45,6 +45,8 @@ public sealed class XidlDiscoveryTests
             Assert.Equal("IMachine", api.Attributes[0].Type);
             Assert.Equal("getMachines", api.Attributes[0].Getter);
             Assert.Equal("setMachines", api.Attributes[0].Setter);
+            Assert.Equal(new[] { "attribute:0:machines", "method:0:LockMachine", "attribute:1:machineGroups", "method:1:getProgress", "method:2:listNames" },
+                api.MemberOrder.Select(x => x.Kind + ":" + x.Index + ":" + x.Name));
             Assert.Equal(3, api.Methods.Count);
             Assert.Equal("1", api.Methods[0].Metadata!["wrap"]);
             Assert.Equal("notnull", api.Methods[0].Parameters[0].Nullable);
@@ -64,14 +66,20 @@ public sealed class XidlDiscoveryTests
             var generatedCatalog = CSharpCatalogGenerator.Generate(result);
             Assert.Contains("getMachines", generatedCatalog);
             Assert.Contains("setMachines", generatedCatalog);
+            var machinesPosition = generatedCatalog.IndexOf("machines", StringComparison.Ordinal);
+            var lockMachinePosition = generatedCatalog.IndexOf("LockMachine", StringComparison.Ordinal);
+            var machineGroupsPosition = generatedCatalog.IndexOf("machineGroups", StringComparison.Ordinal);
+            Assert.True(machinesPosition < lockMachinePosition && lockMachinePosition < machineGroupsPosition,
+                "Generated interface members must retain their XIDL declaration order.");
             Assert.Contains("new(\"MachineId\", \"wstring\", new ApiMetadataEntry[] { new ApiMetadataEntry(\"wsmap\", \"managed\") })", generatedCatalog);
             var persistedManifest = JsonSerializer.Serialize(result);
             var restoredManifest = JsonSerializer.Deserialize<ApiManifest>(persistedManifest);
             Assert.NotNull(restoredManifest);
-            Assert.Equal("1.2", restoredManifest.SchemaVersion);
+            Assert.Equal("1.3", restoredManifest.SchemaVersion);
             var restoredTypedef = Assert.Single(restoredManifest.Typedefs);
             Assert.Equal("MachineId", restoredTypedef.Name);
             Assert.Equal("managed", restoredTypedef.Metadata!["wsmap"]);
+            Assert.Equal(api.MemberOrder, restoredManifest.Interfaces.Single().MemberOrder);
             Assert.Equal("futureConstruct", result.Source.Children[0].Children[^1].Name);
             Assert.Equal("yes", result.Source.Children[0].Children[^1].Children[0].Attributes["value"]);
             Assert.Equal(64, result.SourceSha256.Length);

@@ -45,7 +45,7 @@ public static class XidlDiscovery
                 diagnostics.Add(new("XIDL002", "Warning", $"A {declaration.Name.LocalName} declaration has no name.", Location(declaration)));
 
         var bytes = File.ReadAllBytes(fullPath);
-        return new ApiManifest("1.2", Path.GetFileName(fullPath), Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant(),
+        return new ApiManifest("1.3", Path.GetFileName(fullPath), Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant(),
             version, DateTimeOffset.UtcNow, source, interfaces, enums, structs, constants, diagnostics)
         {
             Typedefs = typedefs
@@ -66,8 +66,19 @@ public static class XidlDiscovery
         var attributes = e.Elements().Where(x => Is(x, "attribute")).Select(x => new ApiAttribute(
             Attr(x, "name") ?? "", Attr(x, "type") ?? "", Attr(x, "getter"), Attr(x, "setter"), Description(x), Metadata(x))).ToArray();
         var methods = e.Elements().Where(x => Is(x, "method")).Select(ParseMethod).ToArray();
+        var attributeIndex = 0;
+        var methodIndex = 0;
+        var memberOrder = e.Elements()
+            .Where(x => Is(x, "attribute") || Is(x, "method"))
+            .Select(x => Is(x, "attribute")
+                ? new ApiMemberOrder("attribute", attributeIndex++, Attr(x, "name") ?? "")
+                : new ApiMemberOrder("method", methodIndex++, Attr(x, "name") ?? ""))
+            .ToArray();
         return new ApiInterface(Attr(e, "name") ?? "", Attr(e, "uuid"), Attr(e, "extends"), Description(e),
-            attributes, methods, Metadata(e));
+            attributes, methods, Metadata(e))
+        {
+            MemberOrder = memberOrder
+        };
     }
 
     private static ApiMethod ParseMethod(XElement e)

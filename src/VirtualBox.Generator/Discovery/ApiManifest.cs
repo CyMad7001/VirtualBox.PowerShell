@@ -27,7 +27,12 @@ public sealed record ApiNode(
 
 public sealed record ApiInterface(string Name, string? Uuid, string? Extends, string? Description,
     IReadOnlyList<ApiAttribute> Attributes, IReadOnlyList<ApiMethod> Methods,
-    IReadOnlyDictionary<string, string>? Metadata = null);
+    IReadOnlyDictionary<string, string>? Metadata = null)
+{
+    /// <summary>Attribute and method declaration order as it appeared in the source XIDL.</summary>
+    public IReadOnlyList<ApiMemberOrder> MemberOrder { get; init; } = Array.Empty<ApiMemberOrder>();
+}
+public sealed record ApiMemberOrder(string Kind, int Index, string Name);
 public sealed record ApiAttribute(string Name, string Type, string? Getter, string? Setter, string? Description,
     IReadOnlyDictionary<string, string>? Metadata = null);
 public sealed record ApiMethod(string Name, string? ReturnType, string? Description,

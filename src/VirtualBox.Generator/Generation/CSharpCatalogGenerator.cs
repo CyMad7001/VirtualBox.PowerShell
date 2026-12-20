@@ -43,15 +43,28 @@ public static class CSharpCatalogGenerator
             output.AppendLine($"            {Literal(api.Name)}, {LiteralOrNull(api.Uuid)}, {LiteralOrNull(api.Extends)}, {LiteralOrNull(api.Description)}, {Metadata(api.Metadata)},");
             output.AppendLine("            new ApiMember[]");
             output.AppendLine("            {");
-            foreach (var attribute in api.Attributes)
-                output.AppendLine($"                new({Literal(attribute.Name)}, \"Attribute\", {LiteralOrNull(attribute.Type)}, {LiteralOrNull(attribute.Getter)}, {LiteralOrNull(attribute.Setter)}, {LiteralOrNull(attribute.Description)}, {Metadata(attribute.Metadata)}, Array.Empty<ApiParameter>()),");
-            foreach (var method in api.Methods)
+            var memberOrder = api.MemberOrder.Count == 0
+                ? api.Attributes.Select((x, index) => new ApiMemberOrder("attribute", index, x.Name))
+                    .Concat(api.Methods.Select((x, index) => new ApiMemberOrder("method", index, x.Name))).ToArray()
+                : api.MemberOrder;
+            foreach (var member in memberOrder)
             {
-                output.AppendLine($"                new({Literal(method.Name)}, \"Method\", {LiteralOrNull(method.ReturnType)}, null, null, {LiteralOrNull(method.Description)}, {Metadata(method.Metadata)}, new ApiParameter[]");
-                output.AppendLine("                {");
-                foreach (var parameter in method.Parameters)
-                    output.AppendLine($"                    new({Literal(parameter.Name)}, {Literal(parameter.Type)}, {LiteralOrNull(parameter.Direction)}, {LiteralOrNull(parameter.Nullable)}, {Metadata(parameter.Metadata)}),");
-                output.AppendLine("                }),");
+                if (string.Equals(member.Kind, "attribute", StringComparison.OrdinalIgnoreCase))
+                {
+                    var attribute = member.Index >= 0 && member.Index < api.Attributes.Count ? api.Attributes[member.Index] : null;
+                    if (attribute is null) continue;
+                    output.AppendLine($"                new({Literal(attribute.Name)}, \"Attribute\", {LiteralOrNull(attribute.Type)}, {LiteralOrNull(attribute.Getter)}, {LiteralOrNull(attribute.Setter)}, {LiteralOrNull(attribute.Description)}, {Metadata(attribute.Metadata)}, Array.Empty<ApiParameter>()),");
+                }
+                else if (string.Equals(member.Kind, "method", StringComparison.OrdinalIgnoreCase))
+                {
+                    var method = member.Index >= 0 && member.Index < api.Methods.Count ? api.Methods[member.Index] : null;
+                    if (method is null) continue;
+                    output.AppendLine($"                new({Literal(method.Name)}, \"Method\", {LiteralOrNull(method.ReturnType)}, null, null, {LiteralOrNull(method.Description)}, {Metadata(method.Metadata)}, new ApiParameter[]");
+                    output.AppendLine("                {");
+                    foreach (var parameter in method.Parameters)
+                        output.AppendLine($"                    new({Literal(parameter.Name)}, {Literal(parameter.Type)}, {LiteralOrNull(parameter.Direction)}, {LiteralOrNull(parameter.Nullable)}, {Metadata(parameter.Metadata)}),");
+                    output.AppendLine("                }),");
+                }
             }
             output.AppendLine("            }),");
         }
