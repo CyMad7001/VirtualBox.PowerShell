@@ -3,7 +3,7 @@ using VirtualBox.Generator.Discovery;
 
 namespace VirtualBox.Generator.Generation;
 
-/// <summary>Emits a compile-time typed inventory of the discovered API. This is metadata, not callable COM interop.</summary>
+/// <summary>Emits a deterministic, compile-time typed inventory of all discovered XIDL declarations.</summary>
 public static class CSharpCatalogGenerator
 {
     public static string Generate(ApiManifest manifest, string namespaceName = "VirtualBox.Generated.ApiCatalog")
@@ -20,9 +20,15 @@ public static class CSharpCatalogGenerator
         output.AppendLine("#nullable enable");
         output.AppendLine($"namespace {namespaceName};");
         output.AppendLine();
-        output.AppendLine("public sealed record ApiParameter(string Name, string Type, string? Direction, string? Nullable);");
-        output.AppendLine("public sealed record ApiMember(string Name, string Kind, string? Type, string? Description, IReadOnlyList<ApiParameter> Parameters);");
-        output.AppendLine("public sealed record ApiInterface(string Name, string? Iid, string? BaseInterface, string? Description, IReadOnlyList<ApiMember> Members);");
+        output.AppendLine("public sealed record ApiMetadataEntry(string Name, string Value);");
+        output.AppendLine("public sealed record ApiParameter(string Name, string Type, string? Direction, string? Nullable, IReadOnlyList<ApiMetadataEntry> Metadata);");
+        output.AppendLine("public sealed record ApiMember(string Name, string Kind, string? Type, string? Description, IReadOnlyList<ApiMetadataEntry> Metadata, IReadOnlyList<ApiParameter> Parameters);");
+        output.AppendLine("public sealed record ApiInterface(string Name, string? Iid, string? BaseInterface, string? Description, IReadOnlyList<ApiMetadataEntry> Metadata, IReadOnlyList<ApiMember> Members);");
+        output.AppendLine("public sealed record ApiEnumValue(string Name, string? Value, string? Description, IReadOnlyList<ApiMetadataEntry> Metadata);");
+        output.AppendLine("public sealed record ApiEnum(string Name, IReadOnlyList<ApiMetadataEntry> Metadata, IReadOnlyList<ApiEnumValue> Values);");
+        output.AppendLine("public sealed record ApiField(string Name, string Type, IReadOnlyList<ApiMetadataEntry> Metadata);");
+        output.AppendLine("public sealed record ApiStruct(string Name, IReadOnlyList<ApiMetadataEntry> Metadata, IReadOnlyList<ApiField> Fields);");
+        output.AppendLine("public sealed record ApiConstant(string Name, string Type, string? Value, IReadOnlyList<ApiMetadataEntry> Metadata);");
         output.AppendLine();
         output.AppendLine("public static class VirtualBoxApiCatalog");
         output.AppendLine("{");
@@ -33,21 +39,48 @@ public static class CSharpCatalogGenerator
         foreach (var api in manifest.Interfaces.OrderBy(x => x.Name, StringComparer.Ordinal))
         {
             output.AppendLine("        new(");
-            output.AppendLine($"            {Literal(api.Name)}, {LiteralOrNull(api.Uuid)}, {LiteralOrNull(api.Extends)}, {LiteralOrNull(api.Description)},");
+            output.AppendLine($"            {Literal(api.Name)}, {LiteralOrNull(api.Uuid)}, {LiteralOrNull(api.Extends)}, {LiteralOrNull(api.Description)}, {Metadata(api.Metadata)},");
             output.AppendLine("            new ApiMember[]");
             output.AppendLine("            {");
             foreach (var attribute in api.Attributes.OrderBy(x => x.Name, StringComparer.Ordinal))
-                output.AppendLine($"                new({Literal(attribute.Name)}, \"Attribute\", {LiteralOrNull(attribute.Type)}, {LiteralOrNull(attribute.Description)}, Array.Empty<ApiParameter>()),");
+                output.AppendLine($"                new({Literal(attribute.Name)}, \"Attribute\", {LiteralOrNull(attribute.Type)}, {LiteralOrNull(attribute.Description)}, {Metadata(attribute.Metadata)}, Array.Empty<ApiParameter>()),");
             foreach (var method in api.Methods.OrderBy(x => x.Name, StringComparer.Ordinal))
             {
-                output.AppendLine($"                new({Literal(method.Name)}, \"Method\", {LiteralOrNull(method.ReturnType)}, {LiteralOrNull(method.Description)}, new ApiParameter[]");
+                output.AppendLine($"                new({Literal(method.Name)}, \"Method\", {LiteralOrNull(method.ReturnType)}, {LiteralOrNull(method.Description)}, {Metadata(method.Metadata)}, new ApiParameter[]");
                 output.AppendLine("                {");
                 foreach (var parameter in method.Parameters)
-                    output.AppendLine($"                    new({Literal(parameter.Name)}, {Literal(parameter.Type)}, {LiteralOrNull(parameter.Direction)}, {LiteralOrNull(parameter.Nullable)}),");
+                    output.AppendLine($"                    new({Literal(parameter.Name)}, {Literal(parameter.Type)}, {LiteralOrNull(parameter.Direction)}, {LiteralOrNull(parameter.Nullable)}, {Metadata(parameter.Metadata)}),");
                 output.AppendLine("                }),");
             }
             output.AppendLine("            }),");
         }
+        output.AppendLine("    };");
+        output.AppendLine("    public static IReadOnlyList<ApiEnum> Enums { get; } = new ApiEnum[]");
+        output.AppendLine("    {");
+        foreach (var item in manifest.Enums.OrderBy(x => x.Name, StringComparer.Ordinal))
+        {
+            output.AppendLine($"        new({Literal(item.Name)}, {Metadata(item.Metadata)}, new ApiEnumValue[]");
+            output.AppendLine("        {");
+            foreach (var value in item.Values.OrderBy(x => x.Name, StringComparer.Ordinal))
+                output.AppendLine($"            new({Literal(value.Name)}, {LiteralOrNull(value.Value)}, {LiteralOrNull(value.Description)}, {Metadata(value.Metadata)}),");
+            output.AppendLine("        }),");
+        }
+        output.AppendLine("    };");
+        output.AppendLine("    public static IReadOnlyList<ApiStruct> Structs { get; } = new ApiStruct[]");
+        output.AppendLine("    {");
+        foreach (var item in manifest.Structs.OrderBy(x => x.Name, StringComparer.Ordinal))
+        {
+            output.AppendLine($"        new({Literal(item.Name)}, {Metadata(item.Metadata)}, new ApiField[]");
+            output.AppendLine("        {");
+            foreach (var field in item.Fields.OrderBy(x => x.Name, StringComparer.Ordinal))
+                output.AppendLine($"            new({Literal(field.Name)}, {Literal(field.Type)}, {Metadata(field.Metadata)}),");
+            output.AppendLine("        }),");
+        }
+        output.AppendLine("    };");
+        output.AppendLine("    public static IReadOnlyList<ApiConstant> Constants { get; } = new ApiConstant[]");
+        output.AppendLine("    {");
+        foreach (var item in manifest.Constants.OrderBy(x => x.Name, StringComparer.Ordinal))
+            output.AppendLine($"        new({Literal(item.Name)}, {Literal(item.Type)}, {LiteralOrNull(item.Value)}, {Metadata(item.Metadata)}),");
         output.AppendLine("    };");
         output.AppendLine("}");
         return output.ToString();
@@ -61,7 +94,15 @@ public static class CSharpCatalogGenerator
         File.WriteAllText(fullPath, Generate(manifest, namespaceName), new UTF8Encoding(false));
     }
 
+    private static string Metadata(IReadOnlyDictionary<string, string>? metadata)
+    {
+        if (metadata is null || metadata.Count == 0) return "Array.Empty<ApiMetadataEntry>()";
+        var entries = metadata.OrderBy(x => x.Key, StringComparer.Ordinal)
+            .Select(x => $"new ApiMetadataEntry({Literal(x.Key)}, {Literal(x.Value)})");
+        return $"new ApiMetadataEntry[] {{ {string.Join(", ", entries)} }}";
+    }
+
     private static bool IsIdentifier(string value) => value.Length > 0 && (char.IsLetter(value[0]) || value[0] == '_') && value.Skip(1).All(c => char.IsLetterOrDigit(c) || c == '_');
-    private static string Literal(string value) => "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "\\r").Replace("\n", "\\n").Replace("\t", "\\t") + "\"";
+    private static string Literal(string value) => "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "\\r").Replace("\n", "\\n").Replace("\t", "\\t").Replace("\0", "\\0") + "\"";
     private static string LiteralOrNull(string? value) => value is null ? "null" : Literal(value);
 }

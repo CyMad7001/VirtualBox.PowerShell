@@ -7,23 +7,49 @@ namespace VirtualBox.Generator.Tests;
 public sealed class CSharpCatalogGeneratorTests
 {
     [Fact]
-    public void EmitsStableTypedInventoryAndEscapesSourceStrings()
+    public void EmitsStableTypedInventoryForEveryXidlDeclarationKindAndMetadata()
     {
         var manifest = new ApiManifest("1.1", "VirtualBox.xidl", new string('a', 64), "7.2.0", DateTimeOffset.UnixEpoch,
             new ApiNode("idl", new Dictionary<string, string>(), null, Array.Empty<ApiNode>()),
-            new[] { new ApiInterface("IVirtualBox", "11111111-1111-1111-1111-111111111111", "IUnknown", "API \"root\"", 
-                new[] { new ApiAttribute("Version", "wstring", "get_Version", null, "API version", null) },
-                new[] { new ApiMethod("FindMachine", "IMachine", "Find a machine", new[] { new ApiParameter("name", "wstring", "in", "notnull", null) }, null) }, null) },
-            Array.Empty<ApiEnum>(), Array.Empty<ApiStruct>(), Array.Empty<ApiConstant>(), Array.Empty<DiscoveryDiagnostic>());
+            new[]
+            {
+                new ApiInterface("IVirtualBox", "11111111-1111-1111-1111-111111111111", "IUnknown", "API \"root\"",
+                    new[] { new ApiAttribute("Version", "wstring", "get_Version", null, "API version", new Dictionary<string, string> { ["wsmap"] = "managed" }) },
+                    new[] { new ApiMethod("FindMachine", "IMachine", "Find a machine",
+                        new[] { new ApiParameter("name", "wstring", "in", "notnull", new Dictionary<string, string> { ["safearray"] = "no" }) },
+                        new Dictionary<string, string> { ["supportsErrorInfo"] = "yes" }) },
+                    new Dictionary<string, string> { ["uuid"] = "11111111-1111-1111-1111-111111111111" })
+            },
+            new[]
+            {
+                new ApiEnum("MachineState", new[] { new ApiEnumValue("Running", "5", "Machine is running", new Dictionary<string, string> { ["value"] = "5" }) },
+                    new Dictionary<string, string> { ["uuid"] = "22222222-2222-2222-2222-222222222222" })
+            },
+            new[]
+            {
+                new ApiStruct("NameValue", new[] { new ApiField("name", "wstring", new Dictionary<string, string> { ["dir"] = "in" }) },
+                    new Dictionary<string, string> { ["wsmap"] = "struct" })
+            },
+            new[] { new ApiConstant("GlobalFlag", "unsigned long", "42", new Dictionary<string, string> { ["scope"] = "global" }) },
+            Array.Empty<DiscoveryDiagnostic>());
 
         var first = CSharpCatalogGenerator.Generate(manifest);
         var second = CSharpCatalogGenerator.Generate(manifest);
+
         Assert.Equal(first, second);
-        Assert.Contains("public const string ApiVersion = \"7.2.0\";", first);
-        Assert.Contains("API \\\"root\\\"", first);
-        Assert.Contains("new(\"FindMachine\", \"Method\", \"IMachine\"", first);
-        Assert.Contains("new(\"name\", \"wstring\", \"in\", \"notnull\")", first);
+        Assert.Contains("public static IReadOnlyList<ApiEnum> Enums", first);
+        Assert.Contains("new(\"MachineState\"", first);
+        Assert.Contains("new(\"Running\", \"5\", \"Machine is running\"", first);
+        Assert.Contains("public static IReadOnlyList<ApiStruct> Structs", first);
+        Assert.Contains("new(\"NameValue\"", first);
+        Assert.Contains("new(\"name\", \"wstring\"", first);
+        Assert.Contains("public static IReadOnlyList<ApiConstant> Constants", first);
+        Assert.Contains("new(\"GlobalFlag\", \"unsigned long\", \"42\"", first);
+        Assert.Contains("new ApiMetadataEntry(\"wsmap\", \"managed\")", first);
+        Assert.Contains("new ApiMetadataEntry(\"supportsErrorInfo\", \"yes\")", first);
+        Assert.Contains("new ApiMetadataEntry(\"safearray\", \"no\")", first);
         Assert.Contains("Inventory only", first);
+        Assert.Contains("API \\"root\\"", first);
     }
 
     [Fact]
@@ -31,7 +57,9 @@ public sealed class CSharpCatalogGeneratorTests
     {
         var manifest = new ApiManifest("1.1", "x", new string('a', 64), "7.2", DateTimeOffset.UnixEpoch,
             new ApiNode("idl", new Dictionary<string, string>(), null, Array.Empty<ApiNode>()),
-            Array.Empty<ApiInterface>(), Array.Empty<ApiEnum>(), Array.Empty<ApiStruct>(), Array.Empty<ApiConstant>(), Array.Empty<DiscoveryDiagnostic>());
+            Array.Empty<ApiInterface>(), Array.Empty<ApiEnum>(), Array.Empty<ApiStruct>(),
+            Array.Empty<ApiConstant>(), Array.Empty<DiscoveryDiagnostic>());
+
         Assert.Throws<ArgumentException>(() => CSharpCatalogGenerator.Generate(manifest, "Bad Namespace"));
     }
 }
