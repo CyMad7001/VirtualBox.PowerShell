@@ -100,7 +100,7 @@ try {
             throw ('Catalog generation failed for VirtualBox ' + $release.Version)
         }
 
-        if ($release.Version -eq '7.2.4') {
+        if ($release.Version -eq '7.2.24') {
             $compileProjectPath = Join-Path $temporaryRoot 'CatalogCompile.csproj'
             $compileProject = @'
 <Project Sdk="Microsoft.NET.Sdk">
@@ -111,14 +111,14 @@ try {
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="ApiCatalog-7.2.4.g.cs" />
+    <Compile Include="ApiCatalog-7.2.24.g.cs" />
   </ItemGroup>
 </Project>
 '@
             Set-Content -LiteralPath $compileProjectPath -Value $compileProject -Encoding utf8
             & dotnet build $compileProjectPath --configuration Release --verbosity quiet
             if ($LASTEXITCODE -ne 0) {
-                throw 'The generated VirtualBox 7.2.4 API catalog did not compile without implicit usings.'
+                throw 'The generated VirtualBox 7.2.24 API catalog did not compile without implicit usings.'
             }
         }
 
