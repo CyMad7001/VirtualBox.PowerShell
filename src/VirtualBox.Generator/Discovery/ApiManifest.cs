@@ -38,16 +38,16 @@ public sealed record ApiAttribute(string Name, string Type, string? Getter, stri
 public sealed record ApiMethod(string Name, string? ReturnType, string? Description,
     IReadOnlyList<ApiParameter> Parameters, IReadOnlyDictionary<string, string>? Metadata = null);
 public sealed record ApiParameter(string Name, string Type, string? Direction, string? Nullable,
-    IReadOnlyDictionary<string, string>? Metadata = null);
+    IReadOnlyDictionary<string, string>? Metadata = null, string? Description = null);
 public sealed record ApiEnum(string Name, IReadOnlyList<ApiEnumValue> Values,
-    IReadOnlyDictionary<string, string>? Metadata = null);
+    IReadOnlyDictionary<string, string>? Metadata = null, string? Description = null);
 public sealed record ApiEnumValue(string Name, string? Value, string? Description,
     IReadOnlyDictionary<string, string>? Metadata = null);
 public sealed record ApiStruct(string Name, IReadOnlyList<ApiField> Fields,
-    IReadOnlyDictionary<string, string>? Metadata = null);
-public sealed record ApiField(string Name, string Type, IReadOnlyDictionary<string, string>? Metadata = null);
+    IReadOnlyDictionary<string, string>? Metadata = null, string? Description = null);
+public sealed record ApiField(string Name, string Type, IReadOnlyDictionary<string, string>? Metadata = null, string? Description = null);
 public sealed record ApiConstant(string Name, string Type, string? Value,
-    IReadOnlyDictionary<string, string>? Metadata = null);
+    IReadOnlyDictionary<string, string>? Metadata = null, string? Description = null);
 public sealed record DiscoveryDiagnostic(string Code, string Severity, string Message, string? Location = null);
 
-public sealed record ApiTypedef(string Name, string? Type, IReadOnlyDictionary<string, string>? Metadata = null);
+public sealed record ApiTypedef(string Name, string? Type, IReadOnlyDictionary<string, string>? Metadata = null, string? Description = null);

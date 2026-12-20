@@ -56,7 +56,7 @@ public sealed class CSharpCatalogGeneratorTests
         Assert.Contains("new(\"NameValue\"", first);
         Assert.Contains("new(\"name\", \"wstring\"", first);
         Assert.Contains("public static IReadOnlyList<ApiTypedef> Typedefs", first);
-        Assert.Contains("new(\"MachineId\", \"wstring\", new ApiMetadataEntry[] { new ApiMetadataEntry(\"wsmap\", \"managed\") })", first);
+        Assert.Contains("new(\"MachineId\", \"wstring\", new ApiMetadataEntry[] { new ApiMetadataEntry(\"wsmap\", \"managed\") }, null)", first);
         Assert.Contains("public static IReadOnlyList<ApiConstant> Constants", first);
         Assert.Contains("new(\"GlobalFlag\", \"unsigned long\", \"42\"", first);
         Assert.Contains("new ApiMetadataEntry(\"wsmap\", \"managed\")", first);

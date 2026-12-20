@@ -45,7 +45,7 @@ public static class XidlDiscovery
                 diagnostics.Add(new("XIDL002", "Warning", $"A {declaration.Name.LocalName} declaration has no name.", Location(declaration)));
 
         var bytes = File.ReadAllBytes(fullPath);
-        return new ApiManifest("1.3", Path.GetFileName(fullPath), Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant(),
+        return new ApiManifest("1.4", Path.GetFileName(fullPath), Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant(),
             version, DateTimeOffset.UtcNow, source, interfaces, enums, structs, constants, diagnostics)
         {
             Typedefs = typedefs
@@ -85,7 +85,7 @@ public static class XidlDiscovery
     {
         var parameters = e.Elements().Where(x => Is(x, "param") || Is(x, "parameter"))
             .Select(x => new ApiParameter(Attr(x, "name") ?? "", Attr(x, "type") ?? "",
-                Attr(x, "dir"), Attr(x, "nullable"), Metadata(x))).ToArray();
+                Attr(x, "dir"), Attr(x, "nullable"), Metadata(x), Description(x))).ToArray();
 
         // VirtualBox XIDL models the logical return value as a param with dir="return".
         var returnType = Attr(e, "return") ?? Attr(e, "type") ??
@@ -96,15 +96,15 @@ public static class XidlDiscovery
 
     private static ApiEnum ParseEnum(XElement e) => new(Attr(e, "name") ?? "",
         e.Elements().Where(x => Is(x, "const") || Is(x, "enumvalue") || Is(x, "value"))
-            .Select(x => new ApiEnumValue(Attr(x, "name") ?? "", Attr(x, "value"), Description(x), Metadata(x))).ToArray(), Metadata(e));
+            .Select(x => new ApiEnumValue(Attr(x, "name") ?? "", Attr(x, "value"), Description(x), Metadata(x))).ToArray(), Metadata(e), Description(e));
 
     private static ApiStruct ParseStruct(XElement e) => new(Attr(e, "name") ?? "",
         e.Elements().Where(x => Is(x, "field") || Is(x, "member"))
-            .Select(x => new ApiField(Attr(x, "name") ?? "", Attr(x, "type") ?? "", Metadata(x))).ToArray(), Metadata(e));
+            .Select(x => new ApiField(Attr(x, "name") ?? "", Attr(x, "type") ?? "", Metadata(x), Description(x))).ToArray(), Metadata(e), Description(e));
 
-    private static ApiConstant ParseConstant(XElement e) => new(Attr(e, "name") ?? "", Attr(e, "type") ?? "", Attr(e, "value"), Metadata(e));
+    private static ApiConstant ParseConstant(XElement e) => new(Attr(e, "name") ?? "", Attr(e, "type") ?? "", Attr(e, "value"), Metadata(e), Description(e));
 
-    private static ApiTypedef ParseTypedef(XElement e) => new(Attr(e, "name") ?? "", Attr(e, "type"), Metadata(e));
+    private static ApiTypedef ParseTypedef(XElement e) => new(Attr(e, "name") ?? "", Attr(e, "type"), Metadata(e), Description(e));
 
     // Keep UUIDs and all version-specific attributes in metadata for declarations
     // whose public model does not yet expose a dedicated identity property.

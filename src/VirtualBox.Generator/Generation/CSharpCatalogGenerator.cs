@@ -21,15 +21,15 @@ public static class CSharpCatalogGenerator
         output.AppendLine($"namespace {string.Join(".", parts.Select(EscapeIdentifier))};");
         output.AppendLine();
         output.AppendLine("public sealed record ApiMetadataEntry(string Name, string Value);");
-        output.AppendLine("public sealed record ApiParameter(string Name, string Type, string? Direction, string? Nullable, IReadOnlyList<ApiMetadataEntry> Metadata);");
+        output.AppendLine("public sealed record ApiParameter(string Name, string Type, string? Direction, string? Nullable, IReadOnlyList<ApiMetadataEntry> Metadata, string? Description = null);");
         output.AppendLine("public sealed record ApiMember(string Name, string Kind, string? Type, string? Getter, string? Setter, string? Description, IReadOnlyList<ApiMetadataEntry> Metadata, IReadOnlyList<ApiParameter> Parameters);");
         output.AppendLine("public sealed record ApiInterface(string Name, string? Iid, string? BaseInterface, string? Description, IReadOnlyList<ApiMetadataEntry> Metadata, IReadOnlyList<ApiMember> Members);");
         output.AppendLine("public sealed record ApiEnumValue(string Name, string? Value, string? Description, IReadOnlyList<ApiMetadataEntry> Metadata);");
-        output.AppendLine("public sealed record ApiEnum(string Name, IReadOnlyList<ApiMetadataEntry> Metadata, IReadOnlyList<ApiEnumValue> Values);");
-        output.AppendLine("public sealed record ApiField(string Name, string Type, IReadOnlyList<ApiMetadataEntry> Metadata);");
-        output.AppendLine("public sealed record ApiStruct(string Name, IReadOnlyList<ApiMetadataEntry> Metadata, IReadOnlyList<ApiField> Fields);");
-        output.AppendLine("public sealed record ApiConstant(string Name, string Type, string? Value, IReadOnlyList<ApiMetadataEntry> Metadata);");
-        output.AppendLine("public sealed record ApiTypedef(string? Name, string? Type, IReadOnlyList<ApiMetadataEntry> Metadata);");
+        output.AppendLine("public sealed record ApiEnum(string Name, IReadOnlyList<ApiMetadataEntry> Metadata, IReadOnlyList<ApiEnumValue> Values, string? Description = null);");
+        output.AppendLine("public sealed record ApiField(string Name, string Type, IReadOnlyList<ApiMetadataEntry> Metadata, string? Description = null);");
+        output.AppendLine("public sealed record ApiStruct(string Name, IReadOnlyList<ApiMetadataEntry> Metadata, IReadOnlyList<ApiField> Fields, string? Description = null);");
+        output.AppendLine("public sealed record ApiConstant(string Name, string Type, string? Value, IReadOnlyList<ApiMetadataEntry> Metadata, string? Description = null);");
+        output.AppendLine("public sealed record ApiTypedef(string? Name, string? Type, IReadOnlyList<ApiMetadataEntry> Metadata, string? Description = null);");
         output.AppendLine();
         output.AppendLine("public static class VirtualBoxApiCatalog");
         output.AppendLine("{");
@@ -62,7 +62,7 @@ public static class CSharpCatalogGenerator
                     output.AppendLine($"                new({Literal(method.Name)}, \"Method\", {LiteralOrNull(method.ReturnType)}, null, null, {LiteralOrNull(method.Description)}, {Metadata(method.Metadata)}, new ApiParameter[]");
                     output.AppendLine("                {");
                     foreach (var parameter in method.Parameters)
-                        output.AppendLine($"                    new({Literal(parameter.Name)}, {Literal(parameter.Type)}, {LiteralOrNull(parameter.Direction)}, {LiteralOrNull(parameter.Nullable)}, {Metadata(parameter.Metadata)}),");
+                        output.AppendLine($"                    new({Literal(parameter.Name)}, {Literal(parameter.Type)}, {LiteralOrNull(parameter.Direction)}, {LiteralOrNull(parameter.Nullable)}, {Metadata(parameter.Metadata)}, {LiteralOrNull(parameter.Description)}),");
                     output.AppendLine("                }),");
                 }
             }
@@ -77,7 +77,7 @@ public static class CSharpCatalogGenerator
             output.AppendLine("        {");
             foreach (var value in item.Values)
                 output.AppendLine($"            new({Literal(value.Name)}, {LiteralOrNull(value.Value)}, {LiteralOrNull(value.Description)}, {Metadata(value.Metadata)}),");
-            output.AppendLine("        }),");
+            output.AppendLine($"        }}, {LiteralOrNull(item.Description)}),");
         }
         output.AppendLine("    };");
         output.AppendLine("    public static IReadOnlyList<ApiStruct> Structs { get; } = new ApiStruct[]");
@@ -87,19 +87,19 @@ public static class CSharpCatalogGenerator
             output.AppendLine($"        new({Literal(item.Name)}, {Metadata(item.Metadata)}, new ApiField[]");
             output.AppendLine("        {");
             foreach (var field in item.Fields)
-                output.AppendLine($"            new({Literal(field.Name)}, {Literal(field.Type)}, {Metadata(field.Metadata)}),");
-            output.AppendLine("        }),");
+                output.AppendLine($"            new({Literal(field.Name)}, {Literal(field.Type)}, {Metadata(field.Metadata)}, {LiteralOrNull(field.Description)}),");
+            output.AppendLine($"        }}, {LiteralOrNull(item.Description)}),");
         }
         output.AppendLine("    };");
         output.AppendLine("    public static IReadOnlyList<ApiTypedef> Typedefs { get; } = new ApiTypedef[]");
         output.AppendLine("    {");
         foreach (var typedef in manifest.Typedefs.OrderBy(x => x.Name, StringComparer.Ordinal))
-            output.AppendLine($"        new({Literal(typedef.Name)}, {LiteralOrNull(typedef.Type)}, {Metadata(typedef.Metadata)}),");
+            output.AppendLine($"        new({Literal(typedef.Name)}, {LiteralOrNull(typedef.Type)}, {Metadata(typedef.Metadata)}, {LiteralOrNull(typedef.Description)}),");
         output.AppendLine("    };");
         output.AppendLine("    public static IReadOnlyList<ApiConstant> Constants { get; } = new ApiConstant[]");
         output.AppendLine("    {");
         foreach (var item in manifest.Constants.OrderBy(x => x.Name, StringComparer.Ordinal))
-            output.AppendLine($"        new({Literal(item.Name)}, {Literal(item.Type)}, {LiteralOrNull(item.Value)}, {Metadata(item.Metadata)}),");
+            output.AppendLine($"        new({Literal(item.Name)}, {Literal(item.Type)}, {LiteralOrNull(item.Value)}, {Metadata(item.Metadata)}, {LiteralOrNull(item.Description)}),");
         output.AppendLine("    };");
         output.AppendLine("}");
         return output.ToString();
