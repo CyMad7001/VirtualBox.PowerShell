@@ -7,8 +7,8 @@ if (-not [OperatingSystem]::IsWindows()) {
 $version = '7.2.24'
 $revision = '175303'
 $libraryId = 'd7569351-1750-46f0-936e-bd127d5bc264'
-$installerName = "VirtualBox-$version-$revision-Win.exe"
-$installerSha256 = '689ce8e01977ebbc083ff2b7ba330f827d96e4a2d571738ef7882edf2a454bb5'
+$sdkArchiveName = "VirtualBoxSDK-$version-$revision.zip"
+$sdkArchiveSha256 = 'b9ec35a9a176e39de4f834e5beb7aa0ac550840fd7835783e21b4a97c5530cf7'
 $xidlSha256 = '023c4153575e8059d3f83b218979ae81e8de78751c3c650304e768bbcdff14eb'
 
 $repositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -18,26 +18,24 @@ $artifactRoot = if ([string]::IsNullOrWhiteSpace($env:RUNNER_TEMP)) { [System.IO
 $reportPath = Join-Path $artifactRoot "virtualbox-$version-com-report.json"
 $inventoryPath = Join-Path $artifactRoot "virtualbox-$version-com-inventory.json"
 $temporaryRoot = Join-Path ([System.IO.Path]::GetTempPath()) ('VirtualBox-Com-Integration-' + [guid]::NewGuid().ToString('N'))
-$extractRoot = Join-Path $temporaryRoot 'extract'
-New-Item -ItemType Directory -Path $extractRoot -Force | Out-Null
 
 try {
-    $installerPath = Join-Path $artifactRoot $installerName
+    $sdkArchivePath = Join-Path $artifactRoot $sdkArchiveName
     $xidlPath = Join-Path $temporaryRoot 'VirtualBox.xidl'
     $manifestPath = Join-Path $temporaryRoot 'manifest.json'
-    $installerUri = "https://download.virtualbox.org/virtualbox/$version/$installerName"
+    $sdkArchiveUri = "https://download.virtualbox.org/virtualbox/$version/$sdkArchiveName"
     $xidlUri = "https://raw.githubusercontent.com/VirtualBox/virtualbox/v$version/src/VBox/Main/idl/VirtualBox.xidl"
 
-    if (-not (Test-Path -LiteralPath $installerPath)) {
-        Write-Host "Downloading official VirtualBox $version Windows installer."
-        Invoke-WebRequest -Uri $installerUri -OutFile $installerPath -TimeoutSec 900
+    if (-not (Test-Path -LiteralPath $sdkArchivePath)) {
+        Write-Host "Downloading official VirtualBox $version SDK archive (15 MB)."
+        Invoke-WebRequest -Uri $sdkArchiveUri -OutFile $sdkArchivePath -TimeoutSec 300
     }
     else {
-        Write-Host "Using cached official VirtualBox $version Windows installer."
+        Write-Host "Using cached official VirtualBox $version SDK archive."
     }
-    $actualInstallerHash = (Get-FileHash -LiteralPath $installerPath -Algorithm SHA256).Hash.ToLowerInvariant()
-    if ($actualInstallerHash -ne $installerSha256) {
-        throw "VirtualBox installer SHA-256 mismatch: expected $installerSha256, got $actualInstallerHash."
+    $actualSdkHash = (Get-FileHash -LiteralPath $sdkArchivePath -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($actualSdkHash -ne $sdkArchiveSha256) {
+        throw "VirtualBox SDK SHA-256 mismatch: expected $sdkArchiveSha256, got $actualSdkHash."
     }
 
     Write-Host "Downloading matching VirtualBox $version XIDL source."
@@ -52,67 +50,19 @@ try {
         throw "XIDL discovery failed for VirtualBox $version."
     }
 
-    Write-Host 'Extracting the official installer to a temporary directory.'
-    $previousTemp = $env:TEMP
-    $previousTmp = $env:TMP
-    try {
-        $env:TEMP = $extractRoot
-        $env:TMP = $extractRoot
-        $extractProcess = Start-Process -FilePath $installerPath -ArgumentList @('-extract', '-path', $extractRoot) -WorkingDirectory $extractRoot -PassThru
-        if (-not $extractProcess.WaitForExit(300000)) {
-            Stop-Process -Id $extractProcess.Id -Force -ErrorAction SilentlyContinue
-            throw 'VirtualBox installer extraction exceeded the five-minute timeout.'
-        }
-        $extractProcess.Refresh()
-        Write-Host "VirtualBox installer extraction exit code: $($extractProcess.ExitCode)."
-        if ($extractProcess.ExitCode -ne 0) {
-            throw "VirtualBox installer extraction failed with exit code $($extractProcess.ExitCode)."
-        }
-    }
-    finally {
-        $env:TEMP = $previousTemp
-        $env:TMP = $previousTmp
-    }
+    $sdkRoot = Join-Path $temporaryRoot 'sdk'
+    New-Item -ItemType Directory -Path $sdkRoot -Force | Out-Null
+    Write-Host 'Extracting the checksum-verified SDK archive.'
+    Expand-Archive -LiteralPath $sdkArchivePath -DestinationPath $sdkRoot -Force
 
-    $msiSearchRoots = @($extractRoot, (Join-Path $env:LOCALAPPDATA 'Temp')) | Select-Object -Unique
-    $msi = $null
-    foreach ($searchRoot in $msiSearchRoots) {
-        if (Test-Path -LiteralPath $searchRoot) {
-            $msi = Get-ChildItem -LiteralPath $searchRoot -Filter 'VirtualBox*.msi' -File -Recurse -ErrorAction SilentlyContinue |
-                Sort-Object LastWriteTime -Descending | Select-Object -First 1
-            if ($null -ne $msi) { break }
-        }
-    }
-    if ($null -eq $msi) {
-        $extractedFiles = if (Test-Path -LiteralPath $extractRoot) {
-            (Get-ChildItem -LiteralPath $extractRoot -File -Recurse -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName) -join [Environment]::NewLine
-        } else { '<extract directory missing>' }
-        throw "No VirtualBox MSI was found. Searched: $($msiSearchRoots -join ', '). Files under extract root: $extractedFiles"
-    }
-    Write-Host "Found extracted MSI: $($msi.FullName)"
-
-    $payloadRoot = Join-Path $temporaryRoot 'payload'
-    New-Item -ItemType Directory -Path $payloadRoot -Force | Out-Null
-    Write-Host 'Extracting the MSI payload without installing or registering VirtualBox.'
-    $msiArguments = "/a `"$($msi.FullName)`" /qn TARGETDIR=`"$payloadRoot`" REBOOT=ReallySuppress"
-    $extractPayload = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32/msiexec.exe') -ArgumentList $msiArguments -PassThru
-    if (-not $extractPayload.WaitForExit(600000)) {
-        Stop-Process -Id $extractPayload.Id -Force -ErrorAction SilentlyContinue
-        throw 'VirtualBox MSI administrative extraction exceeded the ten-minute timeout.'
-    }
-    $extractPayload.Refresh()
-    if ($extractPayload.ExitCode -ne 0) {
-        throw "VirtualBox MSI administrative extraction failed with exit code $($extractPayload.ExitCode)."
-    }
-
-    $vboxC = Get-ChildItem -LiteralPath $payloadRoot -Filter 'VBoxC.dll' -File -Recurse -ErrorAction SilentlyContinue |
+    $typeLibrary = Get-ChildItem -LiteralPath $sdkRoot -Filter 'VirtualBox.tlb' -File -Recurse -ErrorAction SilentlyContinue |
         Select-Object -First 1
-    if ($null -eq $vboxC) {
-        throw "VBoxC.dll was not found in the extracted VirtualBox $version main-binary payload."
+    if ($null -eq $typeLibrary) {
+        throw "VirtualBox.tlb was not found in the VirtualBox $version SDK archive."
     }
 
-    Write-Host 'Inspecting the embedded COM type library directly from VBoxC.dll (REGKIND_NONE).'
-    & dotnet run --project $inspectorProject --configuration Release --no-build -- --file $vboxC.FullName --output $inventoryPath
+    Write-Host 'Inspecting the standalone COM type library directly (REGKIND_NONE).'
+    & dotnet run --project $inspectorProject --configuration Release --no-build -- --file $typeLibrary.FullName --output $inventoryPath
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $inventoryPath)) {
         throw 'VirtualBox.ComInspector failed to produce a COM inventory.'
     }
@@ -154,7 +104,7 @@ finally {
             Remove-Item -LiteralPath $temporaryRoot -Recurse -Force -ErrorAction Stop
         }
         catch {
-            Write-Warning "Temporary installer files could not be removed: $($_.Exception.Message)"
+            Write-Warning "Temporary SDK files could not be removed: $($_.Exception.Message)"
         }
     }
 }
