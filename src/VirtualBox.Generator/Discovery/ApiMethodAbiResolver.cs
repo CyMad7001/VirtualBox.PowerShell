@@ -29,7 +29,7 @@ public static class ApiMethodAbiResolver
         }
 
         var returnType = ApiTypeResolver.Resolve(manifest, returnTypeName ?? "void");
-        diagnostics.AddRange(returnType.Diagnostics);
+        foreach (var diagnostic in returnType.Diagnostics) diagnostics.Add(diagnostic);
         var returnAbi = returnParameter is null ? null : ResolveParameter(manifest, returnParameter,
             ApiParameterDirection.Unspecified, diagnostics);
 
@@ -53,7 +53,7 @@ public static class ApiMethodAbiResolver
         ApiParameterDirection direction, ICollection<DiscoveryDiagnostic> diagnostics)
     {
         var resolvedType = ApiTypeResolver.Resolve(manifest, parameter.Type);
-        diagnostics.AddRange(resolvedType.Diagnostics);
+        foreach (var diagnostic in resolvedType.Diagnostics) diagnostics.Add(diagnostic);
         var nullable = ParseOptionalBoolean(parameter.Nullable, "nullable", parameter.Name, diagnostics);
         var isSafeArray = ReadMetadataBoolean(parameter.Metadata, "safearray")
             ?? ReadMetadataBoolean(parameter.Metadata, "array") ?? false;
