@@ -82,8 +82,12 @@ public static class ComMethodAbiReconciler
             var expectedPointerDepth = expected.PointerDepth + IntrinsicPointerDepth(expected.Type, expected.IsSafeArray) +
                 (expected.Direction is ApiParameterDirection.Out or ApiParameterDirection.InOut ? 1 : 0);
             var actualPointerDepth = PointerDepth(actual.Type);
-            if (expectedPointerDepth != actualPointerDepth)
+            var bstrByReference = string.Equals(expected.Type.MarshalAs, "BStr", StringComparison.OrdinalIgnoreCase) &&
+                actualPointerDepth == expectedPointerDepth + 1;
+            if (expectedPointerDepth != actualPointerDepth && !bstrByReference)
                 Add("COM613", "Error", $"Parameter '{expected.Name}' pointer depth differs after direction projection: XIDL expects {expectedPointerDepth}, COM exposes {actualPointerDepth}.", expected.Name);
+            else if (bstrByReference)
+                Add("COM615", "Info", $"BSTR parameter '{expected.Name}' is passed by reference; preserve the observed pointer depth {actualPointerDepth} in generated interop metadata.", expected.Name);
 
             var actualOptional = HasFlag(actual.Flags, "FOPT");
             if (expected.IsOptional != actualOptional)
@@ -168,7 +172,7 @@ public static class ComMethodAbiReconciler
         if (isReturn)
             return type.Kind is ApiTypeKind.Interface or ApiTypeKind.Unknown ? 1 : 0;
         if (isSafeArray || type.Kind is ApiTypeKind.Interface or ApiTypeKind.Unknown) return 1;
-        return string.Equals(type.MarshalAs, "BStr", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+        return 0;
     }
 }
 
@@ -316,8 +320,11 @@ public static class ComMethodReconciler
                         var valueParameter = valueParameters[0];
                         var safeArray = ReadAttributeSafeArray(attribute);
                         var expectedPointerDepth = ComMethodAbiReconciler.IntrinsicPointerDepth(propertyResolution.Type, safeArray);
+                        var actualPointerDepth = ComMethodAbiReconciler.PointerDepth(valueParameter.Type);
+                        var bstrByReference = string.Equals(propertyResolution.Type.MarshalAs, "BStr", StringComparison.OrdinalIgnoreCase) &&
+                            actualPointerDepth == expectedPointerDepth + 1;
                         if (ComMethodAbiReconciler.ReadDirection(valueParameter.Flags) != ApiParameterDirection.In ||
-                            ComMethodAbiReconciler.PointerDepth(valueParameter.Type) != expectedPointerDepth ||
+                            (actualPointerDepth != expectedPointerDepth && !bstrByReference) ||
                             !ComMethodAbiReconciler.TypesCompatible(propertyResolution.Type, valueParameter.Type, safeArray))
                             local.Add(new("COM629", "Error", $"Property setter '{api.Name}.{displayName}' value type/direction '{valueParameter.Type}' does not match XIDL attribute type '{attribute.Type}'.", displayName));
                     }

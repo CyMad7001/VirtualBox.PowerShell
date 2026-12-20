@@ -68,7 +68,7 @@ public sealed class ComMethodAbiReconcilerTests
         var result = ComMethodAbiReconciler.Reconcile(api, com);
 
         Assert.True(result.IsCompatible);
-        Assert.Empty(result.Diagnostics);
+        Assert.Contains(result.Diagnostics, diagnostic => diagnostic.Code == "COM615" && diagnostic.Severity == "Info");
     }
 
     [Fact]
