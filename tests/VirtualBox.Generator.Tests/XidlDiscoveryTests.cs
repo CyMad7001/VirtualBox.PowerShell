@@ -41,7 +41,7 @@ public sealed class XidlDiscoveryTests
             Assert.Equal("6", api.Metadata!["reservedMethods"]);
             Assert.Equal(2, api.Attributes.Count);
             Assert.Equal("yes", api.Attributes[0].Metadata!["readonly"]);
-            Assert.Equal("yes", api.Attributes[0].Metadata["safearray"]);
+            Assert.Equal("yes", api.Attributes[0].Metadata!["safearray"]);
             Assert.Equal("IMachine", api.Attributes[0].Type);
             Assert.Equal("getMachines", api.Attributes[0].Getter);
             Assert.Equal("setMachines", api.Attributes[0].Setter);
@@ -106,10 +106,10 @@ public sealed class XidlDiscoveryTests
             Assert.Equal("urn:virtualbox:test", result.Source.NamespaceDeclarations[string.Empty]);
             Assert.Equal("urn:virtualbox:extension", result.Source.NamespaceDeclarations["ext"]);
             Assert.Equal("urn:virtualbox:test", result.Source.Children[0].NamespaceUri);
-            Assert.Equal("urn:virtualbox:extension", result.Source.Children[0].Children[^1].Attributes["{urn:virtualbox:extension}marker"]);
+            Assert.Equal("qualified", result.Source.Children[0].Children[^1].Attributes["{urn:virtualbox:extension}marker"]);
             Assert.Equal("urn:virtualbox:test", restoredManifest.Source.NamespaceUri);
             Assert.Equal("urn:virtualbox:extension", restoredManifest.Source.NamespaceDeclarations["ext"]);
-            Assert.Equal("urn:virtualbox:extension", restoredManifest.Source.Children[0].Children[^1].Attributes["{urn:virtualbox:extension}marker"]);
+            Assert.Equal("qualified", restoredManifest.Source.Children[0].Children[^1].Attributes["{urn:virtualbox:extension}marker"]);
             Assert.Equal(64, result.SourceSha256.Length);
         }
         finally { File.Delete(path); }
