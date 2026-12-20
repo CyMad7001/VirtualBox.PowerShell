@@ -123,6 +123,12 @@ public sealed class ApiTypeIndexTests
             Assert.Equal("typedef", index.ByName["VBoxLong"].Kind);
             Assert.Contains(index.References, x => x.TypeName == "VBoxLong" && x.ResolvedType is not null);
             Assert.Contains(index.Diagnostics, x => x.Code == "XIDL104" && x.Message.Contains("MissingType", StringComparison.Ordinal));
+            Assert.Contains(index.Diagnostics, x => x.Code == "XIDL108" && x.Severity == "Error" &&
+                x.Message.Contains("MissingType", StringComparison.Ordinal));
+            Assert.False(ComTypeValidationGate.Evaluate(index).IsEligible);
+            Assert.Contains(index.Diagnostics, x => x.Code == "XIDL108" && x.Severity == "Error" &&
+                x.Message.Contains("MissingType", StringComparison.Ordinal));
+            Assert.False(ComTypeValidationGate.Evaluate(index).IsEligible);
         }
         finally { File.Delete(path); }
     }

@@ -100,8 +100,12 @@ public sealed record ApiTypeIndex(
                 diagnostics.Add(new("XIDL106", "Error", "A typedef declaration is missing its name or target type."));
                 continue;
             }
-            aliasTargets.TryAdd(alias.Name, alias.Type.Trim());
-            Reference(alias.Name, "typedef", alias.Type, "typedef-target");
+            var target = alias.Type.Trim();
+            aliasTargets.TryAdd(alias.Name, target);
+            Reference(alias.Name, "typedef", target, "typedef-target");
+            if (!byName.ContainsKey(target) && !BuiltInTypes.Contains(target))
+                diagnostics.Add(new("XIDL108", "Error",
+                    $"XIDL typedef '{alias.Name}' targets unresolved type '{target}'.", alias.Name));
         }
 
         var aliasVisitState = new Dictionary<string, byte>(StringComparer.Ordinal);
