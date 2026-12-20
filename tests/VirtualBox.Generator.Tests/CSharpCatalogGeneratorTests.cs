@@ -68,6 +68,19 @@ public sealed class CSharpCatalogGeneratorTests
     }
 
     [Fact]
+    public void EscapesReservedKeywordsInNamespaceSegments()
+    {
+        var manifest = new ApiManifest("1.1", "x", new string('a', 64), "7.2", DateTimeOffset.UnixEpoch,
+            new ApiNode("idl", new Dictionary<string, string>(), null, Array.Empty<ApiNode>()),
+            Array.Empty<ApiInterface>(), Array.Empty<ApiEnum>(), Array.Empty<ApiStruct>(),
+            Array.Empty<ApiConstant>(), Array.Empty<DiscoveryDiagnostic>());
+
+        var generated = CSharpCatalogGenerator.Generate(manifest, "class.namespace");
+
+        Assert.Contains("namespace @class.@namespace;", generated);
+    }
+
+    [Fact]
     public void RejectsInvalidNamespace()
     {
         var manifest = new ApiManifest("1.1", "x", new string('a', 64), "7.2", DateTimeOffset.UnixEpoch,

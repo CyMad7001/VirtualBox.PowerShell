@@ -18,7 +18,7 @@ public static class CSharpCatalogGenerator
         output.AppendLine("// Generated from the VirtualBox XIDL discovery manifest.");
         output.AppendLine("// Inventory only: this file does not declare callable COM interfaces.");
         output.AppendLine("#nullable enable");
-        output.AppendLine($"namespace {namespaceName};");
+        output.AppendLine($"namespace {string.Join(".", parts.Select(EscapeIdentifier))};");
         output.AppendLine();
         output.AppendLine("public sealed record ApiMetadataEntry(string Name, string Value);");
         output.AppendLine("public sealed record ApiParameter(string Name, string Type, string? Direction, string? Nullable, IReadOnlyList<ApiMetadataEntry> Metadata);");
@@ -102,7 +102,21 @@ public static class CSharpCatalogGenerator
         return $"new ApiMetadataEntry[] {{ {string.Join(", ", entries)} }}";
     }
 
+    private static readonly HashSet<string> ReservedKeywords = new(StringComparer.Ordinal)
+    {
+        "abstract", "as", "base", "bool", "break", "byte", "case", "catch", "char", "checked",
+        "class", "const", "continue", "decimal", "default", "delegate", "do", "double", "else",
+        "enum", "event", "explicit", "extern", "false", "finally", "fixed", "float", "for",
+        "foreach", "goto", "if", "implicit", "in", "int", "interface", "internal", "is", "lock",
+        "long", "namespace", "new", "null", "object", "operator", "out", "override", "params",
+        "private", "protected", "public", "readonly", "ref", "return", "sbyte", "sealed", "short",
+        "sizeof", "stackalloc", "static", "string", "struct", "switch", "this", "throw", "true",
+        "try", "typeof", "uint", "ulong", "unchecked", "unsafe", "ushort", "using", "virtual",
+        "void", "volatile", "while"
+    };
+
     private static bool IsIdentifier(string value) => value.Length > 0 && (char.IsLetter(value[0]) || value[0] == '_') && value.Skip(1).All(c => char.IsLetterOrDigit(c) || c == '_');
+    private static string EscapeIdentifier(string value) => ReservedKeywords.Contains(value) ? "@" + value : value;
     private static string Literal(string value)
     {
         var output = new StringBuilder(value.Length + 2);
