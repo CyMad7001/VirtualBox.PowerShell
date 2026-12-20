@@ -63,7 +63,7 @@ See [Discovery architecture](docs/Architecture/Discovery.md) and [Versioning](do
 
 ## Reconcile XIDL and COM interface metadata
 
-After producing the XIDL manifest and the schema 1.3 COM type-library inventory, run the cross-source identity and vtable checks:
+After producing the XIDL manifest and the schema 1.4 COM type-library inventory, run the cross-source identity and vtable checks:
 
 ```powershell
 dotnet run --project src/VirtualBox.Generator -- reconcile `

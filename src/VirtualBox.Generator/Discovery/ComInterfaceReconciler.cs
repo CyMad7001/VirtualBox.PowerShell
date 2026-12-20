@@ -110,7 +110,8 @@ public static class ComInterfaceReconciler
         ICollection<DiscoveryDiagnostic> diagnostics)
     {
         if (string.IsNullOrWhiteSpace(item.Extends)) return null;
-        if (item.Extends.Equals("IUnknown", StringComparison.OrdinalIgnoreCase))
+        if (item.Extends.Equals("IUnknown", StringComparison.OrdinalIgnoreCase) ||
+            item.Extends.Equals("$unknown", StringComparison.OrdinalIgnoreCase))
             return ComVtableLayoutResolver.IUnknownId;
         if (item.Extends.Equals("IDispatch", StringComparison.OrdinalIgnoreCase))
             return ComVtableLayoutResolver.IDispatchId;

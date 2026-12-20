@@ -17,6 +17,19 @@ public sealed class ComInterfaceReconcilerTests
     }
 
     [Fact]
+    public void AcceptsUnknownXidlRootAsImplicitIUnknown()
+    {
+        var id = Guid.NewGuid();
+        var xidl = Manifest(Interface("IVirtualBox", id, "$unknown"));
+        var com = Evidence(ComType("IVirtualBox", id));
+
+        var result = ComInterfaceReconciler.Reconcile(xidl, com);
+
+        Assert.True(result.IsCompatible);
+        Assert.Empty(result.Diagnostics);
+    }
+
+    [Fact]
     public void AcceptsMatchingCustomBaseByIid()
     {
         var baseId = Guid.NewGuid();
