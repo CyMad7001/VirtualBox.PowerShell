@@ -39,8 +39,11 @@ try
             WriteJson(output, index);
             foreach (var diagnostic in index.Diagnostics.OrderBy(x => x.Code, StringComparer.Ordinal).ThenBy(x => x.Message, StringComparer.Ordinal))
                 Console.WriteLine($"{diagnostic.Severity} {diagnostic.Code}: {diagnostic.Message}");
-            Console.WriteLine($"Indexed types: {index.ByName.Count}; UUIDs: {index.ByUuid.Count}; references: {index.References.Count}; diagnostics: {index.Diagnostics.Count}");
-            return index.Diagnostics.Any(DiscoveryDiagnosticPolicy.IsBlocking) ? 2 : 0;
+            var typeValidation = ComTypeValidationGate.Evaluate(index);
+            Console.WriteLine($"Indexed types: {index.ByName.Count}; UUIDs: {index.ByUuid.Count}; references: {index.References.Count}; diagnostics: {index.Diagnostics.Count}; COM eligible: {typeValidation.IsEligible}");
+            if (!typeValidation.IsEligible)
+                Console.WriteLine($"COM type validation blocked by {typeValidation.BlockingDiagnostics.Count} diagnostic(s).");
+            return typeValidation.IsEligible ? 0 : 2;
         }
         case "coverage":
         {
