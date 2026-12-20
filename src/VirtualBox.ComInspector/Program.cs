@@ -6,7 +6,7 @@ using System.Text.Json.Serialization;
 
 if (args.Length == 0 || args[0] is "--help" or "-h")
 {
-    Console.WriteLine("VirtualBox.ComInspector --output <file.json> [--major <n>] [--minor <n>] [--lcid <n>]");
+    Console.WriteLine("VirtualBox.ComInspector --output <file.json> [--file <typelib.dll|tlb>] [--major <n>] [--minor <n>] [--lcid <n>]");
     return 0;
 }
 if (!OperatingSystem.IsWindows()) return Fail("COM type-library inspection is available only on Windows.");
@@ -19,7 +19,13 @@ try
     var major = ushort.Parse(options.GetValueOrDefault("major", "1"));
     var minor = ushort.Parse(options.GetValueOrDefault("minor", "3"));
     var lcid = int.Parse(options.GetValueOrDefault("lcid", "0"));
-    var hr = NativeMethods.LoadRegTypeLib(ref libId, major, minor, lcid, out var typeLib);
+    var sourceFile = options.GetValueOrDefault("file");
+    ITypeLib typeLib;
+    int hr;
+    if (string.IsNullOrWhiteSpace(sourceFile))
+        hr = NativeMethods.LoadRegTypeLib(ref libId, major, minor, lcid, out typeLib);
+    else
+        hr = NativeMethods.LoadTypeLibEx(Path.GetFullPath(sourceFile), NativeMethods.RegKind.None, out typeLib);
     Marshal.ThrowExceptionForHR(hr);
 
     try
@@ -54,6 +60,10 @@ try
         Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
         var json = JsonSerializer.Serialize(result, new JsonSerializerOptions { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull });
         File.WriteAllText(fullPath, json + Environment.NewLine);
+        if (string.IsNullOrWhiteSpace(sourceFile))
+            Console.WriteLine($"Loaded COM type library {libId} v{major}.{minor} from registry.");
+        else
+            Console.WriteLine($"Loaded COM type library from {Path.GetFullPath(sourceFile)} without registration.");
         Console.WriteLine($"Wrote {types.Count} COM types and {types.Sum(t => t.Functions.Count)} functions to {fullPath}");
         return 0;
     }
@@ -174,8 +184,13 @@ static Dictionary<string, string> ParseOptions(string[] values)
 
 internal static class NativeMethods
 {
+    internal enum RegKind { Default = 0, Register = 1, None = 2 }
+
     [DllImport("oleaut32.dll", PreserveSig = true)]
     internal static extern int LoadRegTypeLib(ref Guid rguid, ushort wVerMajor, ushort wVerMinor, int lcid, out ITypeLib typeLib);
+
+    [DllImport("oleaut32.dll", CharSet = CharSet.Unicode, PreserveSig = true)]
+    internal static extern int LoadTypeLibEx(string fileName, RegKind regKind, out ITypeLib typeLib);
 }
 
 internal static class TypeDescFormatter

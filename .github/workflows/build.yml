@@ -59,12 +59,18 @@ jobs:
           name: test-results-${{ matrix.os }}
           path: '**/TestResults/*.trx'
           if-no-files-found: ignore
-      - name: Verify real VirtualBox COM type library (manual Windows run)
-        if: runner.os == 'Windows' && github.event_name == 'workflow_dispatch'
+      - name: Cache VirtualBox 7.2.24 installer
+        if: runner.os == 'Windows'
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/VirtualBox-7.2.24-175303-Win.exe
+          key: virtualbox-7.2.24-175303-win-x64-689ce8e01977ebbc083ff2b7ba330f827d96e4a2d571738ef7882edf2a454bb5
+      - name: Verify real VirtualBox COM type library (extracted Windows run)
+        if: runner.os == 'Windows'
         shell: pwsh
         run: ./tools/Test-RealVirtualBoxComInventory.ps1
       - name: Upload real COM reconciliation evidence
-        if: always() && runner.os == 'Windows' && github.event_name == 'workflow_dispatch'
+        if: always() && runner.os == 'Windows'
         uses: actions/upload-artifact@v4
         with:
           name: virtualbox-7.2.24-com-evidence

@@ -8,7 +8,6 @@ $version = '7.2.24'
 $revision = '175303'
 $libraryId = 'd7569351-1750-46f0-936e-bd127d5bc264'
 $installerName = "VirtualBox-$version-$revision-Win.exe"
-$msiName = "VirtualBox-$version-$revision-Win.msi"
 $installerSha256 = '689ce8e01977ebbc083ff2b7ba330f827d96e4a2d571738ef7882edf2a454bb5'
 $xidlSha256 = '023c4153575e8059d3f83b218979ae81e8de78751c3c650304e768bbcdff14eb'
 
@@ -23,14 +22,19 @@ $extractRoot = Join-Path $temporaryRoot 'extract'
 New-Item -ItemType Directory -Path $extractRoot -Force | Out-Null
 
 try {
-    $installerPath = Join-Path $temporaryRoot $installerName
+    $installerPath = Join-Path $artifactRoot $installerName
     $xidlPath = Join-Path $temporaryRoot 'VirtualBox.xidl'
     $manifestPath = Join-Path $temporaryRoot 'manifest.json'
     $installerUri = "https://download.virtualbox.org/virtualbox/$version/$installerName"
     $xidlUri = "https://raw.githubusercontent.com/VirtualBox/virtualbox/v$version/src/VBox/Main/idl/VirtualBox.xidl"
 
-    Write-Host "Downloading official VirtualBox $version Windows installer."
-    Invoke-WebRequest -Uri $installerUri -OutFile $installerPath -TimeoutSec 900
+    if (-not (Test-Path -LiteralPath $installerPath)) {
+        Write-Host "Downloading official VirtualBox $version Windows installer."
+        Invoke-WebRequest -Uri $installerUri -OutFile $installerPath -TimeoutSec 900
+    }
+    else {
+        Write-Host "Using cached official VirtualBox $version Windows installer."
+    }
     $actualInstallerHash = (Get-FileHash -LiteralPath $installerPath -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($actualInstallerHash -ne $installerSha256) {
         throw "VirtualBox installer SHA-256 mismatch: expected $installerSha256, got $actualInstallerHash."
@@ -69,7 +73,7 @@ try {
     $msi = $null
     foreach ($searchRoot in $msiSearchRoots) {
         if (Test-Path -LiteralPath $searchRoot) {
-            $msi = Get-ChildItem -LiteralPath $searchRoot -Filter $msiName -File -Recurse -ErrorAction SilentlyContinue |
+            $msi = Get-ChildItem -LiteralPath $searchRoot -Filter 'VirtualBox*.msi' -File -Recurse -ErrorAction SilentlyContinue |
                 Sort-Object LastWriteTime -Descending | Select-Object -First 1
             if ($null -ne $msi) { break }
         }
@@ -78,24 +82,27 @@ try {
         $extractedFiles = if (Test-Path -LiteralPath $extractRoot) {
             (Get-ChildItem -LiteralPath $extractRoot -File -Recurse -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName) -join [Environment]::NewLine
         } else { '<extract directory missing>' }
-        throw "The extracted VirtualBox MSI '$msiName' was not found. Searched: $($msiSearchRoots -join ', '). Files under extract root: $extractedFiles"
+        throw "No VirtualBox MSI was found. Searched: $($msiSearchRoots -join ', '). Files under extract root: $extractedFiles"
     }
     Write-Host "Found extracted MSI: $($msi.FullName)"
 
-    Write-Host 'Installing only VBoxApplication (main binaries; no USB/network drivers).'
-    $msiArguments = "/i `"$($msi.FullName)`" /qn ADDLOCAL=VBoxApplication REBOOT=ReallySuppress VBOX_START=0"
-    $install = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32/msiexec.exe') -ArgumentList $msiArguments -Wait -PassThru
-    if ($install.ExitCode -notin @(0, 3010)) {
-        throw "VirtualBox MSI installation failed with exit code $($install.ExitCode)."
+    $payloadRoot = Join-Path $temporaryRoot 'payload'
+    New-Item -ItemType Directory -Path $payloadRoot -Force | Out-Null
+    Write-Host 'Extracting the MSI payload without installing or registering VirtualBox.'
+    $msiArguments = "/a `"$($msi.FullName)`" /qn TARGETDIR=`"$payloadRoot`" REBOOT=ReallySuppress"
+    $extractPayload = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32/msiexec.exe') -ArgumentList $msiArguments -Wait -PassThru
+    if ($extractPayload.ExitCode -ne 0) {
+        throw "VirtualBox MSI administrative extraction failed with exit code $($extractPayload.ExitCode)."
     }
 
-    $typeLibraryRegistryPath = "Registry::HKEY_CLASSES_ROOT\TypeLib\{$libraryId}\1.3"
-    if (-not (Test-Path -LiteralPath $typeLibraryRegistryPath)) {
-        throw "VirtualBox $version did not register type library $libraryId version 1.3."
+    $vboxC = Get-ChildItem -LiteralPath $payloadRoot -Filter 'VBoxC.dll' -File -Recurse -ErrorAction SilentlyContinue |
+        Select-Object -First 1
+    if ($null -eq $vboxC) {
+        throw "VBoxC.dll was not found in the extracted VirtualBox $version main-binary payload."
     }
 
-    Write-Host 'Inspecting the registered COM type library using VirtualBox.ComInspector.'
-    & dotnet run --project $inspectorProject --configuration Release --no-build -- --output $inventoryPath --major 1 --minor 3 --lcid 0
+    Write-Host 'Inspecting the embedded COM type library directly from VBoxC.dll (REGKIND_NONE).'
+    & dotnet run --project $inspectorProject --configuration Release --no-build -- --file $vboxC.FullName --output $inventoryPath
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $inventoryPath)) {
         throw 'VirtualBox.ComInspector failed to produce a COM inventory.'
     }
