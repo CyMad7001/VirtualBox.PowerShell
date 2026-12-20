@@ -55,9 +55,7 @@ public static class XidlDiscovery
     private static ApiNode ParseNode(XElement element)
     {
         var attributes = element.Attributes().Where(a => !a.IsNamespaceDeclaration)
-            .ToDictionary(a => a.Name.Namespace == XNamespace.None
-                ? a.Name.LocalName
-                : $"{{{a.Name.NamespaceName}}}{a.Name.LocalName}", a => a.Value, StringComparer.Ordinal);
+            .ToDictionary(AttributeKey, a => a.Value, StringComparer.Ordinal);
         var namespaceDeclarations = element.Attributes().Where(a => a.IsNamespaceDeclaration)
             .ToDictionary(a => a.Name.LocalName == "xmlns" ? string.Empty : a.Name.LocalName,
                 a => a.Value, StringComparer.Ordinal);
@@ -119,9 +117,14 @@ public static class XidlDiscovery
     // Keep UUIDs and all version-specific attributes in metadata for declarations
     // whose public model does not yet expose a dedicated identity property.
     private static IReadOnlyDictionary<string, string> Metadata(XElement e) => e.Attributes()
-        .Where(a => !a.IsNamespaceDeclaration && !new[] { "name", "type", "extends", "getter", "setter", "return", "dir", "nullable", "value" }
-            .Contains(a.Name.LocalName, StringComparer.OrdinalIgnoreCase))
-        .ToDictionary(a => a.Name.LocalName, a => a.Value, StringComparer.Ordinal);
+        .Where(a => !a.IsNamespaceDeclaration &&
+            (a.Name.Namespace != XNamespace.None || !new[] { "name", "type", "extends", "getter", "setter", "return", "dir", "nullable", "value" }
+                .Contains(a.Name.LocalName, StringComparer.OrdinalIgnoreCase)))
+        .ToDictionary(AttributeKey, a => a.Value, StringComparer.Ordinal);
+
+    private static string AttributeKey(XAttribute attribute) => attribute.Name.Namespace == XNamespace.None
+        ? attribute.Name.LocalName
+        : $"{{{attribute.Name.NamespaceName}}}{attribute.Name.LocalName}";
 
     private static string? Description(XElement e) => Attr(e, "doc") ?? e.Elements().FirstOrDefault(x => Is(x, "desc"))?.Value.Trim();
     private static bool IsInside(XElement e, string ancestor) => e.Ancestors().Any(a => Is(a, ancestor));

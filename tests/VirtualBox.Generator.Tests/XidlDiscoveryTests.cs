@@ -17,7 +17,7 @@ public sealed class XidlDiscoveryTests
                 <idl xmlns="urn:virtualbox:test" xmlns:ext="urn:virtualbox:extension" version="7.2">
                   <library name="VBox">
                     <interface name="IVirtualBox" uuid="2ce10519-3c09-45d8-a12d-e887786146b7" extends="$unknown" wsmap="managed" reservedMethods="6">
-                      <attribute name="machines" type="IMachine" getter="getMachines" setter="setMachines" readonly="yes" safearray="yes" />
+                      <attribute name="machines" type="IMachine" getter="getMachines" setter="setMachines" readonly="yes" ext:readonly="extension-value" safearray="yes" />
                       <method name="LockMachine" wrap="1"><param name="session" type="ISession" dir="in" nullable="notnull"><desc>Session object to lock.</desc></param></method>
                       <attribute name="machineGroups" type="wstring" readonly="yes" safearray="yes" />
                       <method name="getProgress"><param name="progress" type="IProgress" dir="return" /></method>
@@ -41,6 +41,7 @@ public sealed class XidlDiscoveryTests
             Assert.Equal("6", api.Metadata!["reservedMethods"]);
             Assert.Equal(2, api.Attributes.Count);
             Assert.Equal("yes", api.Attributes[0].Metadata!["readonly"]);
+            Assert.Equal("extension-value", api.Attributes[0].Metadata!["{urn:virtualbox:extension}readonly"]);
             Assert.Equal("yes", api.Attributes[0].Metadata!["safearray"]);
             Assert.Equal("IMachine", api.Attributes[0].Type);
             Assert.Equal("getMachines", api.Attributes[0].Getter);
