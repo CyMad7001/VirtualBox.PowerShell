@@ -72,16 +72,16 @@ public static class XidlDiscovery
 
     private static ApiInterface ParseInterface(XElement e)
     {
-        var attributes = e.Elements().Where(x => Is(x, "attribute")).Select(x => new ApiAttribute(
-            Attr(x, "name") ?? "", Attr(x, "type") ?? "", Attr(x, "getter"), Attr(x, "setter"), Description(x), Metadata(x))).ToArray();
-        var methods = e.Elements().Where(x => Is(x, "method")).Select(ParseMethod).ToArray();
+        var members = EnumerateInterfaceMembers(e).ToArray();
+        var attributes = members.Where(x => Is(x.Element, "attribute")).Select(x => new ApiAttribute(
+            Attr(x.Element, "name") ?? "", Attr(x.Element, "type") ?? "", Attr(x.Element, "getter"), Attr(x.Element, "setter"),
+            Description(x.Element), Metadata(x.Element, x.ConditionalTarget))).ToArray();
+        var methods = members.Where(x => Is(x.Element, "method")).Select(x => ParseMethod(x.Element, x.ConditionalTarget)).ToArray();
         var attributeIndex = 0;
         var methodIndex = 0;
-        var memberOrder = e.Elements()
-            .Where(x => Is(x, "attribute") || Is(x, "method"))
-            .Select(x => Is(x, "attribute")
-                ? new ApiMemberOrder("attribute", attributeIndex++, Attr(x, "name") ?? "")
-                : new ApiMemberOrder("method", methodIndex++, Attr(x, "name") ?? ""))
+        var memberOrder = members.Select(x => Is(x.Element, "attribute")
+            ? new ApiMemberOrder("attribute", attributeIndex++, Attr(x.Element, "name") ?? "")
+            : new ApiMemberOrder("method", methodIndex++, Attr(x.Element, "name") ?? ""))
             .ToArray();
         return new ApiInterface(Attr(e, "name") ?? "", Attr(e, "uuid"), Attr(e, "extends"), Description(e),
             attributes, methods, Metadata(e))
@@ -90,7 +90,28 @@ public static class XidlDiscovery
         };
     }
 
-    private static ApiMethod ParseMethod(XElement e)
+    private static IEnumerable<(XElement Element, string? ConditionalTarget)> EnumerateInterfaceMembers(
+        XElement parent, string? conditionalTarget = null)
+    {
+        foreach (var child in parent.Elements())
+        {
+            if (Is(child, "attribute") || Is(child, "method"))
+            {
+                yield return (child, conditionalTarget);
+            }
+            else if (Is(child, "if"))
+            {
+                var target = Attr(child, "target");
+                var nestedTarget = string.IsNullOrWhiteSpace(target)
+                    ? conditionalTarget
+                    : string.IsNullOrWhiteSpace(conditionalTarget) ? target : conditionalTarget + "/" + target;
+                foreach (var member in EnumerateInterfaceMembers(child, nestedTarget))
+                    yield return member;
+            }
+        }
+    }
+
+    private static ApiMethod ParseMethod(XElement e, string? conditionalTarget = null)
     {
         var parameters = e.Elements().Where(x => Is(x, "param") || Is(x, "parameter"))
             .Select(x => new ApiParameter(Attr(x, "name") ?? "", Attr(x, "type") ?? "",
@@ -100,7 +121,7 @@ public static class XidlDiscovery
         var returnType = Attr(e, "return") ?? Attr(e, "type") ??
             parameters.FirstOrDefault(p => string.Equals(p.Direction, "return", StringComparison.OrdinalIgnoreCase))?.Type;
 
-        return new ApiMethod(Attr(e, "name") ?? "", returnType, Description(e), parameters, Metadata(e));
+        return new ApiMethod(Attr(e, "name") ?? "", returnType, Description(e), parameters, Metadata(e, conditionalTarget));
     }
 
     private static ApiEnum ParseEnum(XElement e) => new(Attr(e, "name") ?? "",
@@ -117,11 +138,17 @@ public static class XidlDiscovery
 
     // Keep UUIDs and all version-specific attributes in metadata for declarations
     // whose public model does not yet expose a dedicated identity property.
-    private static IReadOnlyDictionary<string, string> Metadata(XElement e) => e.Attributes()
-        .Where(a => !a.IsNamespaceDeclaration &&
-            (a.Name.Namespace != XNamespace.None || !new[] { "name", "type", "extends", "getter", "setter", "return", "dir", "nullable", "value" }
-                .Contains(a.Name.LocalName, StringComparer.OrdinalIgnoreCase)))
-        .ToDictionary(AttributeKey, a => a.Value, StringComparer.Ordinal);
+    private static IReadOnlyDictionary<string, string> Metadata(XElement e, string? conditionalTarget = null)
+    {
+        var metadata = e.Attributes()
+            .Where(a => !a.IsNamespaceDeclaration &&
+                (a.Name.Namespace != XNamespace.None || !new[] { "name", "type", "extends", "getter", "setter", "return", "dir", "nullable", "value" }
+                    .Contains(a.Name.LocalName, StringComparer.OrdinalIgnoreCase)))
+            .ToDictionary(AttributeKey, a => a.Value, StringComparer.Ordinal);
+        if (!string.IsNullOrWhiteSpace(conditionalTarget))
+            metadata["xidlConditionalTarget"] = conditionalTarget;
+        return metadata;
+    }
 
     private static string AttributeKey(XAttribute attribute) => attribute.Name.Namespace == XNamespace.None
         ? attribute.Name.LocalName

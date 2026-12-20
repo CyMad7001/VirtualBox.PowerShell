@@ -260,6 +260,38 @@ public sealed class XidlDiscoveryTests
     }
 
     [Fact]
+    public void PreservesMembersInsideConditionalXidlWrappersAndTheirTargets()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(path, """
+                <idl>
+                  <library>
+                    <interface name="IConditional" extends="$unknown">
+                      <attribute name="Before" type="wstring" readonly="yes" />
+                      <if target="midl"><method name="Variant"><param name="value" type="wstring" dir="in" /></method></if>
+                      <method name="After" />
+                      <if target="xpidl"><method name="Variant"><param name="value" type="IToken" dir="in" /></method></if>
+                    </interface>
+                  </library>
+                </idl>
+                """);
+
+            var manifest = XidlDiscovery.Discover(path, "7.2-test");
+            var api = Assert.Single(manifest.Interfaces);
+
+            Assert.Equal(new[] { "attribute:0:Before", "method:0:Variant", "method:1:After", "method:2:Variant" },
+                api.MemberOrder.Select(x => x.Kind + ":" + x.Index + ":" + x.Name));
+            Assert.Equal("midl", api.Methods[0].Metadata!["xidlConditionalTarget"]);
+            Assert.Equal("xpidl", api.Methods[2].Metadata!["xidlConditionalTarget"]);
+            Assert.Equal("wstring", api.Methods[0].Parameters[0].Type);
+            Assert.Equal("IToken", api.Methods[2].Parameters[0].Type);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
     public void DoesNotPromoteDeclarationLikeMarkupInsideDocumentation()
     {
         var path = Path.GetTempFileName();
