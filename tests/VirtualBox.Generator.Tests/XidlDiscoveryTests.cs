@@ -15,7 +15,7 @@ public sealed class XidlDiscoveryTests
         {
             File.WriteAllText(path, """
                 <idl xmlns="urn:virtualbox:test" xmlns:ext="urn:virtualbox:extension" version="7.2">
-                  <library name="VBox">
+                  <library name="VirtualBox">
                     <interface name="IVirtualBox" uuid="2ce10519-3c09-45d8-a12d-e887786146b7" extends="$unknown" wsmap="managed" reservedMethods="6" doc="  Main   API interface  ">
                       <attribute name="machines" type="IMachine" getter="getMachines" setter="setMachines" readonly="yes" ext:readonly="extension-value" safearray="yes" />
                       <method name="LockMachine" wrap="1" doc="  Lock   a machine  "><desc>This nested description loses to the non-empty doc attribute.</desc><param name="session" type="ISession" dir="in" nullable="notnull" doc="   "><desc>Session   object to <em>lock</em>.</desc></param></method>
