@@ -54,15 +54,10 @@ try {
     try {
         $env:TEMP = $extractRoot
         $env:TMP = $extractRoot
-        Push-Location $extractRoot
-        try {
-            & $installerPath -extract
-            if ($LASTEXITCODE -ne 0) {
-                throw "VirtualBox installer extraction failed with exit code $LASTEXITCODE."
-            }
-        }
-        finally {
-            Pop-Location
+        $extractProcess = Start-Process -FilePath $installerPath -ArgumentList '-extract' -WorkingDirectory $extractRoot -Wait -PassThru
+        Write-Host "VirtualBox installer extraction exit code: $($extractProcess.ExitCode)."
+        if ($extractProcess.ExitCode -ne 0) {
+            throw "VirtualBox installer extraction failed with exit code $($extractProcess.ExitCode)."
         }
     }
     finally {
@@ -70,10 +65,22 @@ try {
         $env:TMP = $previousTmp
     }
 
-    $msi = Get-ChildItem -LiteralPath $extractRoot -Filter $msiName -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($null -eq $msi) {
-        throw "The extracted VirtualBox MSI '$msiName' was not found under '$extractRoot'."
+    $msiSearchRoots = @($extractRoot, (Join-Path $env:LOCALAPPDATA 'Temp')) | Select-Object -Unique
+    $msi = $null
+    foreach ($searchRoot in $msiSearchRoots) {
+        if (Test-Path -LiteralPath $searchRoot) {
+            $msi = Get-ChildItem -LiteralPath $searchRoot -Filter $msiName -File -Recurse -ErrorAction SilentlyContinue |
+                Sort-Object LastWriteTime -Descending | Select-Object -First 1
+            if ($null -ne $msi) { break }
+        }
     }
+    if ($null -eq $msi) {
+        $extractedFiles = if (Test-Path -LiteralPath $extractRoot) {
+            (Get-ChildItem -LiteralPath $extractRoot -File -Recurse -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName) -join [Environment]::NewLine
+        } else { '<extract directory missing>' }
+        throw "The extracted VirtualBox MSI '$msiName' was not found. Searched: $($msiSearchRoots -join ', '). Files under extract root: $extractedFiles"
+    }
+    Write-Host "Found extracted MSI: $($msi.FullName)"
 
     Write-Host 'Installing only VBoxApplication (main binaries; no USB/network drivers).'
     $msiArguments = "/i `"$($msi.FullName)`" /qn ADDLOCAL=VBoxApplication REBOOT=ReallySuppress VBOX_START=0"
@@ -126,6 +133,11 @@ try {
 }
 finally {
     if (Test-Path -LiteralPath $temporaryRoot) {
-        Remove-Item -LiteralPath $temporaryRoot -Recurse -Force
+        try {
+            Remove-Item -LiteralPath $temporaryRoot -Recurse -Force -ErrorAction Stop
+        }
+        catch {
+            Write-Warning "Temporary installer files could not be removed: $($_.Exception.Message)"
+        }
     }
 }
