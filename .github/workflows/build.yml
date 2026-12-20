@@ -35,6 +35,9 @@ jobs:
         run: dotnet restore VirtualBox.PowerShell.sln
       - name: Build
         run: dotnet build VirtualBox.PowerShell.sln --configuration Release --no-restore
+      - name: Verify upstream XIDL release corpus
+        shell: pwsh
+        run: ./tools/Test-XidlReleaseCorpus.ps1
       - name: Test
         run: dotnet test VirtualBox.PowerShell.sln --configuration Release --no-build --logger "trx;LogFileName=tests.trx"
       - name: Upload test results

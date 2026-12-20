@@ -11,6 +11,19 @@ walking XML; the catalogue also retains getter/setter names for attributes and d
 manifests without the ordered-member projection use a deterministic attributes-then-
 methods fallback.
 
+## Pinned upstream release corpus
+
+`tools/Test-XidlReleaseCorpus.ps1` downloads the upstream XIDL at immutable Git tags and runs the real discovery CLI against four release baselines. It verifies the downloaded SHA-256, projected declaration counts, the `IVirtualBox` UUID, reserved-method metadata and manifest provenance. The script runs on both Windows and Ubuntu in CI and deletes its temporary downloads and generated manifests afterward; no Oracle XIDL source is vendored or published by this repository.
+
+| Upstream tag | Interfaces | Enums | Enum values | Methods | Attributes | Parameters |
+|---|---:|---:|---:|---:|---:|---:|
+| `v6.1.4` | 200 | 122 | 825 | 571 | 958 | 1,370 |
+| `v7.0.6` | 230 | 139 | 1,096 | 632 | 1,120 | 1,507 |
+| `v7.1.8` | 246 | 144 | 1,143 | 654 | 1,169 | 1,562 |
+| `v7.2.4` | 246 | 147 | 1,164 | 658 | 1,177 | 1,572 |
+
+These are deliberately separated release lines, not a claim that every maintenance release has been tested. The tag and source hash are pinned in the verifier so changes to upstream tags or download content fail closed. The fixtures exercise actual version-specific `IVirtualBox` UUID and reserved-method changes, rather than assuming one API identity across releases.
+
 ## Interface inheritance
 
 `ApiInheritanceResolver` resolves the manifest's interface `extends` graph
