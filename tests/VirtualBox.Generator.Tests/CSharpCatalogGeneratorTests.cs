@@ -1,3 +1,8 @@
+using System;
+using System.IO;
+using System.Linq;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Xunit;
 using VirtualBox.Generator.Discovery;
 using VirtualBox.Generator.Generation;
@@ -111,6 +116,52 @@ public sealed class CSharpCatalogGeneratorTests
                     generated.IndexOf("new(\"ASecond\", \"long\"", StringComparison.Ordinal));
         Assert.True(generated.IndexOf("new(\"ZFirst\", \"Method\", \"void\"", StringComparison.Ordinal) <
                     generated.IndexOf("new(\"ASecond\", \"Method\", \"void\"", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void GeneratedCatalogCompilesWithoutImplicitUsings()
+    {
+        var manifest = new ApiManifest("1.4", "VirtualBox.xidl", new string('a', 64), "7.2.24", DateTimeOffset.UnixEpoch,
+            new ApiNode("idl", new Dictionary<string, string>(), null, Array.Empty<ApiNode>()),
+            new[]
+            {
+                new ApiInterface("IVirtualBox", "11111111-1111-1111-1111-111111111111", "$unknown", "Root API",
+                    new Dictionary<string, string> { ["wsmap"] = "managed" },
+                    new[] { new ApiAttribute("Version", "wstring", "get_Version", null, "API version", new Dictionary<string, string>()) },
+                    new[]
+                    {
+                        new ApiMethod("FindMachine", "IMachine", "Finds a machine",
+                            new[] { new ApiParameter("name", "wstring", "in", "notnull", new Dictionary<string, string>(), "Machine name") })
+                    })
+            },
+            new[] { new ApiEnum("MachineState", new[] { new ApiEnumValue("Running", "5", "Running", new Dictionary<string, string>()) }, Description: "Machine states") },
+            new[] { new ApiStruct("NameValue", new[] { new ApiField("name", "wstring", new Dictionary<string, string>(), "Field name") }, Description: "Name/value pair") },
+            new[] { new ApiConstant("GlobalFlag", "unsigned long", "42", new Dictionary<string, string>(), "Global flag") },
+            Array.Empty<DiscoveryDiagnostic>())
+        {
+            Typedefs = new[] { new ApiTypedef("MachineId", "wstring", new Dictionary<string, string>(), "Machine identifier") }
+        };
+
+        var source = CSharpCatalogGenerator.Generate(manifest, "Generated.Api");
+        var syntaxTree = CSharpSyntaxTree.ParseText(source, CSharpParseOptions.Default.WithLanguageVersion(LanguageVersion.Latest));
+        var trustedAssemblies = (string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!;
+        var references = trustedAssemblies.Split(Path.PathSeparator)
+            .Select(path => MetadataReference.CreateFromFile(path));
+        var compilation = CSharpCompilation.Create(
+            "GeneratedCatalogCompilation",
+            new[] { syntaxTree },
+            references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, nullableContextOptions: NullableContextOptions.Enable));
+        using var output = new MemoryStream();
+
+        var result = compilation.Emit(output);
+        var errors = result.Diagnostics
+            .Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)
+            .Select(diagnostic => diagnostic.ToString())
+            .ToArray();
+
+        Assert.True(result.Success, string.Join(Environment.NewLine, errors));
+        Assert.True(output.Length > 0);
     }
 
     [Fact]
