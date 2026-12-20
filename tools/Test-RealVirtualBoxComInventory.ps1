@@ -58,7 +58,12 @@ try {
     try {
         $env:TEMP = $extractRoot
         $env:TMP = $extractRoot
-        $extractProcess = Start-Process -FilePath $installerPath -ArgumentList '-extract' -WorkingDirectory $extractRoot -Wait -PassThru
+        $extractProcess = Start-Process -FilePath $installerPath -ArgumentList @('-extract', '-path', $extractRoot) -WorkingDirectory $extractRoot -PassThru
+        if (-not $extractProcess.WaitForExit(300000)) {
+            Stop-Process -Id $extractProcess.Id -Force -ErrorAction SilentlyContinue
+            throw 'VirtualBox installer extraction exceeded the five-minute timeout.'
+        }
+        $extractProcess.Refresh()
         Write-Host "VirtualBox installer extraction exit code: $($extractProcess.ExitCode)."
         if ($extractProcess.ExitCode -ne 0) {
             throw "VirtualBox installer extraction failed with exit code $($extractProcess.ExitCode)."
@@ -90,7 +95,12 @@ try {
     New-Item -ItemType Directory -Path $payloadRoot -Force | Out-Null
     Write-Host 'Extracting the MSI payload without installing or registering VirtualBox.'
     $msiArguments = "/a `"$($msi.FullName)`" /qn TARGETDIR=`"$payloadRoot`" REBOOT=ReallySuppress"
-    $extractPayload = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32/msiexec.exe') -ArgumentList $msiArguments -Wait -PassThru
+    $extractPayload = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32/msiexec.exe') -ArgumentList $msiArguments -PassThru
+    if (-not $extractPayload.WaitForExit(600000)) {
+        Stop-Process -Id $extractPayload.Id -Force -ErrorAction SilentlyContinue
+        throw 'VirtualBox MSI administrative extraction exceeded the ten-minute timeout.'
+    }
+    $extractPayload.Refresh()
     if ($extractPayload.ExitCode -ne 0) {
         throw "VirtualBox MSI administrative extraction failed with exit code $($extractPayload.ExitCode)."
     }
