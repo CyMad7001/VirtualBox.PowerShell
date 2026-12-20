@@ -13,7 +13,7 @@ public sealed class ComTypeLibraryEvidenceReaderTests
         try
         {
             var evidence = ComTypeLibraryEvidenceReader.Read(path);
-            var variable = Assert.Single(Assert.Single(evidence.Types).Variables);
+            var variable = Assert.Single(Assert.Single(evidence.Types).Variables!);
 
             Assert.Equal("VAR_CONST", variable.VariableKind);
             Assert.Equal("VT_INT", variable.Type);

@@ -83,12 +83,21 @@ public sealed class ApiTypeIndexTests
     [Fact]
     public void Build_TreatsErrorInfoInheritanceMarkerAsExternalSystemBase()
     {
-        var manifest = Manifest(Interface("IVirtualBoxErrorInfo", Guid.NewGuid(), "$errorinfo"));
+        var path = WriteXidl("""
+            <idl version="7.2">
+              <library name="VBox">
+                <interface name="IVirtualBoxErrorInfo" uuid="11111111-1111-1111-1111-111111111111" extends="$errorinfo" />
+              </library>
+            </idl>
+            """);
 
-        var index = ApiTypeIndex.Build(manifest);
-
-        Assert.DoesNotContain(index.Diagnostics, diagnostic => diagnostic.Code == "XIDL104");
-        Assert.DoesNotContain(index.References, reference => reference.Role == "inheritance" && reference.TargetName == "$errorinfo");
+        try
+        {
+            var index = ApiTypeIndex.Build(XidlDiscovery.Discover(path, "7.2"));
+            Assert.DoesNotContain(index.Diagnostics, diagnostic => diagnostic.Code == "XIDL104");
+            Assert.DoesNotContain(index.References, reference => reference.TypeName == "$errorinfo" && reference.SourceKind == "inheritance");
+        }
+        finally { File.Delete(path); }
     }
 
     [Fact]

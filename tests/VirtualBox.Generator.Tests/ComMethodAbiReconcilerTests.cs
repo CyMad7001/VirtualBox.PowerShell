@@ -76,9 +76,19 @@ public sealed class ComMethodAbiReconcilerTests
     {
         var boolean = ApiTypeResolver.Resolve(Manifest(), "boolean").Type;
         var uuid = ApiTypeResolver.Resolve(Manifest(), "uuid").Type;
+        var api = new ApiMethodAbi("SetValues", Type("void"),
+        [
+            new ApiParameterAbi("enabled", boolean, ApiParameterDirection.In, null, false, 0, null),
+            new ApiParameterAbi("identifier", uuid, ApiParameterDirection.In, null, false, 0, null)
+        ], []);
+        var com = Function("SetValues", "VT_HRESULT",
+            ParameterEvidence("enabled", "VT_I4", "PARAMFLAG_FIN"),
+            ParameterEvidence("identifier", "VT_BSTR*", "PARAMFLAG_FIN"));
 
-        Assert.True(ComMethodAbiReconciler.TypesCompatible(boolean, "VT_I4", false));
-        Assert.True(ComMethodAbiReconciler.TypesCompatible(uuid, "VT_BSTR", false));
+        var result = ComMethodAbiReconciler.Reconcile(api, com);
+
+        Assert.True(result.IsCompatible);
+        Assert.Empty(result.Diagnostics);
     }
 
     [Fact]
