@@ -70,14 +70,16 @@ try
             var safeArrayMarshaling = ComSafeArrayMarshalingResolver.Resolve(EnumerateTypeDescriptors(comEvidence), typeReferences);
             var methodResult = ComMethodReconciler.Reconcile(xidlManifest, comEvidence);
             var diagnostics = typeIndex.Diagnostics.Concat(interfaceResult.Diagnostics).Concat(layoutResult.Diagnostics).Concat(userDefinedTypeLayouts.Diagnostics).Concat(typeReferences.Diagnostics).Concat(arrayShapes.Diagnostics).Concat(safeArrayMarshaling.Diagnostics).Concat(methodResult.Diagnostics).ToArray();
-            var isCompatible = typeValidation.IsEligible && interfaceResult.IsCompatible && methodResult.IsCompatible &&
-                layoutResult.Interfaces.All(item => item.IsComplete || item.IsDispatchOnly) &&
-                layoutResult.Diagnostics.All(item => !DiscoveryDiagnosticPolicy.IsBlocking(item)) &&
-                userDefinedTypeLayouts.Types.All(item => item.IsComplete) &&
-                userDefinedTypeLayouts.Diagnostics.All(item => !DiscoveryDiagnosticPolicy.IsBlocking(item)) &&
-                typeReferences.Diagnostics.All(item => !DiscoveryDiagnosticPolicy.IsBlocking(item)) &&
-                arrayShapes.Diagnostics.All(item => !DiscoveryDiagnosticPolicy.IsBlocking(item)) &&
-                safeArrayMarshaling.Diagnostics.All(item => !DiscoveryDiagnosticPolicy.IsBlocking(item));
+            var isCompatible = ComReconciliationEligibility.Evaluate(
+                typeValidation.IsEligible,
+                interfaceResult.IsCompatible,
+                methodResult.IsCompatible,
+                new[]
+                {
+                    layoutResult.Interfaces.All(item => item.IsComplete || item.IsDispatchOnly),
+                    userDefinedTypeLayouts.Types.All(item => item.IsComplete)
+                },
+                diagnostics);
             var report = new ComDiscoveryReport("1.4", xidlManifest.VirtualBoxVersion, comEvidence.SchemaVersion,
                 typeIndex, typeValidation, interfaceResult, layoutResult, methodResult, userDefinedTypeLayouts, typeReferences, arrayShapes, safeArrayMarshaling, diagnostics, isCompatible);
             WriteJson(output, report);
