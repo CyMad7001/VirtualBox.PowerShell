@@ -105,7 +105,11 @@ try
         default: return Fail($"Unknown command '{command}'. Expected 'discover', 'validate', 'coverage', 'reconcile' or 'catalog'.");
     }
 }
-catch (Exception ex) { return Fail(ex.Message); }
+catch (Exception ex)
+{
+    var message = Environment.GetEnvironmentVariable("VBOX_GENERATOR_TRACE") == "1" ? ex.ToString() : ex.Message;
+    return Fail(message);
+}
 
 static int Fail(string message) { Console.Error.WriteLine($"error: {message}"); return 1; }
 static void WriteJson<T>(string path, T value)

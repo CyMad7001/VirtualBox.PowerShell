@@ -77,8 +77,15 @@ try {
     }
 
     Write-Host 'Reconciling the real COM inventory against the matching XIDL manifest.'
-    & dotnet run --project $generatorProject --configuration Release --no-build -- reconcile --xidl $manifestPath --com $inventoryPath --output $reportPath
-    $reconcileExitCode = $LASTEXITCODE
+    $previousTrace = $env:VBOX_GENERATOR_TRACE
+    $env:VBOX_GENERATOR_TRACE = '1'
+    try {
+        & dotnet run --project $generatorProject --configuration Release --no-build -- reconcile --xidl $manifestPath --com $inventoryPath --output $reportPath
+        $reconcileExitCode = $LASTEXITCODE
+    }
+    finally {
+        $env:VBOX_GENERATOR_TRACE = $previousTrace
+    }
     if (-not (Test-Path -LiteralPath $reportPath)) {
         throw "The reconciliation command did not produce a report (exit code $reconcileExitCode)."
     }
