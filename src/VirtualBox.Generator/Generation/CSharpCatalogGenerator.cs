@@ -18,6 +18,9 @@ public static class CSharpCatalogGenerator
         output.AppendLine("// Generated from the VirtualBox XIDL discovery manifest.");
         output.AppendLine("// Inventory only: this file does not declare callable COM interfaces.");
         output.AppendLine("#nullable enable");
+        output.AppendLine("using System;");
+        output.AppendLine("using System.Collections.Generic;");
+        output.AppendLine();
         output.AppendLine($"namespace {string.Join(".", parts.Select(EscapeIdentifier))};");
         output.AppendLine();
         output.AppendLine("public sealed record ApiMetadataEntry(string Name, string Value);");

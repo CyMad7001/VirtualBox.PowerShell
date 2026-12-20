@@ -49,6 +49,8 @@ public sealed class CSharpCatalogGeneratorTests
         var second = CSharpCatalogGenerator.Generate(manifest);
 
         Assert.Equal(first, second);
+        Assert.Contains("using System;", first);
+        Assert.Contains("using System.Collections.Generic;", first);
         Assert.Contains("public static IReadOnlyList<ApiEnum> Enums", first);
         Assert.Contains("new(\"MachineState\"", first);
         Assert.Contains("new(\"Running\", \"5\", \"Machine is running\"", first);
