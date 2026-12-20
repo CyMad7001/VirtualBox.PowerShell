@@ -6,10 +6,10 @@ $temporaryRoot = Join-Path ([System.IO.Path]::GetTempPath()) ('VirtualBox-Xidl-C
 New-Item -ItemType Directory -Path $temporaryRoot -Force | Out-Null
 
 $releases = @(
-    [pscustomobject]@{ Version = '6.1.4'; Sha256 = '19463d9fd26bde03585dc2d36bbe5519d4af06b7313d3d3d6451d75a0c679b49'; Interfaces = 200; Enums = 122; EnumValues = 825; Methods = 571; Attributes = 958; Parameters = 1370; VirtualBoxUuid = 'd0a0163f-e254-4e5b-a1f2-011cf991c38d'; ReservedMethods = '8' },
-    [pscustomobject]@{ Version = '7.0.6'; Sha256 = '0c89e1d4f1232663e73937bfe674de0cdcc5215ac0bfa9284451b4cab46c345d'; Interfaces = 230; Enums = 139; EnumValues = 1096; Methods = 632; Attributes = 1120; Parameters = 1507; VirtualBoxUuid = '7682d5eb-f00e-44f1-8ca2-99d08b1cd607'; ReservedMethods = '8' },
-    [pscustomobject]@{ Version = '7.1.8'; Sha256 = '10172e9509f47ced75536c84b25b1ebcc9b0509b10d8c5bdfc2007381e6c2a49'; Interfaces = 246; Enums = 144; EnumValues = 1143; Methods = 654; Attributes = 1169; Parameters = 1562; VirtualBoxUuid = 'd644ad1e-c501-4fc7-9ab6-aa6d763bc540'; ReservedMethods = '8' },
-    [pscustomobject]@{ Version = '7.2.4'; Sha256 = 'a32df9bce202516583ebebb189e3609ffe40ae3753153e0da2d46f2b6fb0f567'; Interfaces = 246; Enums = 147; EnumValues = 1164; Methods = 658; Attributes = 1177; Parameters = 1572; VirtualBoxUuid = '2ce10519-3c09-45d8-a12d-e887786146b7'; ReservedMethods = '6' }
+    [pscustomobject]@{ Version = '6.1.4'; Sha256 = '19463d9fd26bde03585dc2d36bbe5519d4af06b7313d3d3d6451d75a0c679b49'; Interfaces = 196; Enums = 122; EnumValues = 825; Methods = 571; Attributes = 958; Parameters = 1370; VirtualBoxUuid = 'd0a0163f-e254-4e5b-a1f2-011cf991c38d'; ReservedMethods = '8' },
+    [pscustomobject]@{ Version = '7.0.6'; Sha256 = '0c89e1d4f1232663e73937bfe674de0cdcc5215ac0bfa9284451b4cab46c345d'; Interfaces = 226; Enums = 139; EnumValues = 1096; Methods = 632; Attributes = 1120; Parameters = 1507; VirtualBoxUuid = '7682d5eb-f00e-44f1-8ca2-99d08b1cd607'; ReservedMethods = '8' },
+    [pscustomobject]@{ Version = '7.1.8'; Sha256 = '10172e9509f47ced75536c84b25b1ebcc9b0509b10d8c5bdfc2007381e6c2a49'; Interfaces = 242; Enums = 144; EnumValues = 1143; Methods = 654; Attributes = 1169; Parameters = 1562; VirtualBoxUuid = 'd644ad1e-c501-4fc7-9ab6-aa6d763bc540'; ReservedMethods = '8' },
+    [pscustomobject]@{ Version = '7.2.4'; Sha256 = 'a32df9bce202516583ebebb189e3609ffe40ae3753153e0da2d46f2b6fb0f567'; Interfaces = 242; Enums = 147; EnumValues = 1164; Methods = 658; Attributes = 1177; Parameters = 1572; VirtualBoxUuid = '2ce10519-3c09-45d8-a12d-e887786146b7'; ReservedMethods = '6' }
 )
 
 try {

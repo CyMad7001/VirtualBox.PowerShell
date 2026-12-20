@@ -3,7 +3,7 @@
 The discovery stage preserves the source XIDL syntax tree and projects known
 declarations into a versioned API manifest. Unknown XML constructs and
 unrecognized attributes remain available through the loss-minimizing
-`ApiNode` tree, including element namespace URIs, prefixes, local namespace declarations and namespaced attribute identities. Semantic metadata also retains qualified names for namespaced extension attributes, avoiding local-name collisions with standard XIDL attributes. Elements nested inside `doc`/`desc` remain in the source tree but are not promoted into API declarations or missing-name diagnostics. Semantic element matching follows the parent namespace, and core XIDL attributes are read only from unqualified attributes so extension elements and attributes cannot shadow standard declarations. Documentation prefers a non-empty `doc` attribute, falls back to a nested `desc`, and normalizes whitespace while retaining inline markup text. Interface member projection descends through XIDL `if` wrappers, retains MIDL/XPCOM conditional variants as separate declarations, and records inherited branch targets in `xidlConditionalTarget` metadata. The version 1.5 manifest projects typedef aliases into a
+`ApiNode` tree, including element namespace URIs, prefixes, local namespace declarations and namespaced attribute identities. Semantic metadata also retains qualified names for namespaced extension attributes, avoiding local-name collisions with standard XIDL attributes. Elements nested inside `doc`/`desc` remain in the source tree but are not promoted into API declarations or missing-name diagnostics. Semantic element matching follows the parent namespace, and core XIDL attributes are read only from unqualified attributes so extension elements and attributes cannot shadow standard declarations. Documentation prefers a non-empty `doc` attribute, falls back to a nested `desc`, and normalizes whitespace while retaining inline markup text. Interface member projection descends through XIDL `if` wrappers, retains MIDL/XPCOM conditional variants as separate declarations, and records inherited branch targets in `xidlConditionalTarget` metadata. An `<interface>` nested inside a `<class>` is treated as a coclass/default-interface reference rather than a second API interface declaration; it remains available in the raw source tree. The version 1.5 manifest projects typedef aliases into a
 first-class `ApiTypedef` collection and records each interface's mixed attribute /
 method declaration order as `ApiMemberOrder` entries. Semantic validation and
 catalog generation consume the same parsed declaration data instead of independently
@@ -17,10 +17,10 @@ methods fallback.
 
 | Upstream tag | Interfaces | Enums | Enum values | Methods | Attributes | Parameters |
 |---|---:|---:|---:|---:|---:|---:|
-| `v6.1.4` | 200 | 122 | 825 | 571 | 958 | 1,370 |
-| `v7.0.6` | 230 | 139 | 1,096 | 632 | 1,120 | 1,507 |
-| `v7.1.8` | 246 | 144 | 1,143 | 654 | 1,169 | 1,562 |
-| `v7.2.4` | 246 | 147 | 1,164 | 658 | 1,177 | 1,572 |
+| `v6.1.4` | 196 | 122 | 825 | 571 | 958 | 1,370 |
+| `v7.0.6` | 226 | 139 | 1,096 | 632 | 1,120 | 1,507 |
+| `v7.1.8` | 242 | 144 | 1,143 | 654 | 1,169 | 1,562 |
+| `v7.2.4` | 242 | 147 | 1,164 | 658 | 1,177 | 1,572 |
 
 These are deliberately separated release lines, not a claim that every maintenance release has been tested. The tag and source hash are pinned in the verifier so changes to upstream tags or download content fail closed. The fixtures exercise actual version-specific `IVirtualBox` UUID and reserved-method changes, rather than assuming one API identity across releases.
 

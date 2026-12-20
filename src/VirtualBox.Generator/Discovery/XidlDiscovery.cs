@@ -32,7 +32,10 @@ public static class XidlDiscovery
         var source = ParseNode(root);
         var declarations = root.DescendantsAndSelf().ToArray();
         var semanticDeclarations = declarations.Where(e => !IsInDocumentation(e)).ToArray();
-        var interfaces = semanticDeclarations.Where(e => Is(e, "interface")).Select(ParseInterface).ToArray();
+        // An <interface> nested inside <class> is a coclass/default-interface reference,
+        // not a second declaration of the referenced API interface.
+        var interfaces = semanticDeclarations.Where(e => Is(e, "interface") && !IsInside(e, "class"))
+            .Select(ParseInterface).ToArray();
         var enums = semanticDeclarations.Where(e => Is(e, "enum")).Select(ParseEnum).ToArray();
         var structs = semanticDeclarations.Where(e => Is(e, "struct")).Select(ParseStruct).ToArray();
         var constants = semanticDeclarations.Where(e => Is(e, "const") && !IsInside(e, "enum")).Select(ParseConstant).ToArray();

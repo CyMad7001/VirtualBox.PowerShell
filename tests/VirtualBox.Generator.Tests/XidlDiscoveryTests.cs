@@ -260,6 +260,38 @@ public sealed class XidlDiscoveryTests
     }
 
     [Fact]
+    public void DoesNotPromoteCoclassDefaultInterfaceReferencesIntoDeclarations()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(path, """
+                <idl>
+                  <library>
+                    <application name="VirtualBox">
+                      <interface name="IReal" uuid="d0a0163f-e254-4e5b-a1f2-011cf991c38d" extends="$unknown" />
+                      <class name="VirtualBox" uuid="B1A7A4F2-47B9-4A1E-82B2-07CCD5323C3F">
+                        <interface name="IReal" default="yes" />
+                      </class>
+                    </application>
+                  </library>
+                </idl>
+                """);
+
+            var manifest = XidlDiscovery.Discover(path, "7.2-test");
+            var api = Assert.Single(manifest.Interfaces);
+            Assert.Equal("IReal", api.Name);
+            var typeIndex = ApiTypeIndex.Build(manifest);
+            Assert.DoesNotContain(typeIndex.Diagnostics, diagnostic => diagnostic.Code == "XIDL101");
+
+            var application = Assert.Single(Assert.Single(manifest.Source.Children).Children);
+            var classNode = Assert.Single(application.Children.Where(node => node.Name == "class"));
+            Assert.Equal("interface", Assert.Single(classNode.Children).Name);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
     public void PreservesMembersInsideConditionalXidlWrappersAndTheirTargets()
     {
         var path = Path.GetTempFileName();
