@@ -45,7 +45,7 @@ public static class XidlDiscovery
                 diagnostics.Add(new("XIDL002", "Warning", $"A {declaration.Name.LocalName} declaration has no name.", Location(declaration)));
 
         var bytes = File.ReadAllBytes(fullPath);
-        return new ApiManifest("1.4", Path.GetFileName(fullPath), Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant(),
+        return new ApiManifest("1.5", Path.GetFileName(fullPath), Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant(),
             version, DateTimeOffset.UtcNow, source, interfaces, enums, structs, constants, diagnostics)
         {
             Typedefs = typedefs
@@ -55,10 +55,20 @@ public static class XidlDiscovery
     private static ApiNode ParseNode(XElement element)
     {
         var attributes = element.Attributes().Where(a => !a.IsNamespaceDeclaration)
-            .ToDictionary(a => a.Name.LocalName, a => a.Value, StringComparer.Ordinal);
+            .ToDictionary(a => a.Name.Namespace == XNamespace.None
+                ? a.Name.LocalName
+                : $"{{{a.Name.NamespaceName}}}{a.Name.LocalName}", a => a.Value, StringComparer.Ordinal);
+        var namespaceDeclarations = element.Attributes().Where(a => a.IsNamespaceDeclaration)
+            .ToDictionary(a => a.Name.LocalName == "xmlns" ? string.Empty : a.Name.LocalName,
+                a => a.Value, StringComparer.Ordinal);
         var children = element.Elements().Select(ParseNode).ToArray();
         var text = string.Concat(element.Nodes().OfType<XText>().Select(t => t.Value));
-        return new ApiNode(element.Name.LocalName, attributes, string.IsNullOrWhiteSpace(text) ? null : text.Trim(), children);
+        return new ApiNode(element.Name.LocalName, attributes, string.IsNullOrWhiteSpace(text) ? null : text.Trim(), children)
+        {
+            NamespaceUri = element.Name.NamespaceName,
+            Prefix = element.GetPrefixOfNamespace(element.Name.Namespace),
+            NamespaceDeclarations = namespaceDeclarations
+        };
     }
 
     private static ApiInterface ParseInterface(XElement e)

@@ -14,7 +14,7 @@ public sealed class XidlDiscoveryTests
         try
         {
             File.WriteAllText(path, """
-                <idl xmlns="urn:virtualbox:test" version="7.2">
+                <idl xmlns="urn:virtualbox:test" xmlns:ext="urn:virtualbox:extension" version="7.2">
                   <library name="VBox">
                     <interface name="IVirtualBox" uuid="2ce10519-3c09-45d8-a12d-e887786146b7" extends="$unknown" wsmap="managed" reservedMethods="6">
                       <attribute name="machines" type="IMachine" getter="getMachines" setter="setMachines" readonly="yes" safearray="yes" />
@@ -27,7 +27,7 @@ public sealed class XidlDiscoveryTests
                     <struct name="Point" uuid="33333333-3333-3333-3333-333333333333"><desc>Two-dimensional point.</desc><field name="X" type="long"><desc>Horizontal coordinate.</desc></field></struct>
                     <const name="ApiVersion" type="wstring" value="7.2"><desc>API version constant.</desc></const>
                     <typedef name="MachineId" type="wstring" wsmap="managed"><desc>Machine identifier.</desc></typedef>
-                    <futureConstruct custom="preserve"><nested value="yes" /></futureConstruct>
+                    <futureConstruct custom="preserve" ext:marker="qualified"><nested value="yes" /></futureConstruct>
                   </library>
                 </idl>
                 """);
@@ -89,7 +89,7 @@ public sealed class XidlDiscoveryTests
             var persistedManifest = JsonSerializer.Serialize(result);
             var restoredManifest = JsonSerializer.Deserialize<ApiManifest>(persistedManifest);
             Assert.NotNull(restoredManifest);
-            Assert.Equal("1.4", restoredManifest.SchemaVersion);
+            Assert.Equal("1.5", restoredManifest.SchemaVersion);
             var restoredTypedef = Assert.Single(restoredManifest.Typedefs);
             Assert.Equal("MachineId", restoredTypedef.Name);
             Assert.Equal("managed", restoredTypedef.Metadata!["wsmap"]);
@@ -101,6 +101,15 @@ public sealed class XidlDiscoveryTests
             Assert.Equal("Session object to lock.", restoredManifest.Interfaces.Single().Methods[0].Parameters[0].Description);
             Assert.Equal("futureConstruct", result.Source.Children[0].Children[^1].Name);
             Assert.Equal("yes", result.Source.Children[0].Children[^1].Children[0].Attributes["value"]);
+            Assert.Equal("urn:virtualbox:test", result.Source.NamespaceUri);
+            Assert.Equal(string.Empty, result.Source.Prefix);
+            Assert.Equal("urn:virtualbox:test", result.Source.NamespaceDeclarations[string.Empty]);
+            Assert.Equal("urn:virtualbox:extension", result.Source.NamespaceDeclarations["ext"]);
+            Assert.Equal("urn:virtualbox:test", result.Source.Children[0].NamespaceUri);
+            Assert.Equal("urn:virtualbox:extension", result.Source.Children[0].Children[^1].Attributes["{urn:virtualbox:extension}marker"]);
+            Assert.Equal("urn:virtualbox:test", restoredManifest.Source.NamespaceUri);
+            Assert.Equal("urn:virtualbox:extension", restoredManifest.Source.NamespaceDeclarations["ext"]);
+            Assert.Equal("urn:virtualbox:extension", restoredManifest.Source.Children[0].Children[^1].Attributes["{urn:virtualbox:extension}marker"]);
             Assert.Equal(64, result.SourceSha256.Length);
         }
         finally { File.Delete(path); }

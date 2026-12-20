@@ -3,7 +3,7 @@
 The discovery stage preserves the source XIDL syntax tree and projects known
 declarations into a versioned API manifest. Unknown XML constructs and
 unrecognized attributes remain available through the loss-minimizing
-`ApiNode` tree. The version 1.4 manifest projects typedef aliases into a
+`ApiNode` tree, including element namespace URIs, prefixes, local namespace declarations and namespaced attribute identities. The version 1.5 manifest projects typedef aliases into a
 first-class `ApiTypedef` collection and records each interface's mixed attribute /
 method declaration order as `ApiMemberOrder` entries. Semantic validation and
 catalog generation consume the same parsed declaration data instead of independently

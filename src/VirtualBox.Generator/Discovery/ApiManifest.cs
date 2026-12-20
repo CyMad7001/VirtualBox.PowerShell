@@ -23,7 +23,17 @@ public sealed record ApiNode(
     string Name,
     IReadOnlyDictionary<string, string> Attributes,
     string? Text,
-    IReadOnlyList<ApiNode> Children);
+    IReadOnlyList<ApiNode> Children)
+{
+    /// <summary>Namespace URI of this element; empty for elements in no namespace.</summary>
+    public string NamespaceUri { get; init; } = string.Empty;
+
+    /// <summary>Prefix used by this element, or an empty value for the default namespace.</summary>
+    public string? Prefix { get; init; }
+
+    /// <summary>Namespace declarations introduced on this element, keyed by prefix (empty for the default namespace).</summary>
+    public IReadOnlyDictionary<string, string> NamespaceDeclarations { get; init; } = new Dictionary<string, string>();
+}
 
 public sealed record ApiInterface(string Name, string? Uuid, string? Extends, string? Description,
     IReadOnlyList<ApiAttribute> Attributes, IReadOnlyList<ApiMethod> Methods,
