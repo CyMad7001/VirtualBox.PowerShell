@@ -27,7 +27,7 @@ public sealed class XidlDiscoveryTests
                     <struct name="Point" uuid="33333333-3333-3333-3333-333333333333"><desc>Two-dimensional point.</desc><field name="X" type="long"><desc>Horizontal coordinate.</desc></field></struct>
                     <const name="ApiVersion" type="wstring" value="7.2"><desc>API version constant.</desc></const>
                     <typedef name="MachineId" type="wstring" wsmap="managed"><desc>Machine identifier.</desc></typedef>
-                    <futureConstruct custom="preserve" ext:marker="qualified"><nested value="yes" /></futureConstruct>
+                    <futureConstruct custom="preserve" ext:marker="qualified" xmlns:local="urn:virtualbox:local"><nested value="yes" ext:value="qualified" local:code="L1" /><ext:futureElement ext:marker="prefixed" /></futureConstruct>
                   </library>
                 </idl>
                 """);
@@ -106,10 +106,23 @@ public sealed class XidlDiscoveryTests
             Assert.Equal("urn:virtualbox:test", result.Source.NamespaceDeclarations[string.Empty]);
             Assert.Equal("urn:virtualbox:extension", result.Source.NamespaceDeclarations["ext"]);
             Assert.Equal("urn:virtualbox:test", result.Source.Children[0].NamespaceUri);
-            Assert.Equal("qualified", result.Source.Children[0].Children[^1].Attributes["{urn:virtualbox:extension}marker"]);
+            var futureNode = result.Source.Children[0].Children[^1];
+            Assert.Equal("qualified", futureNode.Attributes["{urn:virtualbox:extension}marker"]);
+            Assert.Equal("urn:virtualbox:local", futureNode.NamespaceDeclarations["local"]);
+            Assert.Equal("yes", futureNode.Children[0].Attributes["value"]);
+            Assert.Equal("qualified", futureNode.Children[0].Attributes["{urn:virtualbox:extension}value"]);
+            Assert.Equal("L1", futureNode.Children[0].Attributes["{urn:virtualbox:local}code"]);
+            Assert.Equal("urn:virtualbox:extension", futureNode.Children[1].NamespaceUri);
+            Assert.Equal("ext", futureNode.Children[1].Prefix);
+            Assert.Equal("prefixed", futureNode.Children[1].Attributes["{urn:virtualbox:extension}marker"]);
             Assert.Equal("urn:virtualbox:test", restoredManifest.Source.NamespaceUri);
             Assert.Equal("urn:virtualbox:extension", restoredManifest.Source.NamespaceDeclarations["ext"]);
-            Assert.Equal("qualified", restoredManifest.Source.Children[0].Children[^1].Attributes["{urn:virtualbox:extension}marker"]);
+            var restoredFutureNode = restoredManifest.Source.Children[0].Children[^1];
+            Assert.Equal("urn:virtualbox:local", restoredFutureNode.NamespaceDeclarations["local"]);
+            Assert.Equal("qualified", restoredFutureNode.Children[0].Attributes["{urn:virtualbox:extension}value"]);
+            Assert.Equal("L1", restoredFutureNode.Children[0].Attributes["{urn:virtualbox:local}code"]);
+            Assert.Equal("ext", restoredFutureNode.Children[1].Prefix);
+            Assert.Equal("urn:virtualbox:extension", restoredFutureNode.Children[1].NamespaceUri);
             Assert.Equal(64, result.SourceSha256.Length);
         }
         finally { File.Delete(path); }
