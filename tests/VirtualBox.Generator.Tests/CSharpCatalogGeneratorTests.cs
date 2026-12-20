@@ -93,8 +93,8 @@ public sealed class CSharpCatalogGeneratorTests
                     generated.IndexOf("new(\"ASecond\", \"1\"", StringComparison.Ordinal));
         Assert.True(generated.IndexOf("new(\"ZFirst\", \"long\"", StringComparison.Ordinal) <
                     generated.IndexOf("new(\"ASecond\", \"long\"", StringComparison.Ordinal));
-        Assert.True(generated.IndexOf("new(\"ZFirst\", \"void\"", StringComparison.Ordinal) <
-                    generated.IndexOf("new(\"ASecond\", \"void\"", StringComparison.Ordinal));
+        Assert.True(generated.IndexOf("new(\"ZFirst\", \"Method\", \"void\"", StringComparison.Ordinal) <
+                    generated.IndexOf("new(\"ASecond\", \"Method\", \"void\"", StringComparison.Ordinal));
     }
 
     [Fact]
