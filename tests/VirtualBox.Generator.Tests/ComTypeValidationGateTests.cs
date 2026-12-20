@@ -10,6 +10,8 @@ public sealed class ComTypeValidationGateTests
     {
         Assert.Equal(typeof(ComTypeValidationResult),
             typeof(ComDiscoveryReport).GetProperty(nameof(ComDiscoveryReport.TypeValidation))?.PropertyType);
+        Assert.Equal(typeof(ComCoclassReconciliation),
+            typeof(ComDiscoveryReport).GetProperty(nameof(ComDiscoveryReport.CoclassReconciliation))?.PropertyType);
     }
 
     [Fact]

@@ -6,6 +6,7 @@ public static class ComReconciliationEligibility
     public static bool Evaluate(
         bool typeValidationEligible,
         bool interfacesCompatible,
+        bool coclassesCompatible,
         bool methodsCompatible,
         IEnumerable<bool> requiredLayoutChecks,
         IEnumerable<DiscoveryDiagnostic> diagnostics)
@@ -15,6 +16,7 @@ public static class ComReconciliationEligibility
 
         return typeValidationEligible &&
             interfacesCompatible &&
+            coclassesCompatible &&
             methodsCompatible &&
             requiredLayoutChecks.All(isComplete => isComplete) &&
             !diagnostics.Any(DiscoveryDiagnosticPolicy.IsBlocking);

@@ -63,16 +63,18 @@ try
             var typeIndex = ApiTypeIndex.Build(xidlManifest);
             var typeValidation = ComTypeValidationGate.Evaluate(typeIndex);
             var interfaceResult = ComInterfaceReconciler.Reconcile(xidlManifest, comEvidence);
+            var coclassResult = ComCoclassReconciler.Reconcile(xidlManifest, comEvidence);
             var layoutResult = ComVtableLayoutResolver.Resolve(comEvidence);
             var userDefinedTypeLayouts = ComUserDefinedTypeLayoutResolver.Resolve(comEvidence);
             var typeReferences = ComUserDefinedTypeReferenceResolver.Resolve(comEvidence);
             var arrayShapes = ComArrayShapeResolver.Resolve(comEvidence);
             var safeArrayMarshaling = ComSafeArrayMarshalingResolver.Resolve(EnumerateTypeDescriptors(comEvidence), typeReferences);
             var methodResult = ComMethodReconciler.Reconcile(xidlManifest, comEvidence);
-            var diagnostics = typeIndex.Diagnostics.Concat(interfaceResult.Diagnostics).Concat(layoutResult.Diagnostics).Concat(userDefinedTypeLayouts.Diagnostics).Concat(typeReferences.Diagnostics).Concat(arrayShapes.Diagnostics).Concat(safeArrayMarshaling.Diagnostics).Concat(methodResult.Diagnostics).ToArray();
+            var diagnostics = typeIndex.Diagnostics.Concat(interfaceResult.Diagnostics).Concat(coclassResult.Diagnostics).Concat(layoutResult.Diagnostics).Concat(userDefinedTypeLayouts.Diagnostics).Concat(typeReferences.Diagnostics).Concat(arrayShapes.Diagnostics).Concat(safeArrayMarshaling.Diagnostics).Concat(methodResult.Diagnostics).ToArray();
             var isCompatible = ComReconciliationEligibility.Evaluate(
                 typeValidation.IsEligible,
                 interfaceResult.IsCompatible,
+                coclassResult.IsCompatible,
                 methodResult.IsCompatible,
                 new[]
                 {
@@ -80,10 +82,10 @@ try
                     userDefinedTypeLayouts.Types.All(item => item.IsComplete)
                 },
                 diagnostics);
-            var report = new ComDiscoveryReport("1.4", xidlManifest.VirtualBoxVersion, comEvidence.SchemaVersion,
-                typeIndex, typeValidation, interfaceResult, layoutResult, methodResult, userDefinedTypeLayouts, typeReferences, arrayShapes, safeArrayMarshaling, diagnostics, isCompatible);
+            var report = new ComDiscoveryReport("1.5", xidlManifest.VirtualBoxVersion, comEvidence.SchemaVersion,
+                typeIndex, typeValidation, interfaceResult, coclassResult, layoutResult, methodResult, userDefinedTypeLayouts, typeReferences, arrayShapes, safeArrayMarshaling, diagnostics, isCompatible);
             WriteJson(output, report);
-            Console.WriteLine($"XIDL types: {typeIndex.ByName.Count}; blocking XIDL diagnostics: {typeValidation.BlockingDiagnostics.Count}; interfaces: {xidlManifest.Interfaces.Count}; resolved COM layouts: {layoutResult.Interfaces.Count}; method/accessor matches: {methodResult.Matches.Count}; user-defined layouts: {userDefinedTypeLayouts.Types.Count}; type references: {typeReferences.References.Count}; arrays: {arrayShapes.Arrays.Count}; SAFEARRAY marshaling plans: {safeArrayMarshaling.Plans.Count}; diagnostics: {diagnostics.Length}; compatible: {isCompatible}");
+            Console.WriteLine($"XIDL types: {typeIndex.ByName.Count}; blocking XIDL diagnostics: {typeValidation.BlockingDiagnostics.Count}; interfaces: {xidlManifest.Interfaces.Count}; matched coclasses: {coclassResult.MatchedCoclasses}/{xidlManifest.Coclasses.Count}; resolved COM layouts: {layoutResult.Interfaces.Count}; method/accessor matches: {methodResult.Matches.Count}; user-defined layouts: {userDefinedTypeLayouts.Types.Count}; type references: {typeReferences.References.Count}; arrays: {arrayShapes.Arrays.Count}; SAFEARRAY marshaling plans: {safeArrayMarshaling.Plans.Count}; diagnostics: {diagnostics.Length}; compatible: {isCompatible}");
             return isCompatible ? 0 : 2;
         }
         case "catalog":

@@ -9,7 +9,7 @@ public sealed class ComReconciliationEligibilityTests
     public void Evaluate_AllowsWarningsWhenAllStructuralChecksPass()
     {
         var result = ComReconciliationEligibility.Evaluate(
-            true, true, true, new[] { true, true },
+            true, true, true, true, new[] { true, true },
             new[] { new DiscoveryDiagnostic("XIDL104", "Warning", "Unresolved optional reference.", null) });
 
         Assert.True(result);
@@ -23,7 +23,7 @@ public sealed class ComReconciliationEligibilityTests
     public void Evaluate_FailsClosedForEveryNonWarningSeverity(string severity)
     {
         var result = ComReconciliationEligibility.Evaluate(
-            true, true, true, new[] { true },
+            true, true, true, true, new[] { true },
             new[] { new DiscoveryDiagnostic("TEST001", severity, "Blocking diagnostic.", null) });
 
         Assert.False(result);
@@ -33,20 +33,21 @@ public sealed class ComReconciliationEligibilityTests
     public void Evaluate_RejectsIncompleteRequiredLayout()
     {
         var result = ComReconciliationEligibility.Evaluate(
-            true, true, true, new[] { true, false }, Array.Empty<DiscoveryDiagnostic>());
+            true, true, true, true, new[] { true, false }, Array.Empty<DiscoveryDiagnostic>());
 
         Assert.False(result);
     }
 
     [Theory]
-    [InlineData(false, true, true)]
-    [InlineData(true, false, true)]
-    [InlineData(true, true, false)]
+    [InlineData(false, true, true, true)]
+    [InlineData(true, false, true, true)]
+    [InlineData(true, true, false, true)]
+    [InlineData(true, true, true, false)]
     public void Evaluate_RequiresEveryReconciliationStageToBeCompatible(
-        bool typesEligible, bool interfacesCompatible, bool methodsCompatible)
+        bool typesEligible, bool interfacesCompatible, bool coclassesCompatible, bool methodsCompatible)
     {
         var result = ComReconciliationEligibility.Evaluate(
-            typesEligible, interfacesCompatible, methodsCompatible,
+            typesEligible, interfacesCompatible, coclassesCompatible, methodsCompatible,
             new[] { true }, Array.Empty<DiscoveryDiagnostic>());
 
         Assert.False(result);

@@ -8,6 +8,7 @@ public sealed record ComDiscoveryReport(
     ApiTypeIndex TypeIndex,
     ComTypeValidationResult TypeValidation,
     ComInterfaceReconciliation InterfaceReconciliation,
+    ComCoclassReconciliation CoclassReconciliation,
     ComVtableLayoutResolution VtableLayouts,
     ComMethodReconciliation MethodReconciliation,
     ComTypeLayoutResolution UserDefinedTypeLayouts,
