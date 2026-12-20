@@ -107,6 +107,80 @@ public sealed class XidlDiscoveryTests
     }
 
     [Fact]
+    public void DiscoversRepresentativeVirtualBox72XidlPatternsWithoutResolvingExternalDtd()
+    {
+        var path = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllText(path, """
+                <?xml version="1.0" encoding="utf-8"?>
+                <!DOCTYPE idl SYSTEM "VirtualBox.dtd">
+                <idl>
+                  <enum name="GraphicsControllerType" uuid="e1379bad-ae01-493d-abf5-740a95c41676">
+                    <desc>Graphics controller type.</desc>
+                    <const name="Null" value="0" />
+                    <const name="VBoxVGA" value="1" />
+                  </enum>
+                  <interface name="IDnDBase" extends="$unknown" uuid="00727A73-000A-4C4A-006D-E7D300351186"
+                             wsmap="managed" reservedMethods="1" reservedAttributes="2">
+                    <desc>Base abstract interface for drag and drop.</desc>
+                    <attribute name="formats" type="wstring" safearray="yes" readonly="yes">
+                      <desc>Supported drag and drop formats.</desc>
+                    </attribute>
+                    <method name="isFormatSupported">
+                      <param name="format" type="wstring" dir="in" />
+                    </method>
+                  </interface>
+                  <interface name="IDnDSource" extends="IDnDBase" uuid="d23a9ca3-42da-c94b-8aec-21968e08355d"
+                             wsmap="managed" reservedMethods="1" reservedAttributes="2">
+                    <desc>Abstract interface for handling drag and drop sources.</desc>
+                    <method name="dragIsPending">
+                      <param name="screenId" type="unsigned long" dir="in" />
+                      <param name="formats" type="wstring" dir="out" safearray="yes" />
+                      <param name="allowedActions" type="DnDAction" dir="out" safearray="yes" />
+                    </method>
+                  </interface>
+                  <interface name="IGuestDirectory" extends="IDirectory" uuid="cc830458-4974-a19c-4dc6-cc98c2269626" wsmap="managed">
+                    <attribute name="midlDoesNotLikeEmptyInterfaces" readonly="yes" type="boolean" />
+                  </interface>
+                </idl>
+                """);
+
+            var manifest = XidlDiscovery.Discover(path, "7.2.24");
+
+            Assert.Equal("7.2.24", manifest.VirtualBoxVersion);
+            Assert.Equal(3, manifest.Interfaces.Count);
+            var baseInterface = manifest.Interfaces.Single(x => x.Name == "IDnDBase");
+            Assert.Equal("00727A73-000A-4C4A-006D-E7D300351186", baseInterface.Uuid);
+            Assert.Equal("$unknown", baseInterface.Extends);
+            Assert.Equal("1", baseInterface.Metadata!["reservedMethods"]);
+            Assert.Equal("2", baseInterface.Metadata["reservedAttributes"]);
+            Assert.Equal("yes", Assert.Single(baseInterface.Attributes).Metadata!["safearray"]);
+            Assert.Equal("Supported drag and drop formats.", baseInterface.Attributes[0].Description);
+
+            var sourceInterface = manifest.Interfaces.Single(x => x.Name == "IDnDSource");
+            Assert.Equal("IDnDBase", sourceInterface.Extends);
+            var dragMethod = Assert.Single(sourceInterface.Methods);
+            Assert.Equal("dragIsPending", dragMethod.Name);
+            Assert.Equal(new[] { "in", "out", "out" }, dragMethod.Parameters.Select(x => x.Direction));
+            Assert.Equal("yes", dragMethod.Parameters[1].Metadata!["safearray"]);
+            Assert.Equal("yes", dragMethod.Parameters[2].Metadata!["safearray"]);
+
+            var placeholderInterface = manifest.Interfaces.Single(x => x.Name == "IGuestDirectory");
+            Assert.Equal("IDirectory", placeholderInterface.Extends);
+            Assert.Equal("boolean", Assert.Single(placeholderInterface.Attributes).Type);
+            Assert.Equal(new[] { "Null", "VBoxVGA" }, manifest.Enums.Single().Values.Select(x => x.Name));
+            Assert.Empty(manifest.Diagnostics);
+
+            var catalog = CSharpCatalogGenerator.Generate(manifest);
+            Assert.Contains("IDnDSource", catalog);
+            Assert.Contains("dragIsPending", catalog);
+            Assert.Contains("allowedActions", catalog);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
     public void RejectsMissingInput()
     {
         Assert.Throws<FileNotFoundException>(() => XidlDiscovery.Discover(Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".xidl"), "test"));

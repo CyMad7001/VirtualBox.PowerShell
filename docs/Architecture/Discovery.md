@@ -33,3 +33,14 @@ order is source evidence only; it does not establish the final COM vtable order.
 In particular, it does not infer vtable slots, COM method ordering, HRESULT/retval
 transformation, parameter marshaling, or generated interface declarations. Those
 require separate verification against Oracle's generated MIDL/type-library metadata.
+## Upstream compatibility smoke test
+
+The parser tests include a compact, non-verbatim structural sample based on
+VirtualBox 7.2.24 `src/VBox/Main/idl/VirtualBox.xidl`. It exercises the upstream
+DOCTYPE declaration, interface UUIDs and inheritance, reserved-member metadata,
+attribute SAFEARRAYs, `dir="in"` / `dir="out"` method parameters and enum values.
+The fixture is deliberately not a vendored copy of Oracle source; see the
+[upstream XIDL source](https://fossies.org/linux/VirtualBox/src/VBox/Main/idl/VirtualBox.xidl)
+for the complete release input. The upstream build uses this XIDL as the master
+Main API declaration and generates COM/XPCOM IDL from it.
+
