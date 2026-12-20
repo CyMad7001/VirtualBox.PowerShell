@@ -17,7 +17,7 @@ public sealed class XidlDiscoveryTests
                 <idl xmlns="urn:virtualbox:test" version="7.2">
                   <library name="VBox">
                     <interface name="IVirtualBox" uuid="2ce10519-3c09-45d8-a12d-e887786146b7" extends="$unknown" wsmap="managed" reservedMethods="6">
-                      <attribute name="machines" type="IMachine" readonly="yes" safearray="yes" />
+                      <attribute name="machines" type="IMachine" getter="getMachines" setter="setMachines" readonly="yes" safearray="yes" />
                       <attribute name="machineGroups" type="wstring" readonly="yes" safearray="yes" />
                       <method name="LockMachine" wrap="1"><param name="session" type="ISession" dir="in" nullable="notnull" /></method>
                       <method name="getProgress"><param name="progress" type="IProgress" dir="return" /></method>
@@ -43,6 +43,8 @@ public sealed class XidlDiscoveryTests
             Assert.Equal("yes", api.Attributes[0].Metadata!["readonly"]);
             Assert.Equal("yes", api.Attributes[0].Metadata["safearray"]);
             Assert.Equal("IMachine", api.Attributes[0].Type);
+            Assert.Equal("getMachines", api.Attributes[0].Getter);
+            Assert.Equal("setMachines", api.Attributes[0].Setter);
             Assert.Equal(3, api.Methods.Count);
             Assert.Equal("1", api.Methods[0].Metadata!["wrap"]);
             Assert.Equal("notnull", api.Methods[0].Parameters[0].Nullable);
@@ -60,6 +62,8 @@ public sealed class XidlDiscoveryTests
             Assert.Equal("wstring", typedef.Type);
             Assert.Equal("managed", typedef.Metadata!["wsmap"]);
             var generatedCatalog = CSharpCatalogGenerator.Generate(result);
+            Assert.Contains("getMachines", generatedCatalog);
+            Assert.Contains("setMachines", generatedCatalog);
             Assert.Contains("new(\"MachineId\", \"wstring\", new ApiMetadataEntry[] { new ApiMetadataEntry(\"wsmap\", \"managed\") })", generatedCatalog);
             var persistedManifest = JsonSerializer.Serialize(result);
             var restoredManifest = JsonSerializer.Deserialize<ApiManifest>(persistedManifest);

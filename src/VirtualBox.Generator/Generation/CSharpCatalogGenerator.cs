@@ -22,7 +22,7 @@ public static class CSharpCatalogGenerator
         output.AppendLine();
         output.AppendLine("public sealed record ApiMetadataEntry(string Name, string Value);");
         output.AppendLine("public sealed record ApiParameter(string Name, string Type, string? Direction, string? Nullable, IReadOnlyList<ApiMetadataEntry> Metadata);");
-        output.AppendLine("public sealed record ApiMember(string Name, string Kind, string? Type, string? Description, IReadOnlyList<ApiMetadataEntry> Metadata, IReadOnlyList<ApiParameter> Parameters);");
+        output.AppendLine("public sealed record ApiMember(string Name, string Kind, string? Type, string? Getter, string? Setter, string? Description, IReadOnlyList<ApiMetadataEntry> Metadata, IReadOnlyList<ApiParameter> Parameters);");
         output.AppendLine("public sealed record ApiInterface(string Name, string? Iid, string? BaseInterface, string? Description, IReadOnlyList<ApiMetadataEntry> Metadata, IReadOnlyList<ApiMember> Members);");
         output.AppendLine("public sealed record ApiEnumValue(string Name, string? Value, string? Description, IReadOnlyList<ApiMetadataEntry> Metadata);");
         output.AppendLine("public sealed record ApiEnum(string Name, IReadOnlyList<ApiMetadataEntry> Metadata, IReadOnlyList<ApiEnumValue> Values);");
@@ -44,10 +44,10 @@ public static class CSharpCatalogGenerator
             output.AppendLine("            new ApiMember[]");
             output.AppendLine("            {");
             foreach (var attribute in api.Attributes)
-                output.AppendLine($"                new({Literal(attribute.Name)}, \"Attribute\", {LiteralOrNull(attribute.Type)}, {LiteralOrNull(attribute.Description)}, {Metadata(attribute.Metadata)}, Array.Empty<ApiParameter>()),");
+                output.AppendLine($"                new({Literal(attribute.Name)}, \"Attribute\", {LiteralOrNull(attribute.Type)}, {LiteralOrNull(attribute.Getter)}, {LiteralOrNull(attribute.Setter)}, {LiteralOrNull(attribute.Description)}, {Metadata(attribute.Metadata)}, Array.Empty<ApiParameter>()),");
             foreach (var method in api.Methods)
             {
-                output.AppendLine($"                new({Literal(method.Name)}, \"Method\", {LiteralOrNull(method.ReturnType)}, {LiteralOrNull(method.Description)}, {Metadata(method.Metadata)}, new ApiParameter[]");
+                output.AppendLine($"                new({Literal(method.Name)}, \"Method\", {LiteralOrNull(method.ReturnType)}, null, null, {LiteralOrNull(method.Description)}, {Metadata(method.Metadata)}, new ApiParameter[]");
                 output.AppendLine("                {");
                 foreach (var parameter in method.Parameters)
                     output.AppendLine($"                    new({Literal(parameter.Name)}, {Literal(parameter.Type)}, {LiteralOrNull(parameter.Direction)}, {LiteralOrNull(parameter.Nullable)}, {Metadata(parameter.Metadata)}),");
