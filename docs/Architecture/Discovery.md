@@ -3,9 +3,13 @@
 The discovery stage preserves the source XIDL syntax tree and projects known
 declarations into a versioned API manifest. Unknown XML constructs and
 unrecognized attributes remain available through the loss-minimizing
-`ApiNode` tree. The version 1.2 manifest also projects typedef aliases into a
-first-class `ApiTypedef` collection, so semantic validation and catalog generation
-consume the same parsed declaration data instead of independently walking XML.
+`ApiNode` tree. The version 1.3 manifest projects typedef aliases into a
+first-class `ApiTypedef` collection and records each interface's mixed attribute /
+method declaration order as `ApiMemberOrder` entries. Semantic validation and
+catalog generation consume the same parsed declaration data instead of independently
+walking XML; the catalogue also retains getter/setter names for attributes. Older
+manifests without the ordered-member projection use a deterministic attributes-then-
+methods fallback.
 
 ## Interface inheritance
 
@@ -24,7 +28,8 @@ Other missing bases are reported as warnings. Cycles are errors and do not
 prevent the resolver from returning the declarations available on each
 interface.
 
-This is a semantic model, not yet a COM ABI model. In particular, it does not
-infer vtable slots, COM method ordering, HRESULT/retval transformation,
-parameter marshaling, or generated interface declarations. Those require
-separate verification against Oracle's generated MIDL/type-library metadata.
+This is a semantic model, not yet a COM ABI model. The retained XIDL declaration
+order is source evidence only; it does not establish the final COM vtable order.
+In particular, it does not infer vtable slots, COM method ordering, HRESULT/retval
+transformation, parameter marshaling, or generated interface declarations. Those
+require separate verification against Oracle's generated MIDL/type-library metadata.
