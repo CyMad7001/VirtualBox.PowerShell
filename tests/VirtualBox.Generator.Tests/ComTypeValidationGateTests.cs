@@ -15,17 +15,31 @@ public sealed class ComTypeValidationGateTests
     }
 
     [Fact]
-    public void Evaluate_AllowsIndexWithOnlyWarnings()
+    public void Evaluate_AllowsIndexWithOnlyNonTypeWarnings()
     {
         var index = new ApiTypeIndex("1.0", "7.2",
             new Dictionary<string, ApiTypeSymbol>(), new Dictionary<string, ApiTypeSymbol>(),
             Array.Empty<ApiTypeReference>(),
-            new[] { new DiscoveryDiagnostic("XIDL104", "warning", "Unknown external type.") });
+            new[] { new DiscoveryDiagnostic("XIDL110", "warning", "Non-blocking discovery note.") });
 
         var result = ComTypeValidationGate.Evaluate(index);
 
         Assert.True(result.IsEligible);
         Assert.Empty(result.BlockingDiagnostics);
+    }
+
+    [Fact]
+    public void Evaluate_BlocksUnresolvedTypeReferencesEvenWhenReportedAsWarnings()
+    {
+        var index = new ApiTypeIndex("1.0", "7.2",
+            new Dictionary<string, ApiTypeSymbol>(), new Dictionary<string, ApiTypeSymbol>(),
+            Array.Empty<ApiTypeReference>(),
+            [new DiscoveryDiagnostic("XIDL104", "Warning", "Unknown interface member type.")]);
+
+        var result = ComTypeValidationGate.Evaluate(index);
+
+        Assert.False(result.IsEligible);
+        Assert.Contains(result.BlockingDiagnostics, diagnostic => diagnostic.Code == "XIDL104");
     }
 
     [Fact]
