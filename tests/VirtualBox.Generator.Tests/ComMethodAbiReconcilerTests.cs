@@ -22,10 +22,10 @@ public sealed class ComMethodAbiReconcilerTests
     public void ReconcilesSafeArrayReturnParameterAndPointerDepth()
     {
         var returnParameter = new ApiParameterAbi("items", Type("wstring"),
-            ApiParameterDirection.Unspecified, null, true, 1, null);
+            ApiParameterDirection.Unspecified, null, true, 0, null);
         var api = new ApiMethodAbi("GetItems", Type("wstring"), [], [], returnParameter);
         var com = Function("GetItems", "VT_HRESULT",
-            ParameterEvidence("result", "SAFEARRAY<VT_BSTR>**", "PARAMFLAG_FOUT, PARAMFLAG_FRETVAL"));
+            ParameterEvidence("result", "SAFEARRAY<VT_BSTR>*", "PARAMFLAG_FOUT, PARAMFLAG_FRETVAL"));
 
         var result = ComMethodAbiReconciler.Reconcile(api, com);
 
@@ -125,8 +125,22 @@ public sealed class ComMethodAbiReconcilerTests
         var api = Method("SetItems", "void", new ApiParameterAbi("items", Type("wstring"),
             ApiParameterDirection.Out, null, true, 0, null));
         var com = Function("SetItems", "VT_HRESULT",
-            ParameterEvidence("items", "SAFEARRAY<VT_BSTR>**", "PARAMFLAG_FOUT"));
+            ParameterEvidence("items", "SAFEARRAY<VT_BSTR>*", "PARAMFLAG_FOUT"));
         var result = ComMethodAbiReconciler.Reconcile(api, com);
+        Assert.True(result.IsCompatible);
+        Assert.Empty(result.Diagnostics);
+    }
+
+    [Fact]
+    public void ReconcilesSafeArrayInputWithoutInventingPointerIndirection()
+    {
+        var api = Method("SetItems", "void", new ApiParameterAbi("items", Type("wstring"),
+            ApiParameterDirection.In, null, true, 0, null));
+        var com = Function("SetItems", "VT_HRESULT",
+            ParameterEvidence("items", "SAFEARRAY<VT_BSTR>", "PARAMFLAG_FIN"));
+
+        var result = ComMethodAbiReconciler.Reconcile(api, com);
+
         Assert.True(result.IsCompatible);
         Assert.Empty(result.Diagnostics);
     }

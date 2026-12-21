@@ -53,6 +53,13 @@ public static class ComUserDefinedTypeReferenceResolver
         {
             if (id is null || id == Guid.Empty)
             {
+                // These records are defined by the Windows SDK/OLE Automation headers and
+                // are referenced by the VirtualBox typelib without being declared in it.
+                if (IsPlatformAutomationRecord(name, declaredKind))
+                {
+                    references.Add(new(owner, name, null, declaredKind, role, true));
+                    return;
+                }
                 var namedCandidates = evidence.Types.Where(type =>
                     type.Name.Equals(name, StringComparison.OrdinalIgnoreCase) && KindMatches(declaredKind, type)).ToArray();
                 if (namedCandidates.Length == 1)
@@ -87,6 +94,12 @@ public static class ComUserDefinedTypeReferenceResolver
                 diagnostics.Add(Error("COM805", $"{role} reference '{name}' declares kind '{declaredKind}', but GUID '{id}' resolves to '{target.Name}' of kind '{target.TypeKind}'.", owner));
             references.Add(new(owner, name, id, declaredKind, role, true));
         }
+        static bool IsPlatformAutomationRecord(string name, string? declaredKind) =>
+            string.Equals(declaredKind, "TKIND_RECORD", StringComparison.OrdinalIgnoreCase) &&
+            (name.Equals("GUID", StringComparison.OrdinalIgnoreCase) ||
+             name.Equals("DISPPARAMS", StringComparison.OrdinalIgnoreCase) ||
+             name.Equals("EXCEPINFO", StringComparison.OrdinalIgnoreCase));
+
         static bool KindMatches(string? declaredKind, ComTypeEvidence target)
         {
             if (string.IsNullOrWhiteSpace(declaredKind)) return false;

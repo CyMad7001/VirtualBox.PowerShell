@@ -169,10 +169,12 @@ public static class ComMethodAbiReconciler
 
     internal static int IntrinsicPointerDepth(ResolvedApiType type, bool isSafeArray, bool isReturn = false)
     {
+        // SAFEARRAY is a TYPEDESC constructor, not a textual pointer suffix. Its
+        // outer indirection is already represented by the direction/retval layer.
+        if (isSafeArray) return 0;
         if (isReturn)
             return type.Kind is ApiTypeKind.Interface or ApiTypeKind.Unknown ? 1 : 0;
-        if (isSafeArray || type.Kind is ApiTypeKind.Interface or ApiTypeKind.Unknown) return 1;
-        return 0;
+        return type.Kind is ApiTypeKind.Interface or ApiTypeKind.Unknown ? 1 : 0;
     }
 }
 

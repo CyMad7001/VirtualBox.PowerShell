@@ -79,6 +79,37 @@ public sealed class ComUserDefinedTypeReferenceResolverTests
         Assert.Equal("Source.Items[]", Assert.Single(result.References).Owner);
     }
 
+    [Theory]
+    [InlineData("GUID")]
+    [InlineData("DISPPARAMS")]
+    [InlineData("EXCEPINFO")]
+    public void AcceptsKnownPlatformAutomationRecordsWithoutLocalTypeLibraryGuids(string name)
+    {
+        var source = Type("Source", Guid.NewGuid(), variables:
+            [Variable("Value", new("UserDefined", "VT_USERDEFINED", name, Guid.Empty, "TKIND_RECORD"))]);
+
+        var result = ComUserDefinedTypeReferenceResolver.Resolve(Evidence(source));
+
+        Assert.Empty(result.Diagnostics);
+        var reference = Assert.Single(result.References);
+        Assert.Equal(name, reference.Name);
+        Assert.Null(reference.TypeId);
+        Assert.Equal("TKIND_RECORD", reference.DeclaredTypeKind);
+        Assert.True(reference.IsResolved);
+    }
+
+    [Fact]
+    public void DoesNotAcceptPlatformAutomationNamesWithAnUnexpectedTypeKind()
+    {
+        var source = Type("Source", Guid.NewGuid(), variables:
+            [Variable("Value", new("UserDefined", "VT_USERDEFINED", "GUID", Guid.Empty, "TKIND_ENUM"))]);
+
+        var result = ComUserDefinedTypeReferenceResolver.Resolve(Evidence(source));
+
+        Assert.Contains(result.Diagnostics, diagnostic => diagnostic.Code == "COM802");
+        Assert.False(Assert.Single(result.References).IsResolved);
+    }
+
     private static ComTypeLibraryEvidence Evidence(params ComTypeEvidence[] types) =>
         new("1.4", new(Guid.NewGuid(), 1, 0, 0, "SYS_WIN64"), types);
     private static ComTypeEvidence Type(string name, Guid id, string kind = "TKIND_RECORD", IReadOnlyList<ComVariableEvidence>? variables = null) =>
