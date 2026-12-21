@@ -17,17 +17,23 @@ public static class ComSafeArrayMarshaller
         var handle = ComSafeArrayHandle.FromOwned(pointer);
         try
         {
-            for (var index = 0; index < items.Length; index++)
+            var indexPointer = Marshal.AllocHGlobal(sizeof(int));
+            try
             {
-                using var bstr = BStrHandle.Allocate(items[index] ?? string.Empty);
-                var slot = Marshal.AllocHGlobal(IntPtr.Size);
-                try
+                for (var index = 0; index < items.Length; index++)
                 {
-                    Marshal.WriteIntPtr(slot, bstr.DangerousGetHandle());
-                    HResult.ThrowIfFailed(OleAutomation.SafeArrayPutElement(pointer, new[] { index }, slot), "SafeArrayPutElement(VT_BSTR)");
+                    using var bstr = BStrHandle.Allocate(items[index] ?? string.Empty);
+                    var slot = Marshal.AllocHGlobal(IntPtr.Size);
+                    try
+                    {
+                        Marshal.WriteInt32(indexPointer, index);
+                        Marshal.WriteIntPtr(slot, bstr.DangerousGetHandle());
+                        HResult.ThrowIfFailed(OleAutomation.SafeArrayPutElement(pointer, indexPointer, slot), "SafeArrayPutElement(VT_BSTR)");
+                    }
+                    finally { Marshal.FreeHGlobal(slot); }
                 }
-                finally { Marshal.FreeHGlobal(slot); }
             }
+            finally { Marshal.FreeHGlobal(indexPointer); }
             return handle;
         }
         catch
@@ -45,23 +51,29 @@ public static class ComSafeArrayMarshaller
         ValidateType(safeArray, VarEnum.VT_BSTR);
         var (lower, count) = GetBounds(safeArray);
         var result = new List<string>(count);
-        for (var offset = 0; offset < count; offset++)
+        var indexPointer = Marshal.AllocHGlobal(sizeof(int));
+        try
         {
-            var slot = Marshal.AllocHGlobal(IntPtr.Size);
-            Marshal.WriteIntPtr(slot, IntPtr.Zero);
-            try
+            for (var offset = 0; offset < count; offset++)
             {
-                HResult.ThrowIfFailed(OleAutomation.SafeArrayGetElement(safeArray.DangerousGetHandle(), new[] { lower + offset }, slot), "SafeArrayGetElement(VT_BSTR)");
-                var bstr = Marshal.ReadIntPtr(slot);
-                if (bstr == IntPtr.Zero) result.Add(string.Empty);
-                else
+                var slot = Marshal.AllocHGlobal(IntPtr.Size);
+                Marshal.WriteIntPtr(slot, IntPtr.Zero);
+                try
                 {
-                    try { result.Add(Marshal.PtrToStringBSTR(bstr) ?? string.Empty); }
-                    finally { Marshal.FreeBSTR(bstr); }
+                    Marshal.WriteInt32(indexPointer, lower + offset);
+                    HResult.ThrowIfFailed(OleAutomation.SafeArrayGetElement(safeArray.DangerousGetHandle(), indexPointer, slot), "SafeArrayGetElement(VT_BSTR)");
+                    var bstr = Marshal.ReadIntPtr(slot);
+                    if (bstr == IntPtr.Zero) result.Add(string.Empty);
+                    else
+                    {
+                        try { result.Add(Marshal.PtrToStringBSTR(bstr) ?? string.Empty); }
+                        finally { Marshal.FreeBSTR(bstr); }
+                    }
                 }
+                finally { Marshal.FreeHGlobal(slot); }
             }
-            finally { Marshal.FreeHGlobal(slot); }
         }
+        finally { Marshal.FreeHGlobal(indexPointer); }
         return result;
     }
 
@@ -75,6 +87,7 @@ public static class ComSafeArrayMarshaller
             throw new InvalidOperationException($"Expected SAFEARRAY(VT_UNKNOWN/VT_DISPATCH), found VARTYPE 0x{variantType:X4}.");
         var (lower, count) = GetBounds(safeArray);
         var result = new List<T>(count);
+        var indexPointer = Marshal.AllocHGlobal(sizeof(int));
         try
         {
             for (var offset = 0; offset < count; offset++)
@@ -83,7 +96,8 @@ public static class ComSafeArrayMarshaller
                 Marshal.WriteIntPtr(slot, IntPtr.Zero);
                 try
                 {
-                    HResult.ThrowIfFailed(OleAutomation.SafeArrayGetElement(safeArray.DangerousGetHandle(), new[] { lower + offset }, slot), "SafeArrayGetElement(VT_UNKNOWN)");
+                    Marshal.WriteInt32(indexPointer, lower + offset);
+                    HResult.ThrowIfFailed(OleAutomation.SafeArrayGetElement(safeArray.DangerousGetHandle(), indexPointer, slot), "SafeArrayGetElement(VT_UNKNOWN)");
                     var pointer = Marshal.ReadIntPtr(slot);
                     if (pointer == IntPtr.Zero) throw new InvalidOperationException("The COM SAFEARRAY contains a null interface element.");
                     result.Add(ComObjectMarshaller.FromIUnknown<T>(pointer));
@@ -97,6 +111,7 @@ public static class ComSafeArrayMarshaller
             foreach (var item in result) ComObjectMarshaller.Release(item);
             throw;
         }
+        finally { Marshal.FreeHGlobal(indexPointer); }
     }
 
     private static (int Lower, int Count) GetBounds(ComSafeArrayHandle safeArray)

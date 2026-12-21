@@ -27,8 +27,8 @@ internal static class OleAutomation
     internal static extern int SafeArrayGetVartype(IntPtr safeArray, out ushort variantType);
 
     [DllImport("oleaut32.dll", PreserveSig = true)]
-    internal static extern int SafeArrayPutElement(IntPtr safeArray, [In] int[] indices, IntPtr value);
+    internal static extern int SafeArrayPutElement(IntPtr safeArray, IntPtr indices, IntPtr value);
 
     [DllImport("oleaut32.dll", PreserveSig = true)]
-    internal static extern int SafeArrayGetElement(IntPtr safeArray, [In] int[] indices, IntPtr value);
+    internal static extern int SafeArrayGetElement(IntPtr safeArray, IntPtr indices, IntPtr value);
 }
