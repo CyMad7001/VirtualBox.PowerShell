@@ -467,7 +467,9 @@ public static class ComInteropGenerator
     private static void EmitFactory(StringBuilder builder, ApiManifest manifest, ComTypeLibraryEvidence evidence,
         IReadOnlySet<string> generatedInterfaceNames)
     {
-        var coclasses = manifest.Coclasses.Where(item => Guid.TryParse(item.Uuid, out _))
+        var coclasses = manifest.Coclasses
+            .Where(item => ComXidlTargetPolicy.Classify(item) == ComXidlTargetApplicability.Applicable)
+            .Where(item => Guid.TryParse(item.Uuid, out _))
             .OrderBy(item => item.Name, StringComparer.Ordinal).ToArray();
         builder.AppendLine("/// <summary>Creates the registered VirtualBox COM coclasses.</summary>");
         builder.AppendLine("public static class VirtualBoxComFactory");

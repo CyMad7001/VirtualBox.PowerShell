@@ -39,6 +39,25 @@ public sealed class ComInteropGeneratorTests
     }
 
     [Fact]
+    public void DoesNotEmitLocalServiceCoclassesInThePublicFactory()
+    {
+        var fixture = CreateFixture();
+        var serviceCoclass = new ApiCoclass("VirtualBoxSDS", Guid.NewGuid().ToString("D"), "virtualbox.org",
+            "VirtualBox System Service", Guid.NewGuid().ToString("D"), "VBoxSVC", "LocalService",
+            new[] { new ApiCoclassInterface("IVirtualBoxSDS", true) });
+        var manifest = fixture.Manifest with
+        {
+            Coclasses = fixture.Manifest.Coclasses.Append(serviceCoclass).ToArray()
+        };
+
+        var source = ComInteropGenerator.Generate(manifest, fixture.Evidence, fixture.Layouts,
+            fixture.Methods, isCompatible: true, "VirtualBox.Interop.Tests");
+
+        Assert.Contains("CreateVirtualBox()", source);
+        Assert.DoesNotContain("CreateVirtualBoxSDS()", source);
+    }
+
+    [Fact]
     public void RefusesGenerationWhenReconciliationIsNotCompatible()
     {
         var fixture = CreateFixture();
