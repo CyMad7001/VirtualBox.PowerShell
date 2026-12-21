@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using VirtualBox.Generator.Discovery;
@@ -11,6 +12,7 @@ if (args.Length == 0 || args[0] is "--help" or "-h")
     Console.WriteLine("  coverage --xidl <manifest.json> --com <com-typelib.json> --output <coverage.json>");
     Console.WriteLine("  reconcile --xidl <manifest.json> --com <com-typelib.json> --output <reconciliation.json>");
     Console.WriteLine("  catalog --xidl <manifest.json> --output <ApiCatalog.g.cs> [--namespace <namespace>]");
+    Console.WriteLine("  interop --xidl <manifest.json> --com <com-typelib.json> --reconciliation <report.json> --output <ComInterop.g.cs> [--namespace <namespace>]");
     return 0;
 }
 
@@ -91,6 +93,31 @@ try
             Console.WriteLine($"XIDL types: {typeIndex.ByName.Count}; blocking XIDL diagnostics: {typeValidation.BlockingDiagnostics.Count}; interfaces: {xidlManifest.Interfaces.Count}; matched coclasses: {coclassResult.MatchedCoclasses}/{xidlManifest.Coclasses.Count}; resolved COM layouts: {layoutResult.Interfaces.Count}; method/accessor matches: {methodResult.Matches.Count}; user-defined layouts: {userDefinedTypeLayouts.Types.Count}; type references: {typeReferences.References.Count}; arrays: {arrayShapes.Arrays.Count}; SAFEARRAY marshaling plans: {safeArrayMarshaling.Plans.Count}; diagnostics: {diagnostics.Length}; compatible: {isCompatible}");
             return isCompatible ? 0 : 2;
         }
+        case "interop":
+        {
+            if (!options.TryGetValue("xidl", out var xidl) || !File.Exists(xidl)) return Fail("A valid --xidl manifest path is required.");
+            if (!options.TryGetValue("com", out var com) || !File.Exists(com)) return Fail("A valid --com inventory path is required.");
+            if (!options.TryGetValue("reconciliation", out var reconciliation) || !File.Exists(reconciliation)) return Fail("A valid --reconciliation report path is required.");
+            if (!options.TryGetValue("output", out var output)) return Fail("A --output path is required.");
+            var jsonOptions = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+            var manifest = JsonSerializer.Deserialize<ApiManifest>(File.ReadAllText(xidl), jsonOptions)
+                ?? throw new InvalidDataException("XIDL manifest is empty or invalid.");
+            var evidence = ComTypeLibraryEvidenceReader.Read(com);
+            var report = JsonSerializer.Deserialize<ComDiscoveryReport>(File.ReadAllText(reconciliation), jsonOptions)
+                ?? throw new InvalidDataException("COM reconciliation report is empty or invalid.");
+            if (!string.Equals(report.XidlVersion, manifest.VirtualBoxVersion, StringComparison.Ordinal))
+                return Fail($"Reconciliation XIDL version '{report.XidlVersion}' does not match manifest version '{manifest.VirtualBoxVersion}'.");
+            if (!string.Equals(report.ComInventorySchemaVersion, evidence.SchemaVersion, StringComparison.Ordinal))
+                return Fail($"Reconciliation COM inventory schema '{report.ComInventorySchemaVersion}' does not match inventory schema '{evidence.SchemaVersion}'.");
+            var ns = options.GetValueOrDefault("namespace", "VirtualBox.Interop.V" + manifest.VirtualBoxVersion.Replace('.', '_'));
+            var source = ComInteropGenerator.Generate(manifest, evidence, report.VtableLayouts,
+                report.MethodReconciliation, report.IsCompatible, ns);
+            var fullPath = Path.GetFullPath(output);
+            Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+            File.WriteAllText(fullPath, source, new UTF8Encoding(false));
+            Console.WriteLine($"Generated {manifest.Interfaces.Count} XIDL interfaces into {fullPath} for VirtualBox {manifest.VirtualBoxVersion}.");
+            return 0;
+        }
         case "catalog":
         {
             if (!options.TryGetValue("xidl", out var xidl) || !File.Exists(xidl)) return Fail("A valid --xidl manifest path is required.");
@@ -102,7 +129,7 @@ try
             Console.WriteLine($"Generated catalog for {manifest.Interfaces.Count} interfaces and {manifest.Typedefs.Count} typedefs at {Path.GetFullPath(output)}");
             return 0;
         }
-        default: return Fail($"Unknown command '{command}'. Expected 'discover', 'validate', 'coverage', 'reconcile' or 'catalog'.");
+        default: return Fail($"Unknown command '{command}'. Expected 'discover', 'validate', 'coverage', 'reconcile', 'catalog' or 'interop'.");
     }
 }
 catch (Exception ex)
