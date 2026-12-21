@@ -17,6 +17,7 @@ $inspectorProject = Join-Path $repositoryRoot 'src/VirtualBox.ComInspector/Virtu
 $artifactRoot = if ([string]::IsNullOrWhiteSpace($env:RUNNER_TEMP)) { [System.IO.Path]::GetTempPath() } else { $env:RUNNER_TEMP }
 $reportPath = Join-Path $artifactRoot "virtualbox-$version-com-report.json"
 $inventoryPath = Join-Path $artifactRoot "virtualbox-$version-com-inventory.json"
+$interopPath = Join-Path $artifactRoot "virtualbox-$version-com-interop.g.cs"
 $temporaryRoot = Join-Path ([System.IO.Path]::GetTempPath()) ('VirtualBox-Com-Integration-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $temporaryRoot -Force | Out-Null
 
@@ -102,9 +103,41 @@ try {
         throw "Reconciliation reported compatibility but returned exit code $reconcileExitCode."
     }
 
-    Write-Host "PASS: VirtualBox $version real COM type library reconciled successfully."
+    Write-Host 'Generating low-level COM interfaces from the reconciled type library.'
+    & dotnet run --project $generatorProject --configuration Release --no-build -- interop --xidl $manifestPath --com $inventoryPath --reconciliation $reportPath --output $interopPath --namespace "VirtualBox.Interop.V7_2_24"
+    $interopExitCode = $LASTEXITCODE
+    if ($interopExitCode -ne 0 -or -not (Test-Path -LiteralPath $interopPath)) {
+        throw "COM interop source generation failed (exit code $interopExitCode)."
+    }
+    $generatedSource = Get-Content -LiteralPath $interopPath -Raw
+    if ($generatedSource.Length -lt 1000) {
+        throw 'The generated COM interop source is unexpectedly small.'
+    }
+
+    $compileRoot = Join-Path $temporaryRoot 'interop-compile'
+    New-Item -ItemType Directory -Path $compileRoot -Force | Out-Null
+    Copy-Item -LiteralPath $interopPath -Destination (Join-Path $compileRoot 'VirtualBox.ComInterfaces.g.cs') -Force
+    $compileProject = Join-Path $compileRoot 'GeneratedInterop.csproj'
+    @'
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+</Project>
+'@ | Set-Content -LiteralPath $compileProject -Encoding UTF8
+    Write-Host 'Compiling the complete generated COM interface surface.'
+    & dotnet build $compileProject --configuration Release --nologo
+    $interopCompileExitCode = $LASTEXITCODE
+    if ($interopCompileExitCode -ne 0) {
+        throw "Generated COM interop source did not compile (exit code $interopCompileExitCode)."
+    }
+
+    Write-Host "PASS: VirtualBox $version real COM type library reconciled and generated interop compiled."
     Write-Host "Report: $reportPath"
     Write-Host "Inventory: $inventoryPath"
+    Write-Host "Interop source: $interopPath"
 }
 finally {
     if (Test-Path -LiteralPath $temporaryRoot) {

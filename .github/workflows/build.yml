@@ -77,5 +77,6 @@ jobs:
           path: |
             ${{ runner.temp }}/virtualbox-7.2.24-com-report.json
             ${{ runner.temp }}/virtualbox-7.2.24-com-inventory.json
+            ${{ runner.temp }}/virtualbox-7.2.24-com-interop.g.cs
           if-no-files-found: ignore
           retention-days: 14
