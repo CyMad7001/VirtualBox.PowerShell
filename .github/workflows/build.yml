@@ -41,7 +41,7 @@ jobs:
       - name: Validate PowerShell automation scripts
         shell: pwsh
         run: |
-          $scripts = @('tools/Test-XidlReleaseCorpus.ps1', 'tools/Test-RealVirtualBoxComInventory.ps1')
+          $scripts = @('tools/Test-XidlReleaseCorpus.ps1', 'tools/Test-RealVirtualBoxComInventory.ps1', 'tools/Test-ComInteropReleaseCorpus.ps1')
           foreach ($script in $scripts) {
             $tokens = $null
             $errors = $null
@@ -59,24 +59,25 @@ jobs:
           name: test-results-${{ matrix.os }}
           path: '**/TestResults/*.trx'
           if-no-files-found: ignore
-      - name: Cache VirtualBox 7.2.24 SDK
+      - name: Cache official VirtualBox SDK release corpus
         if: runner.os == 'Windows'
         uses: actions/cache@v4
         with:
-          path: ${{ runner.temp }}/VirtualBoxSDK-7.2.24-175303.zip
-          key: virtualbox-sdk-7.2.24-175303-b9ec35a9a176e39de4f834e5beb7aa0ac550840fd7835783e21b4a97c5530cf7
-      - name: Verify real VirtualBox COM type library (official SDK TLB)
+          path: ${{ runner.temp }}/virtualbox-sdk-cache
+          key: virtualbox-sdk-release-corpus-v1
+      - name: Verify multi-version VirtualBox COM interop release corpus (official SDK TLBs)
         if: runner.os == 'Windows'
         shell: pwsh
-        run: ./tools/Test-RealVirtualBoxComInventory.ps1
-      - name: Upload real COM reconciliation evidence
+        run: ./tools/Test-ComInteropReleaseCorpus.ps1
+      - name: Upload multi-version COM reconciliation evidence
         if: always() && runner.os == 'Windows'
         uses: actions/upload-artifact@v4
         with:
-          name: virtualbox-7.2.24-com-evidence
+          name: virtualbox-com-release-corpus
           path: |
-            ${{ runner.temp }}/virtualbox-7.2.24-com-report.json
-            ${{ runner.temp }}/virtualbox-7.2.24-com-inventory.json
-            ${{ runner.temp }}/virtualbox-7.2.24-com-interop.g.cs
+            ${{ runner.temp }}/virtualbox-*-com-report.json
+            ${{ runner.temp }}/virtualbox-*-com-inventory.json
+            ${{ runner.temp }}/virtualbox-*-com-interop.g.cs
+            ${{ runner.temp }}/virtualbox-com-release-corpus.json
           if-no-files-found: ignore
           retention-days: 14
