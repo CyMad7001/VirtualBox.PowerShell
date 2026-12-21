@@ -28,6 +28,36 @@ public sealed class ComCoclassReconcilerTests
     }
 
     [Fact]
+    public void Reconcile_ExcludesLocalServiceCoclassAndItsInternalInterfaces()
+    {
+        var manifest = Manifest();
+        var internalInterface = new ApiInterface("IVirtualBoxSDS", Guid.NewGuid().ToString(), "$unknown", null,
+            Array.Empty<ApiAttribute>(), Array.Empty<ApiMethod>(),
+            new Dictionary<string, string>
+            {
+                ["xidlConditionalTarget"] = "midl",
+                ["internal"] = "yes",
+                ["wsmap"] = "suppress"
+            });
+        var serviceCoclass = new ApiCoclass("VirtualBoxSDS", Guid.NewGuid().ToString(), "virtualbox.org",
+            "VirtualBox System Service", Guid.NewGuid().ToString(), "VBoxSVC", "LocalService",
+            new[] { new ApiCoclassInterface("IVirtualBoxSDS", true) });
+        manifest = manifest with
+        {
+            Interfaces = manifest.Interfaces.Append(internalInterface).ToArray(),
+            Coclasses = manifest.Coclasses.Append(serviceCoclass).ToArray()
+        };
+
+        var result = ComCoclassReconciler.Reconcile(manifest, Evidence(Type("VirtualBox", ClassId,
+            new ComImplementedInterfaceEvidence("IVirtualBox", InterfaceId, "TKIND_INTERFACE", "IMPLTYPEFLAG_FDEFAULT"))));
+
+        Assert.True(result.IsCompatible);
+        Assert.Equal(1, result.MatchedCoclasses);
+        Assert.Single(result.Coclasses);
+        Assert.Empty(result.Diagnostics);
+    }
+
+    [Fact]
     public void Reconcile_BlocksMismatchedLibraryIdentityAndVersion()
     {
         var result = ComCoclassReconciler.Reconcile(Manifest(),

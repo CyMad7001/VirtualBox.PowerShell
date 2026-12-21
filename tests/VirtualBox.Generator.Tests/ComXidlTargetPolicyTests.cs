@@ -21,6 +21,55 @@ public sealed class ComXidlTargetPolicyTests
         Assert.Equal(expected, ComXidlTargetPolicy.Classify(metadata));
     }
 
+    [Theory]
+    [InlineData("internal", "yes")]
+    [InlineData("internal", "true")]
+    [InlineData("wsmap", "suppress")]
+    public void Classify_ExcludesInternalOrSuppressedDeclarations(string key, string value)
+    {
+        var metadata = new Dictionary<string, string>
+        {
+            ["xidlConditionalTarget"] = "midl",
+            [key] = value
+        };
+
+        Assert.Equal(ComXidlTargetApplicability.Excluded, ComXidlTargetPolicy.Classify(metadata));
+    }
+
+    [Fact]
+    public void Classify_ExcludesLocalServiceCoclasses()
+    {
+        var coclass = new ApiCoclass("VirtualBoxSDS", Guid.NewGuid().ToString(), "virtualbox.org",
+            "VirtualBox System Service", Guid.NewGuid().ToString(), "VBoxSVC", "LocalService",
+            Array.Empty<ApiCoclassInterface>());
+
+        Assert.Equal(ComXidlTargetApplicability.Excluded, ComXidlTargetPolicy.Classify(coclass));
+    }
+
+    [Fact]
+    public void InterfaceReconciler_ExcludesInternalInterfacesFromCOMInventoryMatching()
+    {
+        var internalInterface = new ApiInterface("IVirtualBoxSDS", Guid.NewGuid().ToString(), "$unknown", null,
+            Array.Empty<ApiAttribute>(), Array.Empty<ApiMethod>(),
+            new Dictionary<string, string>
+            {
+                ["xidlConditionalTarget"] = "midl",
+                ["internal"] = "yes",
+                ["wsmap"] = "suppress"
+            });
+        var manifest = new ApiManifest("1.6", "VirtualBox.xidl", new string('a', 64), "7.2.24", DateTimeOffset.UnixEpoch,
+            new ApiNode("idl", new Dictionary<string, string>(), null, Array.Empty<ApiNode>()),
+            new[] { internalInterface }, Array.Empty<ApiEnum>(), Array.Empty<ApiStruct>(), Array.Empty<ApiConstant>(),
+            Array.Empty<DiscoveryDiagnostic>());
+        var inventory = new ComTypeLibraryEvidence("1.4",
+            new ComLibraryEvidence(Guid.NewGuid(), 1, 3, 0, "SYS_WIN64"), Array.Empty<ComTypeEvidence>());
+
+        var result = ComInterfaceReconciler.Reconcile(manifest, inventory);
+
+        Assert.True(result.IsCompatible);
+        Assert.Empty(result.Diagnostics);
+    }
+
     [Fact]
     public void InterfaceReconciler_ExcludesWSDLOnlyInterfacesFromCOMInventoryMatching()
     {

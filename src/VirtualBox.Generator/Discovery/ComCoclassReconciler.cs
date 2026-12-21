@@ -77,7 +77,7 @@ public static class ComCoclassReconciler
         var applicableCoclasses = new List<ApiCoclass>();
         foreach (var candidate in xidl.Coclasses)
         {
-            var applicability = ComXidlTargetPolicy.Classify(candidate.Metadata);
+            var applicability = ComXidlTargetPolicy.Classify(candidate);
             if (applicability == ComXidlTargetApplicability.Applicable)
                 applicableCoclasses.Add(candidate);
             else if (applicability == ComXidlTargetApplicability.Unknown)
