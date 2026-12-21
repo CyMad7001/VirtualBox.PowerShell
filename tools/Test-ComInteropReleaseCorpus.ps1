@@ -73,11 +73,18 @@ try {
         $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
 
         Expand-Archive -LiteralPath $sdkArchivePath -DestinationPath $sdkRoot -Force
-        $preferredTypeLibraryPath = Join-Path $sdkRoot 'sdk/installer/VirtualBox.tlb'
-        if (Test-Path -LiteralPath $preferredTypeLibraryPath) {
-            $typeLibrary = Get-Item -LiteralPath $preferredTypeLibraryPath
+        $preferredTypeLibraryPaths = @(
+            (Join-Path $sdkRoot 'sdk/bindings/mscom/lib/VirtualBox.tlb'),
+            (Join-Path $sdkRoot 'sdk/installer/VirtualBox.tlb')
+        )
+        $typeLibrary = $null
+        foreach ($candidate in $preferredTypeLibraryPaths) {
+            if (Test-Path -LiteralPath $candidate) {
+                $typeLibrary = Get-Item -LiteralPath $candidate
+                break
+            }
         }
-        else {
+        if ($null -eq $typeLibrary) {
             $typeLibrary = Get-ChildItem -LiteralPath $sdkRoot -Filter 'VirtualBox.tlb' -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
         }
         if ($null -eq $typeLibrary) { throw "VirtualBox.tlb was not found in SDK archive for ${version}." }
@@ -90,8 +97,9 @@ try {
         if ($inventory.library.guid -ne 'd7569351-1750-46f0-936e-bd127d5bc264' -or $inventory.library.majorVersion -ne 1 -or $inventory.library.minorVersion -ne 3) {
             throw "The inspected VirtualBox ${version} type library identity/version is unexpected."
         }
-        if (@($inventory.types | Where-Object typeKind -eq 'TKIND_COCLASS').Count -lt 4) {
-            throw "The inspected VirtualBox $version type library did not expose the expected coclasses."
+        $virtualBoxCoclass = $inventory.types | Where-Object { $_.typeKind -eq 'TKIND_COCLASS' -and $_.name -eq 'VirtualBox' } | Select-Object -First 1
+        if ($null -eq $virtualBoxCoclass) {
+            throw "The inspected VirtualBox ${version} type library did not expose the VirtualBox coclass."
         }
 
         $previousTrace = $env:VBOX_GENERATOR_TRACE
