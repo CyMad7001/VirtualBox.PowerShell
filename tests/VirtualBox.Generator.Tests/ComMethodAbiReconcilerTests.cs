@@ -34,6 +34,46 @@ public sealed class ComMethodAbiReconcilerTests
     }
 
     [Fact]
+    public void ReconcilesIUnknownReturnAsOneLevelOfIndirection()
+    {
+        var result = ComMethodAbiReconciler.Reconcile(Method("QueryObject", "$unknown"),
+            Function("QueryObject", "VT_HRESULT",
+                ParameterEvidence("result", "VT_UNKNOWN*", "PARAMFLAG_FOUT, PARAMFLAG_FRETVAL")));
+
+        Assert.True(result.IsCompatible);
+        Assert.Empty(result.Diagnostics);
+    }
+
+    [Fact]
+    public void ReconcilesIUnknownOutParameterAsOneLevelOfIndirection()
+    {
+        var api = Method("GetTrackedObject", "void",
+            new ApiParameterAbi("iface", Type("$unknown"), ApiParameterDirection.Out, null, false, 0, null));
+        var com = Function("GetTrackedObject", "VT_HRESULT",
+            ParameterEvidence("iface", "VT_UNKNOWN*", "PARAMFLAG_FOUT"));
+
+        var result = ComMethodAbiReconciler.Reconcile(api, com);
+
+        Assert.True(result.IsCompatible);
+        Assert.Empty(result.Diagnostics);
+    }
+
+    [Theory]
+    [InlineData(ApiParameterDirection.In, "VT_UI1*", "PARAMFLAG_FIN")]
+    [InlineData(ApiParameterDirection.Out, "VT_UI1**", "PARAMFLAG_FOUT")]
+    public void ReconcilesExplicitPointerModifiedByteBuffers(ApiParameterDirection direction, string comType, string flags)
+    {
+        var api = Method("UseBuffer", "void",
+            new ApiParameterAbi("buffer", Type("octet"), direction, null, false, 1, null));
+        var com = Function("UseBuffer", "VT_HRESULT", ParameterEvidence("buffer", comType, flags));
+
+        var result = ComMethodAbiReconciler.Reconcile(api, com);
+
+        Assert.True(result.IsCompatible);
+        Assert.Empty(result.Diagnostics);
+    }
+
+    [Fact]
     public void ReconcilesInterfaceParameterAndReturnPointerIndirection()
     {
         var interfaceType = new ResolvedApiType("IMachine", ApiTypeKind.Interface, "IMachine", "Interface", "IMachine");

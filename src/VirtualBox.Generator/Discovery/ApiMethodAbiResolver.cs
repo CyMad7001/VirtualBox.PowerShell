@@ -57,7 +57,8 @@ public static class ApiMethodAbiResolver
         var nullable = ParseOptionalBoolean(parameter.Nullable, "nullable", parameter.Name, diagnostics);
         var isSafeArray = ReadMetadataBoolean(parameter.Metadata, "safearray")
             ?? ReadMetadataBoolean(parameter.Metadata, "array") ?? false;
-        var pointerDepth = ReadMetadataInteger(parameter.Metadata, "pointerDepth") ?? 0;
+        var pointerDepth = ReadMetadataInteger(parameter.Metadata, "pointerDepth") ??
+            ReadModifierPointerDepth(parameter.Metadata) ?? 0;
         var optionalMetadata = ReadMetadataBoolean(parameter.Metadata, "optional");
         var isOptional = optionalMetadata ?? false;
         if (parameter.Metadata is not null && parameter.Metadata.TryGetValue("optional", out var optionalValue) && optionalMetadata is null)
@@ -116,6 +117,13 @@ public static class ApiMethodAbiResolver
         if (bool.TryParse(value, out var parsed)) return parsed;
         return value.Equals("yes", StringComparison.OrdinalIgnoreCase) ? true
             : value.Equals("no", StringComparison.OrdinalIgnoreCase) ? false : null;
+    }
+
+    private static int? ReadModifierPointerDepth(IReadOnlyDictionary<string, string>? metadata)
+    {
+        if (metadata is null || !metadata.TryGetValue("mod", out var modifier)) return null;
+        return modifier.Split(new[] { ' ', ',' }, StringSplitOptions.RemoveEmptyEntries)
+            .Count(value => value.Equals("ptr", StringComparison.OrdinalIgnoreCase));
     }
 
     private static int? ReadMetadataInteger(IReadOnlyDictionary<string, string>? metadata, string key) =>

@@ -43,6 +43,19 @@ public sealed class ApiMethodAbiResolverTests
         Assert.Empty(result.Diagnostics);
     }
 
+    [Theory]
+    [InlineData("ptr", 1)]
+    [InlineData("string", 0)]
+    public void ProjectsPointerModifierIntoAbiPointerDepth(string modifier, int expectedDepth)
+    {
+        var metadata = new Dictionary<string, string> { ["mod"] = modifier };
+        var result = ApiMethodAbiResolver.Resolve(Manifest(),
+            Method(new ApiParameter("buffer", "octet", "in", null, metadata)));
+
+        Assert.Equal(expectedDepth, Assert.Single(result.Parameters).PointerDepth);
+        Assert.Empty(result.Diagnostics);
+    }
+
     [Fact]
     public void ReportsMultipleReturnParameters()
     {

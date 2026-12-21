@@ -156,7 +156,8 @@ public static class ComMethodAbiReconciler
             _ => false
         };
         if (primitiveMatch) return true;
-        if (expected.Kind == ApiTypeKind.Unknown && vartype is "VT_UNKNOWN" or "VT_DISPATCH" or "VT_VARIANT") return true;
+        if (expected.Kind == ApiTypeKind.Unknown &&
+            (vartype is "VT_UNKNOWN" or "VT_DISPATCH" or "VT_VARIANT")) return true;
         if (baseType.StartsWith("USERDEFINED:", StringComparison.OrdinalIgnoreCase))
         {
             var observedName = baseType[12..].TrimEnd('*').TrimEnd();
@@ -172,9 +173,7 @@ public static class ComMethodAbiReconciler
         // SAFEARRAY is a TYPEDESC constructor, not a textual pointer suffix. Its
         // outer indirection is already represented by the direction/retval layer.
         if (isSafeArray) return 0;
-        if (isReturn)
-            return type.Kind is ApiTypeKind.Interface or ApiTypeKind.Unknown ? 1 : 0;
-        return type.Kind is ApiTypeKind.Interface or ApiTypeKind.Unknown ? 1 : 0;
+        return type.Kind == ApiTypeKind.Interface ? 1 : 0;
     }
 }
 
