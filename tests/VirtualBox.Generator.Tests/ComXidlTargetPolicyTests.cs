@@ -24,8 +24,7 @@ public sealed class ComXidlTargetPolicyTests
     [Theory]
     [InlineData("internal", "yes")]
     [InlineData("internal", "true")]
-    [InlineData("wsmap", "suppress")]
-    public void Classify_ExcludesInternalOrSuppressedDeclarations(string key, string value)
+    public void Classify_ExcludesInternalDeclarations(string key, string value)
     {
         var metadata = new Dictionary<string, string>
         {
@@ -34,6 +33,18 @@ public sealed class ComXidlTargetPolicyTests
         };
 
         Assert.Equal(ComXidlTargetApplicability.Excluded, ComXidlTargetPolicy.Classify(metadata));
+    }
+
+    [Fact]
+    public void Classify_DoesNotExcludeMidlInterfacesWithWsMapSuppressed()
+    {
+        var metadata = new Dictionary<string, string>
+        {
+            ["xidlConditionalTarget"] = "midl",
+            ["wsmap"] = "suppress"
+        };
+
+        Assert.Equal(ComXidlTargetApplicability.Applicable, ComXidlTargetPolicy.Classify(metadata));
     }
 
     [Fact]

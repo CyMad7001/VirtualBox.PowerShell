@@ -16,9 +16,6 @@ public static class ComXidlTargetPolicy
         {
             if (IsEnabled(metadata, "internal"))
                 return ComXidlTargetApplicability.Excluded;
-            if (metadata.TryGetValue("wsmap", out var wsmap) &&
-                wsmap.Equals("suppress", StringComparison.OrdinalIgnoreCase))
-                return ComXidlTargetApplicability.Excluded;
         }
 
         if (metadata is null || !metadata.TryGetValue("xidlConditionalTarget", out var target) ||
