@@ -2,7 +2,7 @@
 
 A version-aware PowerShell SDK for Oracle VirtualBox. The project aims to expose the VirtualBox Main API comprehensively through Windows COM, with a PowerShell-native administration layer and an extensible transport boundary for future remote management.
 
-> **Early development:** v0.1 currently provides XIDL discovery, Windows COM type-library inventory, first-pass API coverage comparison and deterministic C# API-catalog generation. It does not yet generate callable COM interop or ship PowerShell cmdlets.
+> **Early development:** v0.1 now provides XIDL discovery, Windows COM type-library inventory, ABI reconciliation, deterministic C# API-catalog generation and low-level callable COM interface generation. The high-level .NET runtime, PowerShell module and cmdlets are still under development.
 
 ## Discover XIDL
 
@@ -48,6 +48,24 @@ dotnet run --project src/VirtualBox.Generator -- catalog `
 
 The generated catalog deterministically inventories interfaces, attributes, methods, parameters, enums and their values, structures and fields, typedef aliases, and constants. It retains XIDL metadata as typed key/value entries and carries descriptions through to the generated records. Generated source includes its own framework imports and does not depend on the consumer project's implicit-using setting. It is deliberately **not** a callable COM interface declaration. Callable interop generation remains gated on complete XIDL semantic resolution and verified COM ABI metadata: IIDs, inheritance, vtable order, invocation kind, parameter direction, HRESULT/retval semantics, pointer depth, SAFEARRAY types and marshaling attributes.
 
+
+## Generate callable COM interop
+
+After producing a compatible reconciliation report, generate a version-specific low-level COM interface surface:
+
+```powershell
+dotnet run --project src/VirtualBox.Generator -- interop `
+  --xidl artifacts/xidl-manifest.json `
+  --com artifacts/com-typelib.json `
+  --reconciliation artifacts/reconciliation.json `
+  --output src/VirtualBox.Interop/Generated/VirtualBox.ComInterfaces.g.cs `
+  --namespace VirtualBox.Interop.V7_2_24
+```
+
+The generator requires a compatible reconciliation report and complete vtable layouts. It emits COM-import interfaces in verified vtable order, interface GUIDs and kinds, `DispId` metadata for dual interfaces, HRESULT-preserving stdcall methods, XIDL enums, the standard `IErrorInfo` base interface and coclass activation helpers. Pointer-like Automation values (BSTR, SAFEARRAY, IUnknown/IDispatch and interface pointers) remain raw `IntPtr` values at this layer; callers must use the runtime marshalling helpers rather than assuming managed strings or arrays are automatically safe.
+
+`tools/Test-RealVirtualBoxComInventory.ps1` uses the official VirtualBox 7.2.24 SDK type library to reconcile, generate and compile the complete interop source on Windows. The generated source is published as a CI artifact. The high-level typed wrappers and PowerShell cmdlets remain future work.
+
 ## Build and test
 
 ```powershell
@@ -55,7 +73,7 @@ dotnet build VirtualBox.PowerShell.sln --configuration Release
 dotnet test VirtualBox.PowerShell.sln --configuration Release --no-build
 ```
 
-CI builds and tests on Windows and Linux. Actual COM inspection requires a Windows integration runner with a known VirtualBox installation.
+CI builds and tests on Windows and Linux. The real type-library integration check runs on Windows against the official VirtualBox SDK TLB; runtime activation and end-to-end automation still require a registered VirtualBox installation.
 
 ## Architecture and licensing
 
@@ -72,4 +90,4 @@ dotnet run --project src/VirtualBox.Generator -- reconcile `
   --output artifacts\reconciliation.json
 ```
 
-The report compares XIDL UUIDs with COM IIDs, verifies declared base-interface relationships (including dual-interface vtable views), resolves inherited vtable slots from type-library offsets, matches methods and property accessors, and checks HRESULT/retval projection, parameter directions/types, pointer depth, SAFEARRAY markers and optional flags. Exit code `0` means the checked interfaces/layouts/members are compatible; `2` means reconciliation found errors. The command does not generate callable COM declarations. See [COM method ABI reconciliation](docs/Architecture/COM-Method-ABI-Reconciliation.md) for the checks and remaining limitations.
+The report compares XIDL UUIDs with COM IIDs, verifies declared base-interface relationships (including dual-interface vtable views), resolves inherited vtable slots from type-library offsets, matches methods and property accessors, and checks HRESULT/retval projection, parameter directions/types, pointer depth, SAFEARRAY markers and optional flags. Exit code `0` means the checked interfaces/layouts/members are compatible; `2` means reconciliation found errors. The `reconcile` command validates the XIDL and type-library evidence; a compatible report is a prerequisite for callable interop generation. See [COM method ABI reconciliation](docs/Architecture/COM-Method-ABI-Reconciliation.md) for the checks and remaining limitations.
