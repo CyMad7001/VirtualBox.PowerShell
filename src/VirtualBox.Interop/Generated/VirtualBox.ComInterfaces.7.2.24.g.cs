@@ -17052,7 +17052,7 @@ public static class VirtualBoxComFactory
     public static IVirtualBoxSDS CreateVirtualBoxSDS() => Create<IVirtualBoxSDS>(new Guid("74ab5ffe-8726-4435-aa7e-876d705bcba5"));
     public static void Release(object? instance)
     {
-        if (instance is not null && Marshal.IsComObject(instance)) Marshal.FinalReleaseComObject(instance);
+        if (instance is not null && Marshal.IsComObject(instance)) Marshal.ReleaseComObject(instance);
     }
 }
 

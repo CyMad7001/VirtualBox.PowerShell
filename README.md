@@ -2,7 +2,7 @@
 
 A version-aware PowerShell SDK for Oracle VirtualBox. The project aims to expose the VirtualBox Main API comprehensively through Windows COM, with a PowerShell-native administration layer and an extensible transport boundary for future remote management.
 
-> **Early development:** v0.1 now provides XIDL discovery, Windows COM type-library inventory, ABI reconciliation, deterministic C# API-catalog generation and low-level callable COM interface generation. The high-level .NET runtime, PowerShell module and cmdlets are still under development.
+> **Early development:** v0.1 provides XIDL discovery, Windows COM type-library inventory, ABI reconciliation, deterministic C# API-catalog generation, low-level callable COM interfaces and an initial .NET runtime for core machine lifecycle operations. The PowerShell module and comprehensive high-level cmdlets are still under development.
 
 ## Discover XIDL
 
@@ -58,13 +58,39 @@ dotnet run --project src/VirtualBox.Generator -- interop `
   --xidl artifacts/xidl-manifest.json `
   --com artifacts/com-typelib.json `
   --reconciliation artifacts/reconciliation.json `
-  --output src/VirtualBox.Interop/Generated/VirtualBox.ComInterfaces.g.cs `
+  --output src/VirtualBox.Interop/Generated/VirtualBox.ComInterfaces.7.2.24.g.cs `
   --namespace VirtualBox.Interop.V7_2_24
 ```
 
 The generator requires a compatible reconciliation report and complete vtable layouts. It emits COM-import interfaces in verified vtable order, interface GUIDs and kinds, `DispId` metadata for dual interfaces, HRESULT-preserving stdcall methods, XIDL enums, the standard `IErrorInfo` base interface and coclass activation helpers. Pointer-like Automation values (BSTR, SAFEARRAY, IUnknown/IDispatch and interface pointers) remain raw `IntPtr` values at this layer; callers must use the runtime marshalling helpers rather than assuming managed strings or arrays are automatically safe.
 
-`tools/Test-RealVirtualBoxComInventory.ps1` uses the official VirtualBox 7.2.24 SDK type library to reconcile, generate and compile the complete interop source on Windows. The generated VirtualBox 7.2.24 source is checked into `src/VirtualBox.Interop/Generated` and built by the `VirtualBox.Interop` project for `netstandard2.0` (Windows PowerShell 5.1 compatibility) and `net8.0` (PowerShell 7.4+). CI regenerates the source from the official SDK TLB and XIDL, compares it with the checked-in file, and compiles both target frameworks. The high-level typed wrappers and PowerShell cmdlets remain future work.
+`tools/Test-RealVirtualBoxComInventory.ps1` uses the official VirtualBox 7.2.24 SDK type library to reconcile, generate and compile the complete interop source on Windows. The generated VirtualBox 7.2.24 source is checked into `src/VirtualBox.Interop/Generated` and built by the `VirtualBox.Interop` project for `netstandard2.0` (Windows PowerShell 5.1 compatibility) and `net8.0` (PowerShell 7.4+). CI regenerates the source from the official SDK TLB and XIDL, compares it with the checked-in file, and compiles both target frameworks. The `VirtualBox.Runtime` library adds BSTR, VARIANT, SAFEARRAY and COM object-lifetime helpers, plus initial connection, machine, progress, launch, power-down, save-state and snapshot wrappers. Its current runtime adapter targets VirtualBox 7.2.24; additional version-specific bindings and comprehensive wrappers across the full API are still in development.
+
+
+## Runtime library
+
+`VirtualBox.Runtime` targets `netstandard2.0` and `net8.0`. The `netstandard2.0` build is suitable for Windows PowerShell 5.1 and older PowerShell 7 hosts; `net8.0` is available for PowerShell 7.4 and later. It provides explicit ownership helpers for BSTRs, VARIANTs, SAFEARRAYs and COM interface pointers, and translates failing HRESULTs into `VirtualBoxComException` with the operation name and original code.
+
+The initial `VirtualBoxConnection` and `VirtualBoxMachine` wrappers cover connection/version discovery, machine enumeration and lookup, machine state and basic configuration, launch, power-down, save-state and snapshot operations. Progress objects own the COM progress reference and, where required, retain and unlock the session safely. Dispose connection, machine, progress and snapshot-operation objects when finished.
+
+```csharp
+using VirtualBox.Runtime;
+
+using var virtualBox = VirtualBoxConnection.Connect();
+Console.WriteLine($"VirtualBox {virtualBox.Version}");
+
+foreach (var machine in virtualBox.GetMachines())
+{
+    using (machine)
+        Console.WriteLine($"{machine.Name}: {machine.State}");
+}
+
+using var target = virtualBox.FindMachine("my-vm");
+using (var start = target.Launch("headless"))
+    start.WaitForCompletion();
+```
+
+The runtime currently binds to the generated `VirtualBox.Interop.V7_2_24` interfaces. It is an initial runtime surface, not yet a complete managed projection of every Main API method. Raw COM interfaces remain available through each wrapper's `Raw` property. SAFEARRAY helpers currently support one-dimensional BSTR and interface arrays; other array shapes and element types remain explicit low-level work.
 
 ## Build and test
 

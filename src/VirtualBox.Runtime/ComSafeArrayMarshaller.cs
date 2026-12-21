@@ -1,0 +1,130 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Runtime.InteropServices;
+
+namespace VirtualBox.Runtime;
+
+public static class ComSafeArrayMarshaller
+{
+    public static ComSafeArrayHandle CreateBstrArray(IEnumerable<string> values)
+    {
+        if (values is null) throw new ArgumentNullException(nameof(values));
+        EnsureWindows();
+        var items = values.ToArray();
+        var pointer = OleAutomation.SafeArrayCreateVector((ushort)VarEnum.VT_BSTR, 0, checked((uint)items.Length));
+        if (pointer == IntPtr.Zero) throw new OutOfMemoryException("SafeArrayCreateVector(VT_BSTR) returned null.");
+        var handle = ComSafeArrayHandle.FromOwned(pointer);
+        try
+        {
+            for (var index = 0; index < items.Length; index++)
+            {
+                using var bstr = BStrHandle.Allocate(items[index] ?? string.Empty);
+                var slot = Marshal.AllocHGlobal(IntPtr.Size);
+                try
+                {
+                    Marshal.WriteIntPtr(slot, bstr.DangerousGetHandle());
+                    HResult.ThrowIfFailed(OleAutomation.SafeArrayPutElement(pointer, new[] { index }, slot), "SafeArrayPutElement(VT_BSTR)");
+                }
+                finally { Marshal.FreeHGlobal(slot); }
+            }
+            return handle;
+        }
+        catch
+        {
+            handle.Dispose();
+            throw;
+        }
+    }
+
+    public static IReadOnlyList<string> ReadBstrArray(ComSafeArrayHandle safeArray)
+    {
+        if (safeArray is null) throw new ArgumentNullException(nameof(safeArray));
+        EnsureWindows();
+        if (safeArray.IsInvalid) return Array.Empty<string>();
+        ValidateType(safeArray, VarEnum.VT_BSTR);
+        var (lower, count) = GetBounds(safeArray);
+        var result = new List<string>(count);
+        for (var offset = 0; offset < count; offset++)
+        {
+            var slot = Marshal.AllocHGlobal(IntPtr.Size);
+            Marshal.WriteIntPtr(slot, IntPtr.Zero);
+            try
+            {
+                HResult.ThrowIfFailed(OleAutomation.SafeArrayGetElement(safeArray.DangerousGetHandle(), new[] { lower + offset }, slot), "SafeArrayGetElement(VT_BSTR)");
+                var bstr = Marshal.ReadIntPtr(slot);
+                if (bstr == IntPtr.Zero) result.Add(string.Empty);
+                else
+                {
+                    try { result.Add(Marshal.PtrToStringBSTR(bstr) ?? string.Empty); }
+                    finally { Marshal.FreeBSTR(bstr); }
+                }
+            }
+            finally { Marshal.FreeHGlobal(slot); }
+        }
+        return result;
+    }
+
+    public static IReadOnlyList<T> ReadInterfaceArray<T>(ComSafeArrayHandle safeArray) where T : class
+    {
+        if (safeArray is null) throw new ArgumentNullException(nameof(safeArray));
+        EnsureWindows();
+        if (safeArray.IsInvalid) return Array.Empty<T>();
+        var variantType = GetVariantType(safeArray);
+        if (variantType != (ushort)VarEnum.VT_UNKNOWN && variantType != (ushort)VarEnum.VT_DISPATCH)
+            throw new InvalidOperationException($"Expected SAFEARRAY(VT_UNKNOWN/VT_DISPATCH), found VARTYPE 0x{variantType:X4}.");
+        var (lower, count) = GetBounds(safeArray);
+        var result = new List<T>(count);
+        try
+        {
+            for (var offset = 0; offset < count; offset++)
+            {
+                var slot = Marshal.AllocHGlobal(IntPtr.Size);
+                Marshal.WriteIntPtr(slot, IntPtr.Zero);
+                try
+                {
+                    HResult.ThrowIfFailed(OleAutomation.SafeArrayGetElement(safeArray.DangerousGetHandle(), new[] { lower + offset }, slot), "SafeArrayGetElement(VT_UNKNOWN)");
+                    var pointer = Marshal.ReadIntPtr(slot);
+                    if (pointer == IntPtr.Zero) throw new InvalidOperationException("The COM SAFEARRAY contains a null interface element.");
+                    result.Add(ComObjectMarshaller.FromIUnknown<T>(pointer));
+                }
+                finally { Marshal.FreeHGlobal(slot); }
+            }
+            return result;
+        }
+        catch
+        {
+            foreach (var item in result) ComObjectMarshaller.Release(item);
+            throw;
+        }
+    }
+
+    private static (int Lower, int Count) GetBounds(ComSafeArrayHandle safeArray)
+    {
+        var pointer = safeArray.DangerousGetHandle();
+        var dimensions = OleAutomation.SafeArrayGetDim(pointer);
+        if (dimensions != 1) throw new NotSupportedException($"Only one-dimensional SAFEARRAY values are currently supported; received {dimensions} dimensions.");
+        HResult.ThrowIfFailed(OleAutomation.SafeArrayGetLBound(pointer, 1, out var lower), "SafeArrayGetLBound");
+        HResult.ThrowIfFailed(OleAutomation.SafeArrayGetUBound(pointer, 1, out var upper), "SafeArrayGetUBound");
+        return upper < lower ? (lower, 0) : (lower, checked(upper - lower + 1));
+    }
+
+    private static ushort GetVariantType(ComSafeArrayHandle safeArray)
+    {
+        HResult.ThrowIfFailed(OleAutomation.SafeArrayGetVartype(safeArray.DangerousGetHandle(), out var value), "SafeArrayGetVartype");
+        return value;
+    }
+
+    private static void ValidateType(ComSafeArrayHandle safeArray, VarEnum expected)
+    {
+        var actual = GetVariantType(safeArray);
+        if (actual != (ushort)expected)
+            throw new InvalidOperationException($"Expected SAFEARRAY({expected}), found VARTYPE 0x{actual:X4}.");
+    }
+
+    private static void EnsureWindows()
+    {
+        if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+            throw new PlatformNotSupportedException("SAFEARRAY marshalling requires Windows COM Automation.");
+    }
+}

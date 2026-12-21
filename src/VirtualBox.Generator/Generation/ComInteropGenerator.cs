@@ -488,7 +488,7 @@ public static class ComInteropGenerator
         }
         builder.AppendLine("    public static void Release(object? instance)");
         builder.AppendLine("    {");
-        builder.AppendLine("        if (instance is not null && Marshal.IsComObject(instance)) Marshal.FinalReleaseComObject(instance);");
+        builder.AppendLine("        if (instance is not null && Marshal.IsComObject(instance)) Marshal.ReleaseComObject(instance);");
         builder.AppendLine("    }");
         builder.AppendLine("}");
         builder.AppendLine();

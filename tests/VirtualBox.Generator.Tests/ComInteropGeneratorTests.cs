@@ -30,6 +30,8 @@ public sealed class ComInteropGeneratorTests
         Assert.Contains("[Guid(\"1CF2B120-547D-101B-8E65-08002B2BD119\")]", source);
         Assert.Contains("int GetHelpContext([Out] out uint pdwHelpContext);", source);
         Assert.Contains("public static ITest CreateVirtualBox()", source);
+        Assert.Contains("Marshal.ReleaseComObject(instance)", source);
+        Assert.DoesNotContain("Marshal.FinalReleaseComObject", source);
         Assert.True(source.IndexOf("int GetValue(", StringComparison.Ordinal) < source.IndexOf("int UseBuffer(", StringComparison.Ordinal));
         Assert.True(source.IndexOf("int UseBuffer(", StringComparison.Ordinal) < source.IndexOf("int CreateMachines(", StringComparison.Ordinal));
 

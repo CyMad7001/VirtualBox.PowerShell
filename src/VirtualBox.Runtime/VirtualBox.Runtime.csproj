@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>netstandard2.0;net8.0</TargetFrameworks>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>VirtualBox.Runtime</AssemblyName>
+    <RootNamespace>VirtualBox.Runtime</RootNamespace>
+    <PackageId>VirtualBox.Runtime</PackageId>
+    <Version>0.1.0-preview1</Version>
+    <Description>COM lifetime, Automation marshalling and VirtualBox runtime wrappers.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../VirtualBox.Interop/VirtualBox.Interop.csproj" />
+  </ItemGroup>
+</Project>
