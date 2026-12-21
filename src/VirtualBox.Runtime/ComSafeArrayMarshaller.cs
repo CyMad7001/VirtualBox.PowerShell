@@ -23,14 +23,9 @@ public static class ComSafeArrayMarshaller
                 for (var index = 0; index < items.Length; index++)
                 {
                     using var bstr = BStrHandle.Allocate(items[index] ?? string.Empty);
-                    var slot = Marshal.AllocHGlobal(IntPtr.Size);
-                    try
-                    {
-                        Marshal.WriteInt32(indexPointer, index);
-                        Marshal.WriteIntPtr(slot, bstr.DangerousGetHandle());
-                        HResult.ThrowIfFailed(OleAutomation.SafeArrayPutElement(pointer, indexPointer, slot), "SafeArrayPutElement(VT_BSTR)");
-                    }
-                    finally { Marshal.FreeHGlobal(slot); }
+                    Marshal.WriteInt32(indexPointer, index);
+                    // VT_BSTR is already a pointer type; SafeArrayPutElement does not take BSTR**.
+                    HResult.ThrowIfFailed(OleAutomation.SafeArrayPutElement(pointer, indexPointer, bstr.DangerousGetHandle()), "SafeArrayPutElement(VT_BSTR)");
                 }
             }
             finally { Marshal.FreeHGlobal(indexPointer); }
