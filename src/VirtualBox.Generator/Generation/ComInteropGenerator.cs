@@ -118,6 +118,9 @@ public static class ComInteropGenerator
         EmitMetadata(builder, manifest, evidence);
         EmitEnums(builder, manifest);
         EmitVariant(builder);
+        if (generatedInterfaceNames.Contains("IErrorInfo"))
+            throw new InvalidOperationException("The XIDL surface unexpectedly declares IErrorInfo, which is reserved for the standard COM base interface.");
+        EmitIErrorInfo(builder);
         foreach (var input in inputs)
             EmitInterface(builder, input, manifest, evidence, enumNames, comTypesByName);
         EmitFactory(builder, manifest, evidence, generatedInterfaceNames);
@@ -158,7 +161,7 @@ public static class ComInteropGenerator
         if (layout.BaseInterfaceId is not Guid baseId || baseId == ComVtableLayoutResolver.IUnknownId ||
             baseId == ComVtableLayoutResolver.IDispatchId) return null;
         if (baseId == ComVtableLayoutResolver.IErrorInfoId)
-            return "global::System.Runtime.InteropServices.ComTypes.IErrorInfo";
+            return "IErrorInfo";
         if (!typesByGuid.TryGetValue(baseId, out var candidates) || candidates.Length != 1)
             throw new InvalidOperationException($"Interface '{layout.Name}' has an unresolved custom base interface '{baseId}'.");
         var baseName = candidates[0].Name;
@@ -216,6 +219,33 @@ public static class ComInteropGenerator
         builder.AppendLine();
     }
 
+    private static void EmitIErrorInfo(StringBuilder builder)
+    {
+        builder.AppendLine("/// <summary>Standard COM IErrorInfo base interface.</summary>");
+        builder.AppendLine("[ComImport]");
+        builder.AppendLine("[Guid(\"1CF2B120-547D-101B-8E65-08002B2BD119\")]");
+        builder.AppendLine("[InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]");
+        builder.AppendLine("public interface IErrorInfo");
+        builder.AppendLine("{");
+        builder.AppendLine("    [MethodImpl(MethodImplOptions.InternalCall, MethodCodeType = MethodCodeType.Runtime)]");
+        builder.AppendLine("    [PreserveSig]");
+        builder.AppendLine("    int GetGUID([Out] out Guid pGuid);");
+        builder.AppendLine("    [MethodImpl(MethodImplOptions.InternalCall, MethodCodeType = MethodCodeType.Runtime)]");
+        builder.AppendLine("    [PreserveSig]");
+        builder.AppendLine("    int GetSource([Out] out IntPtr pBstrSource);");
+        builder.AppendLine("    [MethodImpl(MethodImplOptions.InternalCall, MethodCodeType = MethodCodeType.Runtime)]");
+        builder.AppendLine("    [PreserveSig]");
+        builder.AppendLine("    int GetDescription([Out] out IntPtr pBstrDescription);");
+        builder.AppendLine("    [MethodImpl(MethodImplOptions.InternalCall, MethodCodeType = MethodCodeType.Runtime)]");
+        builder.AppendLine("    [PreserveSig]");
+        builder.AppendLine("    int GetHelpFile([Out] out IntPtr pBstrHelpFile);");
+        builder.AppendLine("    [MethodImpl(MethodImplOptions.InternalCall, MethodCodeType = MethodCodeType.Runtime)]");
+        builder.AppendLine("    [PreserveSig]");
+        builder.AppendLine("    int GetHelpContext([Out] out uint pdwHelpContext);");
+        builder.AppendLine("}");
+        builder.AppendLine();
+    }
+
     private static void EmitInterface(StringBuilder builder, InterfaceInput input, ApiManifest manifest,
         ComTypeLibraryEvidence evidence, IReadOnlySet<string> enumNames,
         IReadOnlyDictionary<string, ComTypeEvidence> comTypesByName)
@@ -232,6 +262,10 @@ public static class ComInteropGenerator
         var signatures = new HashSet<string>(StringComparer.Ordinal);
         foreach (var function in input.Functions)
         {
+            if (!string.Equals(function.ReturnType, "VT_HRESULT", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException($"COM method '{input.Api.Name}.{function.Name}' has unsupported return type '{function.ReturnType}'; HRESULT preservation is required.");
+            if (!string.Equals(function.CallingConvention, "CC_STDCALL", StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException($"COM method '{input.Api.Name}.{function.Name}' has unsupported calling convention '{function.CallingConvention}'; stdcall is required.");
             var parameters = function.Parameters ?? Array.Empty<ComFunctionParameterEvidence>();
             var declarations = parameters.Select((parameter, index) => BuildParameter(parameter, index, manifest, evidence, enumNames, comTypesByName)).ToArray();
             var methodName = IsIdentifier(function.Name) ? EscapeIdentifier(function.Name) : "ComMethod" + function.VtableSlot!.Value.ToString(CultureInfo.InvariantCulture);
