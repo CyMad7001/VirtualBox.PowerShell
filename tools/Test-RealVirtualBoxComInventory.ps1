@@ -113,6 +113,14 @@ try {
     if ($generatedSource.Length -lt 1000) {
         throw 'The generated COM interop source is unexpectedly small.'
     }
+    $checkedInInteropPath = Join-Path $repositoryRoot 'src/VirtualBox.Interop/Generated/VirtualBox.ComInterfaces.7.2.24.g.cs'
+    if (Test-Path -LiteralPath $checkedInInteropPath) {
+        $generatedHash = (Get-FileHash -LiteralPath $interopPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        $checkedInHash = (Get-FileHash -LiteralPath $checkedInInteropPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($generatedHash -ne $checkedInHash) {
+            throw 'The checked-in VirtualBox 7.2.24 COM interop source is out of date; regenerate it with the current XIDL and COM evidence.'
+        }
+    }
 
     $compileRoot = Join-Path $temporaryRoot 'interop-compile'
     New-Item -ItemType Directory -Path $compileRoot -Force | Out-Null

@@ -64,7 +64,7 @@ dotnet run --project src/VirtualBox.Generator -- interop `
 
 The generator requires a compatible reconciliation report and complete vtable layouts. It emits COM-import interfaces in verified vtable order, interface GUIDs and kinds, `DispId` metadata for dual interfaces, HRESULT-preserving stdcall methods, XIDL enums, the standard `IErrorInfo` base interface and coclass activation helpers. Pointer-like Automation values (BSTR, SAFEARRAY, IUnknown/IDispatch and interface pointers) remain raw `IntPtr` values at this layer; callers must use the runtime marshalling helpers rather than assuming managed strings or arrays are automatically safe.
 
-`tools/Test-RealVirtualBoxComInventory.ps1` uses the official VirtualBox 7.2.24 SDK type library to reconcile, generate and compile the complete interop source on Windows. The generated source is published as a CI artifact. The high-level typed wrappers and PowerShell cmdlets remain future work.
+`tools/Test-RealVirtualBoxComInventory.ps1` uses the official VirtualBox 7.2.24 SDK type library to reconcile, generate and compile the complete interop source on Windows. The generated VirtualBox 7.2.24 source is checked into `src/VirtualBox.Interop/Generated` and built by the `VirtualBox.Interop` project for `netstandard2.0` (Windows PowerShell 5.1 compatibility) and `net8.0` (PowerShell 7.4+). CI regenerates the source from the official SDK TLB and XIDL, compares it with the checked-in file, and compiles both target frameworks. The high-level typed wrappers and PowerShell cmdlets remain future work.
 
 ## Build and test
 

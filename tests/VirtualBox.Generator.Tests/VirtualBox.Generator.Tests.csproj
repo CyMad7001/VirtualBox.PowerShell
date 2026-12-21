@@ -12,5 +12,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/VirtualBox.Generator/VirtualBox.Generator.csproj" />
+    <ProjectReference Include="../../src/VirtualBox.Interop/VirtualBox.Interop.csproj" />
   </ItemGroup>
 </Project>

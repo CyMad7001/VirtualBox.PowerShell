@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>netstandard2.0;net8.0</TargetFrameworks>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>VirtualBox.Interop</AssemblyName>
+    <RootNamespace>VirtualBox.Interop</RootNamespace>
+    <PackageId>VirtualBox.Interop</PackageId>
+    <Version>0.1.0-preview1</Version>
+    <Description>Versioned low-level COM interop declarations for Oracle VirtualBox.</Description>
+  </PropertyGroup>
+</Project>
