@@ -64,7 +64,7 @@ public sealed class ComMethodAbiReconcilerTests
     public void ReconcilesExplicitPointerModifiedByteBuffers(ApiParameterDirection direction, string comType, string flags)
     {
         var api = Method("UseBuffer", "void",
-            new ApiParameterAbi("buffer", Type("octet"), direction, null, false, 1, null));
+            new ApiParameterAbi("buffer", ApiTypeResolver.Resolve(Manifest(), "octet").Type, direction, null, false, 1, null));
         var com = Function("UseBuffer", "VT_HRESULT", ParameterEvidence("buffer", comType, flags));
 
         var result = ComMethodAbiReconciler.Reconcile(api, com);
