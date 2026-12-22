@@ -22,6 +22,13 @@ $expectedCommands = @('Connect-VirtualBox','Disconnect-VirtualBox','Get-VBoxVers
 $actualCommands = @(Get-Command -Module $module.Name -CommandType Function | Select-Object -ExpandProperty Name)
 $missing = @($expectedCommands | Where-Object { $_ -notin $actualCommands })
 if ($missing.Count -gt 0) { throw "Module is missing expected exported functions: $($missing -join ', ')" }
+$connectCommand = Get-Command Connect-VirtualBox -Module $module.Name
+if (-not $connectCommand.Parameters.ContainsKey('ApiVersion')) {
+    throw 'Connect-VirtualBox must expose the ApiVersion parameter.'
+}
+if ($connectCommand.Parameters['ApiVersion'].ParameterType -ne [string]) {
+    throw 'Connect-VirtualBox ApiVersion parameter must be a string.'
+}
 $loadedNames = @([AppDomain]::CurrentDomain.GetAssemblies() | ForEach-Object { $_.GetName().Name })
 foreach ($assemblyName in @('VirtualBox.Interop','VirtualBox.Runtime')) {
     if ($assemblyName -notin $loadedNames) { throw "Module did not load required assembly '$assemblyName'." }
