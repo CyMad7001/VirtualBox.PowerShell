@@ -33,22 +33,23 @@ public sealed class VirtualBoxReleaseProfile
             !int.TryParse(match.Groups["minor"].Value, out var minor) || !int.TryParse(match.Groups["patch"].Value, out var patch))
             throw new FormatException($"'{version}' is not a valid VirtualBox version string.");
 
-        var interopNamespace = major + "." + minor switch
+        var family = major.ToString() + "." + minor.ToString();
+        var interopNamespace = family switch
         {
             "6.1" => "VirtualBox.Interop.V6_1_4",
             "7.0" => "VirtualBox.Interop.V7_0_6",
             "7.1" => "VirtualBox.Interop.V7_1_8",
             "7.2" => "VirtualBox.Interop.V7_2_24",
-            _ => throw new NotSupportedException($"VirtualBox {major}.{minor} has no pinned COM interop profile. Supported API families: 6.1, 7.0, 7.1 and 7.2.")
+            _ => throw new NotSupportedException($"VirtualBox {family} has no pinned COM interop profile. Supported API families: 6.1, 7.0, 7.1 and 7.2.")
         };
 
-        var interfaceId = major + "." + minor switch
+        var interfaceId = family switch
         {
             "6.1" => Guid.Parse("d0a0163f-e254-4e5b-a1f2-011cf991c38d"),
             "7.0" => Guid.Parse("7682d5eb-f00e-44f1-8ca2-99d08b1cd607"),
             "7.1" => Guid.Parse("d644ad1e-c501-4fc7-9ab6-aa6d763bc540"),
             "7.2" => Guid.Parse("2ce10519-3c09-45d8-a12d-e887786146b7"),
-            _ => throw new NotSupportedException($"VirtualBox {major}.{minor} is not supported.")
+            _ => throw new NotSupportedException($"VirtualBox {family} is not supported.")
         };
 
         return new VirtualBoxReleaseProfile(match.Value, major, minor, patch, interopNamespace, interfaceId);
