@@ -72,6 +72,14 @@ public sealed class VirtualBoxRuntimeIntegrationTests
             launch.WaitForCompletion(120_000);
         Assert.Equal("Running", machine.State.ToString());
 
+        using var saveState = machine.SaveState();
+        saveState.WaitForCompletion(120_000);
+        Assert.Equal("Saved", machine.State.ToString());
+
+        using (var resume = machine.Launch("headless"))
+            resume.WaitForCompletion(120_000);
+        Assert.Equal("Running", machine.State.ToString());
+
         using var liveSnapshot = machine.TakeSnapshot(
             "Runtime live integration snapshot",
             "Created while the disposable integration VM is running.",

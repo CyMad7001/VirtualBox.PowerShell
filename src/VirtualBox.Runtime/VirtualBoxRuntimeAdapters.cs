@@ -273,10 +273,52 @@ internal static class MachineRuntimeOperations
 
     public static VirtualBoxProgress SaveState<TMachine>(
         TMachine machine,
+        Func<ISession> createSession,
+        Func<TMachine, IntPtr, int> lockMachine,
+        Func<IntPtr, TMachine> createMutableMachine,
         Func<TMachine, IntPtr> saveState)
+        where TMachine : class
     {
-        var progressPointer = saveState(machine);
-        return new VirtualBoxProgress(ComObjectMarshaller.FromIUnknown<IProgress>(progressPointer));
+        var session = createSession();
+        var locked = false;
+        TMachine? mutableMachine = null;
+        try
+        {
+            var sessionPointer = ComObjectMarshaller.GetInterfacePointer<ISession>(session);
+            try
+            {
+                HResult.ThrowIfFailed(lockMachine(machine, sessionPointer), "IMachine.LockMachine");
+                locked = true;
+            }
+            finally
+            {
+                Marshal.Release(sessionPointer);
+            }
+
+            HResult.ThrowIfFailed(session.Machine(out var mutableMachinePointer), "ISession.Machine");
+            mutableMachine = createMutableMachine(mutableMachinePointer);
+            var progressPointer = saveState(mutableMachine);
+            var progress = ComObjectMarshaller.FromIUnknown<IProgress>(progressPointer);
+            return new VirtualBoxProgress(
+                progress,
+                session,
+                () => HResult.ThrowIfFailed(session.UnlockMachine(), "ISession.UnlockMachine"));
+        }
+        catch
+        {
+            if (locked)
+            {
+                try { HResult.ThrowIfFailed(session.UnlockMachine(), "ISession.UnlockMachine"); }
+                catch { /* Preserve the original COM failure. */ }
+            }
+
+            ComObjectMarshaller.Release(session);
+            throw;
+        }
+        finally
+        {
+            ComObjectMarshaller.Release(mutableMachine);
+        }
     }
 
     public static VirtualBoxProgress PowerDown<TMachine, TConsole>(
@@ -586,11 +628,16 @@ internal static class VirtualBoxRuntimeAdapterFactory
                     HResult.ThrowIfFailed(item.LaunchVMProcess(session, name, changes, out var progress), "IMachine.LaunchVMProcess");
                     return progress;
                 }, frontend, environment),
-            value => MachineRuntimeOperations.SaveState(value, item =>
-            {
-                HResult.ThrowIfFailed(item.SaveState(out var progress), "IMachine.SaveState");
-                return progress;
-            }),
+            value => MachineRuntimeOperations.SaveState(
+                value,
+                createSession,
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V6_1_4.LockType.Shared),
+                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IMachine>(pointer),
+                item =>
+                {
+                    HResult.ThrowIfFailed(item.SaveState(out var progress), "IMachine.SaveState");
+                    return progress;
+                }),
             value => MachineRuntimeOperations.PowerDown(value, createSession,
                 (item, session) => item.LockMachine(session, VirtualBox.Interop.V6_1_4.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IConsole>(pointer),
@@ -649,11 +696,16 @@ internal static class VirtualBoxRuntimeAdapterFactory
                     HResult.ThrowIfFailed(item.LaunchVMProcess(session, name, changes, out var progress), "IMachine.LaunchVMProcess");
                     return progress;
                 }, frontend, environment),
-            value => MachineRuntimeOperations.SaveState(value, item =>
-            {
-                HResult.ThrowIfFailed(item.SaveState(out var progress), "IMachine.SaveState");
-                return progress;
-            }),
+            value => MachineRuntimeOperations.SaveState(
+                value,
+                createSession,
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_0_6.LockType.Shared),
+                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IMachine>(pointer),
+                item =>
+                {
+                    HResult.ThrowIfFailed(item.SaveState(out var progress), "IMachine.SaveState");
+                    return progress;
+                }),
             value => MachineRuntimeOperations.PowerDown(value, createSession,
                 (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_0_6.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IConsole>(pointer),
@@ -712,11 +764,16 @@ internal static class VirtualBoxRuntimeAdapterFactory
                     HResult.ThrowIfFailed(item.LaunchVMProcess(session, name, changes, out var progress), "IMachine.LaunchVMProcess");
                     return progress;
                 }, frontend, environment),
-            value => MachineRuntimeOperations.SaveState(value, item =>
-            {
-                HResult.ThrowIfFailed(item.SaveState(out var progress), "IMachine.SaveState");
-                return progress;
-            }),
+            value => MachineRuntimeOperations.SaveState(
+                value,
+                createSession,
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_1_8.LockType.Shared),
+                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IMachine>(pointer),
+                item =>
+                {
+                    HResult.ThrowIfFailed(item.SaveState(out var progress), "IMachine.SaveState");
+                    return progress;
+                }),
             value => MachineRuntimeOperations.PowerDown(value, createSession,
                 (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_1_8.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IConsole>(pointer),
@@ -775,11 +832,16 @@ internal static class VirtualBoxRuntimeAdapterFactory
                     HResult.ThrowIfFailed(item.LaunchVMProcess(session, name, changes, out var progress), "IMachine.LaunchVMProcess");
                     return progress;
                 }, frontend, environment),
-            value => MachineRuntimeOperations.SaveState(value, item =>
-            {
-                HResult.ThrowIfFailed(item.SaveState(out var progress), "IMachine.SaveState");
-                return progress;
-            }),
+            value => MachineRuntimeOperations.SaveState(
+                value,
+                createSession,
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_2_24.LockType.Shared),
+                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IMachine>(pointer),
+                item =>
+                {
+                    HResult.ThrowIfFailed(item.SaveState(out var progress), "IMachine.SaveState");
+                    return progress;
+                }),
             value => MachineRuntimeOperations.PowerDown(value, createSession,
                 (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_2_24.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IConsole>(pointer),
@@ -809,37 +871,4 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 id,
                 (item, snapshotId) =>
                 {
-                    HResult.ThrowIfFailed(item.DeleteSnapshot(snapshotId, out var progress), "IMachine.DeleteSnapshot");
-                    return progress;
-                }));
-    }
-
-    private static ISession CreateSessionV61() => (ISession)(object)VirtualBox.Interop.V6_1_4.VirtualBoxComFactory.CreateSession();
-    private static ISession CreateSessionV70() => (ISession)(object)VirtualBox.Interop.V7_0_6.VirtualBoxComFactory.CreateSession();
-    private static ISession CreateSessionV71() => (ISession)(object)VirtualBox.Interop.V7_1_8.VirtualBoxComFactory.CreateSession();
-    private static ISession CreateSessionV72() => VirtualBox.Interop.V7_2_24.VirtualBoxComFactory.CreateSession();
-
-    private static MachineState MapState<TState>(TState state) where TState : struct
-    {
-        var name = Enum.GetName(typeof(TState), state);
-        if (name is null)
-            throw new NotSupportedException($"VirtualBox returned an unknown machine state value '{state}'.");
-        return MachineStateCompatibilityMapper.FromReleaseName(name);
-    }
-
-    private static string ReadBstr(BstrGetter getter, string operation)
-    {
-        HResult.ThrowIfFailed(getter(out var pointer), operation);
-        using var value = BStrHandle.FromOwned(pointer);
-        return value.ToManagedString();
-    }
-
-    private static object GetInterface(InterfaceGetter getter, string operation, Func<IntPtr, object> create)
-    {
-        HResult.ThrowIfFailed(getter(out var pointer), operation);
-        return create(pointer);
-    }
-
-    private delegate int BstrGetter(out IntPtr value);
-    private delegate int InterfaceGetter(out IntPtr value);
-}
+                
