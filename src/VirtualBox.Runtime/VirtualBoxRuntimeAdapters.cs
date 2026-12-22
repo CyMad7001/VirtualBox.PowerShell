@@ -176,17 +176,28 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
 
 internal static class MachineRuntimeOperations
 {
+    internal static void UnlockSessionForState(SessionState state, Func<int> unlockMachine)
+    {
+        if (unlockMachine is null) throw new ArgumentNullException(nameof(unlockMachine));
+        if (state == SessionState.Null || state == SessionState.Unlocking)
+            return;
+
+        // LockMachine(Shared) may establish a link to another process's session. In that
+        // case ISession.State remains Unlocked, but UnlockMachine is still mandatory.
+        HResult.ThrowIfFailed(unlockMachine(), "ISession.UnlockMachine");
+    }
+
     private static void UnlockSessionIfLocked(ISession session)
     {
         HResult.ThrowIfFailed(session.State(out var state), "ISession.State");
-        if (state == SessionState.Null || state == SessionState.Unlocked)
+        if (state == SessionState.Null)
             return;
 
         if (state != SessionState.Unlocking)
         {
             try
             {
-                HResult.ThrowIfFailed(session.UnlockMachine(), "ISession.UnlockMachine");
+                UnlockSessionForState(state, () => session.UnlockMachine());
             }
             catch
             {
@@ -196,6 +207,9 @@ internal static class MachineRuntimeOperations
                     throw;
             }
         }
+
+        if (state == SessionState.Unlocked)
+            return;
 
         var timeout = System.Diagnostics.Stopwatch.StartNew();
         while (timeout.Elapsed < TimeSpan.FromSeconds(10))
@@ -219,8 +233,7 @@ internal static class MachineRuntimeOperations
         // The caller session reports Unlocked while the VM is starting, but its shared lock still
         // must be released explicitly after launch progress completes. Do not skip UnlockMachine
         // based on State, and do not wait for Unlocked: that happens only after the VM stops.
-        _ = getState();
-        HResult.ThrowIfFailed(unlockMachine(), "ISession.UnlockMachine");
+        UnlockSessionForState(getState(), unlockMachine);
     }
 
     public static VirtualBoxProgress Launch<TMachine>(
