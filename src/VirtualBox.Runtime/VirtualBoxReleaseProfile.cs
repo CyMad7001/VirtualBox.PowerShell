@@ -6,7 +6,9 @@ namespace VirtualBox.Runtime;
 /// <summary>Identifies the versioned VirtualBox COM contract used by an installed server.</summary>
 public sealed class VirtualBoxReleaseProfile
 {
-    private static readonly Regex VersionPattern = new Regex(@"^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)", RegexOptions.Compiled | RegexOptions.CultureInvariant);
+    private static readonly Regex VersionPattern = new Regex(
+        @"^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)(?:r(?<revision>\d+))?$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
 
     private VirtualBoxReleaseProfile(string version, int major, int minor, int patch, string interopNamespace, Guid virtualBoxInterfaceId)
     {
