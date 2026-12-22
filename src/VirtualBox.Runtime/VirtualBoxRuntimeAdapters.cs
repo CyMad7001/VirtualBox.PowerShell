@@ -179,10 +179,35 @@ internal static class MachineRuntimeOperations
     private static void UnlockSessionIfLocked(ISession session)
     {
         HResult.ThrowIfFailed(session.State(out var state), "ISession.State");
-        if (state == SessionState.Null || state == SessionState.Unlocked || state == SessionState.Unlocking)
+        if (state == SessionState.Null || state == SessionState.Unlocked)
             return;
 
-        HResult.ThrowIfFailed(session.UnlockMachine(), "ISession.UnlockMachine");
+        if (state != SessionState.Unlocking)
+        {
+            try
+            {
+                HResult.ThrowIfFailed(session.UnlockMachine(), "ISession.UnlockMachine");
+            }
+            catch
+            {
+                // The server may have started unlocking between State and UnlockMachine.
+                HResult.ThrowIfFailed(session.State(out state), "ISession.State");
+                if (state != SessionState.Unlocking && state != SessionState.Unlocked && state != SessionState.Null)
+                    throw;
+            }
+        }
+
+        var timeout = System.Diagnostics.Stopwatch.StartNew();
+        while (timeout.Elapsed < TimeSpan.FromSeconds(10))
+        {
+            HResult.ThrowIfFailed(session.State(out state), "ISession.State");
+            if (state == SessionState.Null || state == SessionState.Unlocked)
+                return;
+
+            System.Threading.Thread.Sleep(10);
+        }
+
+        throw new TimeoutException($"VirtualBox session did not reach the Unlocked state (current state: {state}).");
     }
 
     public static VirtualBoxProgress Launch<TMachine>(
