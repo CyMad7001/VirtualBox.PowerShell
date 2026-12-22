@@ -25,8 +25,13 @@ function Get-DefaultVirtualBoxConnection {
 
 function Connect-VirtualBox {
     [CmdletBinding()]
-    param([switch]$NoDefault)
-    $connection = [VirtualBox.Runtime.VirtualBoxConnection]::Connect()
+    param(
+        [Parameter()]
+        [ValidateNotNullOrEmpty()]
+        [string]$ApiVersion = '7.2.24',
+        [switch]$NoDefault
+    )
+    $connection = [VirtualBox.Runtime.VirtualBoxConnection]::Connect($ApiVersion)
     if (-not $NoDefault) { $script:DefaultVirtualBoxConnection = $connection }
     Write-Output $connection
 }

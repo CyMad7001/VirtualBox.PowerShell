@@ -17,6 +17,9 @@ This builds the `netstandard2.0` interop/runtime assemblies and places them unde
 ```powershell
 Import-Module ./module/VirtualBox.PowerShell/VirtualBox.PowerShell.psd1 -Force
 $connection = Connect-VirtualBox
+# Select a supported release family explicitly when needed:
+# $connection = Connect-VirtualBox -ApiVersion '6.1.50'
+# Supported families: 6.1, 7.0, 7.1 and 7.2 (default: 7.2.24).
 Get-VBoxVersion
 $machines = Get-VBoxMachine
 $machines | Format-Table Name, Id, State, CPUCount, MemorySize
