@@ -365,6 +365,13 @@ internal static class VirtualBoxRuntimeAdapterFactory
         if (profile is null) throw new ArgumentNullException(nameof(profile));
         if (session is null) throw new ArgumentNullException(nameof(session));
 
+        if (!string.Equals(profile.InteropNamespace, session.Profile.InteropNamespace, StringComparison.Ordinal))
+        {
+            throw new ArgumentException(
+                $"The COM session was activated for '{session.Profile.InteropNamespace}', but the requested runtime adapter targets '{profile.InteropNamespace}'.",
+                nameof(session));
+        }
+
         return profile.InteropNamespace switch
         {
             "VirtualBox.Interop.V6_1_4" => CreateV61(session),
