@@ -1,6 +1,7 @@
 using System;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Threading;
 
 namespace VirtualBox.Runtime;
 
@@ -23,12 +24,15 @@ public sealed class VirtualBoxComSession : IDisposable
     /// Gets the generated, version-specific IVirtualBox COM interface.
     /// Cast only to the interface in <see cref="Profile"/>.InteropNamespace.
     /// </summary>
-    public object Raw => _instance ?? throw new ObjectDisposedException(nameof(VirtualBoxComSession));
+    public object Raw => Volatile.Read(ref _instance)
+        ?? throw new ObjectDisposedException(nameof(VirtualBoxComSession));
 
+    /// <summary>
+    /// Releases the owned COM reference once. Repeated or concurrent disposal is harmless.
+    /// </summary>
     public void Dispose()
     {
-        var instance = _instance;
-        _instance = null;
+        var instance = Interlocked.Exchange(ref _instance, null);
         if (instance is not null && Marshal.IsComObject(instance))
             Marshal.ReleaseComObject(instance);
     }
