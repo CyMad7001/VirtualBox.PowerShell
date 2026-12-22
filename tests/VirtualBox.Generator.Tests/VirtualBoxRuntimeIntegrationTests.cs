@@ -53,5 +53,17 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         Assert.True(machine.CPUCount > 0);
         Assert.True(machine.MemorySize > 0);
         machine.SaveSettings();
+
+        // The workflow provisions this VM specifically for integration testing and
+        // unregisters it with --delete in its finally block. Snapshot operations are
+        // therefore exercised without mutating a user's existing virtual machines.
+        using var snapshot = machine.TakeSnapshot(
+            "Runtime integration snapshot",
+            "Created by the VirtualBox.PowerShell runtime integration test.");
+        snapshot.Progress.WaitForCompletion(120_000);
+        Assert.False(string.IsNullOrWhiteSpace(snapshot.SnapshotId));
+
+        using var deleteProgress = machine.DeleteSnapshot(snapshot.SnapshotId);
+        deleteProgress.WaitForCompletion(120_000);
     }
 }
