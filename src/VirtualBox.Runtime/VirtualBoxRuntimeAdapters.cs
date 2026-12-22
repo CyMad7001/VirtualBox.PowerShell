@@ -156,7 +156,15 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
     public VirtualBoxProgress Launch(string frontend, IEnumerable<string>? environmentChanges) => _launch(Raw, frontend, environmentChanges);
     public VirtualBoxProgress SaveState() => _saveState(Raw);
     public VirtualBoxProgress PowerDown() => _powerDown(Raw);
-    public VirtualBoxSnapshotOperation TakeSnapshot(string name, string? description, bool pause) => _takeSnapshot(Raw, name, description, pause);
+    public VirtualBoxSnapshotOperation TakeSnapshot(string name, string? description, bool pause)
+    {
+        var machine = Raw;
+        // VirtualBox treats pause=false as a live snapshot request. For a
+        // non-running machine, force the offline/paused mode; for a running
+        // machine, preserve the caller's requested live-vs-paused behavior.
+        var pauseForSnapshot = _state(machine) == MachineState.Running ? pause : true;
+        return _takeSnapshot(machine, name, description, pauseForSnapshot);
+    }
     public VirtualBoxProgress DeleteSnapshot(string snapshotId) => _deleteSnapshot(Raw, snapshotId);
 
     public void Dispose()
