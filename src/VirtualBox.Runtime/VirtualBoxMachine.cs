@@ -36,6 +36,12 @@ public sealed class VirtualBoxMachine : IDisposable
 
     public VirtualBoxProgress PowerDown() => Adapter.PowerDown();
 
+    public void Pause() => Adapter.Pause();
+
+    public void Resume() => Adapter.Resume();
+
+    public void Reset() => Adapter.Reset();
+
     public VirtualBoxSnapshotOperation TakeSnapshot(string name, string? description = null, bool pause = false) =>
         Adapter.TakeSnapshot(name, description, pause);
 

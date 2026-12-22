@@ -80,6 +80,24 @@ function Stop-VBoxMachine {
     process { if ($PSCmdlet.ShouldProcess($Machine.Name, 'Power off virtual machine')) { $Machine.PowerDown() } }
 }
 
+function Suspend-VBoxMachine {
+    [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='Medium')]
+    param([Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMachine]$Machine)
+    process { if ($PSCmdlet.ShouldProcess($Machine.Name, 'Pause virtual machine')) { $Machine.Pause() } }
+}
+
+function Resume-VBoxMachine {
+    [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='Medium')]
+    param([Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMachine]$Machine)
+    process { if ($PSCmdlet.ShouldProcess($Machine.Name, 'Resume virtual machine')) { $Machine.Resume() } }
+}
+
+function Reset-VBoxMachine {
+    [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='High')]
+    param([Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMachine]$Machine)
+    process { if ($PSCmdlet.ShouldProcess($Machine.Name, 'Reset virtual machine')) { $Machine.Reset() } }
+}
+
 function Save-VBoxMachineState {
     [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='Medium')]
     param([Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMachine]$Machine)
@@ -162,4 +180,4 @@ function Get-VBoxMachineSummary {
 
 Initialize-VirtualBoxModule
 
-Export-ModuleMember -Function Connect-VirtualBox,Disconnect-VirtualBox,Get-VBoxVersion,Get-VBoxMachine,Get-VBoxMachineSummary,Get-VBoxHost,Get-VBoxSystemProperties,Start-VBoxMachine,Stop-VBoxMachine,Save-VBoxMachineState,New-VBoxSnapshot,Remove-VBoxSnapshot,Wait-VBoxOperation
+Export-ModuleMember -Function Connect-VirtualBox,Disconnect-VirtualBox,Get-VBoxVersion,Get-VBoxMachine,Get-VBoxMachineSummary,Get-VBoxHost,Get-VBoxSystemProperties,Start-VBoxMachine,Stop-VBoxMachine,Suspend-VBoxMachine,Resume-VBoxMachine,Reset-VBoxMachine,Save-VBoxMachineState,New-VBoxSnapshot,Remove-VBoxSnapshot,Wait-VBoxOperation

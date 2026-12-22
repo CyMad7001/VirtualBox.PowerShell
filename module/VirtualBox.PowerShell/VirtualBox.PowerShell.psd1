@@ -18,6 +18,9 @@
         'Get-VBoxSystemProperties',
         'Start-VBoxMachine',
         'Stop-VBoxMachine',
+        'Suspend-VBoxMachine',
+        'Resume-VBoxMachine',
+        'Reset-VBoxMachine',
         'Save-VBoxMachineState',
         'New-VBoxSnapshot',
         'Remove-VBoxSnapshot',
@@ -31,7 +34,7 @@
             Tags = @('VirtualBox', 'Hypervisor', 'VM', 'COM', 'Automation')
             LicenseUri = 'https://github.com/CyMad7001/VirtualBox.PowerShell/blob/feature/v0.1/LICENSE'
             ProjectUri = 'https://github.com/CyMad7001/VirtualBox.PowerShell'
-            ReleaseNotes = 'Adds host and system-property access plus machine summary inspection commands.'
+            ReleaseNotes = 'Adds host and system-property access, machine summaries, and pause/resume/reset controls.'
         }
     }
 }

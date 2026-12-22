@@ -35,6 +35,9 @@ internal interface IVirtualBoxMachineAdapter : IDisposable
     VirtualBoxProgress PowerDown();
     VirtualBoxSnapshotOperation TakeSnapshot(string name, string? description, bool pause);
     VirtualBoxProgress DeleteSnapshot(string snapshotId);
+    void Pause();
+    void Resume();
+    void Reset();
 }
 
 internal sealed class VirtualBoxRuntimeAdapter<TVirtualBox, TMachine> : IVirtualBoxRuntimeAdapter
@@ -109,6 +112,7 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
     private readonly Func<TMachine, VirtualBoxProgress> _powerDown;
     private readonly Func<TMachine, string, string?, bool, VirtualBoxSnapshotOperation> _takeSnapshot;
     private readonly Func<TMachine, string, VirtualBoxProgress> _deleteSnapshot;
+    private readonly Action<TMachine, VirtualBoxConsoleCommand> _consoleCommand;
 
     internal VirtualBoxMachineRuntimeAdapter(
         TMachine machine,
@@ -124,7 +128,8 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
         Func<TMachine, VirtualBoxProgress> saveState,
         Func<TMachine, VirtualBoxProgress> powerDown,
         Func<TMachine, string, string?, bool, VirtualBoxSnapshotOperation> takeSnapshot,
-        Func<TMachine, string, VirtualBoxProgress> deleteSnapshot)
+        Func<TMachine, string, VirtualBoxProgress> deleteSnapshot,
+        Action<TMachine, VirtualBoxConsoleCommand> consoleCommand)
     {
         _machine = machine ?? throw new ArgumentNullException(nameof(machine));
         _name = name;
@@ -140,6 +145,7 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
         _powerDown = powerDown;
         _takeSnapshot = takeSnapshot;
         _deleteSnapshot = deleteSnapshot;
+        _consoleCommand = consoleCommand;
     }
 
     private TMachine Raw => Volatile.Read(ref _machine)
@@ -167,12 +173,22 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
         return _takeSnapshot(machine, name, description, pauseForSnapshot);
     }
     public VirtualBoxProgress DeleteSnapshot(string snapshotId) => _deleteSnapshot(Raw, snapshotId);
+    public void Pause() => _consoleCommand(Raw, VirtualBoxConsoleCommand.Pause);
+    public void Resume() => _consoleCommand(Raw, VirtualBoxConsoleCommand.Resume);
+    public void Reset() => _consoleCommand(Raw, VirtualBoxConsoleCommand.Reset);
 
     public void Dispose()
     {
         var machine = Interlocked.Exchange(ref _machine, null);
         ComObjectMarshaller.Release(machine);
     }
+}
+
+internal enum VirtualBoxConsoleCommand
+{
+    Pause,
+    Resume,
+    Reset
 }
 
 internal static class MachineRuntimeOperations
@@ -461,6 +477,64 @@ internal static class MachineRuntimeOperations
 
             ComObjectMarshaller.Release(session);
             throw;
+        }
+    }
+
+    public static void ConsoleCommand<TMachine, TConsole>(
+        TMachine machine,
+        Func<ISession> createSession,
+        Func<TMachine, IntPtr, int> lockMachine,
+        Func<IntPtr, TConsole> createConsole,
+        Func<TConsole, (int Result, string Operation)> command)
+        where TConsole : class
+    {
+        var session = createSession();
+        var locked = false;
+        try
+        {
+            var sessionPointer = ComObjectMarshaller.GetInterfacePointer<ISession>(session);
+            try
+            {
+                HResult.ThrowIfFailed(lockMachine(machine, sessionPointer), "IMachine.LockMachine");
+                locked = true;
+            }
+            finally
+            {
+                Marshal.Release(sessionPointer);
+            }
+
+            HResult.ThrowIfFailed(session.Console(out var consolePointer), "ISession.Console");
+            var console = createConsole(consolePointer);
+            try
+            {
+                var result = command(console);
+                HResult.ThrowIfFailed(result.Result, result.Operation);
+            }
+            finally
+            {
+                ComObjectMarshaller.Release(console);
+            }
+        }
+        catch
+        {
+            if (locked)
+            {
+                try { UnlockSessionIfLocked(session); }
+                catch { /* Preserve the original console-operation failure. */ }
+            }
+
+            ComObjectMarshaller.Release(session);
+            throw;
+        }
+
+        try
+        {
+            if (locked)
+                UnlockSessionIfLocked(session);
+        }
+        finally
+        {
+            ComObjectMarshaller.Release(session);
         }
     }
 
@@ -756,7 +830,19 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (item, session) => item.LockMachine(session, VirtualBox.Interop.V6_1_4.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IMachine>(pointer),
                 id,
-                DeleteSnapshotV61));
+                DeleteSnapshotV61),
+            (value, command) => MachineRuntimeOperations.ConsoleCommand(
+                value,
+                createSession,
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V6_1_4.LockType.Shared),
+                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IConsole>(pointer),
+                console => command switch
+                {
+                    VirtualBoxConsoleCommand.Pause => (console.Pause(), "IConsole.Pause"),
+                    VirtualBoxConsoleCommand.Resume => (console.Resume(), "IConsole.Resume"),
+                    VirtualBoxConsoleCommand.Reset => (console.Reset(), "IConsole.Reset"),
+                    _ => throw new ArgumentOutOfRangeException(nameof(command), command, null)
+                }));
     }
 
     private static IVirtualBoxMachineAdapter CreateMachineV70(VirtualBox.Interop.V7_0_6.IMachine machine)
@@ -820,7 +906,19 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_0_6.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IMachine>(pointer),
                 id,
-                DeleteSnapshotV70));
+                DeleteSnapshotV70),
+            (value, command) => MachineRuntimeOperations.ConsoleCommand(
+                value,
+                createSession,
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_0_6.LockType.Shared),
+                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IConsole>(pointer),
+                console => command switch
+                {
+                    VirtualBoxConsoleCommand.Pause => (console.Pause(), "IConsole.Pause"),
+                    VirtualBoxConsoleCommand.Resume => (console.Resume(), "IConsole.Resume"),
+                    VirtualBoxConsoleCommand.Reset => (console.Reset(), "IConsole.Reset"),
+                    _ => throw new ArgumentOutOfRangeException(nameof(command), command, null)
+                }));
     }
 
     private static IVirtualBoxMachineAdapter CreateMachineV71(VirtualBox.Interop.V7_1_8.IMachine machine)
@@ -884,7 +982,19 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_1_8.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IMachine>(pointer),
                 id,
-                DeleteSnapshotV71));
+                DeleteSnapshotV71),
+            (value, command) => MachineRuntimeOperations.ConsoleCommand(
+                value,
+                createSession,
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_1_8.LockType.Shared),
+                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IConsole>(pointer),
+                console => command switch
+                {
+                    VirtualBoxConsoleCommand.Pause => (console.Pause(), "IConsole.Pause"),
+                    VirtualBoxConsoleCommand.Resume => (console.Resume(), "IConsole.Resume"),
+                    VirtualBoxConsoleCommand.Reset => (console.Reset(), "IConsole.Reset"),
+                    _ => throw new ArgumentOutOfRangeException(nameof(command), command, null)
+                }));
     }
 
     private static IVirtualBoxMachineAdapter CreateMachineV72(VirtualBox.Interop.V7_2_24.IMachine machine)
@@ -948,7 +1058,19 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_2_24.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IMachine>(pointer),
                 id,
-                DeleteSnapshotV72));
+                DeleteSnapshotV72),
+            (value, command) => MachineRuntimeOperations.ConsoleCommand(
+                value,
+                createSession,
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_2_24.LockType.Shared),
+                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IConsole>(pointer),
+                console => command switch
+                {
+                    VirtualBoxConsoleCommand.Pause => (console.Pause(), "IConsole.Pause"),
+                    VirtualBoxConsoleCommand.Resume => (console.Resume(), "IConsole.Resume"),
+                    VirtualBoxConsoleCommand.Reset => (console.Reset(), "IConsole.Reset"),
+                    _ => throw new ArgumentOutOfRangeException(nameof(command), command, null)
+                }));
     }
 
     private static IntPtr DeleteSnapshotV61(VirtualBox.Interop.V6_1_4.IMachine machine, IntPtr snapshotId)

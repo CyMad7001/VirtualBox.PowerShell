@@ -85,6 +85,13 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         WaitForHeadlessEventLoop();
         Console.WriteLine("[RuntimeIntegration] VBoxHeadless event loop is ready.");
 
+        machine.Pause();
+        Assert.Equal("Paused", machine.State.ToString());
+        machine.Resume();
+        Assert.Equal("Running", machine.State.ToString());
+        machine.Reset();
+        Assert.Equal("Running", machine.State.ToString());
+
         Console.WriteLine($"[RuntimeIntegration] SaveState starting; {GetMachineSessionDiagnostics(machine, apiVersion!)}");
         using (var saveState = machine.SaveState())
         {
