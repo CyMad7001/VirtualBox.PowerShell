@@ -15,13 +15,31 @@ foreach ($path in @($manifestPath, $moduleScript)) {
 $tokens = $null
 $parseErrors = $null
 [System.Management.Automation.Language.Parser]::ParseFile($moduleScript, [ref]$tokens, [ref]$parseErrors) | Out-Null
-if ($parseErrors.Count -gt 0) { $parseErrors | ForEach-Object { Write-Error $_.Message }; throw 'PowerShell module script contains parser errors.' }
+if ($parseErrors.Count -gt 0) {
+    $parseErrors | ForEach-Object { Write-Error $_.Message }
+    throw 'PowerShell module script contains parser errors.'
+}
 
 $module = Import-Module $manifestPath -Force -PassThru -ErrorAction Stop
-$expectedCommands = @('Connect-VirtualBox','Disconnect-VirtualBox','Get-VBoxVersion','Get-VBoxMachine','Start-VBoxMachine','Stop-VBoxMachine','Save-VBoxMachineState','New-VBoxSnapshot','Remove-VBoxSnapshot','Wait-VBoxOperation')
+$expectedCommands = @(
+    'Connect-VirtualBox',
+    'Disconnect-VirtualBox',
+    'Get-VBoxVersion',
+    'Get-VBoxMachine',
+    'Get-VBoxMachineSummary',
+    'Get-VBoxHost',
+    'Get-VBoxSystemProperties',
+    'Start-VBoxMachine',
+    'Stop-VBoxMachine',
+    'Save-VBoxMachineState',
+    'New-VBoxSnapshot',
+    'Remove-VBoxSnapshot',
+    'Wait-VBoxOperation'
+)
 $actualCommands = @(Get-Command -Module $module.Name -CommandType Function | Select-Object -ExpandProperty Name)
 $missing = @($expectedCommands | Where-Object { $_ -notin $actualCommands })
 if ($missing.Count -gt 0) { throw "Module is missing expected exported functions: $($missing -join ', ')" }
+
 $connectCommand = Get-Command Connect-VirtualBox -Module $module.Name
 if (-not $connectCommand.Parameters.ContainsKey('ApiVersion')) {
     throw 'Connect-VirtualBox must expose the ApiVersion parameter.'
@@ -29,8 +47,9 @@ if (-not $connectCommand.Parameters.ContainsKey('ApiVersion')) {
 if ($connectCommand.Parameters['ApiVersion'].ParameterType -ne [string]) {
     throw 'Connect-VirtualBox ApiVersion parameter must be a string.'
 }
+
 $loadedNames = @([AppDomain]::CurrentDomain.GetAssemblies() | ForEach-Object { $_.GetName().Name })
-foreach ($assemblyName in @('VirtualBox.Interop','VirtualBox.Runtime')) {
+foreach ($assemblyName in @('VirtualBox.Interop', 'VirtualBox.Runtime')) {
     if ($assemblyName -notin $loadedNames) { throw "Module did not load required assembly '$assemblyName'." }
 }
 Remove-Module -Name $module.Name -Force
