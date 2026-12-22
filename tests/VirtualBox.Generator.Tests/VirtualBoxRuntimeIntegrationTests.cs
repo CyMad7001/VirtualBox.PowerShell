@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using VirtualBox.Runtime;
 using Xunit;
@@ -81,6 +82,8 @@ public sealed class VirtualBoxRuntimeIntegrationTests
             Console.WriteLine($"[RuntimeIntegration] Launch progress completed; {GetMachineSessionDiagnostics(machine, apiVersion!)}");
         }
         Assert.Equal("Running", machine.State.ToString());
+        WaitForHeadlessEventLoop();
+        Console.WriteLine("[RuntimeIntegration] VBoxHeadless event loop is ready.");
 
         Console.WriteLine($"[RuntimeIntegration] SaveState starting; {GetMachineSessionDiagnostics(machine, apiVersion!)}");
         using (var saveState = machine.SaveState())
@@ -91,9 +94,10 @@ public sealed class VirtualBoxRuntimeIntegrationTests
             Assert.Equal("Saved", machine.State.ToString());
         }
 
-        // VirtualBox 6.1 may keep the VM-process session in Unlocking after the
-        // SaveState progress completes. Capture the server's session metadata if
-        // a subsequent launch remains blocked; do not silently extend the retry.
+        // VBoxHeadless must be pumping its event queue before SaveState is issued.
+        // Otherwise the VM can reach Saved before the frontend processes its state
+        // change event, leaving the headless process alive and the next launch blocked.
+        // Keep a bounded retry for asynchronous frontend shutdown and retain diagnostics.
         var resumeTimeout = System.Diagnostics.Stopwatch.StartNew();
         while (true)
         {
@@ -134,6 +138,42 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         using (var powerDown = machine.PowerDown())
             powerDown.WaitForCompletion(120_000);
         Assert.Equal("PoweredOff", machine.State.ToString());
+    }
+
+
+    private static void WaitForHeadlessEventLoop()
+    {
+        var logFolder = Environment.GetEnvironmentVariable("VBOX_INTEGRATION_LOG_FOLDER");
+        Assert.False(string.IsNullOrWhiteSpace(logFolder));
+
+        var logPath = Path.Combine(logFolder!, "VBox.log");
+        var timeout = Stopwatch.StartNew();
+        while (timeout.Elapsed < TimeSpan.FromSeconds(30))
+        {
+            try
+            {
+                if (File.Exists(logPath))
+                {
+                    using var stream = new FileStream(
+                        logPath,
+                        FileMode.Open,
+                        FileAccess.Read,
+                        FileShare.ReadWrite | FileShare.Delete);
+                    using var reader = new StreamReader(stream);
+                    if (reader.ReadToEnd().Contains("VBoxHeadless: starting event loop", StringComparison.Ordinal))
+                        return;
+                }
+            }
+            catch (IOException)
+            {
+                // VBoxHeadless is still writing its log; retry until the readiness deadline.
+            }
+
+            System.Threading.Thread.Sleep(100);
+        }
+
+        throw new TimeoutException(
+            $"VBoxHeadless did not enter its event loop within {timeout.Elapsed}. Log: {logPath}");
     }
 
     private static string DescribeSessionProcess(uint processId)
