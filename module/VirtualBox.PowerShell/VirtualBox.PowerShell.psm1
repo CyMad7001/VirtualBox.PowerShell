@@ -12,9 +12,7 @@ function Initialize-VirtualBoxModule {
         }
         $assemblyName = [System.IO.Path]::GetFileNameWithoutExtension($assemblyPath)
         $loaded = [AppDomain]::CurrentDomain.GetAssemblies() | Where-Object { $_.GetName().Name -eq $assemblyName } | Select-Object -First 1
-        if ($null -eq $loaded) {
-            Add-Type -Path $assemblyPath -ErrorAction Stop
-        }
+        if ($null -eq $loaded) { Add-Type -Path $assemblyPath -ErrorAction Stop }
     }
 }
 
@@ -122,9 +120,18 @@ function Wait-VBoxOperation {
         if ($progress -isnot [VirtualBox.Runtime.VirtualBoxProgress]) { throw 'Operation must be a VirtualBoxProgress or VirtualBoxSnapshotOperation returned by this module.' }
         try {
             $progress.WaitForCompletion($TimeoutMilliseconds)
-            [pscustomobject]@{ Completed = $progress.IsCompleted; Percent = $progress.Percent; Description = $progress.Description; SnapshotId = if ($Operation -is [VirtualBox.Runtime.VirtualBoxSnapshotOperation]) { $Operation.SnapshotId } else { $null } }
         }
-        finally { $Operation.Dispose() }
+        catch [System.TimeoutException] {
+            # Keep the operation and its COM session alive so the caller can wait again.
+            throw
+        }
+        catch {
+            if ($progress.IsCompleted) { $Operation.Dispose() }
+            throw
+        }
+        $result = [pscustomobject]@{ Completed = $progress.IsCompleted; Percent = $progress.Percent; Description = $progress.Description; SnapshotId = if ($Operation -is [VirtualBox.Runtime.VirtualBoxSnapshotOperation]) { $Operation.SnapshotId } else { $null } }
+        $Operation.Dispose()
+        $result
     }
 }
 
