@@ -176,6 +176,15 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
 
 internal static class MachineRuntimeOperations
 {
+    private static void UnlockSessionIfLocked(ISession session)
+    {
+        HResult.ThrowIfFailed(session.State(out var state), "ISession.State");
+        if (state == SessionState.Null || state == SessionState.Unlocked || state == SessionState.Unlocking)
+            return;
+
+        HResult.ThrowIfFailed(session.UnlockMachine(), "ISession.UnlockMachine");
+    }
+
     public static VirtualBoxProgress Launch<TMachine>(
         TMachine machine,
         Func<ISession> createSession,
@@ -199,7 +208,7 @@ internal static class MachineRuntimeOperations
                 return new VirtualBoxProgress(
                     ComObjectMarshaller.FromIUnknown<IProgress>(progressPointer),
                     session,
-                    () => HResult.ThrowIfFailed(session.UnlockMachine(), "ISession.UnlockMachine"));
+                    () => UnlockSessionIfLocked(session));
             }
             finally
             {
@@ -208,7 +217,7 @@ internal static class MachineRuntimeOperations
         }
         catch
         {
-            try { session.UnlockMachine(); }
+            try { UnlockSessionIfLocked(session); }
             catch { /* Preserve the original launch failure. */ }
             ComObjectMarshaller.Release(session);
             throw;
@@ -252,7 +261,7 @@ internal static class MachineRuntimeOperations
         {
             if (locked)
             {
-                try { HResult.ThrowIfFailed(session.UnlockMachine(), "ISession.UnlockMachine"); }
+                try { UnlockSessionIfLocked(session); }
                 catch { /* Preserve the original COM failure. */ }
             }
 
@@ -263,7 +272,7 @@ internal static class MachineRuntimeOperations
         try
         {
             if (locked)
-                HResult.ThrowIfFailed(session.UnlockMachine(), "ISession.UnlockMachine");
+                UnlockSessionIfLocked(session);
         }
         finally
         {
@@ -302,13 +311,13 @@ internal static class MachineRuntimeOperations
             return new VirtualBoxProgress(
                 progress,
                 session,
-                () => HResult.ThrowIfFailed(session.UnlockMachine(), "ISession.UnlockMachine"));
+                () => UnlockSessionIfLocked(session));
         }
         catch
         {
             if (locked)
             {
-                try { HResult.ThrowIfFailed(session.UnlockMachine(), "ISession.UnlockMachine"); }
+                try { UnlockSessionIfLocked(session); }
                 catch { /* Preserve the original COM failure. */ }
             }
 
@@ -353,7 +362,7 @@ internal static class MachineRuntimeOperations
                 return new VirtualBoxProgress(
                     progress,
                     session,
-                    () => HResult.ThrowIfFailed(session.UnlockMachine(), "ISession.UnlockMachine"));
+                    () => UnlockSessionIfLocked(session));
             }
             finally
             {
@@ -364,7 +373,7 @@ internal static class MachineRuntimeOperations
         {
             if (locked)
             {
-                try { session.UnlockMachine(); }
+                try { UnlockSessionIfLocked(session); }
                 catch { /* Preserve the original COM failure. */ }
             }
 
@@ -417,13 +426,13 @@ internal static class MachineRuntimeOperations
                 new VirtualBoxProgress(
                     progress,
                     session,
-                    () => HResult.ThrowIfFailed(session.UnlockMachine(), "ISession.UnlockMachine")));
+                    () => UnlockSessionIfLocked(session)));
         }
         catch
         {
             if (locked)
             {
-                try { HResult.ThrowIfFailed(session.UnlockMachine(), "ISession.UnlockMachine"); }
+                try { UnlockSessionIfLocked(session); }
                 catch { /* Preserve the original COM failure. */ }
             }
 
@@ -469,13 +478,13 @@ internal static class MachineRuntimeOperations
             return new VirtualBoxProgress(
                 progress,
                 session,
-                () => HResult.ThrowIfFailed(session.UnlockMachine(), "ISession.UnlockMachine"));
+                () => UnlockSessionIfLocked(session));
         }
         catch
         {
             if (locked)
             {
-                try { HResult.ThrowIfFailed(session.UnlockMachine(), "ISession.UnlockMachine"); }
+                try { UnlockSessionIfLocked(session); }
                 catch { /* Preserve the original COM failure. */ }
             }
 
