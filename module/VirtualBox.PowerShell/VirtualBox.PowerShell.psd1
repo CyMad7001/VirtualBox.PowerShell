@@ -8,16 +8,30 @@
     Description = 'PowerShell management module for Oracle VirtualBox on Windows, backed by versioned COM interop.'
     PowerShellVersion = '5.1'
     CompatiblePSEditions = @('Desktop', 'Core')
-    FunctionsToExport = @('Connect-VirtualBox','Disconnect-VirtualBox','Get-VBoxVersion','Get-VBoxMachine','Start-VBoxMachine','Stop-VBoxMachine','Save-VBoxMachineState','New-VBoxSnapshot','Remove-VBoxSnapshot','Wait-VBoxOperation')
+    FunctionsToExport = @(
+        'Connect-VirtualBox',
+        'Disconnect-VirtualBox',
+        'Get-VBoxVersion',
+        'Get-VBoxMachine',
+        'Get-VBoxMachineSummary',
+        'Get-VBoxHost',
+        'Get-VBoxSystemProperties',
+        'Start-VBoxMachine',
+        'Stop-VBoxMachine',
+        'Save-VBoxMachineState',
+        'New-VBoxSnapshot',
+        'Remove-VBoxSnapshot',
+        'Wait-VBoxOperation'
+    )
     CmdletsToExport = @()
     VariablesToExport = @()
     AliasesToExport = @()
     PrivateData = @{
         PSData = @{
-            Tags = @('VirtualBox','Hypervisor','VM','COM','Automation')
+            Tags = @('VirtualBox', 'Hypervisor', 'VM', 'COM', 'Automation')
             LicenseUri = 'https://github.com/CyMad7001/VirtualBox.PowerShell/blob/feature/v0.1/LICENSE'
             ProjectUri = 'https://github.com/CyMad7001/VirtualBox.PowerShell'
-            ReleaseNotes = 'Initial PowerShell command layer. Windows and a supported VirtualBox installation are required for COM operations.'
+            ReleaseNotes = 'Adds host and system-property access plus machine summary inspection commands.'
         }
     }
 }
