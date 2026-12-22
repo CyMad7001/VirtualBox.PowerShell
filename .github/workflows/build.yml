@@ -7,6 +7,17 @@ on:
   pull_request:
     branches: [ main ]
   workflow_dispatch:
+    inputs:
+      release_family:
+        description: VirtualBox API family to verify against a real installed COM server
+        required: true
+        type: choice
+        default: '7.2'
+        options:
+          - '6.1'
+          - '7.0'
+          - '7.1'
+          - '7.2'
 
 permissions:
   contents: read
@@ -94,10 +105,10 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && runner.os == 'Windows'
         shell: pwsh
         run: ./tools/Test-RealVirtualBoxComInventory.ps1
-      - name: Verify runtime adapters against installed VirtualBox 7.2.24
+      - name: Verify runtime adapters against installed VirtualBox ${{ inputs.release_family }} family
         if: github.event_name == 'workflow_dispatch' && runner.os == 'Windows'
         shell: pwsh
-        run: ./tools/Test-RealVirtualBoxRuntime.ps1
+        run: ./tools/Test-RealVirtualBoxRuntime.ps1 -ReleaseFamily '${{ inputs.release_family }}'
       - name: Upload multi-version COM reconciliation evidence
         if: always() && runner.os == 'Windows'
         uses: actions/upload-artifact@v4

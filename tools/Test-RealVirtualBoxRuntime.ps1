@@ -1,12 +1,26 @@
+[CmdletBinding()]
+param(
+    [ValidateSet('6.1', '7.0', '7.1', '7.2')]
+    [string]$ReleaseFamily = '7.2'
+)
+
 $ErrorActionPreference = 'Stop'
 
 if (-not [OperatingSystem]::IsWindows()) {
     throw 'Real VirtualBox runtime integration requires Windows.'
 }
 
-$version = '7.2.24'
-$revision = '175303'
-$installerSha256 = '689ce8e01977ebbc083ff2b7ba330f827d96e4a2d571738ef7882edf2a454bb5'
+$releases = @{
+    '6.1' = @{ Version = '6.1.50'; Revision = '161033'; Sha256 = '7aa5429c84c76073a9c965d313ab6e68f2cdb30de00665e0becec2f89e61fc9f' }
+    '7.0' = @{ Version = '7.0.20'; Revision = '163906'; Sha256 = 'fa3544162eee87b660999bd913f76ccb2e5a706928ef2c2e29811e4ac76fb166' }
+    '7.1' = @{ Version = '7.1.8'; Revision = '168469'; Sha256 = 'f416694e26f260937cbc1c42d4e6050fd52a58152fe5bda69e0de204b34e81e3' }
+    '7.2' = @{ Version = '7.2.24'; Revision = '175303'; Sha256 = '689ce8e01977ebbc083ff2b7ba330f827d96e4a2d571738ef7882edf2a454bb5' }
+}
+$release = $releases[$ReleaseFamily]
+$version = $release.Version
+$revision = $release.Revision
+$installerSha256 = $release.Sha256
+Write-Host "Selected VirtualBox $ReleaseFamily release family: $version (revision $revision)."
 $repositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $testProject = Join-Path $repositoryRoot 'tests/VirtualBox.Generator.Tests/VirtualBox.Generator.Tests.csproj'
 $artifactRoot = if ([string]::IsNullOrWhiteSpace($env:RUNNER_TEMP)) { [System.IO.Path]::GetTempPath() } else { $env:RUNNER_TEMP }
@@ -20,6 +34,7 @@ $machineRegistered = $false
 
 $previousRunFlag = $env:VBOX_RUN_REAL_COM_INTEGRATION
 $previousMachineName = $env:VBOX_INTEGRATION_MACHINE_NAME
+$previousApiVersion = $env:VBOX_INTEGRATION_API_VERSION
 
 try {
     if (-not (Test-Path -LiteralPath $installerPath)) {
@@ -111,6 +126,7 @@ try {
 
     $env:VBOX_RUN_REAL_COM_INTEGRATION = '1'
     $env:VBOX_INTEGRATION_MACHINE_NAME = $machineName
+    $env:VBOX_INTEGRATION_API_VERSION = $version
 
     Write-Host 'Running the real COM runtime integration test.'
     & dotnet test $testProject --configuration Release --no-build --no-restore --filter 'FullyQualifiedName~VirtualBoxRuntimeIntegrationTests' --results-directory $artifactRoot --logger 'trx;LogFileName=virtualbox-runtime-integration.trx'
@@ -130,4 +146,5 @@ finally {
 
     $env:VBOX_RUN_REAL_COM_INTEGRATION = $previousRunFlag
     $env:VBOX_INTEGRATION_MACHINE_NAME = $previousMachineName
+    $env:VBOX_INTEGRATION_API_VERSION = $previousApiVersion
 }

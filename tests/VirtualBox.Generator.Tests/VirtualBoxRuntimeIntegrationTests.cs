@@ -20,12 +20,14 @@ public sealed class VirtualBoxRuntimeIntegrationTests
     public void ConnectsAndExercisesTheInstalledVirtualBoxRuntime()
     {
         var machineName = Environment.GetEnvironmentVariable("VBOX_INTEGRATION_MACHINE_NAME");
+        var apiVersion = Environment.GetEnvironmentVariable("VBOX_INTEGRATION_API_VERSION");
         Assert.False(string.IsNullOrWhiteSpace(machineName));
+        Assert.False(string.IsNullOrWhiteSpace(apiVersion));
 
-        using var connection = VirtualBoxConnection.Connect("7.2.24");
+        using var connection = VirtualBoxConnection.Connect(apiVersion!);
 
-        Assert.StartsWith("7.2.24", connection.Version);
-        Assert.NotNull(connection.Raw);
+        Assert.StartsWith(apiVersion!, connection.Version);
+        Assert.NotNull(connection.RawObject);
         Assert.False(string.IsNullOrWhiteSpace(connection.HomeFolder));
 
         using var host = connection.GetHostObject();
@@ -47,7 +49,7 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         using var machine = connection.FindMachine(machineName!);
         Assert.Equal(machineName, machine.Name);
         Assert.False(string.IsNullOrWhiteSpace(machine.Id));
-        Assert.Equal(VirtualBox.Interop.V7_2_24.MachineState.PoweredOff, machine.State);
+        Assert.Equal("PoweredOff", machine.State.ToString());
         Assert.True(machine.CPUCount > 0);
         Assert.True(machine.MemorySize > 0);
         machine.SaveSettings();
