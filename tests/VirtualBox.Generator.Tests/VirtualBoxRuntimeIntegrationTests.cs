@@ -76,8 +76,24 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         saveState.WaitForCompletion(120_000);
         Assert.Equal("Saved", machine.State.ToString());
 
-        using (var resume = machine.Launch("headless"))
-            resume.WaitForCompletion(120_000);
+        // VirtualBox 7.0 can retain the VM-process lock briefly after the
+        // SaveState progress completes. Retry only its specific busy HRESULT.
+        var resumeTimeout = System.Diagnostics.Stopwatch.StartNew();
+        while (true)
+        {
+            try
+            {
+                using var resume = machine.Launch("headless");
+                resume.WaitForCompletion(120_000);
+                break;
+            }
+            catch (Exception exception) when (
+                exception.HResult == unchecked((int)0x80BB0007) &&
+                resumeTimeout.Elapsed < TimeSpan.FromSeconds(10))
+            {
+                System.Threading.Thread.Sleep(100);
+            }
+        }
         Assert.Equal("Running", machine.State.ToString());
 
         using var liveSnapshot = machine.TakeSnapshot(
