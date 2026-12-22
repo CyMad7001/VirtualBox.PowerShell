@@ -35,12 +35,12 @@ public sealed class VirtualBoxInteropMetadataTests
     }
 
     [Fact]
-    public void FactoryExposesAllRegisteredVirtualBoxCoclasses()
+    public void FactoryExposesOnlyPublicRegisteredVirtualBoxCoclasses()
     {
         var methods = typeof(VirtualBoxComFactory).GetMethods(BindingFlags.Public | BindingFlags.Static);
         Assert.Contains(methods, method => method.Name == "CreateVirtualBox" && method.ReturnType == typeof(IVirtualBox));
         Assert.Contains(methods, method => method.Name == "CreateSession" && method.ReturnType == typeof(ISession));
         Assert.Contains(methods, method => method.Name == "CreateVirtualBoxClient" && method.ReturnType == typeof(IVirtualBoxClient));
-        Assert.Contains(methods, method => method.Name == "CreateVirtualBoxSDS" && method.ReturnType == typeof(IVirtualBoxSDS));
+        Assert.DoesNotContain(methods, method => method.Name == "CreateVirtualBoxSDS");
     }
 }
