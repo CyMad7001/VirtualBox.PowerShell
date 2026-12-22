@@ -33,7 +33,6 @@ try {
     }
 
     Write-Host 'Extracting the MSI payload using the documented VirtualBox -extract switch.'
-    $extractStartedUtc = [DateTime]::UtcNow
     $extractProcess = Start-Process -FilePath $installerPath -ArgumentList '-extract' -PassThru
     $searchRoots = @($env:TEMP, (Join-Path $env:LOCALAPPDATA 'Temp'), $artifactRoot) |
         Where-Object { -not [string]::IsNullOrWhiteSpace($_) -and (Test-Path -LiteralPath $_) } |
@@ -42,10 +41,12 @@ try {
     $extractDeadline = [DateTime]::UtcNow.AddMinutes(3)
 
     while ([DateTime]::UtcNow -lt $extractDeadline) {
-        $candidate = Get-ChildItem -Path $searchRoots -Filter 'VirtualBox*.msi' -File -Recurse -ErrorAction SilentlyContinue |
-            Where-Object { $_.LastWriteTimeUtc -ge $extractStartedUtc.AddSeconds(-10) } |
-            Sort-Object LastWriteTimeUtc -Descending |
-            Select-Object -First 1
+        $candidates = Get-ChildItem -Path $searchRoots -Filter "VirtualBox*$version*.msi" -File -Recurse -ErrorAction SilentlyContinue |
+            Sort-Object Length -Descending
+        $candidate = $candidates | Where-Object { $_.Name -like '*amd64*.msi' } | Select-Object -First 1
+        if (-not $candidate) {
+            $candidate = $candidates | Select-Object -First 1
+        }
 
         if ($candidate) {
             $firstLength = (Get-Item -LiteralPath $candidate.FullName).Length
@@ -68,7 +69,7 @@ try {
             try { $extractProcess.Kill() } catch { }
             $extractProcess.WaitForExit(10000) | Out-Null
         }
-        throw 'The VirtualBox -extract process did not produce an MSI payload within three minutes.'
+        throw 'The VirtualBox -extract process did not produce a version-matched MSI payload within three minutes.'
     }
 
     if (-not $extractProcess.HasExited) {
