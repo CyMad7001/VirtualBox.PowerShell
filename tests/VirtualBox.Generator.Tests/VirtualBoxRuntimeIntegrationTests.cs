@@ -57,14 +57,18 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         // The workflow provisions this VM specifically for integration testing and
         // unregisters it with --delete in its finally block. Snapshot operations are
         // therefore exercised without mutating a user's existing virtual machines.
-        using var snapshot = machine.TakeSnapshot(
+        string snapshotId;
+        using (var snapshot = machine.TakeSnapshot(
             "Runtime integration snapshot",
-            "Created by the VirtualBox.PowerShell runtime integration test.");
-        snapshot.Progress.WaitForCompletion(120_000);
-        Assert.False(string.IsNullOrWhiteSpace(snapshot.SnapshotId));
+            "Created by the VirtualBox.PowerShell runtime integration test."))
+        {
+            snapshot.Progress.WaitForCompletion(120_000);
+            snapshotId = snapshot.SnapshotId;
+            Assert.False(string.IsNullOrWhiteSpace(snapshotId));
+        }
 
-        using var deleteProgress = machine.DeleteSnapshot(snapshot.SnapshotId);
-        deleteProgress.WaitForCompletion(120_000);
+        using (var deleteProgress = machine.DeleteSnapshot(snapshotId))
+            deleteProgress.WaitForCompletion(120_000);
 
         // Verify live snapshots and power control through a shared session while
         // the disposable VM is running, then power it down before harness cleanup.
@@ -72,12 +76,16 @@ public sealed class VirtualBoxRuntimeIntegrationTests
             launch.WaitForCompletion(120_000);
         Assert.Equal("Running", machine.State.ToString());
 
-        using var saveState = machine.SaveState();
-        saveState.WaitForCompletion(120_000);
-        Assert.Equal("Saved", machine.State.ToString());
+        // Dispose the progress/session owner before attempting to relaunch. Some
+        // VirtualBox releases keep the machine locked until this object is disposed.
+        using (var saveState = machine.SaveState())
+        {
+            saveState.WaitForCompletion(120_000);
+            Assert.Equal("Saved", machine.State.ToString());
+        }
 
-        // VirtualBox 7.0 can retain the VM-process lock briefly after the
-        // SaveState progress completes. Retry only its specific busy HRESULT.
+        // VirtualBox 7.0 can retain the VM-process lock briefly after SaveState.
+        // Retry only its specific busy HRESULT; the progress owner is already disposed.
         var resumeTimeout = System.Diagnostics.Stopwatch.StartNew();
         while (true)
         {
@@ -96,16 +104,21 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         }
         Assert.Equal("Running", machine.State.ToString());
 
-        using var liveSnapshot = machine.TakeSnapshot(
+        string liveSnapshotId;
+        using (var liveSnapshot = machine.TakeSnapshot(
             "Runtime live integration snapshot",
             "Created while the disposable integration VM is running.",
-            pause: false);
-        liveSnapshot.Progress.WaitForCompletion(120_000);
-        using var deleteLiveProgress = machine.DeleteSnapshot(liveSnapshot.SnapshotId);
-        deleteLiveProgress.WaitForCompletion(120_000);
+            pause: false))
+        {
+            liveSnapshot.Progress.WaitForCompletion(120_000);
+            liveSnapshotId = liveSnapshot.SnapshotId;
+        }
 
-        using var powerDown = machine.PowerDown();
-        powerDown.WaitForCompletion(120_000);
+        using (var deleteLiveProgress = machine.DeleteSnapshot(liveSnapshotId))
+            deleteLiveProgress.WaitForCompletion(120_000);
+
+        using (var powerDown = machine.PowerDown())
+            powerDown.WaitForCompletion(120_000);
         Assert.Equal("PoweredOff", machine.State.ToString());
     }
 }
