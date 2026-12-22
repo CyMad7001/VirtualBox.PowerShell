@@ -13,6 +13,8 @@ $artifactRoot = if ([string]::IsNullOrWhiteSpace($env:RUNNER_TEMP)) { [System.IO
 $installerName = "VirtualBox-$version-$revision-Win.exe"
 $installerPath = Join-Path $artifactRoot $installerName
 $installerUri = "https://download.virtualbox.org/virtualbox/$version/$installerName"
+$extractRoot = Join-Path $artifactRoot 'virtualbox-installer-extracted'
+$msiLogPath = Join-Path $artifactRoot 'virtualbox-msi-install.log'
 $vboxManage = Join-Path ([Environment]::GetFolderPath('ProgramFiles')) 'Oracle/VirtualBox/VBoxManage.exe'
 $machineName = "VirtualBox.PowerShell.Integration.$([guid]::NewGuid().ToString('N'))"
 $machineRegistered = $false
@@ -31,25 +33,40 @@ try {
         throw "VirtualBox installer SHA-256 mismatch: expected $installerSha256, got $actualHash."
     }
 
-    Write-Host 'Installing only the VirtualBox application feature (no USB or network drivers).'
-    $installerArguments = @(
-        '-msiparams',
-        'ADDLOCAL=VBoxApplication',
-        'VBOX_START=0',
-        'VBOX_INSTALLDESKTOPSHORTCUT=0',
-        'VBOX_INSTALLQUICKLAUNCHSHORTCUT=0',
-        'VBOX_REGISTERFILEEXTENSIONS=0',
-        '/qn',
-        '/norestart'
-    )
-    $installerProcess = Start-Process -FilePath $installerPath -ArgumentList $installerArguments -PassThru
+    $sevenZipCommand = Get-Command '7z.exe' -ErrorAction SilentlyContinue
+    $sevenZipPath = if ($sevenZipCommand) { $sevenZipCommand.Source } else { Join-Path ([Environment]::GetFolderPath('ProgramFiles')) '7-Zip/7z.exe' }
+    if (-not (Test-Path -LiteralPath $sevenZipPath)) {
+        throw '7-Zip is required to extract the signed VirtualBox installer on the hosted Windows runner.'
+    }
+
+    Write-Host 'Extracting the official installer and locating its MSI payload.'
+    if (Test-Path -LiteralPath $extractRoot) {
+        Remove-Item -LiteralPath $extractRoot -Recurse -Force
+    }
+    New-Item -ItemType Directory -Path $extractRoot -Force | Out-Null
+    & $sevenZipPath x -y "-o$extractRoot" $installerPath
+    if ($LASTEXITCODE -ne 0) {
+        throw "7-Zip could not extract the VirtualBox installer (exit code $LASTEXITCODE)."
+    }
+
+    $msi = Get-ChildItem -LiteralPath $extractRoot -Recurse -Filter '*.msi' |
+        Where-Object { $_.Name -like 'VirtualBox*.msi' } |
+        Select-Object -First 1
+    if (-not $msi) {
+        throw 'The extracted installer did not contain the expected VirtualBox MSI payload.'
+    }
+
+    Write-Host 'Installing only VBoxApplication with Windows Installer (no USB or network drivers).'
+    $msiArguments = '/i "{0}" ADDLOCAL=VBoxApplication VBOX_START=0 VBOX_INSTALLDESKTOPSHORTCUT=0 VBOX_INSTALLQUICKLAUNCHSHORTCUT=0 VBOX_REGISTERFILEEXTENSIONS=0 /qn /norestart /l*v "{1}"' -f $msi.FullName, $msiLogPath
+    $installerProcess = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32/msiexec.exe') -ArgumentList $msiArguments -PassThru
     if (-not $installerProcess.WaitForExit(600000)) {
         try { $installerProcess.Kill() } catch { }
-        throw 'VirtualBox installation did not finish within ten minutes.'
+        throw "Windows Installer did not finish within ten minutes. Log: $msiLogPath"
     }
     $installerProcess.Refresh()
     if ($installerProcess.ExitCode -notin @(0, 3010)) {
-        throw "VirtualBox installation failed with exit code $($installerProcess.ExitCode)."
+        $tail = if (Test-Path -LiteralPath $msiLogPath) { (Get-Content -LiteralPath $msiLogPath -Tail 50) -join [Environment]::NewLine } else { 'No MSI log was created.' }
+        throw ("VirtualBox installation failed with exit code {0}.{1}{2}" -f $installerProcess.ExitCode, [Environment]::NewLine, $tail)
     }
 
     if (-not (Test-Path -LiteralPath $vboxManage)) {
