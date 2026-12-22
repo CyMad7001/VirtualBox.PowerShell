@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading;
 using VirtualBox.Interop.V7_2_24;
 
 namespace VirtualBox.Runtime;
@@ -18,7 +19,8 @@ public sealed class VirtualBoxConnection : IDisposable
 
     public string Version { get; }
 
-    public IVirtualBox Raw => _virtualBox ?? throw new ObjectDisposedException(nameof(VirtualBoxConnection));
+    public IVirtualBox Raw => Volatile.Read(ref _virtualBox)
+        ?? throw new ObjectDisposedException(nameof(VirtualBoxConnection));
 
     public static VirtualBoxConnection Connect()
     {
@@ -70,8 +72,7 @@ public sealed class VirtualBoxConnection : IDisposable
 
     public void Dispose()
     {
-        var virtualBox = _virtualBox;
-        _virtualBox = null;
+        var virtualBox = Interlocked.Exchange(ref _virtualBox, null);
         ComObjectMarshaller.Release(virtualBox);
     }
 

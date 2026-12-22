@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using System.Threading;
 using VirtualBox.Interop.V7_2_24;
 
 namespace VirtualBox.Runtime;
@@ -11,7 +12,8 @@ public sealed class VirtualBoxMachine : IDisposable
 
     internal VirtualBoxMachine(IMachine machine) => _machine = machine ?? throw new ArgumentNullException(nameof(machine));
 
-    public IMachine Raw => _machine ?? throw new ObjectDisposedException(nameof(VirtualBoxMachine));
+    public IMachine Raw => Volatile.Read(ref _machine)
+        ?? throw new ObjectDisposedException(nameof(VirtualBoxMachine));
 
     public string Name => ReadBstr(Raw.Name, "IMachine.Name");
     public string Id => ReadBstr(Raw.Id, "IMachine.Id");
@@ -132,8 +134,7 @@ public sealed class VirtualBoxMachine : IDisposable
 
     public void Dispose()
     {
-        var machine = _machine;
-        _machine = null;
+        var machine = Interlocked.Exchange(ref _machine, null);
         ComObjectMarshaller.Release(machine);
     }
 
