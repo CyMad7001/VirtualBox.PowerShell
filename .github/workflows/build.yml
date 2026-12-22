@@ -35,13 +35,19 @@ jobs:
         run: dotnet restore VirtualBox.PowerShell.sln
       - name: Build
         run: dotnet build VirtualBox.PowerShell.sln --configuration Release --no-restore
+      - name: Build PowerShell module package
+        shell: pwsh
+        run: ./tools/Build-PowerShellModule.ps1 -Configuration Release
+      - name: Smoke test PowerShell module
+        shell: pwsh
+        run: ./tools/Test-PowerShellModule.ps1 -SkipBuild
       - name: Verify upstream XIDL release corpus
         shell: pwsh
         run: ./tools/Test-XidlReleaseCorpus.ps1
       - name: Validate PowerShell automation scripts
         shell: pwsh
         run: |
-          $scripts = @('tools/Test-XidlReleaseCorpus.ps1', 'tools/Test-RealVirtualBoxComInventory.ps1', 'tools/Test-ComInteropReleaseCorpus.ps1')
+          $scripts = @('tools/Test-XidlReleaseCorpus.ps1', 'tools/Test-RealVirtualBoxComInventory.ps1', 'tools/Test-ComInteropReleaseCorpus.ps1', 'tools/Build-PowerShellModule.ps1', 'tools/Test-PowerShellModule.ps1', 'module/VirtualBox.PowerShell/VirtualBox.PowerShell.psm1')
           foreach ($script in $scripts) {
             $tokens = $null
             $errors = $null
@@ -50,6 +56,7 @@ jobs:
               $errors | ForEach-Object { Write-Error $_.Message }
             }
           }
+          if ($errors.Count -gt 0) { throw 'PowerShell parser validation failed.' }
       - name: Test
         run: dotnet test VirtualBox.PowerShell.sln --configuration Release --no-build --logger "trx;LogFileName=tests.trx"
       - name: Upload test results
@@ -59,6 +66,13 @@ jobs:
           name: test-results-${{ matrix.os }}
           path: '**/TestResults/*.trx'
           if-no-files-found: ignore
+      - name: Upload PowerShell module package
+        uses: actions/upload-artifact@v4
+        with:
+          name: powershell-module-${{ matrix.os }}
+          path: module/VirtualBox.PowerShell
+          if-no-files-found: error
+          retention-days: 14
       - name: Cache official VirtualBox SDK release corpus
         if: runner.os == 'Windows'
         uses: actions/cache@v4

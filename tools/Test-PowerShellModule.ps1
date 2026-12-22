@@ -1,0 +1,30 @@
+[CmdletBinding()]
+param([switch]$SkipBuild)
+
+$ErrorActionPreference = 'Stop'
+$repositoryRoot = Split-Path -Parent $PSScriptRoot
+$moduleRoot = Join-Path $repositoryRoot 'module/VirtualBox.PowerShell'
+$manifestPath = Join-Path $moduleRoot 'VirtualBox.PowerShell.psd1'
+$moduleScript = Join-Path $moduleRoot 'VirtualBox.PowerShell.psm1'
+
+if (-not $SkipBuild) { & (Join-Path $PSScriptRoot 'Build-PowerShellModule.ps1') }
+
+foreach ($path in @($manifestPath, $moduleScript)) {
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Required module file is missing: $path" }
+}
+$tokens = $null
+$parseErrors = $null
+[System.Management.Automation.Language.Parser]::ParseFile($moduleScript, [ref]$tokens, [ref]$parseErrors) | Out-Null
+if ($parseErrors.Count -gt 0) { $parseErrors | ForEach-Object { Write-Error $_.Message }; throw 'PowerShell module script contains parser errors.' }
+
+$module = Import-Module $manifestPath -Force -PassThru -ErrorAction Stop
+$expectedCommands = @('Connect-VirtualBox','Disconnect-VirtualBox','Get-VBoxVersion','Get-VBoxMachine','Start-VBoxMachine','Stop-VBoxMachine','Save-VBoxMachineState','New-VBoxSnapshot','Remove-VBoxSnapshot','Wait-VBoxOperation')
+$actualCommands = @(Get-Command -Module $module.Name -CommandType Function | Select-Object -ExpandProperty Name)
+$missing = @($expectedCommands | Where-Object { $_ -notin $actualCommands })
+if ($missing.Count -gt 0) { throw "Module is missing expected exported functions: $($missing -join ', ')" }
+$loadedNames = @([AppDomain]::CurrentDomain.GetAssemblies() | ForEach-Object { $_.GetName().Name })
+foreach ($assemblyName in @('VirtualBox.Interop','VirtualBox.Runtime')) {
+    if ($assemblyName -notin $loadedNames) { throw "Module did not load required assembly '$assemblyName'." }
+}
+Remove-Module -Name $module.Name -Force
+Write-Host "PowerShell module import/export smoke test passed ($($expectedCommands.Count) commands)."
