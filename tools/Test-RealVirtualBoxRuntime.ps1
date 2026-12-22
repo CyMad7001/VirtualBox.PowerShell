@@ -124,6 +124,22 @@ try {
     }
     $machineRegistered = $true
 
+    # Snapshot APIs require a machine with a normal attached medium. Keep this
+    # disk inside the disposable VM folder so unregistervm --delete removes it.
+    $machineInfo = & $vboxManage showvminfo $machineName --machinereadable
+    if ($LASTEXITCODE -ne 0) { throw 'VBoxManage could not inspect the disposable VM.' }
+    $settingsLine = $machineInfo | Where-Object { $_ -like 'CfgFile=*' } | Select-Object -First 1
+    if (-not $settingsLine) { throw 'VBoxManage did not report the disposable VM settings path.' }
+    $settingsPath = $settingsLine.Substring('CfgFile='.Length).Trim('"')
+    $machineFolder = Split-Path -Parent $settingsPath
+    $diskPath = Join-Path $machineFolder ($machineName + '.vdi')
+    & $vboxManage createhd --filename $diskPath --size 64 --format VDI
+    if ($LASTEXITCODE -ne 0) { throw 'VBoxManage could not create the disposable VM disk.' }
+    & $vboxManage storagectl $machineName --name 'SATA Controller' --add sata --controller IntelAhci
+    if ($LASTEXITCODE -ne 0) { throw 'VBoxManage could not add a SATA controller to the disposable VM.' }
+    & $vboxManage storageattach $machineName --storagectl 'SATA Controller' --port 0 --device 0 --type hdd --medium $diskPath
+    if ($LASTEXITCODE -ne 0) { throw 'VBoxManage could not attach the disposable VM disk.' }
+
     $env:VBOX_RUN_REAL_COM_INTEGRATION = '1'
     $env:VBOX_INTEGRATION_MACHINE_NAME = $machineName
     $env:VBOX_INTEGRATION_API_VERSION = $version
@@ -132,6 +148,24 @@ try {
     & dotnet test $testProject --configuration Release --no-build --no-restore --filter 'FullyQualifiedName~VirtualBoxRuntimeIntegrationTests' --results-directory $artifactRoot --logger 'trx;LogFileName=virtualbox-runtime-integration.trx'
     if ($LASTEXITCODE -ne 0) {
         throw "The real VirtualBox runtime integration test failed (exit code $LASTEXITCODE)."
+    }
+
+    # Exercise the shipped PowerShell entry point with the selected release
+    # family as well as the underlying .NET runtime used by the xUnit test.
+    $moduleManifest = Join-Path $repositoryRoot 'module/VirtualBox.PowerShell/VirtualBox.PowerShell.psd1'
+    Import-Module $moduleManifest -Force
+    $moduleConnection = $null
+    try {
+        $moduleConnection = Connect-VirtualBox -ApiVersion $version -NoDefault
+        $moduleReportedVersion = (Get-VBoxVersion -Connection $moduleConnection).Version
+        if ($moduleReportedVersion -notlike "$version*") {
+            throw "Connect-VirtualBox selected '$moduleReportedVersion'; expected '$version'."
+        }
+        Write-Host "PASS: Connect-VirtualBox -ApiVersion selected VirtualBox $moduleReportedVersion."
+    }
+    finally {
+        if ($null -ne $moduleConnection) { Disconnect-VirtualBox -Connection $moduleConnection }
+        Remove-Module -Name 'VirtualBox.PowerShell' -Force -ErrorAction SilentlyContinue
     }
 
     Write-Host "PASS: VirtualBox $installedVersion runtime connection, root interfaces and machine wrapper verified."
