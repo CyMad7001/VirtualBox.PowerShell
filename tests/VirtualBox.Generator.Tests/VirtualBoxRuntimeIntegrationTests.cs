@@ -54,9 +54,6 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         Assert.True(machine.MemorySize > 0);
         machine.SaveSettings();
 
-        // The workflow provisions this VM specifically for integration testing and
-        // unregisters it with --delete in its finally block. Snapshot operations are
-        // therefore exercised without mutating a user's existing virtual machines.
         string snapshotId;
         using (var snapshot = machine.TakeSnapshot(
             "Runtime integration snapshot",
@@ -70,22 +67,19 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         using (var deleteProgress = machine.DeleteSnapshot(snapshotId))
             deleteProgress.WaitForCompletion(120_000);
 
-        // Verify live snapshots and power control through a shared session while
-        // the disposable VM is running, then power it down before harness cleanup.
         using (var launch = machine.Launch("headless"))
             launch.WaitForCompletion(120_000);
         Assert.Equal("Running", machine.State.ToString());
 
-        // Dispose the progress/session owner before attempting to relaunch. Some
-        // VirtualBox releases keep the machine locked until this object is disposed.
         using (var saveState = machine.SaveState())
         {
             saveState.WaitForCompletion(120_000);
             Assert.Equal("Saved", machine.State.ToString());
         }
 
-        // VirtualBox 7.0 can retain the VM-process lock briefly after SaveState.
-        // Retry only its specific busy HRESULT; the progress owner is already disposed.
+        // VirtualBox releases the VM-process lock asynchronously after SaveState.
+        // The delay varies by host and release family, so retry only the documented
+        // "already locked" HRESULT for a bounded period. Other failures surface at once.
         var resumeTimeout = System.Diagnostics.Stopwatch.StartNew();
         while (true)
         {
@@ -97,9 +91,9 @@ public sealed class VirtualBoxRuntimeIntegrationTests
             }
             catch (Exception exception) when (
                 exception.HResult == unchecked((int)0x80BB0007) &&
-                resumeTimeout.Elapsed < TimeSpan.FromSeconds(10))
+                resumeTimeout.Elapsed < TimeSpan.FromSeconds(60))
             {
-                System.Threading.Thread.Sleep(100);
+                System.Threading.Thread.Sleep(250);
             }
         }
         Assert.Equal("Running", machine.State.ToString());
