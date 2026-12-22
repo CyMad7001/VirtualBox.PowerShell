@@ -210,6 +210,19 @@ internal static class MachineRuntimeOperations
         throw new TimeoutException($"VirtualBox session did not reach the Unlocked state (current state: {state}).");
     }
 
+    internal static void UnlockLaunchSession(Func<SessionState> getState, Func<int> unlockMachine)
+    {
+        if (getState is null) throw new ArgumentNullException(nameof(getState));
+        if (unlockMachine is null) throw new ArgumentNullException(nameof(unlockMachine));
+
+        // LaunchVMProcess creates a caller-side shared session separate from the VM process session.
+        // The caller session reports Unlocked while the VM is starting, but its shared lock still
+        // must be released explicitly after launch progress completes. Do not skip UnlockMachine
+        // based on State, and do not wait for Unlocked: that happens only after the VM stops.
+        _ = getState();
+        HResult.ThrowIfFailed(unlockMachine(), "ISession.UnlockMachine");
+    }
+
     public static VirtualBoxProgress Launch<TMachine>(
         TMachine machine,
         Func<ISession> createSession,
@@ -233,7 +246,13 @@ internal static class MachineRuntimeOperations
                 return new VirtualBoxProgress(
                     ComObjectMarshaller.FromIUnknown<IProgress>(progressPointer),
                     session,
-                    () => UnlockSessionIfLocked(session));
+                    () => UnlockLaunchSession(
+                        () =>
+                        {
+                            HResult.ThrowIfFailed(session.State(out var state), "ISession.State");
+                            return state;
+                        },
+                        () => session.UnlockMachine()));
             }
             finally
             {
