@@ -46,36 +46,54 @@ public sealed class VirtualBoxProgress : IDisposable
         }
     }
 
-    public void WaitForCompletion(int timeoutMilliseconds = -1)
-    {
-        HResult.ThrowIfFailed(Raw.WaitForCompletion(timeoutMilliseconds), "IProgress.WaitForCompletion");
-        HResult.ThrowIfFailed(Raw.Completed(out var completed), "IProgress.Completed");
-        if (completed == 0) throw new TimeoutException($"VirtualBox operation did not complete within {timeoutMilliseconds} ms.");
-        try
-        {
-            HResult.ThrowIfFailed(Raw.ResultCode(out var resultCode), "IProgress.ResultCode");
-            HResult.ThrowIfFailed(resultCode, "VirtualBox asynchronous operation");
-        }
-        finally { ReleaseSession(); }
-    }
+    public void WaitForCompletion(int timeoutMilliseconds = -1) =>
+        WaitForCompletion(Raw, timeoutMilliseconds);
 
     public void Cancel() => HResult.ThrowIfFailed(Raw.Cancel(), "IProgress.Cancel");
 
     public void Dispose()
     {
+        var progress = Interlocked.Exchange(ref _progress, null);
         try
         {
-            if (_session is not null && _progress is not null && !IsCompleted)
-                WaitForCompletion(-1);
-            else
-                ReleaseSession();
+            // Keep the operation session alive until the progress COM object has
+            // been released. VirtualBox's own VBoxManage client follows this
+            // order: it drops the operation progress reference before unlocking
+            // the session. Unlocking first can leave VBoxHeadless holding the VM
+            // lock after SaveState has reported completion (notably on 6.1).
+            if (_session is not null && progress is not null)
+            {
+                HResult.ThrowIfFailed(progress.Completed(out var completed), "IProgress.Completed");
+                if (completed == 0)
+                    WaitForCompletion(progress, -1);
+            }
         }
         finally
         {
-            ReleaseSession();
-            var progress = Interlocked.Exchange(ref _progress, null);
-            ComObjectMarshaller.Release(progress);
+            ReleaseProgressThenSession(
+                () => ComObjectMarshaller.Release(progress),
+                ReleaseSession);
         }
+    }
+
+    internal static void ReleaseProgressThenSession(Action releaseProgress, Action releaseSession)
+    {
+        if (releaseProgress is null) throw new ArgumentNullException(nameof(releaseProgress));
+        if (releaseSession is null) throw new ArgumentNullException(nameof(releaseSession));
+
+        try { releaseProgress(); }
+        finally { releaseSession(); }
+    }
+
+    private static void WaitForCompletion(IProgress progress, int timeoutMilliseconds)
+    {
+        HResult.ThrowIfFailed(progress.WaitForCompletion(timeoutMilliseconds), "IProgress.WaitForCompletion");
+        HResult.ThrowIfFailed(progress.Completed(out var completed), "IProgress.Completed");
+        if (completed == 0)
+            throw new TimeoutException($"VirtualBox operation did not complete within {timeoutMilliseconds} ms.");
+
+        HResult.ThrowIfFailed(progress.ResultCode(out var resultCode), "IProgress.ResultCode");
+        HResult.ThrowIfFailed(resultCode, "VirtualBox asynchronous operation");
     }
 
     private IProgress Raw => _progress ?? throw new ObjectDisposedException(nameof(VirtualBoxProgress));
