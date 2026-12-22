@@ -665,11 +665,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (item, session) => item.LockMachine(session, VirtualBox.Interop.V6_1_4.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IMachine>(pointer),
                 id,
-                (item, snapshotId) =>
-                {
-                    HResult.ThrowIfFailed(item.DeleteSnapshot(snapshotId, out var progress), "IMachine.DeleteSnapshot");
-                    return progress;
-                }));
+                DeleteSnapshotV61));
     }
 
     private static IVirtualBoxMachineAdapter CreateMachineV70(VirtualBox.Interop.V7_0_6.IMachine machine)
@@ -733,11 +729,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_0_6.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IMachine>(pointer),
                 id,
-                (item, snapshotId) =>
-                {
-                    HResult.ThrowIfFailed(item.DeleteSnapshot(snapshotId, out var progress), "IMachine.DeleteSnapshot");
-                    return progress;
-                }));
+                DeleteSnapshotV70));
     }
 
     private static IVirtualBoxMachineAdapter CreateMachineV71(VirtualBox.Interop.V7_1_8.IMachine machine)
@@ -801,11 +793,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_1_8.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IMachine>(pointer),
                 id,
-                (item, snapshotId) =>
-                {
-                    HResult.ThrowIfFailed(item.DeleteSnapshot(snapshotId, out var progress), "IMachine.DeleteSnapshot");
-                    return progress;
-                }));
+                DeleteSnapshotV71));
     }
 
     private static IVirtualBoxMachineAdapter CreateMachineV72(VirtualBox.Interop.V7_2_24.IMachine machine)
@@ -869,6 +857,20 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_2_24.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IMachine>(pointer),
                 id,
-                (item, snapshotId) =>
-                {
-                
+                DeleteSnapshotV72));
+    }
+
+    private static IntPtr DeleteSnapshotV61(VirtualBox.Interop.V6_1_4.IMachine machine, IntPtr snapshotId)
+    {
+        HResult.ThrowIfFailed(machine.DeleteSnapshot(snapshotId, out var progress), "IMachine.DeleteSnapshot");
+        return progress;
+    }
+
+    private static IntPtr DeleteSnapshotV70(VirtualBox.Interop.V7_0_6.IMachine machine, IntPtr snapshotId)
+    {
+        HResult.ThrowIfFailed(machine.DeleteSnapshot(snapshotId, out var progress), "IMachine.DeleteSnapshot");
+        return progress;
+    }
+
+    private static IntPtr DeleteSnapshotV71(VirtualBox.Interop.V7_1_8.IMachine machine, IntPtr snapshotId)
+ 
