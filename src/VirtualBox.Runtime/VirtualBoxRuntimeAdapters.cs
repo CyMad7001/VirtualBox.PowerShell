@@ -230,10 +230,23 @@ internal static class MachineRuntimeOperations
         if (unlockMachine is null) throw new ArgumentNullException(nameof(unlockMachine));
 
         // LaunchVMProcess creates a caller-side shared session separate from the VM process session.
-        // The caller session reports Unlocked while the VM is starting, but its shared lock still
-        // must be released explicitly after launch progress completes. Do not skip UnlockMachine
-        // based on State, and do not wait for Unlocked: that happens only after the VM stops.
-        UnlockSessionForState(getState(), unlockMachine);
+        // Its state may already be Unlocking when launch progress completes, but the caller must
+        // still issue UnlockMachine. Do not gate this call on State and do not wait for Unlocked:
+        // that transition can only occur after the VM process stops.
+        var state = getState();
+        try
+        {
+            HResult.ThrowIfFailed(unlockMachine(), $"ISession.UnlockMachine after LaunchVMProcess (session state: {state})");
+        }
+        catch
+        {
+            // Another part of the server may have started or completed the unlock concurrently.
+            var stateAfterUnlock = getState();
+            if (stateAfterUnlock != SessionState.Unlocking &&
+                stateAfterUnlock != SessionState.Unlocked &&
+                stateAfterUnlock != SessionState.Null)
+                throw;
+        }
     }
 
     public static VirtualBoxProgress Launch<TMachine>(

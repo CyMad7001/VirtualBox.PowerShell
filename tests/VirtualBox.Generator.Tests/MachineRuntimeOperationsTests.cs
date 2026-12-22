@@ -55,11 +55,27 @@ public sealed class MachineRuntimeOperationsTests
     }
 
     [Fact]
-    public void UnlockLaunchSession_PropagatesUnlockFailure()
+    public void UnlockLaunchSession_ReleasesCallerLockEvenWhenSessionIsAlreadyUnlocking()
+    {
+        var unlockCalled = false;
+
+        MachineRuntimeOperations.UnlockLaunchSession(
+            () => SessionState.Unlocking,
+            () =>
+            {
+                unlockCalled = true;
+                return 0;
+            });
+
+        Assert.True(unlockCalled);
+    }
+
+    [Fact]
+    public void UnlockLaunchSession_PropagatesFailureWhenSessionRemainsLocked()
     {
         var exception = Assert.Throws<VirtualBoxComException>(() =>
             MachineRuntimeOperations.UnlockLaunchSession(
-                () => SessionState.Unlocked,
+                () => SessionState.Locked,
                 () => unchecked((int)0x80004005)));
 
         Assert.Contains("ISession.UnlockMachine", exception.Message);
