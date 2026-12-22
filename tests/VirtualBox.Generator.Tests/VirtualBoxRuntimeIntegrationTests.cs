@@ -77,9 +77,9 @@ public sealed class VirtualBoxRuntimeIntegrationTests
             Assert.Equal("Saved", machine.State.ToString());
         }
 
-        // VirtualBox releases the VM-process lock asynchronously after SaveState.
-        // The delay varies by host and release family, so retry only the documented
-        // "already locked" HRESULT for a bounded period. Other failures surface at once.
+        // VirtualBox 6.1 may keep the VM-process session in Unlocking after the
+        // SaveState progress completes. Capture the server's session metadata if
+        // a subsequent launch remains blocked; do not silently extend the retry.
         var resumeTimeout = System.Diagnostics.Stopwatch.StartNew();
         while (true)
         {
@@ -89,10 +89,16 @@ public sealed class VirtualBoxRuntimeIntegrationTests
                 resume.WaitForCompletion(120_000);
                 break;
             }
-            catch (Exception exception) when (
-                exception.HResult == unchecked((int)0x80BB0007) &&
-                resumeTimeout.Elapsed < TimeSpan.FromSeconds(60))
+            catch (Exception exception) when (exception.HResult == unchecked((int)0x80BB0007))
             {
+                if (resumeTimeout.Elapsed >= TimeSpan.FromSeconds(60))
+                {
+                    var diagnostic = GetMachineSessionDiagnostics(machine, apiVersion!);
+                    throw new InvalidOperationException(
+                        $"The VM remained locked after SaveState for {resumeTimeout.Elapsed}. {diagnostic}",
+                        exception);
+                }
+
                 System.Threading.Thread.Sleep(250);
             }
         }
@@ -114,5 +120,41 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         using (var powerDown = machine.PowerDown())
             powerDown.WaitForCompletion(120_000);
         Assert.Equal("PoweredOff", machine.State.ToString());
+    }
+
+    private static string GetMachineSessionDiagnostics(VirtualBoxMachine machine, string apiVersion)
+    {
+        if (apiVersion.StartsWith("6.1", StringComparison.Ordinal))
+        {
+            var raw = (VirtualBox.Interop.V6_1_4.IMachine)machine.RawObject;
+            var stateResult = raw.SessionState(out var state);
+            var pidResult = raw.SessionPID(out var processId);
+            return $"VirtualBox 6.1 IMachine.SessionState HRESULT=0x{stateResult:X8}, state={state}; " +
+                   $"SessionPID HRESULT=0x{pidResult:X8}, pid={processId}.";
+        }
+
+        if (apiVersion.StartsWith("7.0", StringComparison.Ordinal))
+        {
+            var raw = (VirtualBox.Interop.V7_0_6.IMachine)machine.RawObject;
+            var stateResult = raw.SessionState(out var state);
+            var pidResult = raw.SessionPID(out var processId);
+            return $"VirtualBox 7.0 IMachine.SessionState HRESULT=0x{stateResult:X8}, state={state}; " +
+                   $"SessionPID HRESULT=0x{pidResult:X8}, pid={processId}.";
+        }
+
+        if (apiVersion.StartsWith("7.1", StringComparison.Ordinal))
+        {
+            var raw = (VirtualBox.Interop.V7_1_8.IMachine)machine.RawObject;
+            var stateResult = raw.SessionState(out var state);
+            var pidResult = raw.SessionPID(out var processId);
+            return $"VirtualBox 7.1 IMachine.SessionState HRESULT=0x{stateResult:X8}, state={state}; " +
+                   $"SessionPID HRESULT=0x{pidResult:X8}, pid={processId}.";
+        }
+
+        var latest = (VirtualBox.Interop.V7_2_24.IMachine)machine.RawObject;
+        var latestStateResult = latest.SessionState(out var latestState);
+        var latestPidResult = latest.SessionPID(out var latestProcessId);
+        return $"VirtualBox 7.2 IMachine.SessionState HRESULT=0x{latestStateResult:X8}, state={latestState}; " +
+               $"SessionPID HRESULT=0x{latestPidResult:X8}, pid={latestProcessId}.";
     }
 }
