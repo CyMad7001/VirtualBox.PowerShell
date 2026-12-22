@@ -41,6 +41,10 @@ jobs:
       - name: Smoke test PowerShell module
         shell: pwsh
         run: ./tools/Test-PowerShellModule.ps1 -SkipBuild
+      - name: Smoke test module in Windows PowerShell 5.1
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: ./tools/Test-PowerShellModule.ps1 -SkipBuild
       - name: Verify upstream XIDL release corpus
         shell: pwsh
         run: ./tools/Test-XidlReleaseCorpus.ps1
