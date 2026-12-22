@@ -35,6 +35,7 @@ $machineRegistered = $false
 $previousRunFlag = $env:VBOX_RUN_REAL_COM_INTEGRATION
 $previousMachineName = $env:VBOX_INTEGRATION_MACHINE_NAME
 $previousApiVersion = $env:VBOX_INTEGRATION_API_VERSION
+$previousLogFolder = $env:VBOX_INTEGRATION_LOG_FOLDER
 
 try {
     if (-not (Test-Path -LiteralPath $installerPath)) {
@@ -143,6 +144,7 @@ try {
     $env:VBOX_RUN_REAL_COM_INTEGRATION = '1'
     $env:VBOX_INTEGRATION_MACHINE_NAME = $machineName
     $env:VBOX_INTEGRATION_API_VERSION = $version
+    $env:VBOX_INTEGRATION_LOG_FOLDER = Join-Path $machineFolder 'Logs'
 
     Write-Host 'Running the real COM runtime integration test.'
     & dotnet test $testProject --configuration Release --no-build --no-restore --filter 'FullyQualifiedName~VirtualBoxRuntimeIntegrationTests' --results-directory $artifactRoot --logger 'trx;LogFileName=virtualbox-runtime-integration.trx'
@@ -213,4 +215,5 @@ finally {
     $env:VBOX_RUN_REAL_COM_INTEGRATION = $previousRunFlag
     $env:VBOX_INTEGRATION_MACHINE_NAME = $previousMachineName
     $env:VBOX_INTEGRATION_API_VERSION = $previousApiVersion
+    $env:VBOX_INTEGRATION_LOG_FOLDER = $previousLogFolder
 }

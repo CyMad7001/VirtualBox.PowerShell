@@ -151,7 +151,9 @@ public sealed class VirtualBoxRuntimeIntegrationTests
     private static void WaitForHeadlessEventLoop()
     {
         var logFolder = Environment.GetEnvironmentVariable("VBOX_INTEGRATION_LOG_FOLDER");
-        Assert.False(string.IsNullOrWhiteSpace(logFolder));
+        Assert.False(
+            string.IsNullOrWhiteSpace(logFolder),
+            "The runtime harness must set VBOX_INTEGRATION_LOG_FOLDER to the disposable VM Logs directory.");
 
         var logPath = Path.Combine(logFolder!, "VBox.log");
         var timeout = Stopwatch.StartNew();
