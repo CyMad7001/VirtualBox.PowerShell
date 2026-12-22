@@ -66,5 +66,23 @@ public sealed class VirtualBoxRuntimeIntegrationTests
 
         using var deleteProgress = machine.DeleteSnapshot(snapshot.SnapshotId);
         deleteProgress.WaitForCompletion(120_000);
+
+        // Verify live snapshots and power control through a shared session while
+        // the disposable VM is running, then power it down before harness cleanup.
+        using (var launch = machine.Launch("headless"))
+            launch.WaitForCompletion(120_000);
+        Assert.Equal("Running", machine.State.ToString());
+
+        using var liveSnapshot = machine.TakeSnapshot(
+            "Runtime live integration snapshot",
+            "Created while the disposable integration VM is running.",
+            pause: false);
+        liveSnapshot.Progress.WaitForCompletion(120_000);
+        using var deleteLiveProgress = machine.DeleteSnapshot(liveSnapshot.SnapshotId);
+        deleteLiveProgress.WaitForCompletion(120_000);
+
+        using var powerDown = machine.PowerDown();
+        powerDown.WaitForCompletion(120_000);
+        Assert.Equal("PoweredOff", machine.State.ToString());
     }
 }

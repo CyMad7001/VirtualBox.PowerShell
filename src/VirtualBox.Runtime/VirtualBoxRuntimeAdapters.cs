@@ -188,7 +188,10 @@ internal static class MachineRuntimeOperations
                     sessionPointer,
                     frontendName.DangerousGetHandle(),
                     environment.DangerousGetHandle());
-                return new VirtualBoxProgress(ComObjectMarshaller.FromIUnknown<IProgress>(progressPointer), session);
+                return new VirtualBoxProgress(
+                    ComObjectMarshaller.FromIUnknown<IProgress>(progressPointer),
+                    session,
+                    () => HResult.ThrowIfFailed(session.UnlockMachine(), "ISession.UnlockMachine"));
             }
             finally
             {
@@ -197,6 +200,8 @@ internal static class MachineRuntimeOperations
         }
         catch
         {
+            try { session.UnlockMachine(); }
+            catch { /* Preserve the original launch failure. */ }
             ComObjectMarshaller.Release(session);
             throw;
         }
@@ -579,7 +584,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 return progress;
             }),
             value => MachineRuntimeOperations.PowerDown(value, createSession,
-                (item, session) => item.LockMachine(session, VirtualBox.Interop.V6_1_4.LockType.Write),
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V6_1_4.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IConsole>(pointer),
                 console =>
                 {
@@ -589,7 +594,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
             (value, name, description, pause) => MachineRuntimeOperations.TakeSnapshot(
                 value,
                 createSession,
-                (item, session) => item.LockMachine(session, VirtualBox.Interop.V6_1_4.LockType.Write),
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V6_1_4.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IMachine>(pointer),
                 name,
                 description,
@@ -602,7 +607,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
             (value, id) => MachineRuntimeOperations.DeleteSnapshot(
                 value,
                 createSession,
-                (item, session) => item.LockMachine(session, VirtualBox.Interop.V6_1_4.LockType.Write),
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V6_1_4.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IMachine>(pointer),
                 id,
                 (item, snapshotId) =>
@@ -642,7 +647,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 return progress;
             }),
             value => MachineRuntimeOperations.PowerDown(value, createSession,
-                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_0_6.LockType.Write),
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_0_6.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IConsole>(pointer),
                 console =>
                 {
@@ -652,7 +657,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
             (value, name, description, pause) => MachineRuntimeOperations.TakeSnapshot(
                 value,
                 createSession,
-                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_0_6.LockType.Write),
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_0_6.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IMachine>(pointer),
                 name,
                 description,
@@ -665,7 +670,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
             (value, id) => MachineRuntimeOperations.DeleteSnapshot(
                 value,
                 createSession,
-                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_0_6.LockType.Write),
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_0_6.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IMachine>(pointer),
                 id,
                 (item, snapshotId) =>
@@ -705,7 +710,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 return progress;
             }),
             value => MachineRuntimeOperations.PowerDown(value, createSession,
-                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_1_8.LockType.Write),
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_1_8.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IConsole>(pointer),
                 console =>
                 {
@@ -715,7 +720,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
             (value, name, description, pause) => MachineRuntimeOperations.TakeSnapshot(
                 value,
                 createSession,
-                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_1_8.LockType.Write),
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_1_8.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IMachine>(pointer),
                 name,
                 description,
@@ -728,7 +733,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
             (value, id) => MachineRuntimeOperations.DeleteSnapshot(
                 value,
                 createSession,
-                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_1_8.LockType.Write),
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_1_8.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IMachine>(pointer),
                 id,
                 (item, snapshotId) =>
@@ -768,7 +773,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 return progress;
             }),
             value => MachineRuntimeOperations.PowerDown(value, createSession,
-                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_2_24.LockType.Write),
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_2_24.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IConsole>(pointer),
                 console =>
                 {
@@ -778,7 +783,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
             (value, name, description, pause) => MachineRuntimeOperations.TakeSnapshot(
                 value,
                 createSession,
-                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_2_24.LockType.Write),
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_2_24.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IMachine>(pointer),
                 name,
                 description,
@@ -791,7 +796,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
             (value, id) => MachineRuntimeOperations.DeleteSnapshot(
                 value,
                 createSession,
-                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_2_24.LockType.Write),
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_2_24.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IMachine>(pointer),
                 id,
                 (item, snapshotId) =>
