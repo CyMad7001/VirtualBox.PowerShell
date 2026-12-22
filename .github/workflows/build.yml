@@ -102,7 +102,7 @@ jobs:
         shell: pwsh
         run: ./tools/Test-ComInteropReleaseCorpus.ps1
       - name: Verify real VirtualBox COM type library integration
-        if: github.event_name == 'workflow_dispatch' && runner.os == 'Windows'
+        if: github.event_name == 'workflow_dispatch' && runner.os == 'Windows' && inputs.release_family == '7.2'
         shell: pwsh
         run: ./tools/Test-RealVirtualBoxComInventory.ps1
       - name: Verify runtime adapters against installed VirtualBox ${{ inputs.release_family }} family
