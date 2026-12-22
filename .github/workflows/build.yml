@@ -1,6 +1,7 @@
 name: Build
 
 on:
+
   push:
     branches: [ main, 'feature/**' ]
   pull_request:
@@ -51,7 +52,7 @@ jobs:
       - name: Validate PowerShell automation scripts
         shell: pwsh
         run: |
-          $scripts = @('tools/Test-XidlReleaseCorpus.ps1', 'tools/Test-RealVirtualBoxComInventory.ps1', 'tools/Test-ComInteropReleaseCorpus.ps1', 'tools/Build-PowerShellModule.ps1', 'tools/Test-PowerShellModule.ps1', 'module/VirtualBox.PowerShell/VirtualBox.PowerShell.psm1')
+          $scripts = @('tools/Test-XidlReleaseCorpus.ps1', 'tools/Test-RealVirtualBoxComInventory.ps1', 'tools/Test-RealVirtualBoxRuntime.ps1', 'tools/Test-ComInteropReleaseCorpus.ps1', 'tools/Build-PowerShellModule.ps1', 'tools/Test-PowerShellModule.ps1', 'module/VirtualBox.PowerShell/VirtualBox.PowerShell.psm1')
           $parseFailed = $false
           foreach ($script in $scripts) {
             $tokens = $null
@@ -93,6 +94,10 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && runner.os == 'Windows'
         shell: pwsh
         run: ./tools/Test-RealVirtualBoxComInventory.ps1
+      - name: Verify runtime adapters against installed VirtualBox 7.2.24
+        if: github.event_name == 'workflow_dispatch' && runner.os == 'Windows'
+        shell: pwsh
+        run: ./tools/Test-RealVirtualBoxRuntime.ps1
       - name: Upload multi-version COM reconciliation evidence
         if: always() && runner.os == 'Windows'
         uses: actions/upload-artifact@v4
@@ -106,5 +111,6 @@ jobs:
             ${{ runner.temp }}/virtualbox-7.2.24-com-report.json
             ${{ runner.temp }}/virtualbox-7.2.24-com-inventory.json
             ${{ runner.temp }}/virtualbox-7.2.24-com-interop.g.cs
+            ${{ runner.temp }}/virtualbox-runtime-integration.trx
           if-no-files-found: ignore
           retention-days: 14
