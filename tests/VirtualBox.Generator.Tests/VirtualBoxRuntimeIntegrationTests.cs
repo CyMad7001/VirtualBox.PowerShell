@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using VirtualBox.Runtime;
 using Xunit;
 
@@ -24,13 +25,24 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         using var connection = VirtualBoxConnection.Connect("7.2.24");
 
         Assert.StartsWith("7.2.24", connection.Version);
-        Assert.IsAssignableFrom<VirtualBox.Interop.V7_2_24.IVirtualBox>(connection.RawObject);
+        Assert.NotNull(connection.Raw);
         Assert.False(string.IsNullOrWhiteSpace(connection.HomeFolder));
 
         using var host = connection.GetHostObject();
         using var systemProperties = connection.GetSystemPropertiesObject();
         Assert.NotNull(host.Value);
         Assert.NotNull(systemProperties.Value);
+
+        var machines = connection.GetMachines();
+        try
+        {
+            Assert.Contains(machines, item => item.Name == machineName);
+        }
+        finally
+        {
+            foreach (var item in machines)
+                item.Dispose();
+        }
 
         using var machine = connection.FindMachine(machineName!);
         Assert.Equal(machineName, machine.Name);
