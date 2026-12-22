@@ -12,5 +12,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../VirtualBox.Interop/VirtualBox.Interop.csproj" />
+    <InternalsVisibleTo Include="VirtualBox.Generator.Tests" />
   </ItemGroup>
 </Project>
