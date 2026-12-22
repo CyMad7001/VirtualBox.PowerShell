@@ -1,0 +1,44 @@
+# VirtualBox.PowerShell module
+
+The module provides PowerShell 5.1 and PowerShell 7 commands over the versioned VirtualBox COM interop and runtime assemblies. COM automation is supported on Windows only; a compatible Oracle VirtualBox installation must be installed and registered.
+
+## Build the module payload
+
+From the repository root, run:
+
+```powershell
+./tools/Build-PowerShellModule.ps1
+```
+
+This builds the `netstandard2.0` interop/runtime assemblies and places them under `module/VirtualBox.PowerShell/lib/netstandard2.0`.
+
+## Quick start
+
+```powershell
+Import-Module ./module/VirtualBox.PowerShell/VirtualBox.PowerShell.psd1 -Force
+$connection = Connect-VirtualBox
+Get-VBoxVersion
+$machines = Get-VBoxMachine
+$machines | Format-Table Name, Id, State, CPUCount, MemorySize
+
+# Start returns an asynchronous progress object. Wait explicitly.
+$progress = $machines | Where-Object Name -eq 'Development' | Start-VBoxMachine -Frontend headless
+Wait-VBoxOperation $progress
+
+# Snapshot operations are asynchronous too.
+$snapshot = $machines[0] | New-VBoxSnapshot -Name 'Before maintenance'
+Wait-VBoxOperation $snapshot
+
+Disconnect-VirtualBox $connection
+```
+
+`Stop-VBoxMachine` invokes VirtualBox `PowerDown` (an immediate power-off, not a guest OS shutdown). `Save-VBoxMachineState` requests a saved state. Destructive and state-changing commands support `-WhatIf`/`-Confirm` where appropriate. Always wait for returned progress objects and dispose connections when finished.
+
+## Commands
+
+- `Connect-VirtualBox`, `Disconnect-VirtualBox`
+- `Get-VBoxVersion`, `Get-VBoxMachine`
+- `Start-VBoxMachine`, `Stop-VBoxMachine`, `Save-VBoxMachineState`
+- `New-VBoxSnapshot`, `Remove-VBoxSnapshot`, `Wait-VBoxOperation`
+
+This is the initial command layer, not yet a complete cmdlet projection of the VirtualBox Main API. Unsupported Main API members remain accessible through the versioned low-level interop surface as that surface is expanded.
