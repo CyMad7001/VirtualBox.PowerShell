@@ -13,7 +13,6 @@ $artifactRoot = if ([string]::IsNullOrWhiteSpace($env:RUNNER_TEMP)) { [System.IO
 $installerName = "VirtualBox-$version-$revision-Win.exe"
 $installerPath = Join-Path $artifactRoot $installerName
 $installerUri = "https://download.virtualbox.org/virtualbox/$version/$installerName"
-$extractRoot = Join-Path $artifactRoot 'virtualbox-installer-extracted'
 $msiLogPath = Join-Path $artifactRoot 'virtualbox-msi-install.log'
 $vboxManage = Join-Path ([Environment]::GetFolderPath('ProgramFiles')) 'Oracle/VirtualBox/VBoxManage.exe'
 $machineName = "VirtualBox.PowerShell.Integration.$([guid]::NewGuid().ToString('N'))"
@@ -33,30 +32,54 @@ try {
         throw "VirtualBox installer SHA-256 mismatch: expected $installerSha256, got $actualHash."
     }
 
-    $sevenZipCommand = Get-Command '7z.exe' -ErrorAction SilentlyContinue
-    $sevenZipPath = if ($sevenZipCommand) { $sevenZipCommand.Source } else { Join-Path ([Environment]::GetFolderPath('ProgramFiles')) '7-Zip/7z.exe' }
-    if (-not (Test-Path -LiteralPath $sevenZipPath)) {
-        throw '7-Zip is required to extract the signed VirtualBox installer on the hosted Windows runner.'
+    Write-Host 'Extracting the MSI payload using the documented VirtualBox -extract switch.'
+    $extractStartedUtc = [DateTime]::UtcNow
+    $extractProcess = Start-Process -FilePath $installerPath -ArgumentList '-extract' -PassThru
+    $searchRoots = @($env:TEMP, (Join-Path $env:LOCALAPPDATA 'Temp'), $artifactRoot) |
+        Where-Object { -not [string]::IsNullOrWhiteSpace($_) -and (Test-Path -LiteralPath $_) } |
+        Select-Object -Unique
+    $msi = $null
+    $extractDeadline = [DateTime]::UtcNow.AddMinutes(3)
+
+    while ([DateTime]::UtcNow -lt $extractDeadline) {
+        $candidate = Get-ChildItem -Path $searchRoots -Filter 'VirtualBox*.msi' -File -Recurse -ErrorAction SilentlyContinue |
+            Where-Object { $_.LastWriteTimeUtc -ge $extractStartedUtc.AddSeconds(-10) } |
+            Sort-Object LastWriteTimeUtc -Descending |
+            Select-Object -First 1
+
+        if ($candidate) {
+            $firstLength = (Get-Item -LiteralPath $candidate.FullName).Length
+            Start-Sleep -Seconds 2
+            $secondLength = (Get-Item -LiteralPath $candidate.FullName).Length
+            if ($firstLength -gt 1MB -and $firstLength -eq $secondLength) {
+                $msi = Get-Item -LiteralPath $candidate.FullName
+                break
+            }
+        }
+
+        if ($extractProcess.HasExited) {
+            break
+        }
+        Start-Sleep -Seconds 2
     }
 
-    Write-Host 'Extracting the official installer and locating its MSI payload.'
-    if (Test-Path -LiteralPath $extractRoot) {
-        Remove-Item -LiteralPath $extractRoot -Recurse -Force
-    }
-    New-Item -ItemType Directory -Path $extractRoot -Force | Out-Null
-    & $sevenZipPath x -y "-o$extractRoot" $installerPath
-    if ($LASTEXITCODE -ne 0) {
-        throw "7-Zip could not extract the VirtualBox installer (exit code $LASTEXITCODE)."
-    }
-
-    $msi = Get-ChildItem -LiteralPath $extractRoot -Recurse -Filter '*.msi' |
-        Where-Object { $_.Name -like 'VirtualBox*.msi' } |
-        Select-Object -First 1
     if (-not $msi) {
-        throw 'The extracted installer did not contain the expected VirtualBox MSI payload.'
+        if (-not $extractProcess.HasExited) {
+            try { $extractProcess.Kill() } catch { }
+            $extractProcess.WaitForExit(10000) | Out-Null
+        }
+        throw 'The VirtualBox -extract process did not produce an MSI payload within three minutes.'
     }
 
-    Write-Host 'Installing only VBoxApplication with Windows Installer (no USB or network drivers).'
+    if (-not $extractProcess.HasExited) {
+        try { $extractProcess.CloseMainWindow() | Out-Null } catch { }
+        if (-not $extractProcess.WaitForExit(5000)) {
+            try { $extractProcess.Kill() } catch { }
+            $extractProcess.WaitForExit(10000) | Out-Null
+        }
+    }
+
+    Write-Host "Installing the extracted MSI: $($msi.FullName)"
     $msiArguments = '/i "{0}" ADDLOCAL=VBoxApplication VBOX_START=0 VBOX_INSTALLDESKTOPSHORTCUT=0 VBOX_INSTALLQUICKLAUNCHSHORTCUT=0 VBOX_REGISTERFILEEXTENSIONS=0 /qn /norestart /l*v "{1}"' -f $msi.FullName, $msiLogPath
     $installerProcess = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32/msiexec.exe') -ArgumentList $msiArguments -PassThru
     if (-not $installerProcess.WaitForExit(600000)) {
