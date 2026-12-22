@@ -123,5 +123,8 @@ jobs:
             ${{ runner.temp }}/virtualbox-7.2.24-com-inventory.json
             ${{ runner.temp }}/virtualbox-7.2.24-com-interop.g.cs
             ${{ runner.temp }}/virtualbox-runtime-integration.trx
+            ${{ runner.temp }}/virtualbox-runtime-processes.json
+            ${{ runner.temp }}/virtualbox-runtime-machine-info.txt
+            ${{ runner.temp }}/virtualbox-runtime-vm-logs/**
           if-no-files-found: ignore
           retention-days: 14

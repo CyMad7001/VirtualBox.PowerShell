@@ -171,6 +171,37 @@ try {
     Write-Host "PASS: VirtualBox $installedVersion runtime connection, root interfaces and machine wrapper verified."
 }
 finally {
+    # Preserve the VM's own shutdown log and the owning headless process before
+    # unregistervm attempts cleanup. These diagnostics distinguish an API lock
+    # leak from a VBoxHeadless process which has not completed its shutdown.
+    try {
+        $processes = @(Get-CimInstance -ClassName Win32_Process -Filter "Name='VBoxHeadless.exe'" -ErrorAction Stop |
+            Select-Object ProcessId, ParentProcessId, ExecutablePath, CommandLine)
+        $processes | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $artifactRoot 'virtualbox-runtime-processes.json') -Encoding UTF8
+    }
+    catch {
+        "Could not query VBoxHeadless processes: $($_.Exception.Message)" |
+            Set-Content -LiteralPath (Join-Path $artifactRoot 'virtualbox-runtime-processes.json') -Encoding UTF8
+    }
+
+    if ($machineRegistered -and (Test-Path -LiteralPath $vboxManage)) {
+        try {
+            $machineInfo = & $vboxManage showvminfo $machineName --machinereadable 2>&1
+            $machineInfo | Set-Content -LiteralPath (Join-Path $artifactRoot 'virtualbox-runtime-machine-info.txt') -Encoding UTF8
+        }
+        catch {
+            "Could not query VM state: $($_.Exception.Message)" |
+                Set-Content -LiteralPath (Join-Path $artifactRoot 'virtualbox-runtime-machine-info.txt') -Encoding UTF8
+        }
+    }
+
+    if ($machineFolder -and (Test-Path -LiteralPath (Join-Path $machineFolder 'Logs'))) {
+        $vmLogArtifact = Join-Path $artifactRoot 'virtualbox-runtime-vm-logs'
+        New-Item -ItemType Directory -Path $vmLogArtifact -Force | Out-Null
+        Get-ChildItem -LiteralPath (Join-Path $machineFolder 'Logs') -Filter 'VBox.log*' -File -ErrorAction SilentlyContinue |
+            ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $vmLogArtifact -Force }
+    }
+
     if ($machineRegistered -and (Test-Path -LiteralPath $vboxManage)) {
         & $vboxManage unregistervm $machineName --delete
         if ($LASTEXITCODE -ne 0) {
