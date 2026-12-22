@@ -202,6 +202,62 @@ internal static class MachineRuntimeOperations
         }
     }
 
+    public static void SaveSettings<TMachine>(
+        TMachine machine,
+        Func<ISession> createSession,
+        Func<TMachine, IntPtr, int> lockMachine,
+        Func<IntPtr, TMachine> createMutableMachine,
+        Action<TMachine> saveSettings)
+    {
+        var session = createSession();
+        var locked = false;
+        try
+        {
+            var sessionPointer = ComObjectMarshaller.GetInterfacePointer<ISession>(session);
+            try
+            {
+                HResult.ThrowIfFailed(lockMachine(machine, sessionPointer), "IMachine.LockMachine");
+                locked = true;
+            }
+            finally
+            {
+                Marshal.Release(sessionPointer);
+            }
+
+            HResult.ThrowIfFailed(session.Machine(out var mutableMachinePointer), "ISession.Machine");
+            var mutableMachine = createMutableMachine(mutableMachinePointer);
+            try
+            {
+                saveSettings(mutableMachine);
+            }
+            finally
+            {
+                ComObjectMarshaller.Release(mutableMachine);
+            }
+        }
+        catch
+        {
+            if (locked)
+            {
+                try { HResult.ThrowIfFailed(session.UnlockMachine(), "ISession.UnlockMachine"); }
+                catch { /* Preserve the original COM failure. */ }
+            }
+
+            ComObjectMarshaller.Release(session);
+            throw;
+        }
+
+        try
+        {
+            if (locked)
+                HResult.ThrowIfFailed(session.UnlockMachine(), "ISession.UnlockMachine");
+        }
+        finally
+        {
+            ComObjectMarshaller.Release(session);
+        }
+    }
+
     public static VirtualBoxProgress SaveState<TMachine>(
         TMachine machine,
         Func<TMachine, IntPtr> saveState)
@@ -415,7 +471,12 @@ internal static class VirtualBoxRuntimeAdapterFactory
             value => { HResult.ThrowIfFailed(value.State(out var state), "IMachine.State"); return MapState(state); },
             value => { HResult.ThrowIfFailed(value.CPUCount(out var count), "IMachine.CPUCount"); return count; },
             value => { HResult.ThrowIfFailed(value.MemorySize(out var size), "IMachine.MemorySize"); return size; },
-            value => HResult.ThrowIfFailed(value.SaveSettings(), "IMachine.SaveSettings"),
+            value => MachineRuntimeOperations.SaveSettings(
+                value,
+                createSession,
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V6_1_4.LockType.Write),
+                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IMachine>(pointer),
+                mutable => HResult.ThrowIfFailed(mutable.SaveSettings(), "IMachine.SaveSettings")),
             (value, frontend, environment) => MachineRuntimeOperations.Launch(value, createSession,
                 (item, session, name, changes) =>
                 {
@@ -460,7 +521,12 @@ internal static class VirtualBoxRuntimeAdapterFactory
             value => { HResult.ThrowIfFailed(value.State(out var state), "IMachine.State"); return MapState(state); },
             value => { HResult.ThrowIfFailed(value.CPUCount(out var count), "IMachine.CPUCount"); return count; },
             value => { HResult.ThrowIfFailed(value.MemorySize(out var size), "IMachine.MemorySize"); return size; },
-            value => HResult.ThrowIfFailed(value.SaveSettings(), "IMachine.SaveSettings"),
+            value => MachineRuntimeOperations.SaveSettings(
+                value,
+                createSession,
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_0_6.LockType.Write),
+                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IMachine>(pointer),
+                mutable => HResult.ThrowIfFailed(mutable.SaveSettings(), "IMachine.SaveSettings")),
             (value, frontend, environment) => MachineRuntimeOperations.Launch(value, createSession,
                 (item, session, name, changes) =>
                 {
@@ -505,7 +571,12 @@ internal static class VirtualBoxRuntimeAdapterFactory
             value => { HResult.ThrowIfFailed(value.State(out var state), "IMachine.State"); return MapState(state); },
             value => { HResult.ThrowIfFailed(value.CPUCount(out var count), "IMachine.CPUCount"); return count; },
             value => { HResult.ThrowIfFailed(value.MemorySize(out var size), "IMachine.MemorySize"); return size; },
-            value => HResult.ThrowIfFailed(value.SaveSettings(), "IMachine.SaveSettings"),
+            value => MachineRuntimeOperations.SaveSettings(
+                value,
+                createSession,
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_1_8.LockType.Write),
+                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IMachine>(pointer),
+                mutable => HResult.ThrowIfFailed(mutable.SaveSettings(), "IMachine.SaveSettings")),
             (value, frontend, environment) => MachineRuntimeOperations.Launch(value, createSession,
                 (item, session, name, changes) =>
                 {
@@ -538,77 +609,4 @@ internal static class VirtualBoxRuntimeAdapterFactory
             }));
     }
 
-    private static IVirtualBoxMachineAdapter CreateMachineV72(VirtualBox.Interop.V7_2_24.IMachine machine)
-    {
-        Func<ISession> createSession = CreateSessionV72;
-        return new VirtualBoxMachineRuntimeAdapter<VirtualBox.Interop.V7_2_24.IMachine>(
-            machine,
-            value => ReadBstr(value.Name, "IMachine.Name"),
-            value => ReadBstr(value.Id, "IMachine.Id"),
-            value => ReadBstr(value.Description, "IMachine.Description"),
-            value => ReadBstr(value.OSTypeId, "IMachine.OSTypeId"),
-            value => { HResult.ThrowIfFailed(value.State(out var state), "IMachine.State"); return MapState(state); },
-            value => { HResult.ThrowIfFailed(value.CPUCount(out var count), "IMachine.CPUCount"); return count; },
-            value => { HResult.ThrowIfFailed(value.MemorySize(out var size), "IMachine.MemorySize"); return size; },
-            value => HResult.ThrowIfFailed(value.SaveSettings(), "IMachine.SaveSettings"),
-            (value, frontend, environment) => MachineRuntimeOperations.Launch(value, createSession,
-                (item, session, name, changes) =>
-                {
-                    HResult.ThrowIfFailed(item.LaunchVMProcess(session, name, changes, out var progress), "IMachine.LaunchVMProcess");
-                    return progress;
-                }, frontend, environment),
-            value => MachineRuntimeOperations.SaveState(value, item =>
-            {
-                HResult.ThrowIfFailed(item.SaveState(out var progress), "IMachine.SaveState");
-                return progress;
-            }),
-            value => MachineRuntimeOperations.PowerDown(value, createSession,
-                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_2_24.LockType.Write),
-                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IConsole>(pointer),
-                console =>
-                {
-                    HResult.ThrowIfFailed(console.PowerDown(out var progress), "IConsole.PowerDown");
-                    return progress;
-                }),
-            (value, name, description, pause) => MachineRuntimeOperations.TakeSnapshot(value, name, description, pause,
-                (item, snapshotName, snapshotDescription, pauseValue) =>
-                {
-                    HResult.ThrowIfFailed(item.TakeSnapshot(snapshotName, snapshotDescription, pauseValue, out var id, out var progress), "IMachine.TakeSnapshot");
-                    return (id, progress);
-                }),
-            (value, id) => MachineRuntimeOperations.DeleteSnapshot(value, id, (item, snapshotId) =>
-            {
-                HResult.ThrowIfFailed(item.DeleteSnapshot(snapshotId, out var progress), "IMachine.DeleteSnapshot");
-                return progress;
-            }));
-    }
-
-    private static ISession CreateSessionV61() => (ISession)(object)VirtualBox.Interop.V6_1_4.VirtualBoxComFactory.CreateSession();
-    private static ISession CreateSessionV70() => (ISession)(object)VirtualBox.Interop.V7_0_6.VirtualBoxComFactory.CreateSession();
-    private static ISession CreateSessionV71() => (ISession)(object)VirtualBox.Interop.V7_1_8.VirtualBoxComFactory.CreateSession();
-    private static ISession CreateSessionV72() => VirtualBox.Interop.V7_2_24.VirtualBoxComFactory.CreateSession();
-
-    private static MachineState MapState<TState>(TState state) where TState : struct
-    {
-        var name = Enum.GetName(typeof(TState), state);
-        if (name is null)
-            throw new NotSupportedException($"VirtualBox returned an unknown machine state value '{state}'.");
-        return MachineStateCompatibilityMapper.FromReleaseName(name);
-    }
-
-    private static string ReadBstr(BstrGetter getter, string operation)
-    {
-        HResult.ThrowIfFailed(getter(out var pointer), operation);
-        using var value = BStrHandle.FromOwned(pointer);
-        return value.ToManagedString();
-    }
-
-    private static object GetInterface(InterfaceGetter getter, string operation, Func<IntPtr, object> create)
-    {
-        HResult.ThrowIfFailed(getter(out var pointer), operation);
-        return create(pointer);
-    }
-
-    private delegate int BstrGetter(out IntPtr value);
-    private delegate int InterfaceGetter(out IntPtr value);
-}
+    private¢ëiºÛkºwµç_ºYhºÚn¶Æ¯yÛhşiíıø¥zÏÜ¢jh²*?¢ëiºßŞÅç-…«lµÚ.¶ÜmN‹â{ayû¥–‹­¦ëkºw(uê)zæßßŠW¬ıÊ&¦‹"£ú.¶›­ıì^rØZ¶Ë]¢ëmÆÚŞiÓ«ºÇ‚8ÃÎHƒ!Ó8âÜjßæßßŠW¬ıÊ&¦‹"£ú.¶›­ıì^rØZ¶Ë]¢ëmÆßáy§g×M?š{~)^³÷(šš,ŠèºÚn·÷±yËajÛ-v‹­·µ¨¥Ÿ]4şiíıø¥zÏÜ¢jh²*?¢ëiºßŞÅç-…«lµÚ.¶Üm
