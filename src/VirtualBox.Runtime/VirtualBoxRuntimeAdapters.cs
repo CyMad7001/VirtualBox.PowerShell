@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -179,17 +180,24 @@ internal static class MachineRuntimeOperations
     internal static void UnlockSessionForState(SessionState state, Func<int> unlockMachine)
     {
         if (unlockMachine is null) throw new ArgumentNullException(nameof(unlockMachine));
+        Trace.WriteLine($"[VirtualBox.Runtime] Shared/locked session release: state before UnlockMachine={state}.");
         if (state == SessionState.Null || state == SessionState.Unlocking)
+        {
+            Trace.WriteLine($"[VirtualBox.Runtime] Session release skipped for state {state}.");
             return;
+        }
 
         // LockMachine(Shared) may establish a link to another process's session. In that
         // case ISession.State remains Unlocked, but UnlockMachine is still mandatory.
-        HResult.ThrowIfFailed(unlockMachine(), "ISession.UnlockMachine");
+        var result = unlockMachine();
+        Trace.WriteLine($"[VirtualBox.Runtime] ISession.UnlockMachine returned HRESULT=0x{result:X8}.");
+        HResult.ThrowIfFailed(result, "ISession.UnlockMachine");
     }
 
     private static void UnlockSessionIfLocked(ISession session)
     {
         HResult.ThrowIfFailed(session.State(out var state), "ISession.State");
+        Trace.WriteLine($"[VirtualBox.Runtime] ISession.State before cleanup={state}.");
         if (state == SessionState.Null)
             return;
 
@@ -234,14 +242,18 @@ internal static class MachineRuntimeOperations
         // still issue UnlockMachine. Do not gate this call on State and do not wait for Unlocked:
         // that transition can only occur after the VM process stops.
         var state = getState();
+        Trace.WriteLine($"[VirtualBox.Runtime] LaunchVMProcess caller session state before UnlockMachine={state}.");
         try
         {
-            HResult.ThrowIfFailed(unlockMachine(), $"ISession.UnlockMachine after LaunchVMProcess (session state: {state})");
+            var result = unlockMachine();
+            Trace.WriteLine($"[VirtualBox.Runtime] Launch caller ISession.UnlockMachine returned HRESULT=0x{result:X8}.");
+            HResult.ThrowIfFailed(result, $"ISession.UnlockMachine after LaunchVMProcess (session state: {state})");
         }
         catch
         {
             // Another part of the server may have started or completed the unlock concurrently.
             var stateAfterUnlock = getState();
+            Trace.WriteLine($"[VirtualBox.Runtime] Launch caller session state after UnlockMachine failure={stateAfterUnlock}.");
             if (stateAfterUnlock != SessionState.Unlocking &&
                 stateAfterUnlock != SessionState.Unlocked &&
                 stateAfterUnlock != SessionState.Null)

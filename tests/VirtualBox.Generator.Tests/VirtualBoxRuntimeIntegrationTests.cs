@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Linq;
 using VirtualBox.Runtime;
 using Xunit;
@@ -19,6 +20,11 @@ public sealed class VirtualBoxRuntimeIntegrationTests
     [RealVirtualBoxIntegrationFact]
     public void ConnectsAndExercisesTheInstalledVirtualBoxRuntime()
     {
+        using var traceListener = new TextWriterTraceListener(Console.Out);
+        Trace.Listeners.Add(traceListener);
+        Trace.AutoFlush = true;
+        Console.WriteLine($"[RuntimeIntegration] Current process={Process.GetCurrentProcess().ProcessName} ({Process.GetCurrentProcess().Id}).");
+
         var machineName = Environment.GetEnvironmentVariable("VBOX_INTEGRATION_MACHINE_NAME");
         var apiVersion = Environment.GetEnvironmentVariable("VBOX_INTEGRATION_API_VERSION");
         Assert.False(string.IsNullOrWhiteSpace(machineName));
@@ -67,13 +73,21 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         using (var deleteProgress = machine.DeleteSnapshot(snapshotId))
             deleteProgress.WaitForCompletion(120_000);
 
+        Console.WriteLine($"[RuntimeIntegration] Launch starting; {GetMachineSessionDiagnostics(machine, apiVersion!)}");
         using (var launch = machine.Launch("headless"))
+        {
+            Console.WriteLine("[RuntimeIntegration] LaunchVMProcess returned; waiting for launch progress.");
             launch.WaitForCompletion(120_000);
+            Console.WriteLine($"[RuntimeIntegration] Launch progress completed; {GetMachineSessionDiagnostics(machine, apiVersion!)}");
+        }
         Assert.Equal("Running", machine.State.ToString());
 
+        Console.WriteLine($"[RuntimeIntegration] SaveState starting; {GetMachineSessionDiagnostics(machine, apiVersion!)}");
         using (var saveState = machine.SaveState())
         {
+            Console.WriteLine("[RuntimeIntegration] SaveState returned; waiting for progress.");
             saveState.WaitForCompletion(120_000);
+            Console.WriteLine($"[RuntimeIntegration] SaveState progress completed; state={machine.State}; {GetMachineSessionDiagnostics(machine, apiVersion!)}");
             Assert.Equal("Saved", machine.State.ToString());
         }
 
@@ -122,6 +136,21 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         Assert.Equal("PoweredOff", machine.State.ToString());
     }
 
+    private static string DescribeSessionProcess(int processId)
+    {
+        using var current = Process.GetCurrentProcess();
+        var currentDescription = $"current={current.ProcessName} ({current.Id})";
+        try
+        {
+            using var owner = Process.GetProcessById(processId);
+            return $"owner={owner.ProcessName} ({owner.Id}); {currentDescription}";
+        }
+        catch (Exception exception)
+        {
+            return $"owner process unavailable ({exception.GetType().Name}); {currentDescription}";
+        }
+    }
+
     private static string GetMachineSessionDiagnostics(VirtualBoxMachine machine, string apiVersion)
     {
         if (apiVersion.StartsWith("6.1", StringComparison.Ordinal))
@@ -130,7 +159,7 @@ public sealed class VirtualBoxRuntimeIntegrationTests
             var stateResult = raw.SessionState(out var state);
             var pidResult = raw.SessionPID(out var processId);
             return $"VirtualBox 6.1 IMachine.SessionState HRESULT=0x{stateResult:X8}, state={state}; " +
-                   $"SessionPID HRESULT=0x{pidResult:X8}, pid={processId}.";
+                   $"SessionPID HRESULT=0x{pidResult:X8}, pid={processId}; {DescribeSessionProcess(processId)}.";
         }
 
         if (apiVersion.StartsWith("7.0", StringComparison.Ordinal))
@@ -139,7 +168,7 @@ public sealed class VirtualBoxRuntimeIntegrationTests
             var stateResult = raw.SessionState(out var state);
             var pidResult = raw.SessionPID(out var processId);
             return $"VirtualBox 7.0 IMachine.SessionState HRESULT=0x{stateResult:X8}, state={state}; " +
-                   $"SessionPID HRESULT=0x{pidResult:X8}, pid={processId}.";
+                   $"SessionPID HRESULT=0x{pidResult:X8}, pid={processId}; {DescribeSessionProcess(processId)}.";
         }
 
         if (apiVersion.StartsWith("7.1", StringComparison.Ordinal))
@@ -148,13 +177,13 @@ public sealed class VirtualBoxRuntimeIntegrationTests
             var stateResult = raw.SessionState(out var state);
             var pidResult = raw.SessionPID(out var processId);
             return $"VirtualBox 7.1 IMachine.SessionState HRESULT=0x{stateResult:X8}, state={state}; " +
-                   $"SessionPID HRESULT=0x{pidResult:X8}, pid={processId}.";
+                   $"SessionPID HRESULT=0x{pidResult:X8}, pid={processId}; {DescribeSessionProcess(processId)}.";
         }
 
         var latest = (VirtualBox.Interop.V7_2_24.IMachine)machine.RawObject;
         var latestStateResult = latest.SessionState(out var latestState);
         var latestPidResult = latest.SessionPID(out var latestProcessId);
         return $"VirtualBox 7.2 IMachine.SessionState HRESULT=0x{latestStateResult:X8}, state={latestState}; " +
-               $"SessionPID HRESULT=0x{latestPidResult:X8}, pid={latestProcessId}.";
+               $"SessionPID HRESULT=0x{latestPidResult:X8}, pid={latestProcessId}; {DescribeSessionProcess(latestProcessId)}.";
     }
 }
