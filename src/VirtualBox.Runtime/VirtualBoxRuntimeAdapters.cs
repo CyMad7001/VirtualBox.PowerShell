@@ -873,4 +873,43 @@ internal static class VirtualBoxRuntimeAdapterFactory
     }
 
     private static IntPtr DeleteSnapshotV71(VirtualBox.Interop.V7_1_8.IMachine machine, IntPtr snapshotId)
- 
+    {
+        HResult.ThrowIfFailed(machine.DeleteSnapshot(snapshotId, out var progress), "IMachine.DeleteSnapshot");
+        return progress;
+    }
+
+    private static IntPtr DeleteSnapshotV72(VirtualBox.Interop.V7_2_24.IMachine machine, IntPtr snapshotId)
+    {
+        HResult.ThrowIfFailed(machine.DeleteSnapshot(snapshotId, out var progress), "IMachine.DeleteSnapshot");
+        return progress;
+    }
+
+    private static ISession CreateSessionV61() => (ISession)(object)VirtualBox.Interop.V6_1_4.VirtualBoxComFactory.CreateSession();
+    private static ISession CreateSessionV70() => (ISession)(object)VirtualBox.Interop.V7_0_6.VirtualBoxComFactory.CreateSession();
+    private static ISession CreateSessionV71() => (ISession)(object)VirtualBox.Interop.V7_1_8.VirtualBoxComFactory.CreateSession();
+    private static ISession CreateSessionV72() => VirtualBox.Interop.V7_2_24.VirtualBoxComFactory.CreateSession();
+
+    private static MachineState MapState<TState>(TState state) where TState : struct
+    {
+        var name = Enum.GetName(typeof(TState), state);
+        if (name is null)
+            throw new NotSupportedException($"VirtualBox returned an unknown machine state value '{state}'.");
+        return MachineStateCompatibilityMapper.FromReleaseName(name);
+    }
+
+    private static string ReadBstr(BstrGetter getter, string operation)
+    {
+        HResult.ThrowIfFailed(getter(out var pointer), operation);
+        using var value = BStrHandle.FromOwned(pointer);
+        return value.ToManagedString();
+    }
+
+    private static object GetInterface(InterfaceGetter getter, string operation, Func<IntPtr, object> create)
+    {
+        HResult.ThrowIfFailed(getter(out var pointer), operation);
+        return create(pointer);
+    }
+
+    private delegate int BstrGetter(out IntPtr value);
+    private delegate int InterfaceGetter(out IntPtr value);
+}
