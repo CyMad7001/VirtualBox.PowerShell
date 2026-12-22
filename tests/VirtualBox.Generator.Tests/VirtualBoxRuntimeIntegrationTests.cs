@@ -59,7 +59,8 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         // therefore exercised without mutating a user's existing virtual machines.
         using var snapshot = machine.TakeSnapshot(
             "Runtime integration snapshot",
-            "Created by the VirtualBox.PowerShell runtime integration test.");
+            "Created by the VirtualBox.PowerShell runtime integration test.",
+            pause: true);
         snapshot.Progress.WaitForCompletion(120_000);
         Assert.False(string.IsNullOrWhiteSpace(snapshot.SnapshotId));
 
