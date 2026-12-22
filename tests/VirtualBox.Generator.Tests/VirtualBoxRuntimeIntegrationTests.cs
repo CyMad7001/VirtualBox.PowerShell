@@ -136,13 +136,15 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         Assert.Equal("PoweredOff", machine.State.ToString());
     }
 
-    private static string DescribeSessionProcess(int processId)
+    private static string DescribeSessionProcess(uint processId)
     {
         using var current = Process.GetCurrentProcess();
         var currentDescription = $"current={current.ProcessName} ({current.Id})";
+        if (processId > int.MaxValue)
+            return $"owner PID {processId} is outside the platform process-ID range; {currentDescription}";
         try
         {
-            using var owner = Process.GetProcessById(processId);
+            using var owner = Process.GetProcessById((int)processId);
             return $"owner={owner.ProcessName} ({owner.Id}); {currentDescription}";
         }
         catch (Exception exception)
