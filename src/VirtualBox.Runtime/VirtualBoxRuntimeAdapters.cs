@@ -320,34 +320,117 @@ internal static class MachineRuntimeOperations
 
     public static VirtualBoxSnapshotOperation TakeSnapshot<TMachine>(
         TMachine machine,
+        Func<ISession> createSession,
+        Func<TMachine, IntPtr, int> lockMachine,
+        Func<IntPtr, TMachine> createMutableMachine,
         string name,
         string? description,
         bool pause,
         Func<TMachine, IntPtr, IntPtr, int, (IntPtr SnapshotId, IntPtr Progress)> takeSnapshot)
+        where TMachine : class
     {
-        using var snapshotName = BStrHandle.Allocate(name);
-        using var snapshotDescription = BStrHandle.Allocate(description ?? string.Empty);
-        var result = takeSnapshot(
-            machine,
-            snapshotName.DangerousGetHandle(),
-            snapshotDescription.DangerousGetHandle(),
-            pause ? 1 : 0);
+        var session = createSession();
+        var locked = false;
+        TMachine? mutableMachine = null;
+        try
+        {
+            var sessionPointer = ComObjectMarshaller.GetInterfacePointer<ISession>(session);
+            try
+            {
+                HResult.ThrowIfFailed(lockMachine(machine, sessionPointer), "IMachine.LockMachine");
+                locked = true;
+            }
+            finally
+            {
+                Marshal.Release(sessionPointer);
+            }
 
-        using var id = BStrHandle.FromOwned(result.SnapshotId);
-        var progress = ComObjectMarshaller.FromIUnknown<IProgress>(result.Progress);
-        return new VirtualBoxSnapshotOperation(
-            id.ToManagedString(),
-            new VirtualBoxProgress(progress));
+            HResult.ThrowIfFailed(session.Machine(out var mutableMachinePointer), "ISession.Machine");
+            mutableMachine = createMutableMachine(mutableMachinePointer);
+            using var snapshotName = BStrHandle.Allocate(name);
+            using var snapshotDescription = BStrHandle.Allocate(description ?? string.Empty);
+            var result = takeSnapshot(
+                mutableMachine,
+                snapshotName.DangerousGetHandle(),
+                snapshotDescription.DangerousGetHandle(),
+                pause ? 1 : 0);
+
+            using var id = BStrHandle.FromOwned(result.SnapshotId);
+            var progress = ComObjectMarshaller.FromIUnknown<IProgress>(result.Progress);
+            return new VirtualBoxSnapshotOperation(
+                id.ToManagedString(),
+                new VirtualBoxProgress(
+                    progress,
+                    session,
+                    () => HResult.ThrowIfFailed(session.UnlockMachine(), "ISession.UnlockMachine")));
+        }
+        catch
+        {
+            if (locked)
+            {
+                try { HResult.ThrowIfFailed(session.UnlockMachine(), "ISession.UnlockMachine"); }
+                catch { /* Preserve the original COM failure. */ }
+            }
+
+            ComObjectMarshaller.Release(session);
+            throw;
+        }
+        finally
+        {
+            ComObjectMarshaller.Release(mutableMachine);
+        }
     }
 
     public static VirtualBoxProgress DeleteSnapshot<TMachine>(
         TMachine machine,
+        Func<ISession> createSession,
+        Func<TMachine, IntPtr, int> lockMachine,
+        Func<IntPtr, TMachine> createMutableMachine,
         string snapshotId,
         Func<TMachine, IntPtr, IntPtr> deleteSnapshot)
+        where TMachine : class
     {
-        using var id = BStrHandle.Allocate(snapshotId);
-        var progressPointer = deleteSnapshot(machine, id.DangerousGetHandle());
-        return new VirtualBoxProgress(ComObjectMarshaller.FromIUnknown<IProgress>(progressPointer));
+        var session = createSession();
+        var locked = false;
+        TMachine? mutableMachine = null;
+        try
+        {
+            var sessionPointer = ComObjectMarshaller.GetInterfacePointer<ISession>(session);
+            try
+            {
+                HResult.ThrowIfFailed(lockMachine(machine, sessionPointer), "IMachine.LockMachine");
+                locked = true;
+            }
+            finally
+            {
+                Marshal.Release(sessionPointer);
+            }
+
+            HResult.ThrowIfFailed(session.Machine(out var mutableMachinePointer), "ISession.Machine");
+            mutableMachine = createMutableMachine(mutableMachinePointer);
+            using var id = BStrHandle.Allocate(snapshotId);
+            var progressPointer = deleteSnapshot(mutableMachine, id.DangerousGetHandle());
+            var progress = ComObjectMarshaller.FromIUnknown<IProgress>(progressPointer);
+            return new VirtualBoxProgress(
+                progress,
+                session,
+                () => HResult.ThrowIfFailed(session.UnlockMachine(), "ISession.UnlockMachine"));
+        }
+        catch
+        {
+            if (locked)
+            {
+                try { HResult.ThrowIfFailed(session.UnlockMachine(), "ISession.UnlockMachine"); }
+                catch { /* Preserve the original COM failure. */ }
+            }
+
+            ComObjectMarshaller.Release(session);
+            throw;
+        }
+        finally
+        {
+            ComObjectMarshaller.Release(mutableMachine);
+        }
     }
 }
 
@@ -503,17 +586,30 @@ internal static class VirtualBoxRuntimeAdapterFactory
                     HResult.ThrowIfFailed(console.PowerDown(out var progress), "IConsole.PowerDown");
                     return progress;
                 }),
-            (value, name, description, pause) => MachineRuntimeOperations.TakeSnapshot(value, name, description, pause,
+            (value, name, description, pause) => MachineRuntimeOperations.TakeSnapshot(
+                value,
+                createSession,
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V6_1_4.LockType.Write),
+                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IMachine>(pointer),
+                name,
+                description,
+                pause,
                 (item, snapshotName, snapshotDescription, pauseValue) =>
                 {
                     HResult.ThrowIfFailed(item.TakeSnapshot(snapshotName, snapshotDescription, pauseValue, out var id, out var progress), "IMachine.TakeSnapshot");
                     return (id, progress);
                 }),
-            (value, id) => MachineRuntimeOperations.DeleteSnapshot(value, id, (item, snapshotId) =>
-            {
-                HResult.ThrowIfFailed(item.DeleteSnapshot(snapshotId, out var progress), "IMachine.DeleteSnapshot");
-                return progress;
-            }));
+            (value, id) => MachineRuntimeOperations.DeleteSnapshot(
+                value,
+                createSession,
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V6_1_4.LockType.Write),
+                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IMachine>(pointer),
+                id,
+                (item, snapshotId) =>
+                {
+                    HResult.ThrowIfFailed(item.DeleteSnapshot(snapshotId, out var progress), "IMachine.DeleteSnapshot");
+                    return progress;
+                }));
     }
 
     private static IVirtualBoxMachineAdapter CreateMachineV70(VirtualBox.Interop.V7_0_6.IMachine machine)
@@ -553,17 +649,30 @@ internal static class VirtualBoxRuntimeAdapterFactory
                     HResult.ThrowIfFailed(console.PowerDown(out var progress), "IConsole.PowerDown");
                     return progress;
                 }),
-            (value, name, description, pause) => MachineRuntimeOperations.TakeSnapshot(value, name, description, pause,
+            (value, name, description, pause) => MachineRuntimeOperations.TakeSnapshot(
+                value,
+                createSession,
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_0_6.LockType.Write),
+                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IMachine>(pointer),
+                name,
+                description,
+                pause,
                 (item, snapshotName, snapshotDescription, pauseValue) =>
                 {
                     HResult.ThrowIfFailed(item.TakeSnapshot(snapshotName, snapshotDescription, pauseValue, out var id, out var progress), "IMachine.TakeSnapshot");
                     return (id, progress);
                 }),
-            (value, id) => MachineRuntimeOperations.DeleteSnapshot(value, id, (item, snapshotId) =>
-            {
-                HResult.ThrowIfFailed(item.DeleteSnapshot(snapshotId, out var progress), "IMachine.DeleteSnapshot");
-                return progress;
-            }));
+            (value, id) => MachineRuntimeOperations.DeleteSnapshot(
+                value,
+                createSession,
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_0_6.LockType.Write),
+                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IMachine>(pointer),
+                id,
+                (item, snapshotId) =>
+                {
+                    HResult.ThrowIfFailed(item.DeleteSnapshot(snapshotId, out var progress), "IMachine.DeleteSnapshot");
+                    return progress;
+                }));
     }
 
     private static IVirtualBoxMachineAdapter CreateMachineV71(VirtualBox.Interop.V7_1_8.IMachine machine)
@@ -603,17 +712,30 @@ internal static class VirtualBoxRuntimeAdapterFactory
                     HResult.ThrowIfFailed(console.PowerDown(out var progress), "IConsole.PowerDown");
                     return progress;
                 }),
-            (value, name, description, pause) => MachineRuntimeOperations.TakeSnapshot(value, name, description, pause,
+            (value, name, description, pause) => MachineRuntimeOperations.TakeSnapshot(
+                value,
+                createSession,
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_1_8.LockType.Write),
+                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IMachine>(pointer),
+                name,
+                description,
+                pause,
                 (item, snapshotName, snapshotDescription, pauseValue) =>
                 {
                     HResult.ThrowIfFailed(item.TakeSnapshot(snapshotName, snapshotDescription, pauseValue, out var id, out var progress), "IMachine.TakeSnapshot");
                     return (id, progress);
                 }),
-            (value, id) => MachineRuntimeOperations.DeleteSnapshot(value, id, (item, snapshotId) =>
-            {
-                HResult.ThrowIfFailed(item.DeleteSnapshot(snapshotId, out var progress), "IMachine.DeleteSnapshot");
-                return progress;
-            }));
+            (value, id) => MachineRuntimeOperations.DeleteSnapshot(
+                value,
+                createSession,
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_1_8.LockType.Write),
+                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IMachine>(pointer),
+                id,
+                (item, snapshotId) =>
+                {
+                    HResult.ThrowIfFailed(item.DeleteSnapshot(snapshotId, out var progress), "IMachine.DeleteSnapshot");
+                    return progress;
+                }));
     }
 
     private static IVirtualBoxMachineAdapter CreateMachineV72(VirtualBox.Interop.V7_2_24.IMachine machine)
@@ -653,17 +775,30 @@ internal static class VirtualBoxRuntimeAdapterFactory
                     HResult.ThrowIfFailed(console.PowerDown(out var progress), "IConsole.PowerDown");
                     return progress;
                 }),
-            (value, name, description, pause) => MachineRuntimeOperations.TakeSnapshot(value, name, description, pause,
+            (value, name, description, pause) => MachineRuntimeOperations.TakeSnapshot(
+                value,
+                createSession,
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_2_24.LockType.Write),
+                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IMachine>(pointer),
+                name,
+                description,
+                pause,
                 (item, snapshotName, snapshotDescription, pauseValue) =>
                 {
                     HResult.ThrowIfFailed(item.TakeSnapshot(snapshotName, snapshotDescription, pauseValue, out var id, out var progress), "IMachine.TakeSnapshot");
                     return (id, progress);
                 }),
-            (value, id) => MachineRuntimeOperations.DeleteSnapshot(value, id, (item, snapshotId) =>
-            {
-                HResult.ThrowIfFailed(item.DeleteSnapshot(snapshotId, out var progress), "IMachine.DeleteSnapshot");
-                return progress;
-            }));
+            (value, id) => MachineRuntimeOperations.DeleteSnapshot(
+                value,
+                createSession,
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_2_24.LockType.Write),
+                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IMachine>(pointer),
+                id,
+                (item, snapshotId) =>
+                {
+                    HResult.ThrowIfFailed(item.DeleteSnapshot(snapshotId, out var progress), "IMachine.DeleteSnapshot");
+                    return progress;
+                }));
     }
 
     private static ISession CreateSessionV61() => (ISession)(object)VirtualBox.Interop.V6_1_4.VirtualBoxComFactory.CreateSession();
