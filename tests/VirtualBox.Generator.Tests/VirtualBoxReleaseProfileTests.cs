@@ -25,11 +25,18 @@ public sealed class VirtualBoxReleaseProfileTests
     [Theory]
     [InlineData(null)]
     [InlineData("")]
+    [InlineData("   ")]
+    public void Resolve_RejectsMissingVersions(string? version)
+    {
+        Assert.Throws<ArgumentException>(() => VirtualBoxReleaseProfile.Resolve(version!));
+    }
+
+    [Theory]
     [InlineData("not-a-version")]
     [InlineData("7.2")]
-    public void Resolve_RejectsInvalidVersions(string? version)
+    public void Resolve_RejectsMalformedVersions(string version)
     {
-        Assert.ThrowsAny<ArgumentException>(() => VirtualBoxReleaseProfile.Resolve(version!));
+        Assert.Throws<FormatException>(() => VirtualBoxReleaseProfile.Resolve(version));
     }
 
     [Fact]
