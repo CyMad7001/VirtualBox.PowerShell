@@ -1459,7 +1459,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V6_1_4.IMachine item, out IntPtr result) => item.USBControllers(out result),
                 (VirtualBox.Interop.V6_1_4.IUSBController item, out IntPtr result) => item.Name(out result),
                 (VirtualBox.Interop.V6_1_4.IUSBController item, out VirtualBox.Interop.V6_1_4.USBControllerType result) => item.Type(out result),
-                (VirtualBox.Interop.V6_1_4.IUSBController item, out ushort result) => item.USBStandard(out result));
+                (VirtualBox.Interop.V6_1_4.IUSBController item, out ushort result) => item.USBStandard(out result)));
     }
 
     private static IVirtualBoxMachineAdapter CreateMachineV70(VirtualBox.Interop.V7_0_6.IMachine machine)
@@ -1717,7 +1717,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_0_6.IMachine item, out IntPtr result) => item.USBControllers(out result),
                 (VirtualBox.Interop.V7_0_6.IUSBController item, out IntPtr result) => item.Name(out result),
                 (VirtualBox.Interop.V7_0_6.IUSBController item, out VirtualBox.Interop.V7_0_6.USBControllerType result) => item.Type(out result),
-                (VirtualBox.Interop.V7_0_6.IUSBController item, out ushort result) => item.USBStandard(out result));
+                (VirtualBox.Interop.V7_0_6.IUSBController item, out ushort result) => item.USBStandard(out result)));
     }
 
     private static IVirtualBoxMachineAdapter CreateMachineV71(VirtualBox.Interop.V7_1_8.IMachine machine)
@@ -1979,7 +1979,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_1_8.IMachine item, out IntPtr result) => item.USBControllers(out result),
                 (VirtualBox.Interop.V7_1_8.IUSBController item, out IntPtr result) => item.Name(out result),
                 (VirtualBox.Interop.V7_1_8.IUSBController item, out VirtualBox.Interop.V7_1_8.USBControllerType result) => item.Type(out result),
-                (VirtualBox.Interop.V7_1_8.IUSBController item, out ushort result) => item.USBStandard(out result));
+                (VirtualBox.Interop.V7_1_8.IUSBController item, out ushort result) => item.USBStandard(out result)));
     }
 
     private static IVirtualBoxMachineAdapter CreateMachineV72(VirtualBox.Interop.V7_2_24.IMachine machine)
@@ -2241,7 +2241,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_2_24.IMachine item, out IntPtr result) => item.USBControllers(out result),
                 (VirtualBox.Interop.V7_2_24.IUSBController item, out IntPtr result) => item.Name(out result),
                 (VirtualBox.Interop.V7_2_24.IUSBController item, out VirtualBox.Interop.V7_2_24.USBControllerType result) => item.Type(out result),
-                (VirtualBox.Interop.V7_2_24.IUSBController item, out ushort result) => item.USBStandard(out result));
+                (VirtualBox.Interop.V7_2_24.IUSBController item, out ushort result) => item.USBStandard(out result)));
     }
 
     private static IntPtr DeleteSnapshotV61(VirtualBox.Interop.V6_1_4.IMachine machine, IntPtr snapshotId)
