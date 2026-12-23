@@ -37,6 +37,41 @@ public static class ComSafeArrayMarshaller
         }
     }
 
+    public static ComSafeArrayHandle CreateInt64Array(IEnumerable<long> values)
+    {
+        if (values is null) throw new ArgumentNullException(nameof(values));
+        EnsureWindows();
+        var items = values.ToArray();
+        var pointer = OleAutomation.SafeArrayCreateVector((ushort)VarEnum.VT_I8, 0, checked((uint)items.Length));
+        if (pointer == IntPtr.Zero) throw new OutOfMemoryException("SafeArrayCreateVector(VT_I8) returned null.");
+        var handle = ComSafeArrayHandle.FromOwned(pointer);
+        try
+        {
+            var indexPointer = Marshal.AllocHGlobal(sizeof(int));
+            var valuePointer = Marshal.AllocHGlobal(sizeof(long));
+            try
+            {
+                for (var index = 0; index < items.Length; index++)
+                {
+                    Marshal.WriteInt32(indexPointer, index);
+                    Marshal.WriteInt64(valuePointer, items[index]);
+                    HResult.ThrowIfFailed(OleAutomation.SafeArrayPutElement(pointer, indexPointer, valuePointer), "SafeArrayPutElement(VT_I8)");
+                }
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(valuePointer);
+                Marshal.FreeHGlobal(indexPointer);
+            }
+            return handle;
+        }
+        catch
+        {
+            handle.Dispose();
+            throw;
+        }
+    }
+
     /// <summary>
     /// Creates an owned SAFEARRAY(VT_UNKNOWN). Each element is AddRef'd by
     /// SafeArrayPutElement; the temporary IUnknown reference is released immediately.
@@ -119,6 +154,34 @@ public static class ComSafeArrayMarshaller
             }
         }
         finally { Marshal.FreeHGlobal(indexPointer); }
+        return result;
+    }
+
+    public static IReadOnlyList<long> ReadInt64Array(ComSafeArrayHandle safeArray)
+    {
+        if (safeArray is null) throw new ArgumentNullException(nameof(safeArray));
+        EnsureWindows();
+        if (safeArray.IsInvalid) return Array.Empty<long>();
+        ValidateType(safeArray, VarEnum.VT_I8);
+        var (lower, count) = GetBounds(safeArray);
+        var result = new List<long>(count);
+        var indexPointer = Marshal.AllocHGlobal(sizeof(int));
+        var valuePointer = Marshal.AllocHGlobal(sizeof(long));
+        try
+        {
+            for (var offset = 0; offset < count; offset++)
+            {
+                Marshal.WriteInt32(indexPointer, lower + offset);
+                Marshal.WriteInt64(valuePointer, 0);
+                HResult.ThrowIfFailed(OleAutomation.SafeArrayGetElement(safeArray.DangerousGetHandle(), indexPointer, valuePointer), "SafeArrayGetElement(VT_I8)");
+                result.Add(Marshal.ReadInt64(valuePointer));
+            }
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(valuePointer);
+            Marshal.FreeHGlobal(indexPointer);
+        }
         return result;
     }
 

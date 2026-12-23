@@ -38,6 +38,9 @@ $expectedCommands = @(
     'Restore-VBoxSnapshot',
     'Get-VBoxHostNetworkInterface',
     'Get-VBoxMachineGuestProperty',
+    'Get-VBoxMachineGuestProperties',
+    'Set-VBoxMachineGuestProperty',
+    'Remove-VBoxMachineGuestProperty',
     'Get-VBoxHost',
     'Get-VBoxSystemProperties',
     'Get-VBoxHostInfo',
@@ -92,6 +95,11 @@ $connectionType = [VirtualBox.Runtime.VirtualBoxConnection]
 if ($null -eq $connectionType.GetMethod('GetHostNetworkInterfaces')) {
     throw 'VirtualBoxConnection must expose GetHostNetworkInterfaces.'
 }
+$setGuestPropertyCommand = Get-Command Set-VBoxMachineGuestProperty -Module $module.Name
+$removeGuestPropertyCommand = Get-Command Remove-VBoxMachineGuestProperty -Module $module.Name
+if (-not $setGuestPropertyCommand.Parameters.ContainsKey('Confirm') -or -not $removeGuestPropertyCommand.Parameters.ContainsKey('Confirm')) {
+    throw 'Guest property write commands must support ShouldProcess confirmation.'
+}
 $hostNetworkCommand = Get-Command Get-VBoxHostNetworkInterface -Module $module.Name
 if ($hostNetworkCommand.Parameters['Connection'].ParameterType -ne $connectionType) {
     throw 'Get-VBoxHostNetworkInterface Connection parameter must be a VirtualBoxConnection.'
@@ -118,7 +126,7 @@ if ($null -eq $machineType.GetMethod('GetStorageControllers') -or $null -eq $mac
     throw 'VirtualBoxMachine must expose both managed storage inventory methods.'
 }
 
-foreach ($methodName in @('GetConfigurationInfo', 'GetExtraData', 'GetExtraDataKeys', 'GetGroups', 'GetCurrentSnapshotInfo', 'FindSnapshotInfo', 'RestoreSnapshot', 'GetGuestProperty')) {
+foreach ($methodName in @('GetConfigurationInfo', 'GetExtraData', 'GetExtraDataKeys', 'GetGroups', 'GetCurrentSnapshotInfo', 'FindSnapshotInfo', 'RestoreSnapshot', 'GetGuestProperty', 'GetGuestProperties', 'SetGuestProperty', 'DeleteGuestProperty')) {
     if ($null -eq $machineType.GetMethod($methodName)) {
         throw "VirtualBoxMachine must expose the '$methodName' managed method."
     }

@@ -70,6 +70,29 @@ public sealed class VirtualBoxMachine : IDisposable
         return Adapter.GetGuestProperty(name);
     }
 
+    /// <summary>Enumerates machine guest properties matching the supplied VirtualBox patterns.</summary>
+    public IReadOnlyList<VirtualBoxGuestProperty> GetGuestProperties(string patterns = "*")
+    {
+        if (string.IsNullOrWhiteSpace(patterns)) throw new ArgumentException("A guest property pattern is required.", nameof(patterns));
+        return Adapter.GetGuestProperties(patterns);
+    }
+
+    /// <summary>Sets or updates a guest property in the machine's guest-property store.</summary>
+    public void SetGuestProperty(string name, string value, string flags = "")
+    {
+        if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("A guest property name is required.", nameof(name));
+        if (value is null) throw new ArgumentNullException(nameof(value));
+        if (flags is null) throw new ArgumentNullException(nameof(flags));
+        Adapter.SetGuestProperty(name, value, flags);
+    }
+
+    /// <summary>Deletes a guest property from the machine's guest-property store.</summary>
+    public void DeleteGuestProperty(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("A guest property name is required.", nameof(name));
+        Adapter.DeleteGuestProperty(name);
+    }
+
     public IReadOnlyList<VirtualBoxStorageController> GetStorageControllers() => Adapter.GetStorageControllers();
 
     public IReadOnlyList<VirtualBoxMediumAttachment> GetMediumAttachments() => Adapter.GetMediumAttachments();

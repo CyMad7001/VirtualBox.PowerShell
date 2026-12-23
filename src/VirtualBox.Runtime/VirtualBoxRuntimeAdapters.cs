@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
@@ -49,6 +50,9 @@ internal interface IVirtualBoxMachineAdapter : IDisposable
     VirtualBoxSnapshot FindSnapshotInfo(string? nameOrId);
     VirtualBoxProgress RestoreSnapshot(string snapshotId);
     VirtualBoxGuestProperty GetGuestProperty(string name);
+    IReadOnlyList<VirtualBoxGuestProperty> GetGuestProperties(string patterns);
+    void SetGuestProperty(string name, string value, string flags);
+    void DeleteGuestProperty(string name);
     void SaveSettings();
     VirtualBoxProgress Launch(string frontend, IEnumerable<string>? environmentChanges);
     VirtualBoxProgress SaveState();
@@ -164,6 +168,9 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
     private readonly Func<TMachine, string?, VirtualBoxSnapshot> _findSnapshotInfo;
     private readonly Func<TMachine, string, VirtualBoxProgress> _restoreSnapshot;
     private readonly Func<TMachine, string, VirtualBoxGuestProperty> _getGuestProperty;
+    private readonly Func<TMachine, string, IReadOnlyList<VirtualBoxGuestProperty>> _getGuestProperties;
+    private readonly Action<TMachine, string, string, string> _setGuestProperty;
+    private readonly Action<TMachine, string> _deleteGuestProperty;
 
     internal VirtualBoxMachineRuntimeAdapter(
         TMachine machine,
@@ -197,7 +204,10 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
         Func<TMachine, VirtualBoxSnapshot?> getCurrentSnapshotInfo,
         Func<TMachine, string?, VirtualBoxSnapshot> findSnapshotInfo,
         Func<TMachine, string, VirtualBoxProgress> restoreSnapshot,
-        Func<TMachine, string, VirtualBoxGuestProperty> getGuestProperty)
+        Func<TMachine, string, VirtualBoxGuestProperty> getGuestProperty,
+        Func<TMachine, string, IReadOnlyList<VirtualBoxGuestProperty>> getGuestProperties,
+        Action<TMachine, string, string, string> setGuestProperty,
+        Action<TMachine, string> deleteGuestProperty)
     {
         _machine = machine ?? throw new ArgumentNullException(nameof(machine));
         _name = name;
@@ -231,6 +241,9 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
         _findSnapshotInfo = findSnapshotInfo ?? throw new ArgumentNullException(nameof(findSnapshotInfo));
         _restoreSnapshot = restoreSnapshot ?? throw new ArgumentNullException(nameof(restoreSnapshot));
         _getGuestProperty = getGuestProperty ?? throw new ArgumentNullException(nameof(getGuestProperty));
+        _getGuestProperties = getGuestProperties ?? throw new ArgumentNullException(nameof(getGuestProperties));
+        _setGuestProperty = setGuestProperty ?? throw new ArgumentNullException(nameof(setGuestProperty));
+        _deleteGuestProperty = deleteGuestProperty ?? throw new ArgumentNullException(nameof(deleteGuestProperty));
     }
 
     private TMachine Raw => Volatile.Read(ref _machine)
@@ -261,6 +274,9 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
     public VirtualBoxSnapshot FindSnapshotInfo(string? nameOrId) => _findSnapshotInfo(Raw, nameOrId);
     public VirtualBoxProgress RestoreSnapshot(string snapshotId) => _restoreSnapshot(Raw, snapshotId);
     public VirtualBoxGuestProperty GetGuestProperty(string name) => _getGuestProperty(Raw, name);
+    public IReadOnlyList<VirtualBoxGuestProperty> GetGuestProperties(string patterns) => _getGuestProperties(Raw, patterns);
+    public void SetGuestProperty(string name, string value, string flags) => _setGuestProperty(Raw, name, value, flags);
+    public void DeleteGuestProperty(string name) => _deleteGuestProperty(Raw, name);
     public void SaveSettings() => _saveSettings(Raw);
     public VirtualBoxProgress Launch(string frontend, IEnumerable<string>? environmentChanges) => _launch(Raw, frontend, environmentChanges);
     public VirtualBoxProgress SaveState() => _saveState(Raw);
@@ -1389,7 +1405,25 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 {
                     var resultCode = item.GetGuestProperty(key, out var propertyValue, out var timeStamp, out var flags);
                     return (resultCode, propertyValue, timeStamp, flags);
-                }));
+                }),
+            (value, patterns) => ReadGuestProperties(
+                value,
+                patterns,
+                (VirtualBox.Interop.V6_1_4.IMachine item, IntPtr pattern) =>
+                {
+                    var resultCode = item.EnumerateGuestProperties(pattern, out var names, out var values, out var timestamps, out var flags);
+                    return (resultCode, names, values, timestamps, flags);
+                }),
+            (value, name, propertyValue, flags) => WriteGuestProperty(
+                value,
+                name,
+                propertyValue,
+                flags,
+                (VirtualBox.Interop.V6_1_4.IMachine item, IntPtr key, IntPtr property, IntPtr propertyFlags) => item.SetGuestProperty(key, property, propertyFlags)),
+            (value, name) => RemoveGuestProperty(
+                value,
+                name,
+                (VirtualBox.Interop.V6_1_4.IMachine item, IntPtr key) => item.DeleteGuestProperty(key)));
     }
 
     private static IVirtualBoxMachineAdapter CreateMachineV70(VirtualBox.Interop.V7_0_6.IMachine machine)
@@ -1603,7 +1637,25 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 {
                     var resultCode = item.GetGuestProperty(key, out var propertyValue, out var timeStamp, out var flags);
                     return (resultCode, propertyValue, timeStamp, flags);
-                }));
+                }),
+            (value, patterns) => ReadGuestProperties(
+                value,
+                patterns,
+                (VirtualBox.Interop.V7_0_6.IMachine item, IntPtr pattern) =>
+                {
+                    var resultCode = item.EnumerateGuestProperties(pattern, out var names, out var values, out var timestamps, out var flags);
+                    return (resultCode, names, values, timestamps, flags);
+                }),
+            (value, name, propertyValue, flags) => WriteGuestProperty(
+                value,
+                name,
+                propertyValue,
+                flags,
+                (VirtualBox.Interop.V7_0_6.IMachine item, IntPtr key, IntPtr property, IntPtr propertyFlags) => item.SetGuestProperty(key, property, propertyFlags)),
+            (value, name) => RemoveGuestProperty(
+                value,
+                name,
+                (VirtualBox.Interop.V7_0_6.IMachine item, IntPtr key) => item.DeleteGuestProperty(key)));
     }
 
     private static IVirtualBoxMachineAdapter CreateMachineV71(VirtualBox.Interop.V7_1_8.IMachine machine)
@@ -1817,7 +1869,25 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 {
                     var resultCode = item.GetGuestProperty(key, out var propertyValue, out var timeStamp, out var flags);
                     return (resultCode, propertyValue, timeStamp, flags);
-                }));
+                }),
+            (value, patterns) => ReadGuestProperties(
+                value,
+                patterns,
+                (VirtualBox.Interop.V7_1_8.IMachine item, IntPtr pattern) =>
+                {
+                    var resultCode = item.EnumerateGuestProperties(pattern, out var names, out var values, out var timestamps, out var flags);
+                    return (resultCode, names, values, timestamps, flags);
+                }),
+            (value, name, propertyValue, flags) => WriteGuestProperty(
+                value,
+                name,
+                propertyValue,
+                flags,
+                (VirtualBox.Interop.V7_1_8.IMachine item, IntPtr key, IntPtr property, IntPtr propertyFlags) => item.SetGuestProperty(key, property, propertyFlags)),
+            (value, name) => RemoveGuestProperty(
+                value,
+                name,
+                (VirtualBox.Interop.V7_1_8.IMachine item, IntPtr key) => item.DeleteGuestProperty(key)));
     }
 
     private static IVirtualBoxMachineAdapter CreateMachineV72(VirtualBox.Interop.V7_2_24.IMachine machine)
@@ -2031,7 +2101,25 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 {
                     var resultCode = item.GetGuestProperty(key, out var propertyValue, out var timeStamp, out var flags);
                     return (resultCode, propertyValue, timeStamp, flags);
-                }));
+                }),
+            (value, patterns) => ReadGuestProperties(
+                value,
+                patterns,
+                (VirtualBox.Interop.V7_2_24.IMachine item, IntPtr pattern) =>
+                {
+                    var resultCode = item.EnumerateGuestProperties(pattern, out var names, out var values, out var timestamps, out var flags);
+                    return (resultCode, names, values, timestamps, flags);
+                }),
+            (value, name, propertyValue, flags) => WriteGuestProperty(
+                value,
+                name,
+                propertyValue,
+                flags,
+                (VirtualBox.Interop.V7_2_24.IMachine item, IntPtr key, IntPtr property, IntPtr propertyFlags) => item.SetGuestProperty(key, property, propertyFlags)),
+            (value, name) => RemoveGuestProperty(
+                value,
+                name,
+                (VirtualBox.Interop.V7_2_24.IMachine item, IntPtr key) => item.DeleteGuestProperty(key)));
     }
 
     private static IntPtr DeleteSnapshotV61(VirtualBox.Interop.V6_1_4.IMachine machine, IntPtr snapshotId)
@@ -2069,6 +2157,59 @@ internal static class VirtualBoxRuntimeAdapterFactory
         if (name is null)
             throw new NotSupportedException($"VirtualBox returned an unknown machine state value '{state}'.");
         return MachineStateCompatibilityMapper.FromReleaseName(name);
+    }
+
+    private static void WriteGuestProperty<TMachine>(
+        TMachine machine,
+        string name,
+        string value,
+        string flags,
+        Func<TMachine, IntPtr, IntPtr, IntPtr, int> setGuestProperty)
+    {
+        using var nameHandle = BStrHandle.Allocate(name);
+        using var valueHandle = BStrHandle.Allocate(value);
+        using var flagsHandle = BStrHandle.Allocate(flags);
+        HResult.ThrowIfFailed(
+            setGuestProperty(machine, nameHandle.DangerousGetHandle(), valueHandle.DangerousGetHandle(), flagsHandle.DangerousGetHandle()),
+            "IMachine.SetGuestProperty");
+    }
+
+    private static void RemoveGuestProperty<TMachine>(
+        TMachine machine,
+        string name,
+        Func<TMachine, IntPtr, int> deleteGuestProperty)
+    {
+        using var nameHandle = BStrHandle.Allocate(name);
+        HResult.ThrowIfFailed(deleteGuestProperty(machine, nameHandle.DangerousGetHandle()), "IMachine.DeleteGuestProperty");
+    }
+
+    private static IReadOnlyList<VirtualBoxGuestProperty> ReadGuestProperties<TMachine>(
+        TMachine machine,
+        string patterns,
+        Func<TMachine, IntPtr, (int Result, IntPtr Names, IntPtr Values, IntPtr Timestamps, IntPtr Flags)> enumerateGuestProperties)
+    {
+        using var patternsHandle = BStrHandle.Allocate(patterns);
+        var result = enumerateGuestProperties(machine, patternsHandle.DangerousGetHandle());
+        using var namesArray = ComSafeArrayHandle.FromOwned(result.Names);
+        using var valuesArray = ComSafeArrayHandle.FromOwned(result.Values);
+        using var timestampsArray = ComSafeArrayHandle.FromOwned(result.Timestamps);
+        using var flagsArray = ComSafeArrayHandle.FromOwned(result.Flags);
+        HResult.ThrowIfFailed(result.Result, "IMachine.EnumerateGuestProperties");
+
+        var names = ComSafeArrayMarshaller.ReadBstrArray(namesArray);
+        var values = ComSafeArrayMarshaller.ReadBstrArray(valuesArray);
+        var timestamps = ComSafeArrayMarshaller.ReadInt64Array(timestampsArray);
+        var flags = ComSafeArrayMarshaller.ReadBstrArray(flagsArray);
+        if (names.Count != values.Count || names.Count != timestamps.Count || names.Count != flags.Count)
+            throw new InvalidDataException("IMachine.EnumerateGuestProperties returned arrays with different element counts.");
+
+        var properties = new List<VirtualBoxGuestProperty>(names.Count);
+        for (var index = 0; index < names.Count; index++)
+        {
+            properties.Add(new VirtualBoxGuestProperty(names[index], values[index], timestamps[index], flags[index]));
+        }
+
+        return properties.AsReadOnly();
     }
 
     private static VirtualBoxGuestProperty ReadGuestProperty<TMachine>(
