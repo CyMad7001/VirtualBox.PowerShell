@@ -21,6 +21,8 @@
         'Suspend-VBoxMachine',
         'Resume-VBoxMachine',
         'Reset-VBoxMachine',
+        'Send-VBoxPowerButton',
+        'Send-VBoxSleepButton',
         'Save-VBoxMachineState',
         'New-VBoxSnapshot',
         'Remove-VBoxSnapshot',
@@ -34,7 +36,7 @@
             Tags = @('VirtualBox', 'Hypervisor', 'VM', 'COM', 'Automation')
             LicenseUri = 'https://github.com/CyMad7001/VirtualBox.PowerShell/blob/feature/v0.1/LICENSE'
             ProjectUri = 'https://github.com/CyMad7001/VirtualBox.PowerShell'
-            ReleaseNotes = 'Adds host and system-property access, machine summaries, and pause/resume/reset controls.'
+            ReleaseNotes = 'Adds host/system-property access, machine summaries, pause/resume/reset and ACPI power/sleep button controls.'
         }
     }
 }

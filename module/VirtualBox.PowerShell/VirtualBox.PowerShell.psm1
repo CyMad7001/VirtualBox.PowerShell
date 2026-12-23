@@ -98,6 +98,18 @@ function Reset-VBoxMachine {
     process { if ($PSCmdlet.ShouldProcess($Machine.Name, 'Reset virtual machine')) { $Machine.Reset() } }
 }
 
+function Send-VBoxPowerButton {
+    [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='Medium')]
+    param([Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMachine]$Machine)
+    process { if ($PSCmdlet.ShouldProcess($Machine.Name, 'Send ACPI power button event')) { $Machine.SendPowerButton() } }
+}
+
+function Send-VBoxSleepButton {
+    [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='Medium')]
+    param([Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMachine]$Machine)
+    process { if ($PSCmdlet.ShouldProcess($Machine.Name, 'Send ACPI sleep button event')) { $Machine.SendSleepButton() } }
+}
+
 function Save-VBoxMachineState {
     [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='Medium')]
     param([Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMachine]$Machine)
@@ -180,4 +192,4 @@ function Get-VBoxMachineSummary {
 
 Initialize-VirtualBoxModule
 
-Export-ModuleMember -Function Connect-VirtualBox,Disconnect-VirtualBox,Get-VBoxVersion,Get-VBoxMachine,Get-VBoxMachineSummary,Get-VBoxHost,Get-VBoxSystemProperties,Start-VBoxMachine,Stop-VBoxMachine,Suspend-VBoxMachine,Resume-VBoxMachine,Reset-VBoxMachine,Save-VBoxMachineState,New-VBoxSnapshot,Remove-VBoxSnapshot,Wait-VBoxOperation
+Export-ModuleMember -Function Connect-VirtualBox,Disconnect-VirtualBox,Get-VBoxVersion,Get-VBoxMachine,Get-VBoxMachineSummary,Get-VBoxHost,Get-VBoxSystemProperties,Start-VBoxMachine,Stop-VBoxMachine,Suspend-VBoxMachine,Resume-VBoxMachine,Reset-VBoxMachine,Send-VBoxPowerButton,Send-VBoxSleepButton,Save-VBoxMachineState,New-VBoxSnapshot,Remove-VBoxSnapshot,Wait-VBoxOperation

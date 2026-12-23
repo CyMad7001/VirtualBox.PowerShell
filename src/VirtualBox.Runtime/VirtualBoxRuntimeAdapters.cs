@@ -38,6 +38,8 @@ internal interface IVirtualBoxMachineAdapter : IDisposable
     void Pause();
     void Resume();
     void Reset();
+    void SendPowerButton();
+    void SendSleepButton();
 }
 
 internal sealed class VirtualBoxRuntimeAdapter<TVirtualBox, TMachine> : IVirtualBoxRuntimeAdapter
@@ -176,6 +178,8 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
     public void Pause() => _consoleCommand(Raw, VirtualBoxConsoleCommand.Pause);
     public void Resume() => _consoleCommand(Raw, VirtualBoxConsoleCommand.Resume);
     public void Reset() => _consoleCommand(Raw, VirtualBoxConsoleCommand.Reset);
+    public void SendPowerButton() => _consoleCommand(Raw, VirtualBoxConsoleCommand.PowerButton);
+    public void SendSleepButton() => _consoleCommand(Raw, VirtualBoxConsoleCommand.SleepButton);
 
     public void Dispose()
     {
@@ -188,7 +192,9 @@ internal enum VirtualBoxConsoleCommand
 {
     Pause,
     Resume,
-    Reset
+    Reset,
+    PowerButton,
+    SleepButton
 }
 
 internal static class MachineRuntimeOperations
@@ -841,6 +847,8 @@ internal static class VirtualBoxRuntimeAdapterFactory
                     VirtualBoxConsoleCommand.Pause => (console.Pause(), "IConsole.Pause"),
                     VirtualBoxConsoleCommand.Resume => (console.Resume(), "IConsole.Resume"),
                     VirtualBoxConsoleCommand.Reset => (console.Reset(), "IConsole.Reset"),
+                    VirtualBoxConsoleCommand.PowerButton => (console.PowerButton(), "IConsole.PowerButton"),
+                    VirtualBoxConsoleCommand.SleepButton => (console.SleepButton(), "IConsole.SleepButton"),
                     _ => throw new ArgumentOutOfRangeException(nameof(command), command, null)
                 }));
     }
@@ -917,6 +925,8 @@ internal static class VirtualBoxRuntimeAdapterFactory
                     VirtualBoxConsoleCommand.Pause => (console.Pause(), "IConsole.Pause"),
                     VirtualBoxConsoleCommand.Resume => (console.Resume(), "IConsole.Resume"),
                     VirtualBoxConsoleCommand.Reset => (console.Reset(), "IConsole.Reset"),
+                    VirtualBoxConsoleCommand.PowerButton => (console.PowerButton(), "IConsole.PowerButton"),
+                    VirtualBoxConsoleCommand.SleepButton => (console.SleepButton(), "IConsole.SleepButton"),
                     _ => throw new ArgumentOutOfRangeException(nameof(command), command, null)
                 }));
     }
@@ -993,6 +1003,8 @@ internal static class VirtualBoxRuntimeAdapterFactory
                     VirtualBoxConsoleCommand.Pause => (console.Pause(), "IConsole.Pause"),
                     VirtualBoxConsoleCommand.Resume => (console.Resume(), "IConsole.Resume"),
                     VirtualBoxConsoleCommand.Reset => (console.Reset(), "IConsole.Reset"),
+                    VirtualBoxConsoleCommand.PowerButton => (console.PowerButton(), "IConsole.PowerButton"),
+                    VirtualBoxConsoleCommand.SleepButton => (console.SleepButton(), "IConsole.SleepButton"),
                     _ => throw new ArgumentOutOfRangeException(nameof(command), command, null)
                 }));
     }
@@ -1069,6 +1081,8 @@ internal static class VirtualBoxRuntimeAdapterFactory
                     VirtualBoxConsoleCommand.Pause => (console.Pause(), "IConsole.Pause"),
                     VirtualBoxConsoleCommand.Resume => (console.Resume(), "IConsole.Resume"),
                     VirtualBoxConsoleCommand.Reset => (console.Reset(), "IConsole.Reset"),
+                    VirtualBoxConsoleCommand.PowerButton => (console.PowerButton(), "IConsole.PowerButton"),
+                    VirtualBoxConsoleCommand.SleepButton => (console.SleepButton(), "IConsole.SleepButton"),
                     _ => throw new ArgumentOutOfRangeException(nameof(command), command, null)
                 }));
     }

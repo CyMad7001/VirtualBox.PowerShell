@@ -34,6 +34,8 @@ $expectedCommands = @(
     'Suspend-VBoxMachine',
     'Resume-VBoxMachine',
     'Reset-VBoxMachine',
+    'Send-VBoxPowerButton',
+    'Send-VBoxSleepButton',
     'Save-VBoxMachineState',
     'New-VBoxSnapshot',
     'Remove-VBoxSnapshot',

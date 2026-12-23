@@ -38,17 +38,21 @@ $machine | Suspend-VBoxMachine
 $machine | Resume-VBoxMachine
 $machine | Reset-VBoxMachine -WhatIf
 
+# These send guest ACPI button events (guest OS support is required).
+$machine | Send-VBoxPowerButton -WhatIf
+$machine | Send-VBoxSleepButton -WhatIf
+
 Disconnect-VirtualBox $connection
 ```
 
-`Stop-VBoxMachine` invokes VirtualBox `PowerDown` (an immediate power-off, not a guest OS shutdown). `Suspend-VBoxMachine` and `Resume-VBoxMachine` map to the VirtualBox pause/resume controls; `Reset-VBoxMachine` resets the running VM. These three controls are synchronous. `Save-VBoxMachineState` requests a saved state and returns progress. Destructive and state-changing commands support `-WhatIf`/`-Confirm` where appropriate. Always wait for returned progress objects and dispose connections when finished.
+`Stop-VBoxMachine` invokes VirtualBox `PowerDown` (an immediate power-off, not a guest OS shutdown). `Suspend-VBoxMachine` and `Resume-VBoxMachine` map to the VirtualBox pause/resume controls; `Reset-VBoxMachine` resets the running VM. `Send-VBoxPowerButton` and `Send-VBoxSleepButton` send ACPI button events to the guest; their effect depends on guest OS/ACPI support. These controls are synchronous. `Save-VBoxMachineState` requests a saved state and returns progress. Destructive and state-changing commands support `-WhatIf`/`-Confirm` where appropriate. Always wait for returned progress objects and dispose connections when finished.
 
 ## Commands
 
 - `Connect-VirtualBox`, `Disconnect-VirtualBox`
 - `Get-VBoxVersion`, `Get-VBoxMachine`, `Get-VBoxMachineSummary`
 - `Get-VBoxHost`, `Get-VBoxSystemProperties`
-- `Start-VBoxMachine`, `Stop-VBoxMachine`, `Suspend-VBoxMachine`, `Resume-VBoxMachine`, `Reset-VBoxMachine`
+- `Start-VBoxMachine`, `Stop-VBoxMachine`, `Suspend-VBoxMachine`, `Resume-VBoxMachine`, `Reset-VBoxMachine`, `Send-VBoxPowerButton`, `Send-VBoxSleepButton`
 - `Save-VBoxMachineState`, `New-VBoxSnapshot`, `Remove-VBoxSnapshot`, `Wait-VBoxOperation`
 
 This is the initial command layer, not yet a complete cmdlet projection of the VirtualBox Main API. The versioned low-level interop assemblies expose generated COM interfaces for the supported release baselines; high-level managed wrappers and cmdlets for the remaining Main API members are still being added.

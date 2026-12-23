@@ -42,6 +42,10 @@ public sealed class VirtualBoxMachine : IDisposable
 
     public void Reset() => Adapter.Reset();
 
+    public void SendPowerButton() => Adapter.SendPowerButton();
+
+    public void SendSleepButton() => Adapter.SendSleepButton();
+
     public VirtualBoxSnapshotOperation TakeSnapshot(string name, string? description = null, bool pause = false) =>
         Adapter.TakeSnapshot(name, description, pause);
 
