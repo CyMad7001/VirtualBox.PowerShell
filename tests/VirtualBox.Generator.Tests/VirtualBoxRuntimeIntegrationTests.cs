@@ -151,7 +151,15 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         Assert.Equal(childSnapshotId, childInfo.Id);
         Assert.Equal("Runtime child integration snapshot", childInfo.Name);
         Assert.False(childInfo.IsOnline);
-        Assert.Throws<VirtualBoxComException>(() => machine.FindSnapshotInfo("00000000-0000-0000-0000-000000000000"));
+        Assert.Throws<VirtualBoxComException>(() => machine.FindSnapshotInfo("__virtualbox_ps_missing_snapshot_20261223__"));
+
+        using (var restoreProgress = machine.RestoreSnapshot(snapshotId))
+            restoreProgress.WaitForCompletion(120_000);
+        var restoredSnapshot = machine.GetCurrentSnapshotInfo();
+        Assert.NotNull(restoredSnapshot);
+        Assert.Equal(snapshotId, restoredSnapshot!.Id);
+        Assert.Equal(1u, restoredSnapshot.ChildrenCount);
+        Assert.Equal(childSnapshotId, Assert.Single(restoredSnapshot.Children).Id);
         var rootSnapshot = machine.FindSnapshotInfo(null);
         Assert.Equal(snapshotId, rootSnapshot.Id);
         Assert.Equal(1u, rootSnapshot.ChildrenCount);
