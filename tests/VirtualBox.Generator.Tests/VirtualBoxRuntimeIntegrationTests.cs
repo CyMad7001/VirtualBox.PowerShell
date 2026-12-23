@@ -45,6 +45,7 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         // Exercise the release-neutral snapshots against the installed COM server.
         var hostInfo = connection.GetHostInfo();
         Assert.True(hostInfo.ProcessorCount > 0);
+        Assert.True(hostInfo.ProcessorOnlineCoreCount <= hostInfo.ProcessorCoreCount);
         Assert.True(hostInfo.MemorySize > 0);
         Assert.False(string.IsNullOrWhiteSpace(hostInfo.OperatingSystem));
 

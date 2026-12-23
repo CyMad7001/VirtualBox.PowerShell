@@ -17,7 +17,7 @@ public sealed class VirtualBoxManagedHostSurfaceTests
     [Fact]
     public void HostSnapshotExposesTheCommonManagedHardwareAndOperatingSystemSurface()
     {
-        AssertProperties(typeof(VirtualBoxHost), "ProcessorCount", "ProcessorOnlineCount", "ProcessorCoreCount",
+        AssertProperties(typeof(VirtualBoxHost), "ProcessorCount", "ProcessorOnlineCount", "ProcessorCoreCount", "ProcessorOnlineCoreCount",
             "MemorySize", "MemoryAvailable", "OperatingSystem", "OSVersion", "UTCTime");
     }
 

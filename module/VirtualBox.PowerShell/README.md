@@ -72,7 +72,7 @@ Use the `Info` commands when you want ordinary managed .NET objects instead of r
 
 ```powershell
 $hostInfo = Get-VBoxHostInfo
-$hostInfo | Format-List ProcessorCount, ProcessorCoreCount, MemorySize, MemoryAvailable, OperatingSystem, OSVersion
+$hostInfo | Format-List ProcessorCount, ProcessorCoreCount, ProcessorOnlineCoreCount, MemorySize, MemoryAvailable, OperatingSystem, OSVersion
 
 $systemInfo = Get-VBoxSystemPropertiesInfo
 $systemInfo | Format-List MinGuestRAM, MaxGuestRAM, MinGuestCPUCount, MaxGuestCPUCount, DefaultMachineFolder, DefaultHardDiskFormat
