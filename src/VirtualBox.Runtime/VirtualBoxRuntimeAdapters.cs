@@ -486,6 +486,26 @@ internal static class MachineRuntimeOperations
         }
     }
 
+    public static (int Result, string Operation) DispatchConsoleCommand<TConsole>(
+        TConsole console,
+        VirtualBoxConsoleCommand command,
+        Func<TConsole, int> pause,
+        Func<TConsole, int> resume,
+        Func<TConsole, int> reset,
+        Func<TConsole, int> powerButton,
+        Func<TConsole, int> sleepButton)
+    {
+        return command switch
+        {
+            VirtualBoxConsoleCommand.Pause => (pause(console), "IConsole.Pause"),
+            VirtualBoxConsoleCommand.Resume => (resume(console), "IConsole.Resume"),
+            VirtualBoxConsoleCommand.Reset => (reset(console), "IConsole.Reset"),
+            VirtualBoxConsoleCommand.PowerButton => (powerButton(console), "IConsole.PowerButton"),
+            VirtualBoxConsoleCommand.SleepButton => (sleepButton(console), "IConsole.SleepButton"),
+            _ => throw new ArgumentOutOfRangeException(nameof(command), command, null)
+        };
+    }
+
     public static void ConsoleCommand<TMachine, TConsole>(
         TMachine machine,
         Func<ISession> createSession,
@@ -842,15 +862,14 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 createSession,
                 (item, session) => item.LockMachine(session, VirtualBox.Interop.V6_1_4.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IConsole>(pointer),
-                console => command switch
-                {
-                    VirtualBoxConsoleCommand.Pause => (console.Pause(), "IConsole.Pause"),
-                    VirtualBoxConsoleCommand.Resume => (console.Resume(), "IConsole.Resume"),
-                    VirtualBoxConsoleCommand.Reset => (console.Reset(), "IConsole.Reset"),
-                    VirtualBoxConsoleCommand.PowerButton => (console.PowerButton(), "IConsole.PowerButton"),
-                    VirtualBoxConsoleCommand.SleepButton => (console.SleepButton(), "IConsole.SleepButton"),
-                    _ => throw new ArgumentOutOfRangeException(nameof(command), command, null)
-                }));
+                console => MachineRuntimeOperations.DispatchConsoleCommand(
+                    console,
+                    command,
+                    item => item.Pause(),
+                    item => item.Resume(),
+                    item => item.Reset(),
+                    item => item.PowerButton(),
+                    item => item.SleepButton())));
     }
 
     private static IVirtualBoxMachineAdapter CreateMachineV70(VirtualBox.Interop.V7_0_6.IMachine machine)
@@ -920,15 +939,14 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 createSession,
                 (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_0_6.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IConsole>(pointer),
-                console => command switch
-                {
-                    VirtualBoxConsoleCommand.Pause => (console.Pause(), "IConsole.Pause"),
-                    VirtualBoxConsoleCommand.Resume => (console.Resume(), "IConsole.Resume"),
-                    VirtualBoxConsoleCommand.Reset => (console.Reset(), "IConsole.Reset"),
-                    VirtualBoxConsoleCommand.PowerButton => (console.PowerButton(), "IConsole.PowerButton"),
-                    VirtualBoxConsoleCommand.SleepButton => (console.SleepButton(), "IConsole.SleepButton"),
-                    _ => throw new ArgumentOutOfRangeException(nameof(command), command, null)
-                }));
+                console => MachineRuntimeOperations.DispatchConsoleCommand(
+                    console,
+                    command,
+                    item => item.Pause(),
+                    item => item.Resume(),
+                    item => item.Reset(),
+                    item => item.PowerButton(),
+                    item => item.SleepButton())));
     }
 
     private static IVirtualBoxMachineAdapter CreateMachineV71(VirtualBox.Interop.V7_1_8.IMachine machine)
@@ -998,15 +1016,14 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 createSession,
                 (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_1_8.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IConsole>(pointer),
-                console => command switch
-                {
-                    VirtualBoxConsoleCommand.Pause => (console.Pause(), "IConsole.Pause"),
-                    VirtualBoxConsoleCommand.Resume => (console.Resume(), "IConsole.Resume"),
-                    VirtualBoxConsoleCommand.Reset => (console.Reset(), "IConsole.Reset"),
-                    VirtualBoxConsoleCommand.PowerButton => (console.PowerButton(), "IConsole.PowerButton"),
-                    VirtualBoxConsoleCommand.SleepButton => (console.SleepButton(), "IConsole.SleepButton"),
-                    _ => throw new ArgumentOutOfRangeException(nameof(command), command, null)
-                }));
+                console => MachineRuntimeOperations.DispatchConsoleCommand(
+                    console,
+                    command,
+                    item => item.Pause(),
+                    item => item.Resume(),
+                    item => item.Reset(),
+                    item => item.PowerButton(),
+                    item => item.SleepButton())));
     }
 
     private static IVirtualBoxMachineAdapter CreateMachineV72(VirtualBox.Interop.V7_2_24.IMachine machine)
@@ -1076,15 +1093,14 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 createSession,
                 (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_2_24.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IConsole>(pointer),
-                console => command switch
-                {
-                    VirtualBoxConsoleCommand.Pause => (console.Pause(), "IConsole.Pause"),
-                    VirtualBoxConsoleCommand.Resume => (console.Resume(), "IConsole.Resume"),
-                    VirtualBoxConsoleCommand.Reset => (console.Reset(), "IConsole.Reset"),
-                    VirtualBoxConsoleCommand.PowerButton => (console.PowerButton(), "IConsole.PowerButton"),
-                    VirtualBoxConsoleCommand.SleepButton => (console.SleepButton(), "IConsole.SleepButton"),
-                    _ => throw new ArgumentOutOfRangeException(nameof(command), command, null)
-                }));
+                console => MachineRuntimeOperations.DispatchConsoleCommand(
+                    console,
+                    command,
+                    item => item.Pause(),
+                    item => item.Resume(),
+                    item => item.Reset(),
+                    item => item.PowerButton(),
+                    item => item.SleepButton())));
     }
 
     private static IntPtr DeleteSnapshotV61(VirtualBox.Interop.V6_1_4.IMachine machine, IntPtr snapshotId)
