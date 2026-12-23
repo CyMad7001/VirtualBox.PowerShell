@@ -209,7 +209,8 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
         Func<TMachine, string, VirtualBoxGuestProperty> getGuestProperty,
         Func<TMachine, string, IReadOnlyList<VirtualBoxGuestProperty>> getGuestProperties,
         Action<TMachine, string, string, string> setGuestProperty,
-        Action<TMachine, string> deleteGuestProperty)
+        Action<TMachine, string> deleteGuestProperty,
+        Func<TMachine, IReadOnlyList<VirtualBoxSharedFolder>> getSharedFolders)
     {
         _machine = machine ?? throw new ArgumentNullException(nameof(machine));
         _name = name;
