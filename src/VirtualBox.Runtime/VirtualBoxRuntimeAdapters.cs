@@ -934,7 +934,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
             (value, id) => MachineRuntimeOperations.DeleteSnapshot(
                 value,
                 createSession,
-                (item, session) => item.LockMachine(session, VirtualBox.Interop.V6_1_4.LockType.Shared),
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V6_1_4.LockType.Write),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IMachine>(pointer),
                 id,
                 DeleteSnapshotV61),
@@ -1033,7 +1033,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
             (value, id) => MachineRuntimeOperations.DeleteSnapshot(
                 value,
                 createSession,
-                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_0_6.LockType.Shared),
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_0_6.LockType.Write),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IMachine>(pointer),
                 id,
                 DeleteSnapshotV70),
@@ -1132,7 +1132,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
             (value, id) => MachineRuntimeOperations.DeleteSnapshot(
                 value,
                 createSession,
-                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_1_8.LockType.Shared),
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_1_8.LockType.Write),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IMachine>(pointer),
                 id,
                 DeleteSnapshotV71),
@@ -1231,7 +1231,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
             (value, id) => MachineRuntimeOperations.DeleteSnapshot(
                 value,
                 createSession,
-                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_2_24.LockType.Shared),
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_2_24.LockType.Write),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IMachine>(pointer),
                 id,
                 DeleteSnapshotV72),
