@@ -24,7 +24,6 @@ public static class ComSafeArrayMarshaller
                 {
                     using var bstr = BStrHandle.Allocate(items[index] ?? string.Empty);
                     Marshal.WriteInt32(indexPointer, index);
-                    // VT_BSTR is already a pointer type; SafeArrayPutElement does not take BSTR**.
                     HResult.ThrowIfFailed(OleAutomation.SafeArrayPutElement(pointer, indexPointer, bstr.DangerousGetHandle()), "SafeArrayPutElement(VT_BSTR)");
                 }
             }
@@ -56,7 +55,6 @@ public static class ComSafeArrayMarshaller
         try
         {
             var indexPointer = Marshal.AllocHGlobal(sizeof(int));
-            var valuePointer = Marshal.AllocHGlobal(IntPtr.Size);
             try
             {
                 for (var index = 0; index < items.Length; index++)
@@ -65,9 +63,9 @@ public static class ComSafeArrayMarshaller
                     try
                     {
                         Marshal.WriteInt32(indexPointer, index);
-                        Marshal.WriteIntPtr(valuePointer, unknown);
+                        // VT_UNKNOWN expects the IUnknown pointer itself, not the address of an IUnknown*.
                         HResult.ThrowIfFailed(
-                            OleAutomation.SafeArrayPutElement(pointer, indexPointer, valuePointer),
+                            OleAutomation.SafeArrayPutElement(pointer, indexPointer, unknown),
                             "SafeArrayPutElement(VT_UNKNOWN)");
                     }
                     finally
@@ -78,7 +76,6 @@ public static class ComSafeArrayMarshaller
             }
             finally
             {
-                Marshal.FreeHGlobal(valuePointer);
                 Marshal.FreeHGlobal(indexPointer);
             }
 
