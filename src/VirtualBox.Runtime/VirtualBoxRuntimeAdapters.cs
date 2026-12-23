@@ -1287,7 +1287,19 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 snapshotId,
                 (item, id) => { var resultCode = item.FindSnapshot(id, out var pointer); return (resultCode, pointer); },
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.ISnapshot>(pointer),
-                (item, snapshot) => { var resultCode = item.RestoreSnapshot(snapshot, out var pointer); return (resultCode, pointer); }));
+                (item, snapshot) =>
+                {
+                    var snapshotPointer = ComObjectMarshaller.GetInterfacePointer<VirtualBox.Interop.V6_1_4.ISnapshot>(snapshot);
+                    try
+                    {
+                        var resultCode = item.RestoreSnapshot(snapshotPointer, out var pointer);
+                        return (resultCode, pointer);
+                    }
+                    finally
+                    {
+                        Marshal.Release(snapshotPointer);
+                    }
+                }));
     }
 
     private static IVirtualBoxMachineAdapter CreateMachineV70(VirtualBox.Interop.V7_0_6.IMachine machine)
@@ -1481,7 +1493,19 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 snapshotId,
                 (item, id) => { var resultCode = item.FindSnapshot(id, out var pointer); return (resultCode, pointer); },
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.ISnapshot>(pointer),
-                (item, snapshot) => { var resultCode = item.RestoreSnapshot(snapshot, out var pointer); return (resultCode, pointer); }));
+                (item, snapshot) =>
+                {
+                    var snapshotPointer = ComObjectMarshaller.GetInterfacePointer<VirtualBox.Interop.V7_0_6.ISnapshot>(snapshot);
+                    try
+                    {
+                        var resultCode = item.RestoreSnapshot(snapshotPointer, out var pointer);
+                        return (resultCode, pointer);
+                    }
+                    finally
+                    {
+                        Marshal.Release(snapshotPointer);
+                    }
+                }));
     }
 
     private static IVirtualBoxMachineAdapter CreateMachineV71(VirtualBox.Interop.V7_1_8.IMachine machine)
@@ -1675,7 +1699,19 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 snapshotId,
                 (item, id) => { var resultCode = item.FindSnapshot(id, out var pointer); return (resultCode, pointer); },
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.ISnapshot>(pointer),
-                (item, snapshot) => { var resultCode = item.RestoreSnapshot(snapshot, out var pointer); return (resultCode, pointer); }));
+                (item, snapshot) =>
+                {
+                    var snapshotPointer = ComObjectMarshaller.GetInterfacePointer<VirtualBox.Interop.V7_1_8.ISnapshot>(snapshot);
+                    try
+                    {
+                        var resultCode = item.RestoreSnapshot(snapshotPointer, out var pointer);
+                        return (resultCode, pointer);
+                    }
+                    finally
+                    {
+                        Marshal.Release(snapshotPointer);
+                    }
+                }));
     }
 
     private static IVirtualBoxMachineAdapter CreateMachineV72(VirtualBox.Interop.V7_2_24.IMachine machine)
@@ -1869,7 +1905,19 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 snapshotId,
                 (item, id) => { var resultCode = item.FindSnapshot(id, out var pointer); return (resultCode, pointer); },
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.ISnapshot>(pointer),
-                (item, snapshot) => { var resultCode = item.RestoreSnapshot(snapshot, out var pointer); return (resultCode, pointer); }));
+                (item, snapshot) =>
+                {
+                    var snapshotPointer = ComObjectMarshaller.GetInterfacePointer<VirtualBox.Interop.V7_2_24.ISnapshot>(snapshot);
+                    try
+                    {
+                        var resultCode = item.RestoreSnapshot(snapshotPointer, out var pointer);
+                        return (resultCode, pointer);
+                    }
+                    finally
+                    {
+                        Marshal.Release(snapshotPointer);
+                    }
+                }));
     }
 
     private static IntPtr DeleteSnapshotV61(VirtualBox.Interop.V6_1_4.IMachine machine, IntPtr snapshotId)
