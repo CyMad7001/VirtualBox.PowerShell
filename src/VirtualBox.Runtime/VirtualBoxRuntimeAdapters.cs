@@ -18,6 +18,7 @@ internal interface IVirtualBoxRuntimeAdapter : IDisposable
     VirtualBoxMachine FindMachine(string nameOrId);
     VirtualBoxHost GetHost();
     IReadOnlyList<VirtualBoxHostNetworkInterface> GetHostNetworkInterfaces();
+    IReadOnlyList<VirtualBoxHostUsbDevice> GetHostUsbDevices();
     VirtualBoxSystemProperties GetSystemProperties();
     object GetHostObject();
     object GetSystemPropertiesObject();
@@ -79,6 +80,7 @@ internal sealed class VirtualBoxRuntimeAdapter<TVirtualBox, TMachine> : IVirtual
     private readonly Func<TVirtualBox, string, TMachine> _findMachine;
     private readonly Func<TVirtualBox, VirtualBoxHost> _getHost;
     private readonly Func<TVirtualBox, IReadOnlyList<VirtualBoxHostNetworkInterface>> _getHostNetworkInterfaces;
+    private readonly Func<TVirtualBox, IReadOnlyList<VirtualBoxHostUsbDevice>> _getHostUsbDevices;
     private readonly Func<TVirtualBox, VirtualBoxSystemProperties> _getSystemProperties;
     private readonly Func<TVirtualBox, object> _getHostObject;
     private readonly Func<TVirtualBox, object> _getSystemPropertiesObject;
@@ -92,6 +94,7 @@ internal sealed class VirtualBoxRuntimeAdapter<TVirtualBox, TMachine> : IVirtual
         Func<TVirtualBox, string, TMachine> findMachine,
         Func<TVirtualBox, VirtualBoxHost> getHost,
         Func<TVirtualBox, IReadOnlyList<VirtualBoxHostNetworkInterface>> getHostNetworkInterfaces,
+        Func<TVirtualBox, IReadOnlyList<VirtualBoxHostUsbDevice>> getHostUsbDevices,
         Func<TVirtualBox, VirtualBoxSystemProperties> getSystemProperties,
         Func<TVirtualBox, object> getHostObject,
         Func<TVirtualBox, object> getSystemPropertiesObject,
@@ -104,6 +107,7 @@ internal sealed class VirtualBoxRuntimeAdapter<TVirtualBox, TMachine> : IVirtual
         _findMachine = findMachine ?? throw new ArgumentNullException(nameof(findMachine));
         _getHost = getHost ?? throw new ArgumentNullException(nameof(getHost));
         _getHostNetworkInterfaces = getHostNetworkInterfaces ?? throw new ArgumentNullException(nameof(getHostNetworkInterfaces));
+        _getHostUsbDevices = getHostUsbDevices ?? throw new ArgumentNullException(nameof(getHostUsbDevices));
         _getSystemProperties = getSystemProperties ?? throw new ArgumentNullException(nameof(getSystemProperties));
         _getHostObject = getHostObject ?? throw new ArgumentNullException(nameof(getHostObject));
         _getSystemPropertiesObject = getSystemPropertiesObject ?? throw new ArgumentNullException(nameof(getSystemPropertiesObject));
@@ -129,6 +133,7 @@ internal sealed class VirtualBoxRuntimeAdapter<TVirtualBox, TMachine> : IVirtual
 
     public VirtualBoxHost GetHost() => _getHost(Raw);
     public IReadOnlyList<VirtualBoxHostNetworkInterface> GetHostNetworkInterfaces() => _getHostNetworkInterfaces(Raw);
+    public IReadOnlyList<VirtualBoxHostUsbDevice> GetHostUsbDevices() => _getHostUsbDevices(Raw);
     public VirtualBoxSystemProperties GetSystemProperties() => _getSystemProperties(Raw);
     public object GetHostObject() => _getHostObject(Raw);
     public object GetSystemPropertiesObject() => _getSystemPropertiesObject(Raw);
@@ -1021,7 +1026,28 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V6_1_4.IHostNetworkInterface item, out VirtualBox.Interop.V6_1_4.HostNetworkInterfaceMediumType result) => item.MediumType(out result),
                 (VirtualBox.Interop.V6_1_4.IHostNetworkInterface item, out VirtualBox.Interop.V6_1_4.HostNetworkInterfaceStatus result) => item.Status(out result),
                 (VirtualBox.Interop.V6_1_4.IHostNetworkInterface item, out int result) => item.Wireless(out result)),
-            virtualBox => ReadSystemProperties(virtualBox.SystemProperties, pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.ISystemProperties>(pointer),
+            virtualBox => ReadHostUsbDevices(
+                 virtualBox,
+                 item => { var resultCode = item.Host(out var pointer); return (resultCode, pointer); },
+                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IHost>(pointer),
+                 (VirtualBox.Interop.V6_1_4.IHost item, out IntPtr result) => item.USBDevices(out result),
+                 (VirtualBox.Interop.V6_1_4.IHostUSBDevice item, out IntPtr result) => item.Id(out result),
+                 (VirtualBox.Interop.V6_1_4.IHostUSBDevice item, out ushort result) => item.VendorId(out result),
+                 (VirtualBox.Interop.V6_1_4.IHostUSBDevice item, out ushort result) => item.ProductId(out result),
+                 (VirtualBox.Interop.V6_1_4.IHostUSBDevice item, out ushort result) => item.Revision(out result),
+                 (VirtualBox.Interop.V6_1_4.IHostUSBDevice item, out IntPtr result) => item.Manufacturer(out result),
+                 (VirtualBox.Interop.V6_1_4.IHostUSBDevice item, out IntPtr result) => item.Product(out result),
+                 (VirtualBox.Interop.V6_1_4.IHostUSBDevice item, out IntPtr result) => item.SerialNumber(out result),
+                 (VirtualBox.Interop.V6_1_4.IHostUSBDevice item, out IntPtr result) => item.Address(out result),
+                 (VirtualBox.Interop.V6_1_4.IHostUSBDevice item, out ushort result) => item.Port(out result),
+                 (VirtualBox.Interop.V6_1_4.IHostUSBDevice item, out IntPtr result) => item.PortPath(out result),
+                 (VirtualBox.Interop.V6_1_4.IHostUSBDevice item, out ushort result) => item.Version(out result),
+                 (VirtualBox.Interop.V6_1_4.IHostUSBDevice item, out VirtualBox.Interop.V6_1_4.USBConnectionSpeed result) => item.Speed(out result),
+                 (VirtualBox.Interop.V6_1_4.IHostUSBDevice item, out int result) => item.Remote(out result),
+                 (VirtualBox.Interop.V6_1_4.IHostUSBDevice item, out IntPtr result) => item.DeviceInfo(out result),
+                 (VirtualBox.Interop.V6_1_4.IHostUSBDevice item, out IntPtr result) => item.Backend(out result),
+                 (VirtualBox.Interop.V6_1_4.IHostUSBDevice item, out VirtualBox.Interop.V6_1_4.USBDeviceState result) => item.State(out result)),
+             virtualBox => ReadSystemProperties(virtualBox.SystemProperties, pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.ISystemProperties>(pointer),
                 (VirtualBox.Interop.V6_1_4.ISystemProperties value, out uint result) => value.MinGuestRAM(out result),
                 (VirtualBox.Interop.V6_1_4.ISystemProperties value, out uint result) => value.MaxGuestRAM(out result),
                 (VirtualBox.Interop.V6_1_4.ISystemProperties value, out uint result) => value.MinGuestCPUCount(out result),
@@ -1078,7 +1104,28 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_0_6.IHostNetworkInterface item, out VirtualBox.Interop.V7_0_6.HostNetworkInterfaceMediumType result) => item.MediumType(out result),
                 (VirtualBox.Interop.V7_0_6.IHostNetworkInterface item, out VirtualBox.Interop.V7_0_6.HostNetworkInterfaceStatus result) => item.Status(out result),
                 (VirtualBox.Interop.V7_0_6.IHostNetworkInterface item, out int result) => item.Wireless(out result)),
-            virtualBox => ReadSystemProperties(virtualBox.SystemProperties, pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.ISystemProperties>(pointer),
+            virtualBox => ReadHostUsbDevices(
+                 virtualBox,
+                 item => { var resultCode = item.Host(out var pointer); return (resultCode, pointer); },
+                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IHost>(pointer),
+                 (VirtualBox.Interop.V7_0_6.IHost item, out IntPtr result) => item.USBDevices(out result),
+                 (VirtualBox.Interop.V7_0_6.IHostUSBDevice item, out IntPtr result) => item.Id(out result),
+                 (VirtualBox.Interop.V7_0_6.IHostUSBDevice item, out ushort result) => item.VendorId(out result),
+                 (VirtualBox.Interop.V7_0_6.IHostUSBDevice item, out ushort result) => item.ProductId(out result),
+                 (VirtualBox.Interop.V7_0_6.IHostUSBDevice item, out ushort result) => item.Revision(out result),
+                 (VirtualBox.Interop.V7_0_6.IHostUSBDevice item, out IntPtr result) => item.Manufacturer(out result),
+                 (VirtualBox.Interop.V7_0_6.IHostUSBDevice item, out IntPtr result) => item.Product(out result),
+                 (VirtualBox.Interop.V7_0_6.IHostUSBDevice item, out IntPtr result) => item.SerialNumber(out result),
+                 (VirtualBox.Interop.V7_0_6.IHostUSBDevice item, out IntPtr result) => item.Address(out result),
+                 (VirtualBox.Interop.V7_0_6.IHostUSBDevice item, out ushort result) => item.Port(out result),
+                 (VirtualBox.Interop.V7_0_6.IHostUSBDevice item, out IntPtr result) => item.PortPath(out result),
+                 (VirtualBox.Interop.V7_0_6.IHostUSBDevice item, out ushort result) => item.Version(out result),
+                 (VirtualBox.Interop.V7_0_6.IHostUSBDevice item, out VirtualBox.Interop.V7_0_6.USBConnectionSpeed result) => item.Speed(out result),
+                 (VirtualBox.Interop.V7_0_6.IHostUSBDevice item, out int result) => item.Remote(out result),
+                 (VirtualBox.Interop.V7_0_6.IHostUSBDevice item, out IntPtr result) => item.DeviceInfo(out result),
+                 (VirtualBox.Interop.V7_0_6.IHostUSBDevice item, out IntPtr result) => item.Backend(out result),
+                 (VirtualBox.Interop.V7_0_6.IHostUSBDevice item, out VirtualBox.Interop.V7_0_6.USBDeviceState result) => item.State(out result)),
+             virtualBox => ReadSystemProperties(virtualBox.SystemProperties, pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.ISystemProperties>(pointer),
                 (VirtualBox.Interop.V7_0_6.ISystemProperties value, out uint result) => value.MinGuestRAM(out result),
                 (VirtualBox.Interop.V7_0_6.ISystemProperties value, out uint result) => value.MaxGuestRAM(out result),
                 (VirtualBox.Interop.V7_0_6.ISystemProperties value, out uint result) => value.MinGuestCPUCount(out result),
@@ -1135,7 +1182,28 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_1_8.IHostNetworkInterface item, out VirtualBox.Interop.V7_1_8.HostNetworkInterfaceMediumType result) => item.MediumType(out result),
                 (VirtualBox.Interop.V7_1_8.IHostNetworkInterface item, out VirtualBox.Interop.V7_1_8.HostNetworkInterfaceStatus result) => item.Status(out result),
                 (VirtualBox.Interop.V7_1_8.IHostNetworkInterface item, out int result) => item.Wireless(out result)),
-            virtualBox => ReadSystemProperties(virtualBox.SystemProperties, pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.ISystemProperties>(pointer),
+            virtualBox => ReadHostUsbDevices(
+                 virtualBox,
+                 item => { var resultCode = item.Host(out var pointer); return (resultCode, pointer); },
+                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IHost>(pointer),
+                 (VirtualBox.Interop.V7_1_8.IHost item, out IntPtr result) => item.USBDevices(out result),
+                 (VirtualBox.Interop.V7_1_8.IHostUSBDevice item, out IntPtr result) => item.Id(out result),
+                 (VirtualBox.Interop.V7_1_8.IHostUSBDevice item, out ushort result) => item.VendorId(out result),
+                 (VirtualBox.Interop.V7_1_8.IHostUSBDevice item, out ushort result) => item.ProductId(out result),
+                 (VirtualBox.Interop.V7_1_8.IHostUSBDevice item, out ushort result) => item.Revision(out result),
+                 (VirtualBox.Interop.V7_1_8.IHostUSBDevice item, out IntPtr result) => item.Manufacturer(out result),
+                 (VirtualBox.Interop.V7_1_8.IHostUSBDevice item, out IntPtr result) => item.Product(out result),
+                 (VirtualBox.Interop.V7_1_8.IHostUSBDevice item, out IntPtr result) => item.SerialNumber(out result),
+                 (VirtualBox.Interop.V7_1_8.IHostUSBDevice item, out IntPtr result) => item.Address(out result),
+                 (VirtualBox.Interop.V7_1_8.IHostUSBDevice item, out ushort result) => item.Port(out result),
+                 (VirtualBox.Interop.V7_1_8.IHostUSBDevice item, out IntPtr result) => item.PortPath(out result),
+                 (VirtualBox.Interop.V7_1_8.IHostUSBDevice item, out ushort result) => item.Version(out result),
+                 (VirtualBox.Interop.V7_1_8.IHostUSBDevice item, out VirtualBox.Interop.V7_1_8.USBConnectionSpeed result) => item.Speed(out result),
+                 (VirtualBox.Interop.V7_1_8.IHostUSBDevice item, out int result) => item.Remote(out result),
+                 (VirtualBox.Interop.V7_1_8.IHostUSBDevice item, out IntPtr result) => item.DeviceInfo(out result),
+                 (VirtualBox.Interop.V7_1_8.IHostUSBDevice item, out IntPtr result) => item.Backend(out result),
+                 (VirtualBox.Interop.V7_1_8.IHostUSBDevice item, out VirtualBox.Interop.V7_1_8.USBDeviceState result) => item.State(out result)),
+             virtualBox => ReadSystemProperties(virtualBox.SystemProperties, pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.ISystemProperties>(pointer),
                 (VirtualBox.Interop.V7_1_8.ISystemProperties value, out uint result) => value.MinGuestRAM(out result),
                 (VirtualBox.Interop.V7_1_8.ISystemProperties value, out uint result) => value.MaxGuestRAM(out result),
                 (VirtualBox.Interop.V7_1_8.ISystemProperties value, out uint result) => value.MinGuestCPUCount(out result),
@@ -1192,7 +1260,28 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_2_24.IHostNetworkInterface item, out VirtualBox.Interop.V7_2_24.HostNetworkInterfaceMediumType result) => item.MediumType(out result),
                 (VirtualBox.Interop.V7_2_24.IHostNetworkInterface item, out VirtualBox.Interop.V7_2_24.HostNetworkInterfaceStatus result) => item.Status(out result),
                 (VirtualBox.Interop.V7_2_24.IHostNetworkInterface item, out int result) => item.Wireless(out result)),
-            virtualBox => ReadSystemProperties(virtualBox.SystemProperties, pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.ISystemProperties>(pointer),
+            virtualBox => ReadHostUsbDevices(
+                 virtualBox,
+                 item => { var resultCode = item.Host(out var pointer); return (resultCode, pointer); },
+                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IHost>(pointer),
+                 (VirtualBox.Interop.V7_2_24.IHost item, out IntPtr result) => item.USBDevices(out result),
+                 (VirtualBox.Interop.V7_2_24.IHostUSBDevice item, out IntPtr result) => item.Id(out result),
+                 (VirtualBox.Interop.V7_2_24.IHostUSBDevice item, out ushort result) => item.VendorId(out result),
+                 (VirtualBox.Interop.V7_2_24.IHostUSBDevice item, out ushort result) => item.ProductId(out result),
+                 (VirtualBox.Interop.V7_2_24.IHostUSBDevice item, out ushort result) => item.Revision(out result),
+                 (VirtualBox.Interop.V7_2_24.IHostUSBDevice item, out IntPtr result) => item.Manufacturer(out result),
+                 (VirtualBox.Interop.V7_2_24.IHostUSBDevice item, out IntPtr result) => item.Product(out result),
+                 (VirtualBox.Interop.V7_2_24.IHostUSBDevice item, out IntPtr result) => item.SerialNumber(out result),
+                 (VirtualBox.Interop.V7_2_24.IHostUSBDevice item, out IntPtr result) => item.Address(out result),
+                 (VirtualBox.Interop.V7_2_24.IHostUSBDevice item, out ushort result) => item.Port(out result),
+                 (VirtualBox.Interop.V7_2_24.IHostUSBDevice item, out IntPtr result) => item.PortPath(out result),
+                 (VirtualBox.Interop.V7_2_24.IHostUSBDevice item, out ushort result) => item.Version(out result),
+                 (VirtualBox.Interop.V7_2_24.IHostUSBDevice item, out VirtualBox.Interop.V7_2_24.USBConnectionSpeed result) => item.Speed(out result),
+                 (VirtualBox.Interop.V7_2_24.IHostUSBDevice item, out int result) => item.Remote(out result),
+                 (VirtualBox.Interop.V7_2_24.IHostUSBDevice item, out IntPtr result) => item.DeviceInfo(out result),
+                 (VirtualBox.Interop.V7_2_24.IHostUSBDevice item, out IntPtr result) => item.Backend(out result),
+                 (VirtualBox.Interop.V7_2_24.IHostUSBDevice item, out VirtualBox.Interop.V7_2_24.USBDeviceState result) => item.State(out result)),
+             virtualBox => ReadSystemProperties(virtualBox.SystemProperties, pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.ISystemProperties>(pointer),
                 (VirtualBox.Interop.V7_2_24.ISystemProperties value, out uint result) => value.MinGuestRAM(out result),
                 (VirtualBox.Interop.V7_2_24.ISystemProperties value, out uint result) => value.MaxGuestRAM(out result),
                 (VirtualBox.Interop.V7_2_24.ISystemProperties value, out uint result) => value.MinGuestCPUCount(out result),
@@ -2501,6 +2590,85 @@ internal static class VirtualBoxRuntimeAdapterFactory
         using var flags = BStrHandle.FromOwned(result.Flags);
         HResult.ThrowIfFailed(result.Result, "IMachine.GetGuestProperty");
         return new VirtualBoxGuestProperty(name, value.ToManagedString(), result.TimeStamp, flags.ToManagedString());
+    }
+
+    private static IReadOnlyList<VirtualBoxHostUsbDevice> ReadHostUsbDevices<TVirtualBox, THost, TDevice, TSpeed, TState>(
+        TVirtualBox virtualBox,
+        Func<TVirtualBox, (int Result, IntPtr Host)> getHost,
+        Func<IntPtr, THost> createHost,
+        SafeArrayGetter<THost> getUsbDevices,
+        BstrGetter<TDevice> getId,
+        UShortGetter<TDevice> getVendorId,
+        UShortGetter<TDevice> getProductId,
+        UShortGetter<TDevice> getRevision,
+        BstrGetter<TDevice> getManufacturer,
+        BstrGetter<TDevice> getProduct,
+        BstrGetter<TDevice> getSerialNumber,
+        BstrGetter<TDevice> getAddress,
+        UShortGetter<TDevice> getPort,
+        BstrGetter<TDevice> getPortPath,
+        UShortGetter<TDevice> getVersion,
+        EnumGetter<TDevice, TSpeed> getSpeed,
+        IntGetter<TDevice> getRemote,
+        BstrGetter<TDevice> getDeviceInfo,
+        BstrGetter<TDevice> getBackend,
+        EnumGetter<TDevice, TState> getState)
+        where THost : class
+        where TDevice : class
+        where TSpeed : struct
+        where TState : struct
+    {
+        var hostResult = getHost(virtualBox);
+        if (hostResult.Host == IntPtr.Zero)
+        {
+            HResult.ThrowIfFailed(hostResult.Result, "IVirtualBox.Host");
+            throw new InvalidOperationException("IVirtualBox.Host succeeded without returning an IHost interface.");
+        }
+
+        var host = createHost(hostResult.Host);
+        try
+        {
+            HResult.ThrowIfFailed(hostResult.Result, "IVirtualBox.Host");
+            var arrayResult = getUsbDevices(host, out var arrayPointer);
+            using var array = ComSafeArrayHandle.FromOwned(arrayPointer);
+            HResult.ThrowIfFailed(arrayResult, "IHost.USBDevices");
+            var devices = ComSafeArrayMarshaller.ReadInterfaceArray<TDevice>(array);
+            try
+            {
+                var results = new List<VirtualBoxHostUsbDevice>(devices.Count);
+                foreach (var device in devices)
+                {
+                    results.Add(new VirtualBoxHostUsbDevice(
+                        ReadOwnedBstr(device, getId, "IUSBDevice.Id"),
+                        ReadUShort(device, getVendorId, "IUSBDevice.VendorId"),
+                        ReadUShort(device, getProductId, "IUSBDevice.ProductId"),
+                        ReadUShort(device, getRevision, "IUSBDevice.Revision"),
+                        ReadOwnedBstr(device, getManufacturer, "IUSBDevice.Manufacturer"),
+                        ReadOwnedBstr(device, getProduct, "IUSBDevice.Product"),
+                        ReadOwnedBstr(device, getSerialNumber, "IUSBDevice.SerialNumber"),
+                        ReadOwnedBstr(device, getAddress, "IUSBDevice.Address"),
+                        ReadUShort(device, getPort, "IUSBDevice.Port"),
+                        ReadOwnedBstr(device, getPortPath, "IUSBDevice.PortPath"),
+                        ReadUShort(device, getVersion, "IUSBDevice.Version"),
+                        ReadEnum(device, getSpeed, "IUSBDevice.Speed").ToString()!,
+                        ReadBoolean(device, getRemote, "IUSBDevice.Remote"),
+                        ReadOwnedBstr(device, getDeviceInfo, "IUSBDevice.DeviceInfo"),
+                        ReadOwnedBstr(device, getBackend, "IUSBDevice.Backend"),
+                        ReadEnum(device, getState, "IHostUSBDevice.State").ToString()!));
+                }
+
+                return results.AsReadOnly();
+            }
+            finally
+            {
+                foreach (var device in devices)
+                    ComObjectMarshaller.Release(device);
+            }
+        }
+        finally
+        {
+            ComObjectMarshaller.Release(host);
+        }
     }
 
     private static IReadOnlyList<VirtualBoxHostNetworkInterface> ReadHostNetworkInterfaces<TVirtualBox, THost, TInterface, TMedium, TStatus>(

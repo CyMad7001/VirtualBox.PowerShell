@@ -36,6 +36,9 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         Assert.NotNull(hostNetworkInterfaces);
         Assert.All(hostNetworkInterfaces, networkInterface =>
             Assert.False(string.IsNullOrWhiteSpace(networkInterface.Name)));
+        var hostUsbDevices = connection.GetHostUsbDevices();
+        Assert.NotNull(hostUsbDevices);
+        Assert.All(hostUsbDevices, device => Assert.False(string.IsNullOrWhiteSpace(device.Id)));
 
 
         Assert.StartsWith(apiVersion!, connection.Version);

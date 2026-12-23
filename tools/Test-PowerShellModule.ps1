@@ -36,6 +36,7 @@ $expectedCommands = @(
     'Get-VBoxCurrentSnapshot',
     'Get-VBoxSnapshot',
     'Restore-VBoxSnapshot',
+    'Get-VBoxHostUsbDevice',
     'Get-VBoxHostNetworkInterface',
     'Get-VBoxMachineGuestProperty',
     'Get-VBoxMachineSharedFolder',
@@ -94,6 +95,9 @@ if ($machineCommand.Parameters['Id'].ParameterType -ne [string]) {
 }
 
 $connectionType = [VirtualBox.Runtime.VirtualBoxConnection]
+if ($null -eq $connectionType.GetMethod('GetHostUsbDevices')) {
+    throw 'VirtualBoxConnection must expose GetHostUsbDevices.'
+}
 if ($null -eq $connectionType.GetMethod('GetHostNetworkInterfaces')) {
     throw 'VirtualBoxConnection must expose GetHostNetworkInterfaces.'
 }
@@ -105,6 +109,10 @@ if (-not $setGuestPropertyCommand.Parameters.ContainsKey('Confirm') -or -not $re
 $hostNetworkCommand = Get-Command Get-VBoxHostNetworkInterface -Module $module.Name
 if ($hostNetworkCommand.Parameters['Connection'].ParameterType -ne $connectionType) {
     throw 'Get-VBoxHostNetworkInterface Connection parameter must be a VirtualBoxConnection.'
+}
+$hostUsbCommand = Get-Command Get-VBoxHostUsbDevice -Module $module.Name
+if ($hostUsbCommand.Parameters['Connection'].ParameterType -ne $connectionType) {
+    throw 'Get-VBoxHostUsbDevice Connection parameter must be a VirtualBoxConnection.'
 }
 
 $machineType = [VirtualBox.Runtime.VirtualBoxMachine]

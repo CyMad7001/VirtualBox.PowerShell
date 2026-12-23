@@ -23,6 +23,7 @@
         'Get-VBoxCurrentSnapshot',
         'Get-VBoxSnapshot',
         'Restore-VBoxSnapshot',
+        'Get-VBoxHostUsbDevice',
         'Get-VBoxHostNetworkInterface',
         'Get-VBoxMachineGuestProperty',
         'Get-VBoxMachineSharedFolder',

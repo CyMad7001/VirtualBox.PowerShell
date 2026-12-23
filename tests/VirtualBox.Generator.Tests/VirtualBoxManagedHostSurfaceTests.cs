@@ -24,6 +24,8 @@ public sealed class VirtualBoxManagedHostSurfaceTests
         Assert.Contains("RestoreSnapshot", methods);
         Assert.Contains("GetGuestProperty", methods);
         Assert.Contains("GetSharedFolders", methods);
+        Assert.Equal(typeof(IReadOnlyList<VirtualBoxHostUsbDevice>), typeof(VirtualBoxConnection).GetMethod("GetHostUsbDevices")!.ReturnType);
+        Assert.Equal(new[] { "Id", "VendorId", "ProductId", "Revision", "Manufacturer", "Product", "SerialNumber", "Address", "Port", "PortPath", "Version", "Speed", "Remote", "DeviceInfo", "Backend", "State" }, typeof(VirtualBoxHostUsbDevice).GetProperties().Select(property => property.Name).ToArray());
         Assert.Contains("GetUsbControllers", methods);
         Assert.Equal(typeof(IReadOnlyList<VirtualBoxUsbController>), typeof(VirtualBoxMachine).GetMethod("GetUsbControllers")!.ReturnType);
         Assert.Equal(new[] { "Name", "Type", "UsbStandard" }, typeof(VirtualBoxUsbController).GetProperties().Select(property => property.Name).ToArray());
