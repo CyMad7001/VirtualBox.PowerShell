@@ -332,7 +332,7 @@ internal static class MachineRuntimeOperations
         HResult.ThrowIfFailed(result, "ISession.UnlockMachine");
     }
 
-    private static void UnlockSessionIfLocked(ISession session)
+    internal static void UnlockSessionIfLocked(ISession session)
     {
         HResult.ThrowIfFailed(session.State(out var state), "ISession.State");
         Trace.WriteLine($"[VirtualBox.Runtime] ISession.State before cleanup={state}.");
@@ -2221,7 +2221,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
         {
             try
             {
-                if (locked) UnlockSessionIfLocked(session);
+                if (locked) MachineRuntimeOperations.UnlockSessionIfLocked(session);
             }
             catch when (operationException is not null)
             {
