@@ -153,6 +153,24 @@ public sealed class VirtualBoxRuntimeIntegrationTests
             powerDown.WaitForCompletion(120_000);
         Assert.Equal("PoweredOff", machine.State.ToString());
 
+        // PowerDown completion is not the same as the out-of-process VBoxHeadless
+        // session having released its machine lock. Wait for both signals before
+        // requesting an exclusive write session for offline snapshot deletion.
+        var sessionReleaseTimeout = Stopwatch.StartNew();
+        while (machine.SessionState is "Locked" or "Unlocking" || machine.SessionProcessId != 0)
+        {
+            if (sessionReleaseTimeout.Elapsed >= TimeSpan.FromSeconds(60))
+            {
+                throw new TimeoutException(
+                    $"The VM powered off but its owning session did not release within {sessionReleaseTimeout.Elapsed}. " +
+                    GetMachineSessionDiagnostics(machine, apiVersion!));
+            }
+
+            System.Threading.Thread.Sleep(250);
+        }
+
+        Console.WriteLine($"[RuntimeIntegration] Machine session released after power-down in {sessionReleaseTimeout.Elapsed}.");
+
         // Deleting the snapshot while VBoxHeadless is active can tear down
         // the RPC channel on some VirtualBox 7.2 builds. Delete it after power-off.
         using (var deleteLiveProgress = machine.DeleteSnapshot(liveSnapshotId))
