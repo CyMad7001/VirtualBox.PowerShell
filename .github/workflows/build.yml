@@ -23,7 +23,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # Keep independent VirtualBox release-family validation runs in parallel.
+  # A new run only supersedes another run for the same family and ref.
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.release_family || 'default' }}
   cancel-in-progress: true
 
 jobs:
