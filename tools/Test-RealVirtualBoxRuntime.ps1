@@ -36,6 +36,7 @@ $previousRunFlag = $env:VBOX_RUN_REAL_COM_INTEGRATION
 $previousMachineName = $env:VBOX_INTEGRATION_MACHINE_NAME
 $previousApiVersion = $env:VBOX_INTEGRATION_API_VERSION
 $previousLogFolder = $env:VBOX_INTEGRATION_LOG_FOLDER
+$previousVmExecutionSkipReason = $env:VBOX_SKIP_VM_EXECUTION_REASON
 
 try {
     if (-not (Test-Path -LiteralPath $installerPath)) {
@@ -118,6 +119,22 @@ try {
         throw "Expected VirtualBox $version but VBoxManage reported '$installedVersion'."
     }
 
+    $hostInfo = (& $vboxManage list hostinfo 2>&1 | Out-String)
+    if ($LASTEXITCODE -ne 0) {
+        throw "VBoxManage could not report host virtualization capabilities: $hostInfo"
+    }
+    $vmExecutionSkipReason = $null
+    if ($hostInfo -match '(?im)^\s*Processor supports HW virtualization:\s*no\s*$') {
+        $vmExecutionSkipReason = 'VBoxManage reports that this CI host does not expose VT-x/AMD-V. VM execution tests are skipped; COM connection, machine, settings and snapshot checks still run.'
+        Write-Warning $vmExecutionSkipReason
+    }
+    elseif ($hostInfo -match '(?im)^\s*Processor supports HW virtualization:\s*yes\s*$') {
+        Write-Host 'VirtualBox host reports hardware virtualization support; full VM lifecycle checks will run.'
+    }
+    else {
+        Write-Warning 'VBoxManage hostinfo did not report hardware virtualization capability; VM launch will be attempted and any failure will remain a test failure.'
+    }
+
     Write-Host "Creating a disposable, powered-off VM for runtime adapter verification: $machineName"
     & $vboxManage createvm --name $machineName --register
     if ($LASTEXITCODE -ne 0) {
@@ -145,6 +162,7 @@ try {
     $env:VBOX_INTEGRATION_MACHINE_NAME = $machineName
     $env:VBOX_INTEGRATION_API_VERSION = $version
     $env:VBOX_INTEGRATION_LOG_FOLDER = Join-Path $machineFolder 'Logs'
+    $env:VBOX_SKIP_VM_EXECUTION_REASON = $vmExecutionSkipReason
 
     Write-Host 'Running the real COM runtime integration test.'
     & dotnet test $testProject --configuration Release --no-build --no-restore --filter 'FullyQualifiedName~VirtualBoxRuntimeIntegrationTests' --results-directory $artifactRoot --logger 'trx;LogFileName=virtualbox-runtime-integration.trx'
@@ -216,4 +234,5 @@ finally {
     $env:VBOX_INTEGRATION_MACHINE_NAME = $previousMachineName
     $env:VBOX_INTEGRATION_API_VERSION = $previousApiVersion
     $env:VBOX_INTEGRATION_LOG_FOLDER = $previousLogFolder
+    $env:VBOX_SKIP_VM_EXECUTION_REASON = $previousVmExecutionSkipReason
 }
