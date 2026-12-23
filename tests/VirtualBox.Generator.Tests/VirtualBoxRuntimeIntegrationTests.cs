@@ -114,6 +114,7 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         machine.SaveSettings();
 
         string snapshotId;
+        string childSnapshotId;
         using (var snapshot = machine.TakeSnapshot(
             "Runtime integration snapshot",
             "Created by the VirtualBox.PowerShell runtime integration test."))
@@ -121,17 +122,52 @@ public sealed class VirtualBoxRuntimeIntegrationTests
             snapshot.Progress.WaitForCompletion(120_000);
             snapshotId = snapshot.SnapshotId;
             Assert.False(string.IsNullOrWhiteSpace(snapshotId));
-            var currentSnapshot = machine.GetCurrentSnapshotInfo();
-            Assert.NotNull(currentSnapshot);
-            Assert.Equal(snapshotId, currentSnapshot!.Id);
-            Assert.Equal("Runtime integration snapshot", currentSnapshot.Name);
-            Assert.True(currentSnapshot.TimeStamp > 0);
-            Assert.Equal(0u, currentSnapshot.ChildrenCount);
         }
 
-        using (var deleteProgress = machine.DeleteSnapshot(snapshotId))
-            deleteProgress.WaitForCompletion(120_000);
+        using (var childSnapshot = machine.TakeSnapshot(
+            "Runtime child integration snapshot",
+            "A child snapshot used to verify the snapshot SAFEARRAY metadata."))
+        {
+            childSnapshot.Progress.WaitForCompletion(120_000);
+            childSnapshotId = childSnapshot.SnapshotId;
+            Assert.False(string.IsNullOrWhiteSpace(childSnapshotId));
+        }
+
+        var currentSnapshot = machine.GetCurrentSnapshotInfo();
+        Assert.NotNull(currentSnapshot);
+        Assert.Equal(childSnapshotId, currentSnapshot!.Id);
+        Assert.Equal("Runtime child integration snapshot", currentSnapshot.Name);
+        Assert.True(currentSnapshot.TimeStamp > 0);
+        Assert.Equal(0u, currentSnapshot.ChildrenCount);
+        Assert.False(currentSnapshot.IsOnline);
+        Assert.Empty(currentSnapshot.Children);
+
+        var parentSnapshot = machine.FindSnapshotInfo(snapshotId);
+        Assert.NotNull(parentSnapshot);
+        Assert.Equal(snapshotId, parentSnapshot!.Id);
+        Assert.Equal("Runtime integration snapshot", parentSnapshot.Name);
+        Assert.Equal(1u, parentSnapshot.ChildrenCount);
+        var childInfo = Assert.Single(parentSnapshot.Children);
+        Assert.Equal(childSnapshotId, childInfo.Id);
+        Assert.Equal("Runtime child integration snapshot", childInfo.Name);
+        Assert.False(childInfo.IsOnline);
+        Assert.Throws<VirtualBoxComException>(() => machine.FindSnapshotInfo("00000000-0000-0000-0000-000000000000"));
+        var rootSnapshot = machine.FindSnapshotInfo(null);
+        Assert.Equal(snapshotId, rootSnapshot.Id);
+        Assert.Equal(1u, rootSnapshot.ChildrenCount);
+
+        using (var deleteChildProgress = machine.DeleteSnapshot(childSnapshotId))
+            deleteChildProgress.WaitForCompletion(120_000);
+        var parentAfterChildDelete = machine.FindSnapshotInfo(snapshotId);
+        Assert.NotNull(parentAfterChildDelete);
+        Assert.Equal(0u, parentAfterChildDelete!.ChildrenCount);
+        Assert.Empty(parentAfterChildDelete.Children);
+        Assert.Equal(snapshotId, machine.GetCurrentSnapshotInfo()!.Id);
+
+        using (var deleteParentProgress = machine.DeleteSnapshot(snapshotId))
+            deleteParentProgress.WaitForCompletion(120_000);
         Assert.Null(machine.GetCurrentSnapshotInfo());
+        Assert.Throws<VirtualBoxComException>(() => machine.FindSnapshotInfo(snapshotId));
 
         var vmExecutionSkipReason = Environment.GetEnvironmentVariable("VBOX_SKIP_VM_EXECUTION_REASON");
         if (!string.IsNullOrWhiteSpace(vmExecutionSkipReason))

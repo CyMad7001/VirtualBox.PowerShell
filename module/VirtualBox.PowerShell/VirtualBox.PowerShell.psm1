@@ -250,8 +250,52 @@ function Get-VBoxCurrentSnapshot {
             Description = $snapshot.Description
             TimeStamp = [DateTimeOffset]::FromUnixTimeMilliseconds($snapshot.TimeStamp)
             ChildrenCount = $snapshot.ChildrenCount
+            IsOnline = $snapshot.IsOnline
+            Children = @($snapshot.Children | ForEach-Object {
+                [pscustomobject]@{
+                    Id = $_.Id
+                    Name = $_.Name
+                    Description = $_.Description
+                    TimeStamp = [DateTimeOffset]::FromUnixTimeMilliseconds($_.TimeStamp)
+                    ChildrenCount = $_.ChildrenCount
+                    IsOnline = $_.IsOnline
+                }
+            })
             Machine = $Machine
         }
+        }
+    }
+}
+
+function Get-VBoxSnapshot {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMachine]$Machine,
+        [Parameter(Mandatory=$false)][AllowNull()][string]$NameOrId
+    )
+    process {
+        $snapshot = $Machine.FindSnapshotInfo($NameOrId)
+        if ($null -ne $snapshot) {
+            [pscustomobject]@{
+                MachineName = $Machine.Name
+                Id = $snapshot.Id
+                Name = $snapshot.Name
+                Description = $snapshot.Description
+                TimeStamp = [DateTimeOffset]::FromUnixTimeMilliseconds($snapshot.TimeStamp)
+                ChildrenCount = $snapshot.ChildrenCount
+                IsOnline = $snapshot.IsOnline
+                Children = @($snapshot.Children | ForEach-Object {
+                    [pscustomobject]@{
+                        Id = $_.Id
+                        Name = $_.Name
+                        Description = $_.Description
+                        TimeStamp = [DateTimeOffset]::FromUnixTimeMilliseconds($_.TimeStamp)
+                        ChildrenCount = $_.ChildrenCount
+                        IsOnline = $_.IsOnline
+                    }
+                })
+                Machine = $Machine
+            }
         }
     }
 }
@@ -327,4 +371,4 @@ function Get-VBoxMachineSummary {
 
 Initialize-VirtualBoxModule
 
-Export-ModuleMember -Function Connect-VirtualBox,Disconnect-VirtualBox,Get-VBoxVersion,Get-VBoxMachine,Get-VBoxStorageController,Get-VBoxMediumAttachment,Get-VBoxMachineSummary,Get-VBoxMachineAcpiStatus,Get-VBoxMachineConfiguration,Get-VBoxMachineExtraData,Get-VBoxMachineGroups,Get-VBoxCurrentSnapshot,Get-VBoxHost,Get-VBoxSystemProperties,Get-VBoxHostInfo,Get-VBoxSystemPropertiesInfo,Start-VBoxMachine,Stop-VBoxMachine,Suspend-VBoxMachine,Resume-VBoxMachine,Reset-VBoxMachine,Send-VBoxPowerButton,Send-VBoxSleepButton,Save-VBoxMachineState,New-VBoxSnapshot,Remove-VBoxSnapshot,Wait-VBoxOperation
+Export-ModuleMember -Function Connect-VirtualBox,Disconnect-VirtualBox,Get-VBoxVersion,Get-VBoxMachine,Get-VBoxStorageController,Get-VBoxMediumAttachment,Get-VBoxMachineSummary,Get-VBoxMachineAcpiStatus,Get-VBoxMachineConfiguration,Get-VBoxMachineExtraData,Get-VBoxMachineGroups,Get-VBoxCurrentSnapshot,Get-VBoxSnapshot,Get-VBoxHost,Get-VBoxSystemProperties,Get-VBoxHostInfo,Get-VBoxSystemPropertiesInfo,Start-VBoxMachine,Stop-VBoxMachine,Suspend-VBoxMachine,Resume-VBoxMachine,Reset-VBoxMachine,Send-VBoxPowerButton,Send-VBoxSleepButton,Save-VBoxMachineState,New-VBoxSnapshot,Remove-VBoxSnapshot,Wait-VBoxOperation

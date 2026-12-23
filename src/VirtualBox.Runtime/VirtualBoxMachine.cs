@@ -49,6 +49,12 @@ public sealed class VirtualBoxMachine : IDisposable
     /// <summary>Gets metadata for the current snapshot, or null when the machine has no current snapshot.</summary>
     public VirtualBoxSnapshot? GetCurrentSnapshotInfo() => Adapter.GetCurrentSnapshotInfo();
 
+    /// <summary>Finds a snapshot by its name or identifier and returns its metadata and immediate children.</summary>
+    /// <param name="nameOrId">Snapshot name or UUID. Null or empty selects the root snapshot.</param>
+    /// <returns>The matching snapshot metadata.</returns>
+    /// <exception cref="VirtualBoxComException">The machine has no snapshots or no matching snapshot exists.</exception>
+    public VirtualBoxSnapshot FindSnapshotInfo(string? nameOrId = null) => Adapter.FindSnapshotInfo(nameOrId);
+
     public IReadOnlyList<VirtualBoxStorageController> GetStorageControllers() => Adapter.GetStorageControllers();
 
     public IReadOnlyList<VirtualBoxMediumAttachment> GetMediumAttachments() => Adapter.GetMediumAttachments();

@@ -20,8 +20,11 @@ public sealed class VirtualBoxManagedMachineSurfaceTests
         Assert.Contains("GetExtraDataKeys", methods);
         Assert.Contains("GetGroups", methods);
         Assert.Contains("GetCurrentSnapshotInfo", methods);
+        Assert.Contains("FindSnapshotInfo", methods);
+        Assert.Equal(typeof(VirtualBoxSnapshot), typeof(VirtualBoxMachine).GetMethod("FindSnapshotInfo")!.ReturnType);
         Assert.Equal(typeof(VirtualBoxSnapshot), typeof(VirtualBoxMachine).GetMethod("GetCurrentSnapshotInfo")!.ReturnType);
-        Assert.Equal(new[] { "Id", "Name", "Description", "TimeStamp", "ChildrenCount" }, typeof(VirtualBoxSnapshot).GetProperties().Select(property => property.Name).ToArray());
+        Assert.Equal(new[] { "Id", "Name", "Description", "TimeStamp", "ChildrenCount", "IsOnline", "Children" }, typeof(VirtualBoxSnapshot).GetProperties().Select(property => property.Name).ToArray());
+        Assert.Equal(new[] { "Id", "Name", "Description", "TimeStamp", "ChildrenCount", "IsOnline" }, typeof(VirtualBoxSnapshotInfo).GetProperties().Select(property => property.Name).ToArray());
         Assert.Equal(typeof(string), typeof(VirtualBoxMachine).GetMethod("GetExtraData")!.ReturnType);
         Assert.Equal(typeof(System.Collections.Generic.IReadOnlyList<string>), typeof(VirtualBoxMachine).GetMethod("GetExtraDataKeys")!.ReturnType);
         Assert.Equal(new[] { "HardwareVersion", "HardwareUUID", "MemoryBalloonSize", "CPUHotPlugEnabled", "PageFusionEnabled", "CPUIDPortabilityLevel", "SnapshotCount", "LastStateChange", "StateFilePath", "LogFolder" },
