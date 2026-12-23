@@ -27,6 +27,10 @@ public sealed class VirtualBoxMachine : IDisposable
     public uint CPUCount => Adapter.CPUCount;
     public uint MemorySize => Adapter.MemorySize;
 
+    public bool GuestEnteredAcpiMode => Adapter.GuestEnteredAcpiMode;
+
+    public bool PowerButtonHandled => Adapter.PowerButtonHandled;
+
     public void SaveSettings() => Adapter.SaveSettings();
 
     public VirtualBoxProgress Launch(string frontend = "headless", IEnumerable<string>? environmentChanges = null) =>

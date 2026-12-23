@@ -27,8 +27,10 @@ The version-neutral runtime currently covers:
 
 - VirtualBox connection/version discovery, machine enumeration and lookup, host information and system properties.
 - Machine identity, description, OS type, state, CPU count and memory size, plus settings save.
-- Headless/GUI process launch, power-down, pause, resume, reset, guest ACPI power/sleep button events and save-state.
+- Headless/GUI process launch, power-down, pause, resume, reset, guest ACPI power/sleep button events, guest ACPI/power-button status queries and save-state.
 - Snapshot creation/deletion and progress completion.
+
+When a VM is running, `VirtualBoxMachine.GuestEnteredAcpiMode` and `VirtualBoxMachine.PowerButtonHandled` query the corresponding `IConsole` status values. These properties require a live console session.
 
 The XIDL discovery/catalog pipeline describes a much wider portion of the Main API, but that inventory is not itself a complete managed wrapper. Storage controllers, media, network adapters, guest properties, shared folders, USB, audio and many other interfaces still need higher-level runtime projections.
 

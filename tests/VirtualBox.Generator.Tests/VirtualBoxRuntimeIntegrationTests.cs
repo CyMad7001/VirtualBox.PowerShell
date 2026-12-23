@@ -84,6 +84,8 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         Assert.Equal("Running", machine.State.ToString());
         WaitForHeadlessEventLoop();
         Console.WriteLine("[RuntimeIntegration] VBoxHeadless event loop is ready.");
+        Assert.False(machine.GuestEnteredAcpiMode);
+        Assert.False(machine.PowerButtonHandled);
 
         machine.Pause();
         Assert.Equal("Paused", machine.State.ToString());

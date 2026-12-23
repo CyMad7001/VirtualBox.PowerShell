@@ -29,6 +29,8 @@ internal interface IVirtualBoxMachineAdapter : IDisposable
     MachineState State { get; }
     uint CPUCount { get; }
     uint MemorySize { get; }
+    bool GuestEnteredAcpiMode { get; }
+    bool PowerButtonHandled { get; }
     void SaveSettings();
     VirtualBoxProgress Launch(string frontend, IEnumerable<string>? environmentChanges);
     VirtualBoxProgress SaveState();
@@ -115,6 +117,8 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
     private readonly Func<TMachine, string, string?, bool, VirtualBoxSnapshotOperation> _takeSnapshot;
     private readonly Func<TMachine, string, VirtualBoxProgress> _deleteSnapshot;
     private readonly Action<TMachine, VirtualBoxConsoleCommand> _consoleCommand;
+    private readonly Func<TMachine, bool> _guestEnteredAcpiMode;
+    private readonly Func<TMachine, bool> _powerButtonHandled;
 
     internal VirtualBoxMachineRuntimeAdapter(
         TMachine machine,
@@ -131,7 +135,9 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
         Func<TMachine, VirtualBoxProgress> powerDown,
         Func<TMachine, string, string?, bool, VirtualBoxSnapshotOperation> takeSnapshot,
         Func<TMachine, string, VirtualBoxProgress> deleteSnapshot,
-        Action<TMachine, VirtualBoxConsoleCommand> consoleCommand)
+        Action<TMachine, VirtualBoxConsoleCommand> consoleCommand,
+        Func<TMachine, bool> guestEnteredAcpiMode,
+        Func<TMachine, bool> powerButtonHandled)
     {
         _machine = machine ?? throw new ArgumentNullException(nameof(machine));
         _name = name;
@@ -148,6 +154,8 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
         _takeSnapshot = takeSnapshot;
         _deleteSnapshot = deleteSnapshot;
         _consoleCommand = consoleCommand;
+        _guestEnteredAcpiMode = guestEnteredAcpiMode;
+        _powerButtonHandled = powerButtonHandled;
     }
 
     private TMachine Raw => Volatile.Read(ref _machine)
@@ -161,6 +169,8 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
     public MachineState State => _state(Raw);
     public uint CPUCount => _cpuCount(Raw);
     public uint MemorySize => _memorySize(Raw);
+    public bool GuestEnteredAcpiMode => _guestEnteredAcpiMode(Raw);
+    public bool PowerButtonHandled => _powerButtonHandled(Raw);
     public void SaveSettings() => _saveSettings(Raw);
     public VirtualBoxProgress Launch(string frontend, IEnumerable<string>? environmentChanges) => _launch(Raw, frontend, environmentChanges);
     public VirtualBoxProgress SaveState() => _saveState(Raw);
@@ -483,6 +493,67 @@ internal static class MachineRuntimeOperations
 
             ComObjectMarshaller.Release(session);
             throw;
+        }
+    }
+
+    public static bool ConsoleQuery<TMachine, TConsole>(
+        TMachine machine,
+        Func<ISession> createSession,
+        Func<TMachine, IntPtr, int> lockMachine,
+        Func<IntPtr, TConsole> createConsole,
+        Func<TConsole, (int Result, string Operation, int Value)> query)
+        where TConsole : class
+    {
+        var session = createSession();
+        var locked = false;
+        bool value;
+        try
+        {
+            var sessionPointer = ComObjectMarshaller.GetInterfacePointer<ISession>(session);
+            try
+            {
+                HResult.ThrowIfFailed(lockMachine(machine, sessionPointer), "IMachine.LockMachine");
+                locked = true;
+            }
+            finally
+            {
+                Marshal.Release(sessionPointer);
+            }
+
+            HResult.ThrowIfFailed(session.Console(out var consolePointer), "ISession.Console");
+            var console = createConsole(consolePointer);
+            try
+            {
+                var result = query(console);
+                HResult.ThrowIfFailed(result.Result, result.Operation);
+                value = result.Value != 0;
+            }
+            finally
+            {
+                ComObjectMarshaller.Release(console);
+            }
+        }
+        catch
+        {
+            if (locked)
+            {
+                try { UnlockSessionIfLocked(session); }
+                catch { /* Preserve the original query failure. */ }
+            }
+
+            ComObjectMarshaller.Release(session);
+            throw;
+        }
+
+        try
+        {
+            if (locked)
+                UnlockSessionIfLocked(session);
+            return value;
+        }
+        finally
+        {
+            ComObjectMarshaller.Release(session);
         }
     }
 
@@ -869,7 +940,27 @@ internal static class VirtualBoxRuntimeAdapterFactory
                     item => item.Resume(),
                     item => item.Reset(),
                     item => item.PowerButton(),
-                    item => item.SleepButton())));
+                    item => item.SleepButton())),
+            value => MachineRuntimeOperations.ConsoleQuery(
+                value,
+                createSession,
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V6_1_4.LockType.Shared),
+                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IConsole>(pointer),
+                console =>
+                {
+                    var result = console.GetGuestEnteredACPIMode(out var entered);
+                    return (result, "IConsole.GetGuestEnteredACPIMode", entered);
+                }),
+            value => MachineRuntimeOperations.ConsoleQuery(
+                value,
+                createSession,
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V6_1_4.LockType.Shared),
+                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IConsole>(pointer),
+                console =>
+                {
+                    var result = console.GetPowerButtonHandled(out var handled);
+                    return (result, "IConsole.GetPowerButtonHandled", handled);
+                }));
     }
 
     private static IVirtualBoxMachineAdapter CreateMachineV70(VirtualBox.Interop.V7_0_6.IMachine machine)
@@ -946,7 +1037,27 @@ internal static class VirtualBoxRuntimeAdapterFactory
                     item => item.Resume(),
                     item => item.Reset(),
                     item => item.PowerButton(),
-                    item => item.SleepButton())));
+                    item => item.SleepButton())),
+            value => MachineRuntimeOperations.ConsoleQuery(
+                value,
+                createSession,
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_0_6.LockType.Shared),
+                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IConsole>(pointer),
+                console =>
+                {
+                    var result = console.GetGuestEnteredACPIMode(out var entered);
+                    return (result, "IConsole.GetGuestEnteredACPIMode", entered);
+                }),
+            value => MachineRuntimeOperations.ConsoleQuery(
+                value,
+                createSession,
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_0_6.LockType.Shared),
+                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IConsole>(pointer),
+                console =>
+                {
+                    var result = console.GetPowerButtonHandled(out var handled);
+                    return (result, "IConsole.GetPowerButtonHandled", handled);
+                }));
     }
 
     private static IVirtualBoxMachineAdapter CreateMachineV71(VirtualBox.Interop.V7_1_8.IMachine machine)
@@ -1023,7 +1134,27 @@ internal static class VirtualBoxRuntimeAdapterFactory
                     item => item.Resume(),
                     item => item.Reset(),
                     item => item.PowerButton(),
-                    item => item.SleepButton())));
+                    item => item.SleepButton())),
+            value => MachineRuntimeOperations.ConsoleQuery(
+                value,
+                createSession,
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_1_8.LockType.Shared),
+                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IConsole>(pointer),
+                console =>
+                {
+                    var result = console.GetGuestEnteredACPIMode(out var entered);
+                    return (result, "IConsole.GetGuestEnteredACPIMode", entered);
+                }),
+            value => MachineRuntimeOperations.ConsoleQuery(
+                value,
+                createSession,
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_1_8.LockType.Shared),
+                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IConsole>(pointer),
+                console =>
+                {
+                    var result = console.GetPowerButtonHandled(out var handled);
+                    return (result, "IConsole.GetPowerButtonHandled", handled);
+                }));
     }
 
     private static IVirtualBoxMachineAdapter CreateMachineV72(VirtualBox.Interop.V7_2_24.IMachine machine)
@@ -1100,7 +1231,27 @@ internal static class VirtualBoxRuntimeAdapterFactory
                     item => item.Resume(),
                     item => item.Reset(),
                     item => item.PowerButton(),
-                    item => item.SleepButton())));
+                    item => item.SleepButton())),
+            value => MachineRuntimeOperations.ConsoleQuery(
+                value,
+                createSession,
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_2_24.LockType.Shared),
+                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IConsole>(pointer),
+                console =>
+                {
+                    var result = console.GetGuestEnteredACPIMode(out var entered);
+                    return (result, "IConsole.GetGuestEnteredACPIMode", entered);
+                }),
+            value => MachineRuntimeOperations.ConsoleQuery(
+                value,
+                createSession,
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_2_24.LockType.Shared),
+                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IConsole>(pointer),
+                console =>
+                {
+                    var result = console.GetPowerButtonHandled(out var handled);
+                    return (result, "IConsole.GetPowerButtonHandled", handled);
+                }));
     }
 
     private static IntPtr DeleteSnapshotV61(VirtualBox.Interop.V6_1_4.IMachine machine, IntPtr snapshotId)
