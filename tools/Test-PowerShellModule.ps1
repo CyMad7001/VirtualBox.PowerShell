@@ -62,6 +62,13 @@ if ($machineCommand.Parameters['State'].ParameterType -ne [string]) {
     throw 'Get-VBoxMachine State parameter must be a string.'
 }
 
+if (-not $machineCommand.Parameters.ContainsKey('OSTypeId')) {
+    throw 'Get-VBoxMachine must expose the OSTypeId filter parameter.'
+}
+if ($machineCommand.Parameters['OSTypeId'].ParameterType -ne [string]) {
+    throw 'Get-VBoxMachine OSTypeId parameter must be a string.'
+}
+
 if (-not $machineCommand.Parameters.ContainsKey('Id')) {
     throw 'Get-VBoxMachine must expose the Id lookup parameter.'
 }

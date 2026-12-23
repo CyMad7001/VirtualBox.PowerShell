@@ -31,6 +31,9 @@ Get-VBoxMachine -Id '01234567-89ab-cdef-0123-456789abcdef'
 Get-VBoxMachine -State Running
 Get-VBoxMachine -State PoweredOff
 
+# Filter by the VirtualBox guest operating-system type identifier.
+Get-VBoxMachine -OSTypeId 'Ubuntu_64'
+
 # Start returns an asynchronous progress object. Wait explicitly.
 $progress = $machines | Where-Object Name -eq 'Development' | Start-VBoxMachine -Frontend headless
 Wait-VBoxOperation $progress

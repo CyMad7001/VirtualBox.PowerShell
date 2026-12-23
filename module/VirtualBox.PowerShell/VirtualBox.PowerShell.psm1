@@ -75,6 +75,10 @@ function Get-VBoxMachine {
     } else {
         $machines
     }
+    if ($PSBoundParameters.ContainsKey('OSTypeId')) {
+        $machines = @($machines | Where-Object { [string]$_.OSTypeId -eq $OSTypeId })
+    }
+    $machines
 }
 
 function Start-VBoxMachine {
