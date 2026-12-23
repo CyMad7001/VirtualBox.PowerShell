@@ -24,6 +24,9 @@ Get-VBoxVersion
 $machines = Get-VBoxMachine
 $machines | Format-Table Name, Id, State, CPUCount, MemorySize
 
+# Look up a machine by its VirtualBox UUID (exact match).
+Get-VBoxMachine -Id '01234567-89ab-cdef-0123-456789abcdef'
+
 # Filter inventory by the VirtualBox machine state (case-insensitive).
 Get-VBoxMachine -State Running
 Get-VBoxMachine -State PoweredOff
