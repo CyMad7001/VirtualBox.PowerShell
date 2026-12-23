@@ -83,17 +83,18 @@ public sealed class MachineRuntimeOperationsTests
     }
 
     [Theory]
-    [InlineData(VirtualBoxConsoleCommand.Pause, 11, "Pause", "IConsole.Pause")]
-    [InlineData(VirtualBoxConsoleCommand.Resume, 12, "Resume", "IConsole.Resume")]
-    [InlineData(VirtualBoxConsoleCommand.Reset, 13, "Reset", "IConsole.Reset")]
-    [InlineData(VirtualBoxConsoleCommand.PowerButton, 14, "PowerButton", "IConsole.PowerButton")]
-    [InlineData(VirtualBoxConsoleCommand.SleepButton, 15, "SleepButton", "IConsole.SleepButton")]
+    [InlineData((int)VirtualBoxConsoleCommand.Pause, 11, "Pause", "IConsole.Pause")]
+    [InlineData((int)VirtualBoxConsoleCommand.Resume, 12, "Resume", "IConsole.Resume")]
+    [InlineData((int)VirtualBoxConsoleCommand.Reset, 13, "Reset", "IConsole.Reset")]
+    [InlineData((int)VirtualBoxConsoleCommand.PowerButton, 14, "PowerButton", "IConsole.PowerButton")]
+    [InlineData((int)VirtualBoxConsoleCommand.SleepButton, 15, "SleepButton", "IConsole.SleepButton")]
     public void DispatchConsoleCommand_InvokesMatchingOperation(
-        VirtualBoxConsoleCommand command,
+        int commandValue,
         int expectedResult,
         string expectedCall,
         string expectedOperation)
     {
+        var command = (VirtualBoxConsoleCommand)commandValue;
         string? invoked = null;
         var console = new object();
         var result = MachineRuntimeOperations.DispatchConsoleCommand(
