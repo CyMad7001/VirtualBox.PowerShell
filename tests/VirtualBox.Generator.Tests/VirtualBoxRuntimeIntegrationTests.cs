@@ -86,6 +86,7 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         var extraDataKeys = machine.GetExtraDataKeys();
         Assert.NotNull(extraDataKeys);
         Assert.NotNull(machine.GetGroups());
+        Assert.Null(machine.GetCurrentSnapshotInfo());
         Assert.Equal(extraDataKeys.Count, extraDataKeys.Distinct(StringComparer.Ordinal).Count());
         Assert.NotNull(machine.GetExtraData("GUI/LastCloseAction"));
         if (extraDataKeys.Count > 0 && !string.IsNullOrWhiteSpace(extraDataKeys[0])) _ = machine.GetExtraData(extraDataKeys[0]);
@@ -120,10 +121,17 @@ public sealed class VirtualBoxRuntimeIntegrationTests
             snapshot.Progress.WaitForCompletion(120_000);
             snapshotId = snapshot.SnapshotId;
             Assert.False(string.IsNullOrWhiteSpace(snapshotId));
+            var currentSnapshot = machine.GetCurrentSnapshotInfo();
+            Assert.NotNull(currentSnapshot);
+            Assert.Equal(snapshotId, currentSnapshot!.Id);
+            Assert.Equal("Runtime integration snapshot", currentSnapshot.Name);
+            Assert.True(currentSnapshot.TimeStamp > 0);
+            Assert.Equal(0u, currentSnapshot.ChildrenCount);
         }
 
         using (var deleteProgress = machine.DeleteSnapshot(snapshotId))
             deleteProgress.WaitForCompletion(120_000);
+        Assert.Null(machine.GetCurrentSnapshotInfo());
 
         var vmExecutionSkipReason = Environment.GetEnvironmentVariable("VBOX_SKIP_VM_EXECUTION_REASON");
         if (!string.IsNullOrWhiteSpace(vmExecutionSkipReason))

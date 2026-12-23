@@ -20,6 +20,7 @@
         'Get-VBoxMachineConfiguration',
         'Get-VBoxMachineExtraData',
         'Get-VBoxMachineGroups',
+        'Get-VBoxCurrentSnapshot',
         'Get-VBoxHost',
         'Get-VBoxSystemProperties',
         'Get-VBoxHostInfo',
@@ -44,7 +45,7 @@
             Tags = @('VirtualBox', 'Hypervisor', 'VM', 'COM', 'Automation')
             LicenseUri = 'https://github.com/CyMad7001/VirtualBox.PowerShell/blob/feature/v0.1/LICENSE'
             ProjectUri = 'https://github.com/CyMad7001/VirtualBox.PowerShell'
-            ReleaseNotes = 'Adds version-neutral machine configuration, extra-data and group reads alongside host/system-property access, storage metadata, machine summaries and VM execution controls.'
+            ReleaseNotes = 'Adds version-neutral machine configuration, extra-data, group and current-snapshot metadata reads alongside host/system-property access, storage metadata, machine summaries and VM execution controls.'
         }
     }
 }

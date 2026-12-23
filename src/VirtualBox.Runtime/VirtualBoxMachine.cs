@@ -46,6 +46,9 @@ public sealed class VirtualBoxMachine : IDisposable
     /// <summary>Gets the group paths assigned to this machine.</summary>
     public IReadOnlyList<string> GetGroups() => Adapter.GetGroups();
 
+    /// <summary>Gets metadata for the current snapshot, or null when the machine has no current snapshot.</summary>
+    public VirtualBoxSnapshot? GetCurrentSnapshotInfo() => Adapter.GetCurrentSnapshotInfo();
+
     public IReadOnlyList<VirtualBoxStorageController> GetStorageControllers() => Adapter.GetStorageControllers();
 
     public IReadOnlyList<VirtualBoxMediumAttachment> GetMediumAttachments() => Adapter.GetMediumAttachments();
