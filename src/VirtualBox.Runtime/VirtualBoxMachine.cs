@@ -33,7 +33,11 @@ public sealed class VirtualBoxMachine : IDisposable
 
     public string SessionState => Adapter.SessionState;
 
-    public uint SessionProcessId => Adapter.SessionProcessId;
+    /// <summary>Gets the session process identifier when the session is locked or unlocking; otherwise returns zero.</summary>
+    /// <remarks>VirtualBox documents this identifier as valid only while the machine session is Locked or Unlocking.</remarks>
+    public uint SessionProcessId => Adapter.SessionState is "Locked" or "Unlocking"
+        ? Adapter.SessionProcessId
+        : 0;
 
     public void SaveSettings() => Adapter.SaveSettings();
 
