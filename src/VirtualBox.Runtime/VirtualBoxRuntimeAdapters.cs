@@ -48,6 +48,7 @@ internal interface IVirtualBoxMachineAdapter : IDisposable
     VirtualBoxSnapshot? GetCurrentSnapshotInfo();
     VirtualBoxSnapshot FindSnapshotInfo(string? nameOrId);
     VirtualBoxProgress RestoreSnapshot(string snapshotId);
+    VirtualBoxGuestProperty GetGuestProperty(string name);
     void SaveSettings();
     VirtualBoxProgress Launch(string frontend, IEnumerable<string>? environmentChanges);
     VirtualBoxProgress SaveState();
@@ -162,6 +163,7 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
     private readonly Func<TMachine, VirtualBoxSnapshot?> _getCurrentSnapshotInfo;
     private readonly Func<TMachine, string?, VirtualBoxSnapshot> _findSnapshotInfo;
     private readonly Func<TMachine, string, VirtualBoxProgress> _restoreSnapshot;
+    private readonly Func<TMachine, string, VirtualBoxGuestProperty> _getGuestProperty;
 
     internal VirtualBoxMachineRuntimeAdapter(
         TMachine machine,
@@ -194,7 +196,8 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
         Func<TMachine, uint> sessionProcessId,
         Func<TMachine, VirtualBoxSnapshot?> getCurrentSnapshotInfo,
         Func<TMachine, string?, VirtualBoxSnapshot> findSnapshotInfo,
-        Func<TMachine, string, VirtualBoxProgress> restoreSnapshot)
+        Func<TMachine, string, VirtualBoxProgress> restoreSnapshot,
+        Func<TMachine, string, VirtualBoxGuestProperty> getGuestProperty)
     {
         _machine = machine ?? throw new ArgumentNullException(nameof(machine));
         _name = name;
@@ -227,6 +230,7 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
         _getCurrentSnapshotInfo = getCurrentSnapshotInfo ?? throw new ArgumentNullException(nameof(getCurrentSnapshotInfo));
         _findSnapshotInfo = findSnapshotInfo ?? throw new ArgumentNullException(nameof(findSnapshotInfo));
         _restoreSnapshot = restoreSnapshot ?? throw new ArgumentNullException(nameof(restoreSnapshot));
+        _getGuestProperty = getGuestProperty ?? throw new ArgumentNullException(nameof(getGuestProperty));
     }
 
     private TMachine Raw => Volatile.Read(ref _machine)
@@ -256,6 +260,7 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
     public VirtualBoxSnapshot? GetCurrentSnapshotInfo() => _getCurrentSnapshotInfo(Raw);
     public VirtualBoxSnapshot FindSnapshotInfo(string? nameOrId) => _findSnapshotInfo(Raw, nameOrId);
     public VirtualBoxProgress RestoreSnapshot(string snapshotId) => _restoreSnapshot(Raw, snapshotId);
+    public VirtualBoxGuestProperty GetGuestProperty(string name) => _getGuestProperty(Raw, name);
     public void SaveSettings() => _saveSettings(Raw);
     public VirtualBoxProgress Launch(string frontend, IEnumerable<string>? environmentChanges) => _launch(Raw, frontend, environmentChanges);
     public VirtualBoxProgress SaveState() => _saveState(Raw);
@@ -1376,6 +1381,14 @@ internal static class VirtualBoxRuntimeAdapterFactory
                     {
                         Marshal.Release(snapshotPointer);
                     }
+                }),
+            (value, name) => ReadGuestProperty(
+                value,
+                name,
+                (VirtualBox.Interop.V6_1_4.IMachine item, IntPtr key) =>
+                {
+                    var resultCode = item.GetGuestProperty(key, out var propertyValue, out var timeStamp, out var flags);
+                    return (resultCode, propertyValue, timeStamp, flags);
                 }));
     }
 
@@ -1582,6 +1595,14 @@ internal static class VirtualBoxRuntimeAdapterFactory
                     {
                         Marshal.Release(snapshotPointer);
                     }
+                }),
+            (value, name) => ReadGuestProperty(
+                value,
+                name,
+                (VirtualBox.Interop.V7_0_6.IMachine item, IntPtr key) =>
+                {
+                    var resultCode = item.GetGuestProperty(key, out var propertyValue, out var timeStamp, out var flags);
+                    return (resultCode, propertyValue, timeStamp, flags);
                 }));
     }
 
@@ -1788,6 +1809,14 @@ internal static class VirtualBoxRuntimeAdapterFactory
                     {
                         Marshal.Release(snapshotPointer);
                     }
+                }),
+            (value, name) => ReadGuestProperty(
+                value,
+                name,
+                (VirtualBox.Interop.V7_1_8.IMachine item, IntPtr key) =>
+                {
+                    var resultCode = item.GetGuestProperty(key, out var propertyValue, out var timeStamp, out var flags);
+                    return (resultCode, propertyValue, timeStamp, flags);
                 }));
     }
 
@@ -1994,6 +2023,14 @@ internal static class VirtualBoxRuntimeAdapterFactory
                     {
                         Marshal.Release(snapshotPointer);
                     }
+                }),
+            (value, name) => ReadGuestProperty(
+                value,
+                name,
+                (VirtualBox.Interop.V7_2_24.IMachine item, IntPtr key) =>
+                {
+                    var resultCode = item.GetGuestProperty(key, out var propertyValue, out var timeStamp, out var flags);
+                    return (resultCode, propertyValue, timeStamp, flags);
                 }));
     }
 
@@ -2032,6 +2069,19 @@ internal static class VirtualBoxRuntimeAdapterFactory
         if (name is null)
             throw new NotSupportedException($"VirtualBox returned an unknown machine state value '{state}'.");
         return MachineStateCompatibilityMapper.FromReleaseName(name);
+    }
+
+    private static VirtualBoxGuestProperty ReadGuestProperty<TMachine>(
+        TMachine machine,
+        string name,
+        Func<TMachine, IntPtr, (int Result, IntPtr Value, long TimeStamp, IntPtr Flags)> getGuestProperty)
+    {
+        using var nameHandle = BStrHandle.Allocate(name);
+        var result = getGuestProperty(machine, nameHandle.DangerousGetHandle());
+        using var value = BStrHandle.FromOwned(result.Value);
+        using var flags = BStrHandle.FromOwned(result.Flags);
+        HResult.ThrowIfFailed(result.Result, "IMachine.GetGuestProperty");
+        return new VirtualBoxGuestProperty(name, value.ToManagedString(), result.TimeStamp, flags.ToManagedString());
     }
 
     private static IReadOnlyList<VirtualBoxHostNetworkInterface> ReadHostNetworkInterfaces<TVirtualBox, THost, TInterface, TMedium, TStatus>(

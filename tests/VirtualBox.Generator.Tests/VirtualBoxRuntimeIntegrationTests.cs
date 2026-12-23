@@ -91,6 +91,11 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         var extraDataKeys = machine.GetExtraDataKeys();
         Assert.NotNull(extraDataKeys);
         Assert.NotNull(machine.GetGroups());
+        const string missingGuestPropertyName = "__virtualbox_ps_missing_guest_property_20261223__";
+        var missingGuestProperty = machine.GetGuestProperty(missingGuestPropertyName);
+        Assert.Equal(missingGuestPropertyName, missingGuestProperty.Name);
+        Assert.Equal(string.Empty, missingGuestProperty.Value);
+        Assert.Equal(string.Empty, missingGuestProperty.Flags);
         Assert.Null(machine.GetCurrentSnapshotInfo());
         Assert.Equal(extraDataKeys.Count, extraDataKeys.Distinct(StringComparer.Ordinal).Count());
         Assert.NotNull(machine.GetExtraData("GUI/LastCloseAction"));

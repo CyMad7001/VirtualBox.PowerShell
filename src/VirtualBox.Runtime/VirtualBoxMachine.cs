@@ -63,6 +63,13 @@ public sealed class VirtualBoxMachine : IDisposable
         return Adapter.RestoreSnapshot(snapshotId);
     }
 
+    /// <summary>Gets the value, timestamp and flags for a machine guest property.</summary>
+    public VirtualBoxGuestProperty GetGuestProperty(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("A guest property name is required.", nameof(name));
+        return Adapter.GetGuestProperty(name);
+    }
+
     public IReadOnlyList<VirtualBoxStorageController> GetStorageControllers() => Adapter.GetStorageControllers();
 
     public IReadOnlyList<VirtualBoxMediumAttachment> GetMediumAttachments() => Adapter.GetMediumAttachments();
