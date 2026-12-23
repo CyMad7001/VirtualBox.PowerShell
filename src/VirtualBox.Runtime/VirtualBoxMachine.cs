@@ -43,6 +43,9 @@ public sealed class VirtualBoxMachine : IDisposable
     /// <summary>Gets the keys of all extra-data values stored on the machine.</summary>
     public IReadOnlyList<string> GetExtraDataKeys() => Adapter.GetExtraDataKeys();
 
+    /// <summary>Gets the group paths assigned to this machine.</summary>
+    public IReadOnlyList<string> GetGroups() => Adapter.GetGroups();
+
     public IReadOnlyList<VirtualBoxStorageController> GetStorageControllers() => Adapter.GetStorageControllers();
 
     public IReadOnlyList<VirtualBoxMediumAttachment> GetMediumAttachments() => Adapter.GetMediumAttachments();

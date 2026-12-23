@@ -18,6 +18,7 @@ public sealed class VirtualBoxManagedMachineSurfaceTests
         Assert.Contains("GetConfigurationInfo", methods);
         Assert.Contains("GetExtraData", methods);
         Assert.Contains("GetExtraDataKeys", methods);
+        Assert.Contains("GetGroups", methods);
         Assert.Equal(typeof(string), typeof(VirtualBoxMachine).GetMethod("GetExtraData")!.ReturnType);
         Assert.Equal(typeof(System.Collections.Generic.IReadOnlyList<string>), typeof(VirtualBoxMachine).GetMethod("GetExtraDataKeys")!.ReturnType);
         Assert.Equal(new[] { "HardwareVersion", "HardwareUUID", "MemoryBalloonSize", "CPUHotPlugEnabled", "PageFusionEnabled", "CPUIDPortabilityLevel", "SnapshotCount", "LastStateChange", "StateFilePath", "LogFolder" },

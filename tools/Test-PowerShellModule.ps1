@@ -32,6 +32,7 @@ $expectedCommands = @(
     'Get-VBoxMachineAcpiStatus',
     'Get-VBoxMachineConfiguration',
     'Get-VBoxMachineExtraData',
+    'Get-VBoxMachineGroups',
     'Get-VBoxHost',
     'Get-VBoxSystemProperties',
     'Get-VBoxHostInfo',
@@ -103,7 +104,7 @@ if ($null -eq $machineType.GetMethod('GetStorageControllers') -or $null -eq $mac
     throw 'VirtualBoxMachine must expose both managed storage inventory methods.'
 }
 
-foreach ($methodName in @('GetConfigurationInfo', 'GetExtraData', 'GetExtraDataKeys')) {
+foreach ($methodName in @('GetConfigurationInfo', 'GetExtraData', 'GetExtraDataKeys', 'GetGroups')) {
     if ($null -eq $machineType.GetMethod($methodName)) {
         throw "VirtualBoxMachine must expose the '$methodName' managed method."
     }
@@ -114,6 +115,10 @@ if ($extraDataCommand.Parameters['Machine'].ParameterType -ne $machineType) {
 }
 if ($extraDataCommand.Parameters['Key'].ParameterType -ne [string]) {
     throw 'Get-VBoxMachineExtraData Key parameter must be a string.'
+}
+$groupsCommand = Get-Command Get-VBoxMachineGroups -Module $module.Name
+if ($groupsCommand.Parameters['Machine'].ParameterType -ne $machineType) {
+    throw 'Get-VBoxMachineGroups Machine parameter must be a VirtualBoxMachine.'
 }
 
 $loadedNames = @([AppDomain]::CurrentDomain.GetAssemblies() | ForEach-Object { $_.GetName().Name })

@@ -62,7 +62,7 @@ Disconnect-VirtualBox $connection
 ## Commands
 
 - `Connect-VirtualBox`, `Disconnect-VirtualBox`
-- `Get-VBoxVersion`, `Get-VBoxMachine` (supports `-Name`, exact UUID `-Id`, `-State`, and `-OSTypeId` filters), `Get-VBoxMachineSummary`, `Get-VBoxMachineConfiguration`, `Get-VBoxMachineExtraData`
+- `Get-VBoxVersion`, `Get-VBoxMachine` (supports `-Name`, exact UUID `-Id`, `-State`, and `-OSTypeId` filters), `Get-VBoxMachineSummary`, `Get-VBoxMachineConfiguration`, `Get-VBoxMachineExtraData`, `Get-VBoxMachineGroups`
 - `Get-VBoxHost`, `Get-VBoxSystemProperties`
 - `Get-VBoxHostInfo`, `Get-VBoxSystemPropertiesInfo` (release-neutral managed snapshots; the original commands continue to return COM object leases)
 - `Start-VBoxMachine`, `Stop-VBoxMachine`, `Suspend-VBoxMachine`, `Resume-VBoxMachine`, `Reset-VBoxMachine`, `Send-VBoxPowerButton`, `Send-VBoxSleepButton`
@@ -127,3 +127,11 @@ Get-VBoxMachine | Get-VBoxMachineExtraData
 ```
 
 The managed API intentionally exposes these operations as read-only. Writing extra-data is not exposed until its VirtualBox machine-state and persistence requirements are covered by the session/locking layer.
+
+## Machine groups
+
+`Get-VBoxMachineGroups` returns the group paths assigned to each machine. It uses the release-neutral `VirtualBoxMachine.GetGroups()` API and preserves the original machine object in each result.
+
+```powershell
+Get-VBoxMachine | Get-VBoxMachineGroups
+```

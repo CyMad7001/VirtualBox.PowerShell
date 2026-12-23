@@ -85,6 +85,7 @@ public sealed class VirtualBoxRuntimeIntegrationTests
 
         var extraDataKeys = machine.GetExtraDataKeys();
         Assert.NotNull(extraDataKeys);
+        Assert.NotNull(machine.GetGroups());
         Assert.Equal(extraDataKeys.Count, extraDataKeys.Distinct(StringComparer.Ordinal).Count());
         Assert.NotNull(machine.GetExtraData("GUI/LastCloseAction"));
         if (extraDataKeys.Count > 0 && !string.IsNullOrWhiteSpace(extraDataKeys[0])) _ = machine.GetExtraData(extraDataKeys[0]);
