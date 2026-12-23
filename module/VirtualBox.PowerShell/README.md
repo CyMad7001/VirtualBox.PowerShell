@@ -27,11 +27,10 @@ $machines | Format-Table Name, Id, State, CPUCount, MemorySize
 # Look up a machine by its VirtualBox UUID (exact match).
 Get-VBoxMachine -Id '01234567-89ab-cdef-0123-456789abcdef'
 
-# Filter inventory by the VirtualBox machine state (case-insensitive).
+# Filter inventory by name, machine state, or guest operating-system type.
+Get-VBoxMachine -Name 'Development'
 Get-VBoxMachine -State Running
 Get-VBoxMachine -State PoweredOff
-
-# Filter by the VirtualBox guest operating-system type identifier.
 Get-VBoxMachine -OSTypeId 'Ubuntu_64'
 
 # Start returns an asynchronous progress object. Wait explicitly.
@@ -60,9 +59,15 @@ Disconnect-VirtualBox $connection
 ## Commands
 
 - `Connect-VirtualBox`, `Disconnect-VirtualBox`
-- `Get-VBoxVersion`, `Get-VBoxMachine` (supports `-Name` and `-State` filters), `Get-VBoxMachineSummary`
+- `Get-VBoxVersion`, `Get-VBoxMachine` (supports `-Name`, exact UUID `-Id`, `-State`, and `-OSTypeId` filters), `Get-VBoxMachineSummary`
 - `Get-VBoxHost`, `Get-VBoxSystemProperties`
 - `Start-VBoxMachine`, `Stop-VBoxMachine`, `Suspend-VBoxMachine`, `Resume-VBoxMachine`, `Reset-VBoxMachine`, `Send-VBoxPowerButton`, `Send-VBoxSleepButton`
 - `Save-VBoxMachineState`, `New-VBoxSnapshot`, `Remove-VBoxSnapshot`, `Wait-VBoxOperation`
 
-This is the initial command layer, not yet a complete cmdlet projection of the VirtualBox Main API. The versioned low-level interop assemblies expose generated COM interfaces for the supported release baselines; high-level managed wrappers and cmdlets for the remaining Main API members are still being added.
+## API coverage and current limitations
+
+This is an incremental high-level command layer, not yet a complete cmdlet projection of the VirtualBox Main API. The versioned low-level interop assemblies contain generated COM contracts for the supported release baselines, while the managed runtime adapters and PowerShell commands currently cover a smaller, explicitly implemented subset. The generated interface inventory must not be confused with callable, release-neutral wrappers.
+
+The current release-family support is 6.1, 7.0, 7.1 and 7.2. COM automation requires Windows and a matching registered VirtualBox installation. Linux CI validates compilation, generator behavior and module packaging; it does not provide COM automation.
+
+Remaining work for a complete Main API SDK includes release-neutral wrappers and adapter mappings for the remaining COM interfaces, snapshot tree and metadata traversal, machine configuration and storage/network/device operations, host and system-property projections, broader event handling, corresponding PowerShell cmdlets, and exhaustive per-release integration coverage. Features should be considered supported only when their ABI mappings, tests and documentation are present.
