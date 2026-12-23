@@ -1,0 +1,55 @@
+using System;
+using System.Runtime.InteropServices;
+using VirtualBox.Runtime;
+using Xunit;
+
+namespace VirtualBox.Generator.Tests;
+
+public sealed class ComSafeArrayMarshallerTests
+{
+    [Fact]
+    public void InterfaceArrayRoundTripsComVisibleObjects()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+
+        var source = new ITestComObject[]
+        {
+            new TestComObject("first"),
+            new TestComObject("second")
+        };
+
+        using var safeArray = ComSafeArrayMarshaller.CreateInterfaceArray(source);
+        var result = ComSafeArrayMarshaller.ReadInterfaceArray<ITestComObject>(safeArray);
+
+        Assert.Equal(new[] { "first", "second" }, new[] { result[0].Value, result[1].Value });
+        foreach (var item in result) ComObjectMarshaller.Release(item);
+    }
+
+    [Fact]
+    public void InterfaceArrayRejectsNullElements()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+
+        ITestComObject[] source = { new TestComObject("valid"), null! };
+        var exception = Assert.Throws<ArgumentException>(() => ComSafeArrayMarshaller.CreateInterfaceArray(source));
+
+        Assert.Contains("cannot contain null", exception.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [ComVisible(true)]
+    [Guid("F4DA2A7E-DAA5-4B4B-8BCE-9C0D3A0A6B10")]
+    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    public interface ITestComObject
+    {
+        string Value { get; }
+    }
+
+    [ComVisible(true)]
+    [Guid("2C9F7F4C-2DA0-4D54-8C51-1D6B1C4A6A10")]
+    [ClassInterface(ClassInterfaceType.None)]
+    public sealed class TestComObject : ITestComObject
+    {
+        public TestComObject(string value) => Value = value;
+        public string Value { get; }
+    }
+}

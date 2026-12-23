@@ -38,6 +38,59 @@ public static class ComSafeArrayMarshaller
         }
     }
 
+    /// <summary>
+    /// Creates an owned SAFEARRAY(VT_UNKNOWN). Each element is AddRef'd by
+    /// SafeArrayPutElement; the temporary IUnknown reference is released immediately.
+    /// </summary>
+    public static ComSafeArrayHandle CreateInterfaceArray<T>(IEnumerable<T> values) where T : class
+    {
+        if (values is null) throw new ArgumentNullException(nameof(values));
+        EnsureWindows();
+        var items = values.ToArray();
+        if (items.Any(item => item is null))
+            throw new ArgumentException("COM interface SAFEARRAY values cannot contain null elements.", nameof(values));
+
+        var pointer = OleAutomation.SafeArrayCreateVector((ushort)VarEnum.VT_UNKNOWN, 0, checked((uint)items.Length));
+        if (pointer == IntPtr.Zero) throw new OutOfMemoryException("SafeArrayCreateVector(VT_UNKNOWN) returned null.");
+        var handle = ComSafeArrayHandle.FromOwned(pointer);
+        try
+        {
+            var indexPointer = Marshal.AllocHGlobal(sizeof(int));
+            var valuePointer = Marshal.AllocHGlobal(IntPtr.Size);
+            try
+            {
+                for (var index = 0; index < items.Length; index++)
+                {
+                    var unknown = ComObjectMarshaller.GetIUnknown(items[index]);
+                    try
+                    {
+                        Marshal.WriteInt32(indexPointer, index);
+                        Marshal.WriteIntPtr(valuePointer, unknown);
+                        HResult.ThrowIfFailed(
+                            OleAutomation.SafeArrayPutElement(pointer, indexPointer, valuePointer),
+                            "SafeArrayPutElement(VT_UNKNOWN)");
+                    }
+                    finally
+                    {
+                        Marshal.Release(unknown);
+                    }
+                }
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(valuePointer);
+                Marshal.FreeHGlobal(indexPointer);
+            }
+
+            return handle;
+        }
+        catch
+        {
+            handle.Dispose();
+            throw;
+        }
+    }
+
     public static IReadOnlyList<string> ReadBstrArray(ComSafeArrayHandle safeArray)
     {
         if (safeArray is null) throw new ArgumentNullException(nameof(safeArray));
