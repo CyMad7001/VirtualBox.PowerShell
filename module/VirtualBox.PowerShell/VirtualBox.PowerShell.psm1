@@ -71,9 +71,7 @@ function Get-VBoxMachine {
         $machines = @($machines | Where-Object { [string]$_.Id -eq $Id })
     }
     if ($PSBoundParameters.ContainsKey('State')) {
-        $machines | Where-Object { [string]$_.State -eq $State }
-    } else {
-        $machines
+        $machines = @($machines | Where-Object { [string]$_.State -eq $State })
     }
     if ($PSBoundParameters.ContainsKey('OSTypeId')) {
         $machines = @($machines | Where-Object { [string]$_.OSTypeId -eq $OSTypeId })
