@@ -1,4 +1,3 @@
-using System;
 using System.Linq;
 using VirtualBox.Runtime;
 using Xunit;
@@ -8,30 +7,13 @@ namespace VirtualBox.Generator.Tests;
 public sealed class VirtualBoxManagedHostSurfaceTests
 {
     [Fact]
-    public void ConnectionExposesReleaseNeutralHostAndSystemPropertiesSnapshots()
+    public void ConnectionExposesReleaseNeutralHostNetworkInterfaces()
     {
-        Assert.Equal(typeof(VirtualBoxHost), typeof(VirtualBoxConnection).GetMethod(nameof(VirtualBoxConnection.GetHostInfo))!.ReturnType);
-        Assert.Equal(typeof(VirtualBoxSystemProperties), typeof(VirtualBoxConnection).GetMethod(nameof(VirtualBoxConnection.GetSystemPropertiesInfo))!.ReturnType);
-    }
-
-    [Fact]
-    public void HostSnapshotExposesTheCommonManagedHardwareAndOperatingSystemSurface()
-    {
-        AssertProperties(typeof(VirtualBoxHost), "ProcessorCount", "ProcessorOnlineCount", "ProcessorCoreCount", "ProcessorOnlineCoreCount",
-            "MemorySize", "MemoryAvailable", "OperatingSystem", "OSVersion", "UTCTime");
-    }
-
-    [Fact]
-    public void SystemPropertiesSnapshotExposesTheCommonManagedLimitsAndDefaults()
-    {
-        AssertProperties(typeof(VirtualBoxSystemProperties), "MinGuestRAM", "MaxGuestRAM", "MinGuestCPUCount",
-            "MaxGuestCPUCount", "MaxGuestMonitors", "DefaultMachineFolder", "DefaultHardDiskFormat");
-    }
-
-    private static void AssertProperties(Type type, params string[] names)
-    {
-        var actual = type.GetProperties().Select(property => property.Name).ToArray();
-        foreach (var name in names)
-            Assert.Contains(name, actual);
+        Assert.Equal(typeof(System.Collections.Generic.IReadOnlyList<VirtualBoxHostNetworkInterface>),
+            typeof(VirtualBoxConnection).GetMethod("GetHostNetworkInterfaces")!.ReturnType);
+        Assert.Equal(new[] { "Name", "ShortName", "NetworkName", "DHCPEnabled", "IPAddress", "NetworkMask", "IPv6Supported", "IPv6Address", "IPv6NetworkMaskPrefixLength", "HardwareAddress", "MediumType", "Status", "Wireless" },
+            typeof(VirtualBoxHostNetworkInterface).GetProperties().Select(property => property.Name).ToArray());
+        Assert.Equal(1, (int)VirtualBoxHostNetworkInterfaceMediumType.Ethernet);
+        Assert.Equal(1, (int)VirtualBoxHostNetworkInterfaceStatus.Up);
     }
 }

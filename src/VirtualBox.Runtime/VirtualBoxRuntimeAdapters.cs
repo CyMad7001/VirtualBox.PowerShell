@@ -16,6 +16,7 @@ internal interface IVirtualBoxRuntimeAdapter : IDisposable
     IReadOnlyList<VirtualBoxMachine> GetMachines();
     VirtualBoxMachine FindMachine(string nameOrId);
     VirtualBoxHost GetHost();
+    IReadOnlyList<VirtualBoxHostNetworkInterface> GetHostNetworkInterfaces();
     VirtualBoxSystemProperties GetSystemProperties();
     object GetHostObject();
     object GetSystemPropertiesObject();
@@ -70,6 +71,7 @@ internal sealed class VirtualBoxRuntimeAdapter<TVirtualBox, TMachine> : IVirtual
     private readonly Func<TVirtualBox, IReadOnlyList<TMachine>> _getMachines;
     private readonly Func<TVirtualBox, string, TMachine> _findMachine;
     private readonly Func<TVirtualBox, VirtualBoxHost> _getHost;
+    private readonly Func<TVirtualBox, IReadOnlyList<VirtualBoxHostNetworkInterface>> _getHostNetworkInterfaces;
     private readonly Func<TVirtualBox, VirtualBoxSystemProperties> _getSystemProperties;
     private readonly Func<TVirtualBox, object> _getHostObject;
     private readonly Func<TVirtualBox, object> _getSystemPropertiesObject;
@@ -82,6 +84,7 @@ internal sealed class VirtualBoxRuntimeAdapter<TVirtualBox, TMachine> : IVirtual
         Func<TVirtualBox, IReadOnlyList<TMachine>> getMachines,
         Func<TVirtualBox, string, TMachine> findMachine,
         Func<TVirtualBox, VirtualBoxHost> getHost,
+        Func<TVirtualBox, IReadOnlyList<VirtualBoxHostNetworkInterface>> getHostNetworkInterfaces,
         Func<TVirtualBox, VirtualBoxSystemProperties> getSystemProperties,
         Func<TVirtualBox, object> getHostObject,
         Func<TVirtualBox, object> getSystemPropertiesObject,
@@ -93,6 +96,7 @@ internal sealed class VirtualBoxRuntimeAdapter<TVirtualBox, TMachine> : IVirtual
         _getMachines = getMachines ?? throw new ArgumentNullException(nameof(getMachines));
         _findMachine = findMachine ?? throw new ArgumentNullException(nameof(findMachine));
         _getHost = getHost ?? throw new ArgumentNullException(nameof(getHost));
+        _getHostNetworkInterfaces = getHostNetworkInterfaces ?? throw new ArgumentNullException(nameof(getHostNetworkInterfaces));
         _getSystemProperties = getSystemProperties ?? throw new ArgumentNullException(nameof(getSystemProperties));
         _getHostObject = getHostObject ?? throw new ArgumentNullException(nameof(getHostObject));
         _getSystemPropertiesObject = getSystemPropertiesObject ?? throw new ArgumentNullException(nameof(getSystemPropertiesObject));
@@ -117,6 +121,7 @@ internal sealed class VirtualBoxRuntimeAdapter<TVirtualBox, TMachine> : IVirtual
     }
 
     public VirtualBoxHost GetHost() => _getHost(Raw);
+    public IReadOnlyList<VirtualBoxHostNetworkInterface> GetHostNetworkInterfaces() => _getHostNetworkInterfaces(Raw);
     public VirtualBoxSystemProperties GetSystemProperties() => _getSystemProperties(Raw);
     public object GetHostObject() => _getHostObject(Raw);
     public object GetSystemPropertiesObject() => _getSystemPropertiesObject(Raw);
@@ -967,6 +972,24 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V6_1_4.IHost value, out IntPtr result) => value.OperatingSystem(out result),
                 (VirtualBox.Interop.V6_1_4.IHost value, out IntPtr result) => value.OSVersion(out result),
                 (VirtualBox.Interop.V6_1_4.IHost value, out long result) => value.UTCTime(out result)),
+            virtualBox => ReadHostNetworkInterfaces(
+                virtualBox,
+                item => { var resultCode = item.Host(out var pointer); return (resultCode, pointer); },
+                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IHost>(pointer),
+                (VirtualBox.Interop.V6_1_4.IHost item, out IntPtr result) => item.NetworkInterfaces(out result),
+                (VirtualBox.Interop.V6_1_4.IHostNetworkInterface item, out IntPtr result) => item.Name(out result),
+                (VirtualBox.Interop.V6_1_4.IHostNetworkInterface item, out IntPtr result) => item.ShortName(out result),
+                (VirtualBox.Interop.V6_1_4.IHostNetworkInterface item, out IntPtr result) => item.NetworkName(out result),
+                (VirtualBox.Interop.V6_1_4.IHostNetworkInterface item, out int result) => item.DHCPEnabled(out result),
+                (VirtualBox.Interop.V6_1_4.IHostNetworkInterface item, out IntPtr result) => item.IPAddress(out result),
+                (VirtualBox.Interop.V6_1_4.IHostNetworkInterface item, out IntPtr result) => item.NetworkMask(out result),
+                (VirtualBox.Interop.V6_1_4.IHostNetworkInterface item, out int result) => item.IPV6Supported(out result),
+                (VirtualBox.Interop.V6_1_4.IHostNetworkInterface item, out IntPtr result) => item.IPV6Address(out result),
+                (VirtualBox.Interop.V6_1_4.IHostNetworkInterface item, out uint result) => item.IPV6NetworkMaskPrefixLength(out result),
+                (VirtualBox.Interop.V6_1_4.IHostNetworkInterface item, out IntPtr result) => item.HardwareAddress(out result),
+                (VirtualBox.Interop.V6_1_4.IHostNetworkInterface item, out VirtualBox.Interop.V6_1_4.HostNetworkInterfaceMediumType result) => item.MediumType(out result),
+                (VirtualBox.Interop.V6_1_4.IHostNetworkInterface item, out VirtualBox.Interop.V6_1_4.HostNetworkInterfaceStatus result) => item.Status(out result),
+                (VirtualBox.Interop.V6_1_4.IHostNetworkInterface item, out int result) => item.Wireless(out result)),
             virtualBox => ReadSystemProperties(virtualBox.SystemProperties, pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.ISystemProperties>(pointer),
                 (VirtualBox.Interop.V6_1_4.ISystemProperties value, out uint result) => value.MinGuestRAM(out result),
                 (VirtualBox.Interop.V6_1_4.ISystemProperties value, out uint result) => value.MaxGuestRAM(out result),
@@ -1006,6 +1029,24 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_0_6.IHost value, out IntPtr result) => value.OperatingSystem(out result),
                 (VirtualBox.Interop.V7_0_6.IHost value, out IntPtr result) => value.OSVersion(out result),
                 (VirtualBox.Interop.V7_0_6.IHost value, out long result) => value.UTCTime(out result)),
+            virtualBox => ReadHostNetworkInterfaces(
+                virtualBox,
+                item => { var resultCode = item.Host(out var pointer); return (resultCode, pointer); },
+                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IHost>(pointer),
+                (VirtualBox.Interop.V7_0_6.IHost item, out IntPtr result) => item.NetworkInterfaces(out result),
+                (VirtualBox.Interop.V7_0_6.IHostNetworkInterface item, out IntPtr result) => item.Name(out result),
+                (VirtualBox.Interop.V7_0_6.IHostNetworkInterface item, out IntPtr result) => item.ShortName(out result),
+                (VirtualBox.Interop.V7_0_6.IHostNetworkInterface item, out IntPtr result) => item.NetworkName(out result),
+                (VirtualBox.Interop.V7_0_6.IHostNetworkInterface item, out int result) => item.DHCPEnabled(out result),
+                (VirtualBox.Interop.V7_0_6.IHostNetworkInterface item, out IntPtr result) => item.IPAddress(out result),
+                (VirtualBox.Interop.V7_0_6.IHostNetworkInterface item, out IntPtr result) => item.NetworkMask(out result),
+                (VirtualBox.Interop.V7_0_6.IHostNetworkInterface item, out int result) => item.IPV6Supported(out result),
+                (VirtualBox.Interop.V7_0_6.IHostNetworkInterface item, out IntPtr result) => item.IPV6Address(out result),
+                (VirtualBox.Interop.V7_0_6.IHostNetworkInterface item, out uint result) => item.IPV6NetworkMaskPrefixLength(out result),
+                (VirtualBox.Interop.V7_0_6.IHostNetworkInterface item, out IntPtr result) => item.HardwareAddress(out result),
+                (VirtualBox.Interop.V7_0_6.IHostNetworkInterface item, out VirtualBox.Interop.V7_0_6.HostNetworkInterfaceMediumType result) => item.MediumType(out result),
+                (VirtualBox.Interop.V7_0_6.IHostNetworkInterface item, out VirtualBox.Interop.V7_0_6.HostNetworkInterfaceStatus result) => item.Status(out result),
+                (VirtualBox.Interop.V7_0_6.IHostNetworkInterface item, out int result) => item.Wireless(out result)),
             virtualBox => ReadSystemProperties(virtualBox.SystemProperties, pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.ISystemProperties>(pointer),
                 (VirtualBox.Interop.V7_0_6.ISystemProperties value, out uint result) => value.MinGuestRAM(out result),
                 (VirtualBox.Interop.V7_0_6.ISystemProperties value, out uint result) => value.MaxGuestRAM(out result),
@@ -1045,6 +1086,24 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_1_8.IHost value, out IntPtr result) => value.OperatingSystem(out result),
                 (VirtualBox.Interop.V7_1_8.IHost value, out IntPtr result) => value.OSVersion(out result),
                 (VirtualBox.Interop.V7_1_8.IHost value, out long result) => value.UTCTime(out result)),
+            virtualBox => ReadHostNetworkInterfaces(
+                virtualBox,
+                item => { var resultCode = item.Host(out var pointer); return (resultCode, pointer); },
+                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IHost>(pointer),
+                (VirtualBox.Interop.V7_1_8.IHost item, out IntPtr result) => item.NetworkInterfaces(out result),
+                (VirtualBox.Interop.V7_1_8.IHostNetworkInterface item, out IntPtr result) => item.Name(out result),
+                (VirtualBox.Interop.V7_1_8.IHostNetworkInterface item, out IntPtr result) => item.ShortName(out result),
+                (VirtualBox.Interop.V7_1_8.IHostNetworkInterface item, out IntPtr result) => item.NetworkName(out result),
+                (VirtualBox.Interop.V7_1_8.IHostNetworkInterface item, out int result) => item.DHCPEnabled(out result),
+                (VirtualBox.Interop.V7_1_8.IHostNetworkInterface item, out IntPtr result) => item.IPAddress(out result),
+                (VirtualBox.Interop.V7_1_8.IHostNetworkInterface item, out IntPtr result) => item.NetworkMask(out result),
+                (VirtualBox.Interop.V7_1_8.IHostNetworkInterface item, out int result) => item.IPV6Supported(out result),
+                (VirtualBox.Interop.V7_1_8.IHostNetworkInterface item, out IntPtr result) => item.IPV6Address(out result),
+                (VirtualBox.Interop.V7_1_8.IHostNetworkInterface item, out uint result) => item.IPV6NetworkMaskPrefixLength(out result),
+                (VirtualBox.Interop.V7_1_8.IHostNetworkInterface item, out IntPtr result) => item.HardwareAddress(out result),
+                (VirtualBox.Interop.V7_1_8.IHostNetworkInterface item, out VirtualBox.Interop.V7_1_8.HostNetworkInterfaceMediumType result) => item.MediumType(out result),
+                (VirtualBox.Interop.V7_1_8.IHostNetworkInterface item, out VirtualBox.Interop.V7_1_8.HostNetworkInterfaceStatus result) => item.Status(out result),
+                (VirtualBox.Interop.V7_1_8.IHostNetworkInterface item, out int result) => item.Wireless(out result)),
             virtualBox => ReadSystemProperties(virtualBox.SystemProperties, pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.ISystemProperties>(pointer),
                 (VirtualBox.Interop.V7_1_8.ISystemProperties value, out uint result) => value.MinGuestRAM(out result),
                 (VirtualBox.Interop.V7_1_8.ISystemProperties value, out uint result) => value.MaxGuestRAM(out result),
@@ -1084,6 +1143,24 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_2_24.IHost value, out IntPtr result) => value.OperatingSystem(out result),
                 (VirtualBox.Interop.V7_2_24.IHost value, out IntPtr result) => value.OSVersion(out result),
                 (VirtualBox.Interop.V7_2_24.IHost value, out long result) => value.UTCTime(out result)),
+            virtualBox => ReadHostNetworkInterfaces(
+                virtualBox,
+                item => { var resultCode = item.Host(out var pointer); return (resultCode, pointer); },
+                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IHost>(pointer),
+                (VirtualBox.Interop.V7_2_24.IHost item, out IntPtr result) => item.NetworkInterfaces(out result),
+                (VirtualBox.Interop.V7_2_24.IHostNetworkInterface item, out IntPtr result) => item.Name(out result),
+                (VirtualBox.Interop.V7_2_24.IHostNetworkInterface item, out IntPtr result) => item.ShortName(out result),
+                (VirtualBox.Interop.V7_2_24.IHostNetworkInterface item, out IntPtr result) => item.NetworkName(out result),
+                (VirtualBox.Interop.V7_2_24.IHostNetworkInterface item, out int result) => item.DHCPEnabled(out result),
+                (VirtualBox.Interop.V7_2_24.IHostNetworkInterface item, out IntPtr result) => item.IPAddress(out result),
+                (VirtualBox.Interop.V7_2_24.IHostNetworkInterface item, out IntPtr result) => item.NetworkMask(out result),
+                (VirtualBox.Interop.V7_2_24.IHostNetworkInterface item, out int result) => item.IPV6Supported(out result),
+                (VirtualBox.Interop.V7_2_24.IHostNetworkInterface item, out IntPtr result) => item.IPV6Address(out result),
+                (VirtualBox.Interop.V7_2_24.IHostNetworkInterface item, out uint result) => item.IPV6NetworkMaskPrefixLength(out result),
+                (VirtualBox.Interop.V7_2_24.IHostNetworkInterface item, out IntPtr result) => item.HardwareAddress(out result),
+                (VirtualBox.Interop.V7_2_24.IHostNetworkInterface item, out VirtualBox.Interop.V7_2_24.HostNetworkInterfaceMediumType result) => item.MediumType(out result),
+                (VirtualBox.Interop.V7_2_24.IHostNetworkInterface item, out VirtualBox.Interop.V7_2_24.HostNetworkInterfaceStatus result) => item.Status(out result),
+                (VirtualBox.Interop.V7_2_24.IHostNetworkInterface item, out int result) => item.Wireless(out result)),
             virtualBox => ReadSystemProperties(virtualBox.SystemProperties, pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.ISystemProperties>(pointer),
                 (VirtualBox.Interop.V7_2_24.ISystemProperties value, out uint result) => value.MinGuestRAM(out result),
                 (VirtualBox.Interop.V7_2_24.ISystemProperties value, out uint result) => value.MaxGuestRAM(out result),
@@ -1957,6 +2034,86 @@ internal static class VirtualBoxRuntimeAdapterFactory
         return MachineStateCompatibilityMapper.FromReleaseName(name);
     }
 
+    private static IReadOnlyList<VirtualBoxHostNetworkInterface> ReadHostNetworkInterfaces<TVirtualBox, THost, TInterface, TMedium, TStatus>(
+        TVirtualBox virtualBox,
+        Func<TVirtualBox, (int Result, IntPtr Host)> getHost,
+        Func<IntPtr, THost> createHost,
+        SafeArrayGetter<THost> getNetworkInterfaces,
+        BstrGetter<TInterface> getName,
+        BstrGetter<TInterface> getShortName,
+        BstrGetter<TInterface> getNetworkName,
+        IntGetter<TInterface> getDhcpEnabled,
+        BstrGetter<TInterface> getIpAddress,
+        BstrGetter<TInterface> getNetworkMask,
+        IntGetter<TInterface> getIpv6Supported,
+        BstrGetter<TInterface> getIpv6Address,
+        UIntGetter<TInterface> getIpv6PrefixLength,
+        BstrGetter<TInterface> getHardwareAddress,
+        EnumGetter<TInterface, TMedium> getMediumType,
+        EnumGetter<TInterface, TStatus> getStatus,
+        IntGetter<TInterface> getWireless)
+        where THost : class
+        where TInterface : class
+        where TMedium : struct
+        where TStatus : struct
+    {
+        var hostResult = getHost(virtualBox);
+        if (hostResult.Host == IntPtr.Zero)
+        {
+            HResult.ThrowIfFailed(hostResult.Result, "IVirtualBox.Host");
+            throw new InvalidOperationException("IVirtualBox.Host succeeded without returning an IHost interface.");
+        }
+
+        var host = createHost(hostResult.Host);
+        try
+        {
+            HResult.ThrowIfFailed(hostResult.Result, "IVirtualBox.Host");
+            var arrayResult = getNetworkInterfaces(host, out var arrayPointer);
+            using var array = ComSafeArrayHandle.FromOwned(arrayPointer);
+            HResult.ThrowIfFailed(arrayResult, "IHost.NetworkInterfaces");
+            var interfaces = ComSafeArrayMarshaller.ReadInterfaceArray<TInterface>(array);
+            try
+            {
+                var results = new List<VirtualBoxHostNetworkInterface>(interfaces.Count);
+                foreach (var item in interfaces)
+                {
+                    results.Add(new VirtualBoxHostNetworkInterface(
+                        ReadOwnedBstr(item, getName, "IHostNetworkInterface.Name"),
+                        ReadOwnedBstr(item, getShortName, "IHostNetworkInterface.ShortName"),
+                        ReadOwnedBstr(item, getNetworkName, "IHostNetworkInterface.NetworkName"),
+                        ReadBoolean(item, getDhcpEnabled, "IHostNetworkInterface.DHCPEnabled"),
+                        ReadOwnedBstr(item, getIpAddress, "IHostNetworkInterface.IPAddress"),
+                        ReadOwnedBstr(item, getNetworkMask, "IHostNetworkInterface.NetworkMask"),
+                        ReadBoolean(item, getIpv6Supported, "IHostNetworkInterface.IPV6Supported"),
+                        ReadOwnedBstr(item, getIpv6Address, "IHostNetworkInterface.IPV6Address"),
+                        ReadUInt(item, getIpv6PrefixLength, "IHostNetworkInterface.IPV6NetworkMaskPrefixLength"),
+                        ReadOwnedBstr(item, getHardwareAddress, "IHostNetworkInterface.HardwareAddress"),
+                        (VirtualBoxHostNetworkInterfaceMediumType)ReadEnumValue(item, getMediumType, "IHostNetworkInterface.MediumType"),
+                        (VirtualBoxHostNetworkInterfaceStatus)ReadEnumValue(item, getStatus, "IHostNetworkInterface.Status"),
+                        ReadBoolean(item, getWireless, "IHostNetworkInterface.Wireless")));
+                }
+
+                return results.AsReadOnly();
+            }
+            finally
+            {
+                foreach (var item in interfaces)
+                    ComObjectMarshaller.Release(item);
+            }
+        }
+        finally
+        {
+            ComObjectMarshaller.Release(host);
+        }
+    }
+
+    private static int ReadEnumValue<T, TEnum>(T instance, EnumGetter<T, TEnum> getter, string operation)
+        where TEnum : struct
+    {
+        HResult.ThrowIfFailed(getter(instance, out var value), operation);
+        return Convert.ToInt32(value);
+    }
+
     private static VirtualBoxHost ReadHost<THost>(
         InterfaceGetter getter,
         Func<IntPtr, THost> create,
@@ -2288,6 +2445,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
     private delegate int InterfaceGetter<T>(T instance, out IntPtr value);
     private delegate int SnapshotFinder<T>(T instance, IntPtr nameOrId, out IntPtr snapshot);
     private delegate int IntGetter<T>(T instance, out int value);
+    private delegate int EnumGetter<T, TEnum>(T instance, out TEnum value);
     private delegate int EnumGetter<T, TEnum>(T instance, out TEnum value);
     private delegate int UIntGetter<T>(T instance, out uint value);
     private delegate int LongGetter<T>(T instance, out long value);

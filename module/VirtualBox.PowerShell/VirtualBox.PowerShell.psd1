@@ -23,6 +23,7 @@
         'Get-VBoxCurrentSnapshot',
         'Get-VBoxSnapshot',
         'Restore-VBoxSnapshot',
+        'Get-VBoxHostNetworkInterface',
         'Get-VBoxHost',
         'Get-VBoxSystemProperties',
         'Get-VBoxHostInfo',

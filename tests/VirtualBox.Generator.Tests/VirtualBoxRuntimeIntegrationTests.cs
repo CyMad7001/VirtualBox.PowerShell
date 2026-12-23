@@ -32,6 +32,11 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         Assert.False(string.IsNullOrWhiteSpace(apiVersion));
 
         using var connection = VirtualBoxConnection.Connect(apiVersion!);
+        var hostNetworkInterfaces = connection.GetHostNetworkInterfaces();
+        Assert.NotNull(hostNetworkInterfaces);
+        Assert.All(hostNetworkInterfaces, networkInterface =>
+            Assert.False(string.IsNullOrWhiteSpace(networkInterface.Name)));
+
 
         Assert.StartsWith(apiVersion!, connection.Version);
         Assert.NotNull(connection.RawObject);

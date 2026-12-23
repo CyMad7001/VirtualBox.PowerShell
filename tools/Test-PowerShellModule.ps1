@@ -36,6 +36,7 @@ $expectedCommands = @(
     'Get-VBoxCurrentSnapshot',
     'Get-VBoxSnapshot',
     'Restore-VBoxSnapshot',
+    'Get-VBoxHostNetworkInterface',
     'Get-VBoxHost',
     'Get-VBoxSystemProperties',
     'Get-VBoxHostInfo',
@@ -84,6 +85,15 @@ if (-not $machineCommand.Parameters.ContainsKey('Id')) {
 }
 if ($machineCommand.Parameters['Id'].ParameterType -ne [string]) {
     throw 'Get-VBoxMachine Id parameter must be a string.'
+}
+
+$connectionType = [VirtualBox.Runtime.VirtualBoxConnection]
+if ($null -eq $connectionType.GetMethod('GetHostNetworkInterfaces')) {
+    throw 'VirtualBoxConnection must expose GetHostNetworkInterfaces.'
+}
+$hostNetworkCommand = Get-Command Get-VBoxHostNetworkInterface -Module $module.Name
+if ($hostNetworkCommand.Parameters['Connection'].ParameterType -ne $connectionType) {
+    throw 'Get-VBoxHostNetworkInterface Connection parameter must be a VirtualBoxConnection.'
 }
 
 $machineType = [VirtualBox.Runtime.VirtualBoxMachine]

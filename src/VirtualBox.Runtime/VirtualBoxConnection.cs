@@ -81,6 +81,12 @@ public sealed class VirtualBoxConnection : IDisposable
     /// <summary>Gets a release-neutral snapshot of host hardware and operating-system information.</summary>
     public VirtualBoxHost GetHostInfo() => Adapter.GetHost();
 
+    /// <summary>Gets immutable, release-neutral metadata for the host network interfaces.</summary>
+    public IReadOnlyList<VirtualBoxHostNetworkInterface> GetHostNetworkInterfaces() => Adapter.GetHostNetworkInterfaces();
+
+    /// <summary>Gets immutable, release-neutral metadata for the host network interfaces.</summary>
+    public IReadOnlyList<VirtualBoxHostNetworkInterface> GetHostNetworkInterfaces() => Adapter.GetHostNetworkInterfaces();
+
     /// <summary>Gets system properties as the 7.2 interface. Use GetSystemPropertiesObject for other releases.</summary>
     public ComObjectLease<ISystemProperties> GetSystemProperties()
     {
