@@ -2446,7 +2446,6 @@ internal static class VirtualBoxRuntimeAdapterFactory
     private delegate int SnapshotFinder<T>(T instance, IntPtr nameOrId, out IntPtr snapshot);
     private delegate int IntGetter<T>(T instance, out int value);
     private delegate int EnumGetter<T, TEnum>(T instance, out TEnum value);
-    private delegate int EnumGetter<T, TEnum>(T instance, out TEnum value);
     private delegate int UIntGetter<T>(T instance, out uint value);
     private delegate int LongGetter<T>(T instance, out long value);
     private delegate int BstrGetter<T>(T instance, out IntPtr value);
