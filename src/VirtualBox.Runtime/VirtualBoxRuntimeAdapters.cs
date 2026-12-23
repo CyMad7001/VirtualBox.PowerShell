@@ -43,6 +43,7 @@ internal interface IVirtualBoxMachineAdapter : IDisposable
     IReadOnlyList<VirtualBoxStorageController> GetStorageControllers();
     IReadOnlyList<VirtualBoxMediumAttachment> GetMediumAttachments();
     IReadOnlyList<VirtualBoxSharedFolder> GetSharedFolders();
+    IReadOnlyList<VirtualBoxUsbController> GetUsbControllers();
     bool GuestEnteredAcpiMode { get; }
     bool PowerButtonHandled { get; }
     string SessionState { get; }
@@ -155,6 +156,7 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
     private readonly Func<TMachine, IReadOnlyList<VirtualBoxStorageController>> _getStorageControllers;
     private readonly Func<TMachine, IReadOnlyList<VirtualBoxMediumAttachment>> _getMediumAttachments;
     private readonly Func<TMachine, IReadOnlyList<VirtualBoxSharedFolder>> _getSharedFolders;
+    private readonly Func<TMachine, IReadOnlyList<VirtualBoxUsbController>> _getUsbControllers;
     private readonly Action<TMachine> _saveSettings;
     private readonly Func<TMachine, string, IEnumerable<string>?, VirtualBoxProgress> _launch;
     private readonly Func<TMachine, VirtualBoxProgress> _saveState;
@@ -210,7 +212,8 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
         Func<TMachine, string, IReadOnlyList<VirtualBoxGuestProperty>> getGuestProperties,
         Action<TMachine, string, string, string> setGuestProperty,
         Action<TMachine, string> deleteGuestProperty,
-        Func<TMachine, IReadOnlyList<VirtualBoxSharedFolder>> getSharedFolders)
+        Func<TMachine, IReadOnlyList<VirtualBoxSharedFolder>> getSharedFolders,
+        Func<TMachine, IReadOnlyList<VirtualBoxUsbController>> getUsbControllers)
     {
         _machine = machine ?? throw new ArgumentNullException(nameof(machine));
         _name = name;
@@ -248,6 +251,7 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
         _setGuestProperty = setGuestProperty ?? throw new ArgumentNullException(nameof(setGuestProperty));
         _deleteGuestProperty = deleteGuestProperty ?? throw new ArgumentNullException(nameof(deleteGuestProperty));
         _getSharedFolders = getSharedFolders ?? throw new ArgumentNullException(nameof(getSharedFolders));
+        _getUsbControllers = getUsbControllers ?? throw new ArgumentNullException(nameof(getUsbControllers));
     }
 
     private TMachine Raw => Volatile.Read(ref _machine)
@@ -271,6 +275,7 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
     public IReadOnlyList<VirtualBoxStorageController> GetStorageControllers() => _getStorageControllers(Raw);
     public IReadOnlyList<VirtualBoxMediumAttachment> GetMediumAttachments() => _getMediumAttachments(Raw);
     public IReadOnlyList<VirtualBoxSharedFolder> GetSharedFolders() => _getSharedFolders(Raw);
+    public IReadOnlyList<VirtualBoxUsbController> GetUsbControllers() => _getUsbControllers(Raw);
     public bool GuestEnteredAcpiMode => _guestEnteredAcpiMode(Raw);
     public bool PowerButtonHandled => _powerButtonHandled(Raw);
     public string SessionState => _sessionState(Raw);
@@ -1448,7 +1453,13 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V6_1_4.ISharedFolder item, out int result) => item.AutoMount(out result),
                 (VirtualBox.Interop.V6_1_4.ISharedFolder item, out IntPtr result) => item.AutoMountPoint(out result),
                 (VirtualBox.Interop.V6_1_4.ISharedFolder item, out IntPtr result) => item.LastAccessError(out result),
-                (VirtualBox.Interop.V6_1_4.ISharedFolder item) => null));
+                (VirtualBox.Interop.V6_1_4.ISharedFolder item) => null),
+            value => ReadUsbControllers(
+                value,
+                (VirtualBox.Interop.V6_1_4.IMachine item, out IntPtr result) => item.USBControllers(out result),
+                (VirtualBox.Interop.V6_1_4.IUSBController item, out IntPtr result) => item.Name(out result),
+                (VirtualBox.Interop.V6_1_4.IUSBController item, out VirtualBox.Interop.V6_1_4.USBControllerType result) => item.Type(out result),
+                (VirtualBox.Interop.V6_1_4.IUSBController item, out ushort result) => item.USBStandard(out result));
     }
 
     private static IVirtualBoxMachineAdapter CreateMachineV70(VirtualBox.Interop.V7_0_6.IMachine machine)
@@ -1700,7 +1711,13 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_0_6.ISharedFolder item, out int result) => item.AutoMount(out result),
                 (VirtualBox.Interop.V7_0_6.ISharedFolder item, out IntPtr result) => item.AutoMountPoint(out result),
                 (VirtualBox.Interop.V7_0_6.ISharedFolder item, out IntPtr result) => item.LastAccessError(out result),
-                (VirtualBox.Interop.V7_0_6.ISharedFolder item) => null));
+                (VirtualBox.Interop.V7_0_6.ISharedFolder item) => null),
+            value => ReadUsbControllers(
+                value,
+                (VirtualBox.Interop.V7_0_6.IMachine item, out IntPtr result) => item.USBControllers(out result),
+                (VirtualBox.Interop.V7_0_6.IUSBController item, out IntPtr result) => item.Name(out result),
+                (VirtualBox.Interop.V7_0_6.IUSBController item, out VirtualBox.Interop.V7_0_6.USBControllerType result) => item.Type(out result),
+                (VirtualBox.Interop.V7_0_6.IUSBController item, out ushort result) => item.USBStandard(out result));
     }
 
     private static IVirtualBoxMachineAdapter CreateMachineV71(VirtualBox.Interop.V7_1_8.IMachine machine)
@@ -1956,7 +1973,13 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 {
                     HResult.ThrowIfFailed(item.SymlinkPolicy(out var policy), "ISharedFolder.SymlinkPolicy");
                     return policy.ToString();
-                }));
+                }),
+            value => ReadUsbControllers(
+                value,
+                (VirtualBox.Interop.V7_1_8.IMachine item, out IntPtr result) => item.USBControllers(out result),
+                (VirtualBox.Interop.V7_1_8.IUSBController item, out IntPtr result) => item.Name(out result),
+                (VirtualBox.Interop.V7_1_8.IUSBController item, out VirtualBox.Interop.V7_1_8.USBControllerType result) => item.Type(out result),
+                (VirtualBox.Interop.V7_1_8.IUSBController item, out ushort result) => item.USBStandard(out result));
     }
 
     private static IVirtualBoxMachineAdapter CreateMachineV72(VirtualBox.Interop.V7_2_24.IMachine machine)
@@ -2212,7 +2235,13 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 {
                     HResult.ThrowIfFailed(item.SymlinkPolicy(out var policy), "ISharedFolder.SymlinkPolicy");
                     return policy.ToString();
-                }));
+                }),
+            value => ReadUsbControllers(
+                value,
+                (VirtualBox.Interop.V7_2_24.IMachine item, out IntPtr result) => item.USBControllers(out result),
+                (VirtualBox.Interop.V7_2_24.IUSBController item, out IntPtr result) => item.Name(out result),
+                (VirtualBox.Interop.V7_2_24.IUSBController item, out VirtualBox.Interop.V7_2_24.USBControllerType result) => item.Type(out result),
+                (VirtualBox.Interop.V7_2_24.IUSBController item, out ushort result) => item.USBStandard(out result));
     }
 
     private static IntPtr DeleteSnapshotV61(VirtualBox.Interop.V6_1_4.IMachine machine, IntPtr snapshotId)
@@ -2384,6 +2413,38 @@ internal static class VirtualBoxRuntimeAdapterFactory
         }
 
         return properties.AsReadOnly();
+    }
+
+    private static IReadOnlyList<VirtualBoxUsbController> ReadUsbControllers<TMachine, TController, TControllerType>(
+        TMachine machine,
+        SafeArrayGetter<TMachine> getControllers,
+        BstrGetter<TController> getName,
+        EnumGetter<TController, TControllerType> getType,
+        UShortGetter<TController> getStandard)
+        where TController : class
+    {
+        var result = getControllers(machine, out var pointer);
+        using var array = ComSafeArrayHandle.FromOwned(pointer);
+        HResult.ThrowIfFailed(result, "IMachine.USBControllers");
+        var controllers = ComSafeArrayMarshaller.ReadInterfaceArray<TController>(array);
+        try
+        {
+            var snapshots = new List<VirtualBoxUsbController>(controllers.Count);
+            foreach (var controller in controllers)
+            {
+                snapshots.Add(new VirtualBoxUsbController(
+                    ReadOwnedBstr(controller, getName, "IUSBController.Name"),
+                    ReadEnum(controller, getType, "IUSBController.Type").ToString()!,
+                    ReadUShort(controller, getStandard, "IUSBController.USBStandard")));
+            }
+
+            return snapshots.AsReadOnly();
+        }
+        finally
+        {
+            foreach (var controller in controllers)
+                ComObjectMarshaller.Release(controller);
+        }
     }
 
     private static IReadOnlyList<VirtualBoxSharedFolder> ReadSharedFolders<TMachine, TSharedFolder>(
@@ -2581,6 +2642,12 @@ internal static class VirtualBoxRuntimeAdapterFactory
     }
 
     private static uint ReadUInt<T>(T instance, UIntGetter<T> getter, string operation)
+    {
+        HResult.ThrowIfFailed(getter(instance, out var value), operation);
+        return value;
+    }
+
+    private static ushort ReadUShort<T>(T instance, UShortGetter<T> getter, string operation)
     {
         HResult.ThrowIfFailed(getter(instance, out var value), operation);
         return value;
@@ -2855,6 +2922,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
     private delegate int IntGetter<T>(T instance, out int value);
     private delegate int EnumGetter<T, TEnum>(T instance, out TEnum value);
     private delegate int UIntGetter<T>(T instance, out uint value);
+    private delegate int UShortGetter<T>(T instance, out ushort value);
     private delegate int LongGetter<T>(T instance, out long value);
     private delegate int BstrGetter<T>(T instance, out IntPtr value);
 }

@@ -5,10 +5,10 @@ using Xunit;
 
 namespace VirtualBox.Generator.Tests;
 
-public sealed class VirtualBoxManagedMachineSurfaceTests
+public sealed class VirtualBoxManagedHostSurfaceTests
 {
     [Fact]
-    public void MachineExposesCommonManagedConfigurationProperties()
+    public void MachineExposesHostAndMachineInventorySurfaces()
     {
         var properties = typeof(VirtualBoxMachine).GetProperties().Select(property => property.Name).ToArray();
         Assert.Contains("SettingsFilePath", properties);
@@ -24,6 +24,9 @@ public sealed class VirtualBoxManagedMachineSurfaceTests
         Assert.Contains("RestoreSnapshot", methods);
         Assert.Contains("GetGuestProperty", methods);
         Assert.Contains("GetSharedFolders", methods);
+        Assert.Contains("GetUsbControllers", methods);
+        Assert.Equal(typeof(IReadOnlyList<VirtualBoxUsbController>), typeof(VirtualBoxMachine).GetMethod("GetUsbControllers")!.ReturnType);
+        Assert.Equal(new[] { "Name", "Type", "UsbStandard" }, typeof(VirtualBoxUsbController).GetProperties().Select(property => property.Name).ToArray());
         Assert.Equal(typeof(IReadOnlyList<VirtualBoxSharedFolder>), typeof(VirtualBoxMachine).GetMethod("GetSharedFolders")!.ReturnType);
         Assert.Equal(new[] { "Name", "HostPath", "Accessible", "Writable", "AutoMount", "AutoMountPoint", "LastAccessError", "SymlinkPolicy" }, typeof(VirtualBoxSharedFolder).GetProperties().Select(property => property.Name).ToArray());
         Assert.Contains("GetGuestProperties", methods);

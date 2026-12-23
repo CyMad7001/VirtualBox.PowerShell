@@ -99,6 +99,7 @@ public sealed class VirtualBoxMachine : IDisposable
 
     /// <summary>Gets immutable metadata for all machine-level shared folders.</summary>
     public IReadOnlyList<VirtualBoxSharedFolder> GetSharedFolders() => Adapter.GetSharedFolders();
+    public IReadOnlyList<VirtualBoxUsbController> GetUsbControllers() => Adapter.GetUsbControllers();
 
     public bool GuestEnteredAcpiMode => Adapter.GuestEnteredAcpiMode;
 

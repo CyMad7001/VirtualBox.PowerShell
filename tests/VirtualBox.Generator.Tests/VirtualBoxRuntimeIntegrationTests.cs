@@ -98,6 +98,14 @@ public sealed class VirtualBoxRuntimeIntegrationTests
             Assert.False(string.IsNullOrWhiteSpace(folder.Name));
             Assert.False(string.IsNullOrWhiteSpace(folder.HostPath));
         });
+        var usbControllers = machine.GetUsbControllers();
+        Assert.NotNull(usbControllers);
+        Assert.All(usbControllers, controller =>
+        {
+            Assert.False(string.IsNullOrWhiteSpace(controller.Name));
+            Assert.False(string.IsNullOrWhiteSpace(controller.Type));
+            Assert.True(controller.UsbStandard > 0);
+        });
         const string missingGuestPropertyName = "__virtualbox_ps_missing_guest_property_20261223__";
         var missingGuestProperty = machine.GetGuestProperty(missingGuestPropertyName);
         Assert.Equal(missingGuestPropertyName, missingGuestProperty.Name);
