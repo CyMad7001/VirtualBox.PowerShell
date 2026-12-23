@@ -15,8 +15,10 @@ internal interface IVirtualBoxRuntimeAdapter : IDisposable
     string HomeFolder { get; }
     IReadOnlyList<VirtualBoxMachine> GetMachines();
     VirtualBoxMachine FindMachine(string nameOrId);
-    object GetHost();
-    object GetSystemProperties();
+    VirtualBoxHost GetHost();
+    VirtualBoxSystemProperties GetSystemProperties();
+    object GetHostObject();
+    object GetSystemPropertiesObject();
 }
 
 internal interface IVirtualBoxMachineAdapter : IDisposable
@@ -55,8 +57,10 @@ internal sealed class VirtualBoxRuntimeAdapter<TVirtualBox, TMachine> : IVirtual
     private readonly Func<TVirtualBox, string> _getHomeFolder;
     private readonly Func<TVirtualBox, IReadOnlyList<TMachine>> _getMachines;
     private readonly Func<TVirtualBox, string, TMachine> _findMachine;
-    private readonly Func<TVirtualBox, object> _getHost;
-    private readonly Func<TVirtualBox, object> _getSystemProperties;
+    private readonly Func<TVirtualBox, VirtualBoxHost> _getHost;
+    private readonly Func<TVirtualBox, VirtualBoxSystemProperties> _getSystemProperties;
+    private readonly Func<TVirtualBox, object> _getHostObject;
+    private readonly Func<TVirtualBox, object> _getSystemPropertiesObject;
     private readonly Func<TMachine, IVirtualBoxMachineAdapter> _createMachineAdapter;
 
     internal VirtualBoxRuntimeAdapter(
@@ -65,8 +69,10 @@ internal sealed class VirtualBoxRuntimeAdapter<TVirtualBox, TMachine> : IVirtual
         Func<TVirtualBox, string> getHomeFolder,
         Func<TVirtualBox, IReadOnlyList<TMachine>> getMachines,
         Func<TVirtualBox, string, TMachine> findMachine,
-        Func<TVirtualBox, object> getHost,
-        Func<TVirtualBox, object> getSystemProperties,
+        Func<TVirtualBox, VirtualBoxHost> getHost,
+        Func<TVirtualBox, VirtualBoxSystemProperties> getSystemProperties,
+        Func<TVirtualBox, object> getHostObject,
+        Func<TVirtualBox, object> getSystemPropertiesObject,
         Func<TMachine, IVirtualBoxMachineAdapter> createMachineAdapter)
     {
         _session = session ?? throw new ArgumentNullException(nameof(session));
@@ -76,6 +82,8 @@ internal sealed class VirtualBoxRuntimeAdapter<TVirtualBox, TMachine> : IVirtual
         _findMachine = findMachine ?? throw new ArgumentNullException(nameof(findMachine));
         _getHost = getHost ?? throw new ArgumentNullException(nameof(getHost));
         _getSystemProperties = getSystemProperties ?? throw new ArgumentNullException(nameof(getSystemProperties));
+        _getHostObject = getHostObject ?? throw new ArgumentNullException(nameof(getHostObject));
+        _getSystemPropertiesObject = getSystemPropertiesObject ?? throw new ArgumentNullException(nameof(getSystemPropertiesObject));
         _createMachineAdapter = createMachineAdapter ?? throw new ArgumentNullException(nameof(createMachineAdapter));
     }
 
@@ -96,8 +104,10 @@ internal sealed class VirtualBoxRuntimeAdapter<TVirtualBox, TMachine> : IVirtual
         return new VirtualBoxMachine(_createMachineAdapter(_findMachine(Raw, nameOrId)));
     }
 
-    public object GetHost() => _getHost(Raw);
-    public object GetSystemProperties() => _getSystemProperties(Raw);
+    public VirtualBoxHost GetHost() => _getHost(Raw);
+    public VirtualBoxSystemProperties GetSystemProperties() => _getSystemProperties(Raw);
+    public object GetHostObject() => _getHostObject(Raw);
+    public object GetSystemPropertiesObject() => _getSystemPropertiesObject(Raw);
     public void Dispose() => _session.Dispose();
 }
 
@@ -809,6 +819,23 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 HResult.ThrowIfFailed(virtualBox.FindMachine(name.DangerousGetHandle(), out var pointer), "IVirtualBox.FindMachine");
                 return ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IMachine>(pointer);
             },
+            virtualBox => ReadHost(virtualBox.Host, pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IHost>(pointer),
+                (value, out uint result) => value.ProcessorCount(out result),
+                (value, out uint result) => value.ProcessorOnlineCount(out result),
+                (value, out uint result) => value.ProcessorCoreCount(out result),
+                (value, out uint result) => value.MemorySize(out result),
+                (value, out uint result) => value.MemoryAvailable(out result),
+                (value, out IntPtr result) => value.OperatingSystem(out result),
+                (value, out IntPtr result) => value.OSVersion(out result),
+                (value, out long result) => value.UTCTime(out result)),
+            virtualBox => ReadSystemProperties(virtualBox.SystemProperties, pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.ISystemProperties>(pointer),
+                (value, out uint result) => value.MinGuestRAM(out result),
+                (value, out uint result) => value.MaxGuestRAM(out result),
+                (value, out uint result) => value.MinGuestCPUCount(out result),
+                (value, out uint result) => value.MaxGuestCPUCount(out result),
+                (value, out uint result) => value.MaxGuestMonitors(out result),
+                (value, out IntPtr result) => value.DefaultMachineFolder(out result),
+                (value, out IntPtr result) => value.DefaultHardDiskFormat(out result)),
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IHost>(pointer)),
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.ISystemProperties>(pointer)),
             CreateMachineV61);
@@ -830,6 +857,23 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 HResult.ThrowIfFailed(virtualBox.FindMachine(name.DangerousGetHandle(), out var pointer), "IVirtualBox.FindMachine");
                 return ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IMachine>(pointer);
             },
+            virtualBox => ReadHost(virtualBox.Host, pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IHost>(pointer),
+                (value, out uint result) => value.ProcessorCount(out result),
+                (value, out uint result) => value.ProcessorOnlineCount(out result),
+                (value, out uint result) => value.ProcessorCoreCount(out result),
+                (value, out uint result) => value.MemorySize(out result),
+                (value, out uint result) => value.MemoryAvailable(out result),
+                (value, out IntPtr result) => value.OperatingSystem(out result),
+                (value, out IntPtr result) => value.OSVersion(out result),
+                (value, out long result) => value.UTCTime(out result)),
+            virtualBox => ReadSystemProperties(virtualBox.SystemProperties, pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.ISystemProperties>(pointer),
+                (value, out uint result) => value.MinGuestRAM(out result),
+                (value, out uint result) => value.MaxGuestRAM(out result),
+                (value, out uint result) => value.MinGuestCPUCount(out result),
+                (value, out uint result) => value.MaxGuestCPUCount(out result),
+                (value, out uint result) => value.MaxGuestMonitors(out result),
+                (value, out IntPtr result) => value.DefaultMachineFolder(out result),
+                (value, out IntPtr result) => value.DefaultHardDiskFormat(out result)),
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IHost>(pointer)),
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.ISystemProperties>(pointer)),
             CreateMachineV70);
@@ -851,6 +895,23 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 HResult.ThrowIfFailed(virtualBox.FindMachine(name.DangerousGetHandle(), out var pointer), "IVirtualBox.FindMachine");
                 return ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IMachine>(pointer);
             },
+            virtualBox => ReadHost(virtualBox.Host, pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IHost>(pointer),
+                (value, out uint result) => value.ProcessorCount(out result),
+                (value, out uint result) => value.ProcessorOnlineCount(out result),
+                (value, out uint result) => value.ProcessorCoreCount(out result),
+                (value, out uint result) => value.MemorySize(out result),
+                (value, out uint result) => value.MemoryAvailable(out result),
+                (value, out IntPtr result) => value.OperatingSystem(out result),
+                (value, out IntPtr result) => value.OSVersion(out result),
+                (value, out long result) => value.UTCTime(out result)),
+            virtualBox => ReadSystemProperties(virtualBox.SystemProperties, pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.ISystemProperties>(pointer),
+                (value, out uint result) => value.MinGuestRAM(out result),
+                (value, out uint result) => value.MaxGuestRAM(out result),
+                (value, out uint result) => value.MinGuestCPUCount(out result),
+                (value, out uint result) => value.MaxGuestCPUCount(out result),
+                (value, out uint result) => value.MaxGuestMonitors(out result),
+                (value, out IntPtr result) => value.DefaultMachineFolder(out result),
+                (value, out IntPtr result) => value.DefaultHardDiskFormat(out result)),
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IHost>(pointer)),
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.ISystemProperties>(pointer)),
             CreateMachineV71);
@@ -872,6 +933,23 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 HResult.ThrowIfFailed(virtualBox.FindMachine(name.DangerousGetHandle(), out var pointer), "IVirtualBox.FindMachine");
                 return ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IMachine>(pointer);
             },
+            virtualBox => ReadHost(virtualBox.Host, pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IHost>(pointer),
+                (value, out uint result) => value.ProcessorCount(out result),
+                (value, out uint result) => value.ProcessorOnlineCount(out result),
+                (value, out uint result) => value.ProcessorCoreCount(out result),
+                (value, out uint result) => value.MemorySize(out result),
+                (value, out uint result) => value.MemoryAvailable(out result),
+                (value, out IntPtr result) => value.OperatingSystem(out result),
+                (value, out IntPtr result) => value.OSVersion(out result),
+                (value, out long result) => value.UTCTime(out result)),
+            virtualBox => ReadSystemProperties(virtualBox.SystemProperties, pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.ISystemProperties>(pointer),
+                (value, out uint result) => value.MinGuestRAM(out result),
+                (value, out uint result) => value.MaxGuestRAM(out result),
+                (value, out uint result) => value.MinGuestCPUCount(out result),
+                (value, out uint result) => value.MaxGuestCPUCount(out result),
+                (value, out uint result) => value.MaxGuestMonitors(out result),
+                (value, out IntPtr result) => value.DefaultMachineFolder(out result),
+                (value, out IntPtr result) => value.DefaultHardDiskFormat(out result)),
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IHost>(pointer)),
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.ISystemProperties>(pointer)),
             CreateMachineV72);
@@ -1309,6 +1387,81 @@ internal static class VirtualBoxRuntimeAdapterFactory
         return MachineStateCompatibilityMapper.FromReleaseName(name);
     }
 
+    private static VirtualBoxHost ReadHost<THost>(
+        InterfaceGetter getter,
+        Func<IntPtr, THost> create,
+        UIntGetter<THost> processorCount,
+        UIntGetter<THost> processorOnlineCount,
+        UIntGetter<THost> processorCoreCount,
+        UIntGetter<THost> memorySize,
+        UIntGetter<THost> memoryAvailable,
+        BstrGetter<THost> operatingSystem,
+        BstrGetter<THost> osVersion,
+        LongGetter<THost> utcTime) where THost : class
+    {
+        HResult.ThrowIfFailed(getter(out var pointer), "IVirtualBox.Host");
+        var host = create(pointer);
+        try
+        {
+            return new VirtualBoxHost(
+                ReadUInt(host, processorCount, "IHost.ProcessorCount"),
+                ReadUInt(host, processorOnlineCount, "IHost.ProcessorOnlineCount"),
+                ReadUInt(host, processorCoreCount, "IHost.ProcessorCoreCount"),
+                ReadUInt(host, memorySize, "IHost.MemorySize"),
+                ReadUInt(host, memoryAvailable, "IHost.MemoryAvailable"),
+                ReadBstr(host, operatingSystem, "IHost.OperatingSystem"),
+                ReadBstr(host, osVersion, "IHost.OSVersion"),
+                ReadLong(host, utcTime, "IHost.UTCTime"));
+        }
+        finally { ComObjectMarshaller.Release(host); }
+    }
+
+    private static VirtualBoxSystemProperties ReadSystemProperties<TProperties>(
+        InterfaceGetter getter,
+        Func<IntPtr, TProperties> create,
+        UIntGetter<TProperties> minGuestRam,
+        UIntGetter<TProperties> maxGuestRam,
+        UIntGetter<TProperties> minGuestCpuCount,
+        UIntGetter<TProperties> maxGuestCpuCount,
+        UIntGetter<TProperties> maxGuestMonitors,
+        BstrGetter<TProperties> defaultMachineFolder,
+        BstrGetter<TProperties> defaultHardDiskFormat) where TProperties : class
+    {
+        HResult.ThrowIfFailed(getter(out var pointer), "IVirtualBox.SystemProperties");
+        var properties = create(pointer);
+        try
+        {
+            return new VirtualBoxSystemProperties(
+                ReadUInt(properties, minGuestRam, "ISystemProperties.MinGuestRAM"),
+                ReadUInt(properties, maxGuestRam, "ISystemProperties.MaxGuestRAM"),
+                ReadUInt(properties, minGuestCpuCount, "ISystemProperties.MinGuestCPUCount"),
+                ReadUInt(properties, maxGuestCpuCount, "ISystemProperties.MaxGuestCPUCount"),
+                ReadUInt(properties, maxGuestMonitors, "ISystemProperties.MaxGuestMonitors"),
+                ReadBstr(properties, defaultMachineFolder, "ISystemProperties.DefaultMachineFolder"),
+                ReadBstr(properties, defaultHardDiskFormat, "ISystemProperties.DefaultHardDiskFormat"));
+        }
+        finally { ComObjectMarshaller.Release(properties); }
+    }
+
+    private static uint ReadUInt<T>(T instance, UIntGetter<T> getter, string operation)
+    {
+        HResult.ThrowIfFailed(getter(instance, out var value), operation);
+        return value;
+    }
+
+    private static long ReadLong<T>(T instance, LongGetter<T> getter, string operation)
+    {
+        HResult.ThrowIfFailed(getter(instance, out var value), operation);
+        return value;
+    }
+
+    private static string ReadBstr<T>(T instance, BstrGetter<T> getter, string operation)
+    {
+        HResult.ThrowIfFailed(getter(instance, out var pointer), operation);
+        using var value = BStrHandle.FromOwned(pointer);
+        return value.ToManagedString();
+    }
+
     private static string ReadBstr(BstrGetter getter, string operation)
     {
         HResult.ThrowIfFailed(getter(out var pointer), operation);
@@ -1324,4 +1477,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
 
     private delegate int BstrGetter(out IntPtr value);
     private delegate int InterfaceGetter(out IntPtr value);
+    private delegate int UIntGetter<T>(T instance, out uint value);
+    private delegate int LongGetter<T>(T instance, out long value);
+    private delegate int BstrGetter<T>(T instance, out IntPtr value);
 }

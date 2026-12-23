@@ -68,7 +68,7 @@ public sealed class VirtualBoxConnection : IDisposable
     /// <summary>Gets the host as the 7.2 interface. Use GetHostObject for other releases.</summary>
     public ComObjectLease<IHost> GetHost()
     {
-        var value = Adapter.GetHost();
+        var value = Adapter.GetHostObject();
         if (value is IHost host)
             return new ComObjectLease<IHost>(host);
 
@@ -76,12 +76,15 @@ public sealed class VirtualBoxConnection : IDisposable
         throw new NotSupportedException("The typed GetHost method exposes only the VirtualBox 7.2 interface. Use GetHostObject for other release families.");
     }
 
-    public ComObjectLease<object> GetHostObject() => new ComObjectLease<object>(Adapter.GetHost());
+    public ComObjectLease<object> GetHostObject() => new ComObjectLease<object>(Adapter.GetHostObject());
+
+    /// <summary>Gets a release-neutral snapshot of host hardware and operating-system information.</summary>
+    public VirtualBoxHost GetHostInfo() => Adapter.GetHost();
 
     /// <summary>Gets system properties as the 7.2 interface. Use GetSystemPropertiesObject for other releases.</summary>
     public ComObjectLease<ISystemProperties> GetSystemProperties()
     {
-        var value = Adapter.GetSystemProperties();
+        var value = Adapter.GetSystemPropertiesObject();
         if (value is ISystemProperties properties)
             return new ComObjectLease<ISystemProperties>(properties);
 
@@ -90,7 +93,10 @@ public sealed class VirtualBoxConnection : IDisposable
     }
 
     public ComObjectLease<object> GetSystemPropertiesObject() =>
-        new ComObjectLease<object>(Adapter.GetSystemProperties());
+        new ComObjectLease<object>(Adapter.GetSystemPropertiesObject());
+
+    /// <summary>Gets a release-neutral snapshot of guest limits and VirtualBox defaults.</summary>
+    public VirtualBoxSystemProperties GetSystemPropertiesInfo() => Adapter.GetSystemProperties();
 
     public void Dispose()
     {
