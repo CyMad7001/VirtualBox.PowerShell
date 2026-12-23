@@ -59,6 +59,7 @@ function Get-VBoxMachine {
         [Parameter(Mandatory=$true,ParameterSetName='ByName')][ValidateNotNullOrEmpty()][string]$Name,
         [Parameter(Mandatory=$true,ParameterSetName='ById')][ValidateNotNullOrEmpty()][string]$Id,
         [Parameter()][ValidateNotNullOrEmpty()][string]$State,
+        [Parameter()][ValidateNotNullOrEmpty()][string]$OSTypeId,
         [Parameter()][VirtualBox.Runtime.VirtualBoxConnection]$Connection
     )
     if ($null -eq $Connection) { $Connection = Get-DefaultVirtualBoxConnection }
