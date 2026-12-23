@@ -89,9 +89,6 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         Assert.Equal("Paused", machine.State.ToString());
         machine.Resume();
         Assert.Equal("Running", machine.State.ToString());
-        machine.Reset();
-        Assert.Equal("Running", machine.State.ToString());
-
         Console.WriteLine($"[RuntimeIntegration] SaveState starting; {GetMachineSessionDiagnostics(machine, apiVersion!)}");
         using (var saveState = machine.SaveState())
         {
@@ -110,8 +107,12 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         {
             try
             {
-                using var resume = machine.Launch("headless");
-                resume.WaitForCompletion(120_000);
+                using (var resume = machine.Launch("headless"))
+                {
+                    resume.WaitForCompletion(120_000);
+                }
+
+                WaitForHeadlessEventLoop();
                 break;
             }
             catch (Exception exception) when (exception.HResult == unchecked((int)0x80BB0007))
@@ -142,6 +143,9 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         using (var deleteLiveProgress = machine.DeleteSnapshot(liveSnapshotId))
             deleteLiveProgress.WaitForCompletion(120_000);
 
+        machine.Reset();
+        Assert.Equal("Running", machine.State.ToString());
+
         using (var powerDown = machine.PowerDown())
             powerDown.WaitForCompletion(120_000);
         Assert.Equal("PoweredOff", machine.State.ToString());
@@ -151,9 +155,7 @@ public sealed class VirtualBoxRuntimeIntegrationTests
     private static void WaitForHeadlessEventLoop()
     {
         var logFolder = Environment.GetEnvironmentVariable("VBOX_INTEGRATION_LOG_FOLDER");
-        Assert.False(
-            string.IsNullOrWhiteSpace(logFolder),
-            "The runtime harness must set VBOX_INTEGRATION_LOG_FOLDER to the disposable VM Logs directory.");
+        Assert.False(string.IsNullOrWhiteSpace(logFolder));
 
         var logPath = Path.Combine(logFolder!, "VBox.log");
         var timeout = Stopwatch.StartNew();
