@@ -74,6 +74,9 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         Assert.Equal("PoweredOff", machine.State.ToString());
         Assert.True(machine.CPUCount > 0);
         Assert.True(machine.MemorySize > 0);
+        Assert.False(string.IsNullOrWhiteSpace(machine.SettingsFilePath));
+        Assert.False(string.IsNullOrWhiteSpace(machine.SnapshotFolder));
+        Assert.InRange(machine.CPUExecutionCap, 1u, 100u);
         Assert.False(string.IsNullOrWhiteSpace(machine.SessionState));
         Assert.Equal(0u, machine.SessionProcessId);
         machine.SaveSettings();

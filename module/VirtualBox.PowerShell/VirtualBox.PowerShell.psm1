@@ -230,6 +230,9 @@ function Get-VBoxMachineSummary {
             SessionProcessId = $Machine.SessionProcessId
             CPUCount = $Machine.CPUCount
             MemorySizeMB = $Machine.MemorySize
+            CPUExecutionCap = $Machine.CPUExecutionCap
+            SettingsFilePath = $Machine.SettingsFilePath
+            SnapshotFolder = $Machine.SnapshotFolder
             Machine = $Machine
         }
     }

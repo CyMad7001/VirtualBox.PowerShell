@@ -31,6 +31,9 @@ internal interface IVirtualBoxMachineAdapter : IDisposable
     MachineState State { get; }
     uint CPUCount { get; }
     uint MemorySize { get; }
+    string SettingsFilePath { get; }
+    string SnapshotFolder { get; }
+    uint CPUExecutionCap { get; }
     bool GuestEnteredAcpiMode { get; }
     bool PowerButtonHandled { get; }
     string SessionState { get; }
@@ -122,6 +125,9 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
     private readonly Func<TMachine, MachineState> _state;
     private readonly Func<TMachine, uint> _cpuCount;
     private readonly Func<TMachine, uint> _memorySize;
+    private readonly Func<TMachine, string> _settingsFilePath;
+    private readonly Func<TMachine, string> _snapshotFolder;
+    private readonly Func<TMachine, uint> _cpuExecutionCap;
     private readonly Action<TMachine> _saveSettings;
     private readonly Func<TMachine, string, IEnumerable<string>?, VirtualBoxProgress> _launch;
     private readonly Func<TMachine, VirtualBoxProgress> _saveState;
@@ -143,6 +149,9 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
         Func<TMachine, MachineState> state,
         Func<TMachine, uint> cpuCount,
         Func<TMachine, uint> memorySize,
+        Func<TMachine, string> settingsFilePath,
+        Func<TMachine, string> snapshotFolder,
+        Func<TMachine, uint> cpuExecutionCap,
         Action<TMachine> saveSettings,
         Func<TMachine, string, IEnumerable<string>?, VirtualBoxProgress> launch,
         Func<TMachine, VirtualBoxProgress> saveState,
@@ -163,6 +172,9 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
         _state = state;
         _cpuCount = cpuCount;
         _memorySize = memorySize;
+        _settingsFilePath = settingsFilePath;
+        _snapshotFolder = snapshotFolder;
+        _cpuExecutionCap = cpuExecutionCap;
         _saveSettings = saveSettings;
         _launch = launch;
         _saveState = saveState;
@@ -187,6 +199,9 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
     public MachineState State => _state(Raw);
     public uint CPUCount => _cpuCount(Raw);
     public uint MemorySize => _memorySize(Raw);
+    public string SettingsFilePath => _settingsFilePath(Raw);
+    public string SnapshotFolder => _snapshotFolder(Raw);
+    public uint CPUExecutionCap => _cpuExecutionCap(Raw);
     public bool GuestEnteredAcpiMode => _guestEnteredAcpiMode(Raw);
     public bool PowerButtonHandled => _powerButtonHandled(Raw);
     public string SessionState => _sessionState(Raw);
@@ -970,6 +985,9 @@ internal static class VirtualBoxRuntimeAdapterFactory
             value => { HResult.ThrowIfFailed(value.State(out var state), "IMachine.State"); return MapState(state); },
             value => { HResult.ThrowIfFailed(value.CPUCount(out var count), "IMachine.CPUCount"); return count; },
             value => { HResult.ThrowIfFailed(value.MemorySize(out var size), "IMachine.MemorySize"); return size; },
+            value => ReadBstr(value.SettingsFilePath, "IMachine.SettingsFilePath"),
+            value => ReadBstr(value.SnapshotFolder, "IMachine.SnapshotFolder"),
+            value => { HResult.ThrowIfFailed(value.CPUExecutionCap(out var cap), "IMachine.CPUExecutionCap"); return cap; },
             value => MachineRuntimeOperations.SaveSettings(
                 value,
                 createSession,
@@ -1069,6 +1087,9 @@ internal static class VirtualBoxRuntimeAdapterFactory
             value => { HResult.ThrowIfFailed(value.State(out var state), "IMachine.State"); return MapState(state); },
             value => { HResult.ThrowIfFailed(value.CPUCount(out var count), "IMachine.CPUCount"); return count; },
             value => { HResult.ThrowIfFailed(value.MemorySize(out var size), "IMachine.MemorySize"); return size; },
+            value => ReadBstr(value.SettingsFilePath, "IMachine.SettingsFilePath"),
+            value => ReadBstr(value.SnapshotFolder, "IMachine.SnapshotFolder"),
+            value => { HResult.ThrowIfFailed(value.CPUExecutionCap(out var cap), "IMachine.CPUExecutionCap"); return cap; },
             value => MachineRuntimeOperations.SaveSettings(
                 value,
                 createSession,
@@ -1168,6 +1189,9 @@ internal static class VirtualBoxRuntimeAdapterFactory
             value => { HResult.ThrowIfFailed(value.State(out var state), "IMachine.State"); return MapState(state); },
             value => { HResult.ThrowIfFailed(value.CPUCount(out var count), "IMachine.CPUCount"); return count; },
             value => { HResult.ThrowIfFailed(value.MemorySize(out var size), "IMachine.MemorySize"); return size; },
+            value => ReadBstr(value.SettingsFilePath, "IMachine.SettingsFilePath"),
+            value => ReadBstr(value.SnapshotFolder, "IMachine.SnapshotFolder"),
+            value => { HResult.ThrowIfFailed(value.CPUExecutionCap(out var cap), "IMachine.CPUExecutionCap"); return cap; },
             value => MachineRuntimeOperations.SaveSettings(
                 value,
                 createSession,
@@ -1267,6 +1291,9 @@ internal static class VirtualBoxRuntimeAdapterFactory
             value => { HResult.ThrowIfFailed(value.State(out var state), "IMachine.State"); return MapState(state); },
             value => { HResult.ThrowIfFailed(value.CPUCount(out var count), "IMachine.CPUCount"); return count; },
             value => { HResult.ThrowIfFailed(value.MemorySize(out var size), "IMachine.MemorySize"); return size; },
+            value => ReadBstr(value.SettingsFilePath, "IMachine.SettingsFilePath"),
+            value => ReadBstr(value.SnapshotFolder, "IMachine.SnapshotFolder"),
+            value => { HResult.ThrowIfFailed(value.CPUExecutionCap(out var cap), "IMachine.CPUExecutionCap"); return cap; },
             value => MachineRuntimeOperations.SaveSettings(
                 value,
                 createSession,

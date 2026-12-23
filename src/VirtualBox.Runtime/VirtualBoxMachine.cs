@@ -26,6 +26,9 @@ public sealed class VirtualBoxMachine : IDisposable
     public MachineState State => Adapter.State;
     public uint CPUCount => Adapter.CPUCount;
     public uint MemorySize => Adapter.MemorySize;
+    public string SettingsFilePath => Adapter.SettingsFilePath;
+    public string SnapshotFolder => Adapter.SnapshotFolder;
+    public uint CPUExecutionCap => Adapter.CPUExecutionCap;
 
     public bool GuestEnteredAcpiMode => Adapter.GuestEnteredAcpiMode;
 

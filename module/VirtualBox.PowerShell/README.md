@@ -22,7 +22,10 @@ $connection = Connect-VirtualBox
 # Supported families: 6.1, 7.0, 7.1 and 7.2 (default: 7.2.24).
 Get-VBoxVersion
 $machines = Get-VBoxMachine
-$machines | Format-Table Name, Id, State, CPUCount, MemorySize
+$machine = $machines | Select-Object -First 1
+# Managed machine properties include SettingsFilePath, SnapshotFolder and CPUExecutionCap.
+$machine | Format-List Name, SettingsFilePath, SnapshotFolder, CPUExecutionCap
+$machines | Format-Table Name, Id, State, CPUCount, MemorySize, CPUExecutionCap
 
 # Look up a machine by its VirtualBox UUID (exact match).
 Get-VBoxMachine -Id '01234567-89ab-cdef-0123-456789abcdef'

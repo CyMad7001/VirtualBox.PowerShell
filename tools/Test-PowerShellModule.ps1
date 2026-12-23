@@ -78,6 +78,13 @@ if ($machineCommand.Parameters['Id'].ParameterType -ne [string]) {
     throw 'Get-VBoxMachine Id parameter must be a string.'
 }
 
+$machineType = [VirtualBox.Runtime.VirtualBoxMachine]
+foreach ($propertyName in @('SettingsFilePath', 'SnapshotFolder', 'CPUExecutionCap')) {
+    if ($null -eq $machineType.GetProperty($propertyName)) {
+        throw "VirtualBoxMachine must expose the '$propertyName' managed property."
+    }
+}
+
 $loadedNames = @([AppDomain]::CurrentDomain.GetAssemblies() | ForEach-Object { $_.GetName().Name })
 foreach ($assemblyName in @('VirtualBox.Interop', 'VirtualBox.Runtime')) {
     if ($assemblyName -notin $loadedNames) { throw "Module did not load required assembly '$assemblyName'." }
