@@ -42,6 +42,20 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         Assert.NotNull(host.Value);
         Assert.NotNull(systemProperties.Value);
 
+        // Exercise the release-neutral snapshots against the installed COM server.
+        var hostInfo = connection.GetHostInfo();
+        Assert.True(hostInfo.ProcessorCount > 0);
+        Assert.True(hostInfo.MemorySize > 0);
+        Assert.False(string.IsNullOrWhiteSpace(hostInfo.OperatingSystem));
+
+        var systemPropertiesInfo = connection.GetSystemPropertiesInfo();
+        Assert.True(systemPropertiesInfo.MinGuestRAM > 0);
+        Assert.True(systemPropertiesInfo.MaxGuestRAM >= systemPropertiesInfo.MinGuestRAM);
+        Assert.True(systemPropertiesInfo.MinGuestCPUCount > 0);
+        Assert.True(systemPropertiesInfo.MaxGuestCPUCount >= systemPropertiesInfo.MinGuestCPUCount);
+        Assert.False(string.IsNullOrWhiteSpace(systemPropertiesInfo.DefaultMachineFolder));
+        Assert.False(string.IsNullOrWhiteSpace(systemPropertiesInfo.DefaultHardDiskFormat));
+
         var machines = connection.GetMachines();
         try
         {
