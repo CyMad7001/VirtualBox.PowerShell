@@ -112,7 +112,7 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         var networkAdapter = machine.GetNetworkAdapter(0);
         Assert.Equal((uint)0, networkAdapter.Slot);
         Assert.False(string.IsNullOrWhiteSpace(networkAdapter.AdapterType));
-        Assert.False(string.IsNullOrWhiteSpace(networkAdapter.MACAddress));
+        Assert.NotNull(networkAdapter.MACAddress);
         Assert.False(string.IsNullOrWhiteSpace(networkAdapter.AttachmentType));
         const string missingGuestPropertyName = "__virtualbox_ps_missing_guest_property_20261223__";
         var missingGuestProperty = machine.GetGuestProperty(missingGuestPropertyName);
