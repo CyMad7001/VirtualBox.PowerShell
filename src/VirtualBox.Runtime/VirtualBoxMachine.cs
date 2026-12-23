@@ -31,6 +31,10 @@ public sealed class VirtualBoxMachine : IDisposable
 
     public bool PowerButtonHandled => Adapter.PowerButtonHandled;
 
+    public string SessionState => Adapter.SessionState;
+
+    public uint SessionProcessId => Adapter.SessionProcessId;
+
     public void SaveSettings() => Adapter.SaveSettings();
 
     public VirtualBoxProgress Launch(string frontend = "headless", IEnumerable<string>? environmentChanges = null) =>

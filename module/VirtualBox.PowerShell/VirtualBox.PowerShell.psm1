@@ -196,6 +196,8 @@ function Get-VBoxMachineSummary {
             Description = $Machine.Description
             OSTypeId = $Machine.OSTypeId
             State = $Machine.State
+            SessionState = $Machine.SessionState
+            SessionProcessId = $Machine.SessionProcessId
             CPUCount = $Machine.CPUCount
             MemorySizeMB = $Machine.MemorySize
             Machine = $Machine

@@ -31,6 +31,8 @@ internal interface IVirtualBoxMachineAdapter : IDisposable
     uint MemorySize { get; }
     bool GuestEnteredAcpiMode { get; }
     bool PowerButtonHandled { get; }
+    string SessionState { get; }
+    uint SessionProcessId { get; }
     void SaveSettings();
     VirtualBoxProgress Launch(string frontend, IEnumerable<string>? environmentChanges);
     VirtualBoxProgress SaveState();
@@ -119,6 +121,8 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
     private readonly Action<TMachine, VirtualBoxConsoleCommand> _consoleCommand;
     private readonly Func<TMachine, bool> _guestEnteredAcpiMode;
     private readonly Func<TMachine, bool> _powerButtonHandled;
+    private readonly Func<TMachine, string> _sessionState;
+    private readonly Func<TMachine, uint> _sessionProcessId;
 
     internal VirtualBoxMachineRuntimeAdapter(
         TMachine machine,
@@ -137,7 +141,9 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
         Func<TMachine, string, VirtualBoxProgress> deleteSnapshot,
         Action<TMachine, VirtualBoxConsoleCommand> consoleCommand,
         Func<TMachine, bool> guestEnteredAcpiMode,
-        Func<TMachine, bool> powerButtonHandled)
+        Func<TMachine, bool> powerButtonHandled,
+        Func<TMachine, string> sessionState,
+        Func<TMachine, uint> sessionProcessId)
     {
         _machine = machine ?? throw new ArgumentNullException(nameof(machine));
         _name = name;
@@ -156,6 +162,8 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
         _consoleCommand = consoleCommand;
         _guestEnteredAcpiMode = guestEnteredAcpiMode;
         _powerButtonHandled = powerButtonHandled;
+        _sessionState = sessionState;
+        _sessionProcessId = sessionProcessId;
     }
 
     private TMachine Raw => Volatile.Read(ref _machine)
@@ -171,6 +179,8 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
     public uint MemorySize => _memorySize(Raw);
     public bool GuestEnteredAcpiMode => _guestEnteredAcpiMode(Raw);
     public bool PowerButtonHandled => _powerButtonHandled(Raw);
+    public string SessionState => _sessionState(Raw);
+    public uint SessionProcessId => _sessionProcessId(Raw);
     public void SaveSettings() => _saveSettings(Raw);
     public VirtualBoxProgress Launch(string frontend, IEnumerable<string>? environmentChanges) => _launch(Raw, frontend, environmentChanges);
     public VirtualBoxProgress SaveState() => _saveState(Raw);
@@ -960,7 +970,9 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 {
                     var result = console.GetPowerButtonHandled(out var handled);
                     return (result, "IConsole.GetPowerButtonHandled", handled);
-                }));
+                }),
+            value => { HResult.ThrowIfFailed(value.SessionState(out var state), "IMachine.SessionState"); return state.ToString(); },
+            value => { HResult.ThrowIfFailed(value.SessionPID(out var processId), "IMachine.SessionPID"); return processId; });
     }
 
     private static IVirtualBoxMachineAdapter CreateMachineV70(VirtualBox.Interop.V7_0_6.IMachine machine)
@@ -1057,7 +1069,9 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 {
                     var result = console.GetPowerButtonHandled(out var handled);
                     return (result, "IConsole.GetPowerButtonHandled", handled);
-                }));
+                }),
+            value => { HResult.ThrowIfFailed(value.SessionState(out var state), "IMachine.SessionState"); return state.ToString(); },
+            value => { HResult.ThrowIfFailed(value.SessionPID(out var processId), "IMachine.SessionPID"); return processId; });
     }
 
     private static IVirtualBoxMachineAdapter CreateMachineV71(VirtualBox.Interop.V7_1_8.IMachine machine)
@@ -1154,7 +1168,9 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 {
                     var result = console.GetPowerButtonHandled(out var handled);
                     return (result, "IConsole.GetPowerButtonHandled", handled);
-                }));
+                }),
+            value => { HResult.ThrowIfFailed(value.SessionState(out var state), "IMachine.SessionState"); return state.ToString(); },
+            value => { HResult.ThrowIfFailed(value.SessionPID(out var processId), "IMachine.SessionPID"); return processId; });
     }
 
     private static IVirtualBoxMachineAdapter CreateMachineV72(VirtualBox.Interop.V7_2_24.IMachine machine)
@@ -1251,7 +1267,9 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 {
                     var result = console.GetPowerButtonHandled(out var handled);
                     return (result, "IConsole.GetPowerButtonHandled", handled);
-                }));
+                }),
+            value => { HResult.ThrowIfFailed(value.SessionState(out var state), "IMachine.SessionState"); return state.ToString(); },
+            value => { HResult.ThrowIfFailed(value.SessionPID(out var processId), "IMachine.SessionPID"); return processId; });
     }
 
     private static IntPtr DeleteSnapshotV61(VirtualBox.Interop.V6_1_4.IMachine machine, IntPtr snapshotId)

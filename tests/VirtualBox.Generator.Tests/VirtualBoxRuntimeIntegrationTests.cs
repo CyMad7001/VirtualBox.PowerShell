@@ -59,6 +59,8 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         Assert.Equal("PoweredOff", machine.State.ToString());
         Assert.True(machine.CPUCount > 0);
         Assert.True(machine.MemorySize > 0);
+        Assert.False(string.IsNullOrWhiteSpace(machine.SessionState));
+        Assert.Equal(0u, machine.SessionProcessId);
         machine.SaveSettings();
 
         string snapshotId;
@@ -82,6 +84,8 @@ public sealed class VirtualBoxRuntimeIntegrationTests
             Console.WriteLine($"[RuntimeIntegration] Launch progress completed; {GetMachineSessionDiagnostics(machine, apiVersion!)}");
         }
         Assert.Equal("Running", machine.State.ToString());
+        Assert.False(string.IsNullOrWhiteSpace(machine.SessionState));
+        Assert.True(machine.SessionProcessId > 0);
         WaitForHeadlessEventLoop();
         Console.WriteLine("[RuntimeIntegration] VBoxHeadless event loop is ready.");
         Assert.False(machine.GuestEnteredAcpiMode);
