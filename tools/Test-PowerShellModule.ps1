@@ -54,6 +54,14 @@ if ($connectCommand.Parameters['ApiVersion'].ParameterType -ne [string]) {
     throw 'Connect-VirtualBox ApiVersion parameter must be a string.'
 }
 
+$machineCommand = Get-Command Get-VBoxMachine -Module $module.Name
+if (-not $machineCommand.Parameters.ContainsKey('State')) {
+    throw 'Get-VBoxMachine must expose the State filter parameter.'
+}
+if ($machineCommand.Parameters['State'].ParameterType -ne [string]) {
+    throw 'Get-VBoxMachine State parameter must be a string.'
+}
+
 $loadedNames = @([AppDomain]::CurrentDomain.GetAssemblies() | ForEach-Object { $_.GetName().Name })
 foreach ($assemblyName in @('VirtualBox.Interop', 'VirtualBox.Runtime')) {
     if ($assemblyName -notin $loadedNames) { throw "Module did not load required assembly '$assemblyName'." }

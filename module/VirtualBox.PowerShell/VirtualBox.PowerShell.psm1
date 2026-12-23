@@ -57,11 +57,20 @@ function Get-VBoxMachine {
     [CmdletBinding(DefaultParameterSetName='All')]
     param(
         [Parameter(Mandatory=$true,ParameterSetName='ByName')][ValidateNotNullOrEmpty()][string]$Name,
+        [Parameter()][ValidateNotNullOrEmpty()][string]$State,
         [Parameter()][VirtualBox.Runtime.VirtualBoxConnection]$Connection
     )
     if ($null -eq $Connection) { $Connection = Get-DefaultVirtualBoxConnection }
-    if ($PSCmdlet.ParameterSetName -eq 'ByName') { $Connection.FindMachine($Name) }
-    else { $Connection.GetMachines() }
+    $machines = if ($PSCmdlet.ParameterSetName -eq 'ByName') {
+        @($Connection.FindMachine($Name))
+    } else {
+        @($Connection.GetMachines())
+    }
+    if ($PSBoundParameters.ContainsKey('State')) {
+        $machines | Where-Object { [string]$_.State -eq $State }
+    } else {
+        $machines
+    }
 }
 
 function Start-VBoxMachine {

@@ -37,7 +37,7 @@
             Tags = @('VirtualBox', 'Hypervisor', 'VM', 'COM', 'Automation')
             LicenseUri = 'https://github.com/CyMad7001/VirtualBox.PowerShell/blob/feature/v0.1/LICENSE'
             ProjectUri = 'https://github.com/CyMad7001/VirtualBox.PowerShell'
-            ReleaseNotes = 'Adds host/system-property access, machine summaries, ACPI status queries, pause/resume/reset and ACPI power/sleep button controls.'
+            ReleaseNotes = 'Adds state-filtered machine inventory alongside host/system-property access, machine summaries, ACPI status queries and VM execution controls.'
         }
     }
 }

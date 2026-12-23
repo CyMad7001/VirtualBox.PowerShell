@@ -24,6 +24,10 @@ Get-VBoxVersion
 $machines = Get-VBoxMachine
 $machines | Format-Table Name, Id, State, CPUCount, MemorySize
 
+# Filter inventory by the VirtualBox machine state (case-insensitive).
+Get-VBoxMachine -State Running
+Get-VBoxMachine -State PoweredOff
+
 # Start returns an asynchronous progress object. Wait explicitly.
 $progress = $machines | Where-Object Name -eq 'Development' | Start-VBoxMachine -Frontend headless
 Wait-VBoxOperation $progress
@@ -50,7 +54,7 @@ Disconnect-VirtualBox $connection
 ## Commands
 
 - `Connect-VirtualBox`, `Disconnect-VirtualBox`
-- `Get-VBoxVersion`, `Get-VBoxMachine`, `Get-VBoxMachineSummary`
+- `Get-VBoxVersion`, `Get-VBoxMachine` (supports `-Name` and `-State` filters), `Get-VBoxMachineSummary`
 - `Get-VBoxHost`, `Get-VBoxSystemProperties`
 - `Start-VBoxMachine`, `Stop-VBoxMachine`, `Suspend-VBoxMachine`, `Resume-VBoxMachine`, `Reset-VBoxMachine`, `Send-VBoxPowerButton`, `Send-VBoxSleepButton`
 - `Save-VBoxMachineState`, `New-VBoxSnapshot`, `Remove-VBoxSnapshot`, `Wait-VBoxOperation`
