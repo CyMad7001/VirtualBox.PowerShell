@@ -97,6 +97,9 @@ public sealed class VirtualBoxMachine : IDisposable
 
     public IReadOnlyList<VirtualBoxMediumAttachment> GetMediumAttachments() => Adapter.GetMediumAttachments();
 
+    /// <summary>Gets immutable metadata for all machine-level shared folders.</summary>
+    public IReadOnlyList<VirtualBoxSharedFolder> GetSharedFolders() => Adapter.GetSharedFolders();
+
     public bool GuestEnteredAcpiMode => Adapter.GuestEnteredAcpiMode;
 
     public bool PowerButtonHandled => Adapter.PowerButtonHandled;

@@ -91,6 +91,13 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         var extraDataKeys = machine.GetExtraDataKeys();
         Assert.NotNull(extraDataKeys);
         Assert.NotNull(machine.GetGroups());
+        var sharedFolders = machine.GetSharedFolders();
+        Assert.NotNull(sharedFolders);
+        Assert.All(sharedFolders, folder =>
+        {
+            Assert.False(string.IsNullOrWhiteSpace(folder.Name));
+            Assert.False(string.IsNullOrWhiteSpace(folder.HostPath));
+        });
         const string missingGuestPropertyName = "__virtualbox_ps_missing_guest_property_20261223__";
         var missingGuestProperty = machine.GetGuestProperty(missingGuestPropertyName);
         Assert.Equal(missingGuestPropertyName, missingGuestProperty.Name);
@@ -104,10 +111,10 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         Assert.Equal(string.Empty, storedGuestProperty.Flags);
 
         const string explicitFlagsGuestPropertyName = "/PowerShellSDK/IntegrationTest/GuestPropertyExplicitFlags";
-        machine.SetGuestProperty(explicitFlagsGuestPropertyName, "runtime-test-value-with-flags", "TRANSIENT");
+        machine.SetGuestProperty(explicitFlagsGuestPropertyName, "runtime-test-value-with-flags", "RDONLYGUEST");
         var storedGuestPropertyWithFlags = machine.GetGuestProperty(explicitFlagsGuestPropertyName);
         Assert.Equal("runtime-test-value-with-flags", storedGuestPropertyWithFlags.Value);
-        Assert.True(storedGuestPropertyWithFlags.Flags.Contains("TRANSIENT", StringComparison.OrdinalIgnoreCase));
+        Assert.True(storedGuestPropertyWithFlags.Flags.Contains("RDONLYGUEST", StringComparison.OrdinalIgnoreCase));
 
         var guestProperties = machine.GetGuestProperties("/PowerShellSDK/IntegrationTest/GuestProperty*");
         Assert.NotNull(guestProperties);

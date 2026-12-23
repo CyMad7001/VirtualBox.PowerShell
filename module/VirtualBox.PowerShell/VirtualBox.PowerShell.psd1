@@ -25,6 +25,7 @@
         'Restore-VBoxSnapshot',
         'Get-VBoxHostNetworkInterface',
         'Get-VBoxMachineGuestProperty',
+        'Get-VBoxMachineSharedFolder',
         'Get-VBoxMachineGuestProperties',
         'Set-VBoxMachineGuestProperty',
         'Remove-VBoxMachineGuestProperty',

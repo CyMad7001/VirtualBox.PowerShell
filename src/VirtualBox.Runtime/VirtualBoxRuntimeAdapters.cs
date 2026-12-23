@@ -42,6 +42,7 @@ internal interface IVirtualBoxMachineAdapter : IDisposable
     IReadOnlyList<string> GetGroups();
     IReadOnlyList<VirtualBoxStorageController> GetStorageControllers();
     IReadOnlyList<VirtualBoxMediumAttachment> GetMediumAttachments();
+    IReadOnlyList<VirtualBoxSharedFolder> GetSharedFolders();
     bool GuestEnteredAcpiMode { get; }
     bool PowerButtonHandled { get; }
     string SessionState { get; }
@@ -153,6 +154,7 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
     private readonly Func<TMachine, IReadOnlyList<string>> _getGroups;
     private readonly Func<TMachine, IReadOnlyList<VirtualBoxStorageController>> _getStorageControllers;
     private readonly Func<TMachine, IReadOnlyList<VirtualBoxMediumAttachment>> _getMediumAttachments;
+    private readonly Func<TMachine, IReadOnlyList<VirtualBoxSharedFolder>> _getSharedFolders;
     private readonly Action<TMachine> _saveSettings;
     private readonly Func<TMachine, string, IEnumerable<string>?, VirtualBoxProgress> _launch;
     private readonly Func<TMachine, VirtualBoxProgress> _saveState;
@@ -244,6 +246,7 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
         _getGuestProperties = getGuestProperties ?? throw new ArgumentNullException(nameof(getGuestProperties));
         _setGuestProperty = setGuestProperty ?? throw new ArgumentNullException(nameof(setGuestProperty));
         _deleteGuestProperty = deleteGuestProperty ?? throw new ArgumentNullException(nameof(deleteGuestProperty));
+        _getSharedFolders = getSharedFolders ?? throw new ArgumentNullException(nameof(getSharedFolders));
     }
 
     private TMachine Raw => Volatile.Read(ref _machine)
@@ -266,6 +269,7 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
     public IReadOnlyList<string> GetGroups() => _getGroups(Raw);
     public IReadOnlyList<VirtualBoxStorageController> GetStorageControllers() => _getStorageControllers(Raw);
     public IReadOnlyList<VirtualBoxMediumAttachment> GetMediumAttachments() => _getMediumAttachments(Raw);
+    public IReadOnlyList<VirtualBoxSharedFolder> GetSharedFolders() => _getSharedFolders(Raw);
     public bool GuestEnteredAcpiMode => _guestEnteredAcpiMode(Raw);
     public bool PowerButtonHandled => _powerButtonHandled(Raw);
     public string SessionState => _sessionState(Raw);
@@ -1432,7 +1436,18 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IMachine>(pointer),
                 name,
                 (VirtualBox.Interop.V6_1_4.IMachine item, IntPtr key) => item.DeleteGuestProperty(key),
-                item => item.SaveSettings()));
+                item => item.SaveSettings()),
+            value => ReadSharedFolders(
+                value,
+                item => { var resultCode = item.SharedFolders(out var pointer); return (resultCode, pointer); },
+                (VirtualBox.Interop.V6_1_4.ISharedFolder item, out IntPtr result) => item.Name(out result),
+                (VirtualBox.Interop.V6_1_4.ISharedFolder item, out IntPtr result) => item.HostPath(out result),
+                (VirtualBox.Interop.V6_1_4.ISharedFolder item, out int result) => item.Accessible(out result),
+                (VirtualBox.Interop.V6_1_4.ISharedFolder item, out int result) => item.Writable(out result),
+                (VirtualBox.Interop.V6_1_4.ISharedFolder item, out int result) => item.AutoMount(out result),
+                (VirtualBox.Interop.V6_1_4.ISharedFolder item, out IntPtr result) => item.AutoMountPoint(out result),
+                (VirtualBox.Interop.V6_1_4.ISharedFolder item, out IntPtr result) => item.LastAccessError(out result),
+                (VirtualBox.Interop.V6_1_4.ISharedFolder item) => null));
     }
 
     private static IVirtualBoxMachineAdapter CreateMachineV70(VirtualBox.Interop.V7_0_6.IMachine machine)
@@ -1673,7 +1688,18 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IMachine>(pointer),
                 name,
                 (VirtualBox.Interop.V7_0_6.IMachine item, IntPtr key) => item.DeleteGuestProperty(key),
-                item => item.SaveSettings()));
+                item => item.SaveSettings()),
+            value => ReadSharedFolders(
+                value,
+                item => { var resultCode = item.SharedFolders(out var pointer); return (resultCode, pointer); },
+                (VirtualBox.Interop.V7_0_6.ISharedFolder item, out IntPtr result) => item.Name(out result),
+                (VirtualBox.Interop.V7_0_6.ISharedFolder item, out IntPtr result) => item.HostPath(out result),
+                (VirtualBox.Interop.V7_0_6.ISharedFolder item, out int result) => item.Accessible(out result),
+                (VirtualBox.Interop.V7_0_6.ISharedFolder item, out int result) => item.Writable(out result),
+                (VirtualBox.Interop.V7_0_6.ISharedFolder item, out int result) => item.AutoMount(out result),
+                (VirtualBox.Interop.V7_0_6.ISharedFolder item, out IntPtr result) => item.AutoMountPoint(out result),
+                (VirtualBox.Interop.V7_0_6.ISharedFolder item, out IntPtr result) => item.LastAccessError(out result),
+                (VirtualBox.Interop.V7_0_6.ISharedFolder item) => null));
     }
 
     private static IVirtualBoxMachineAdapter CreateMachineV71(VirtualBox.Interop.V7_1_8.IMachine machine)
@@ -1914,7 +1940,22 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IMachine>(pointer),
                 name,
                 (VirtualBox.Interop.V7_1_8.IMachine item, IntPtr key) => item.DeleteGuestProperty(key),
-                item => item.SaveSettings()));
+                item => item.SaveSettings()),
+            value => ReadSharedFolders(
+                value,
+                item => { var resultCode = item.SharedFolders(out var pointer); return (resultCode, pointer); },
+                (VirtualBox.Interop.V7_1_8.ISharedFolder item, out IntPtr result) => item.Name(out result),
+                (VirtualBox.Interop.V7_1_8.ISharedFolder item, out IntPtr result) => item.HostPath(out result),
+                (VirtualBox.Interop.V7_1_8.ISharedFolder item, out int result) => item.Accessible(out result),
+                (VirtualBox.Interop.V7_1_8.ISharedFolder item, out int result) => item.Writable(out result),
+                (VirtualBox.Interop.V7_1_8.ISharedFolder item, out int result) => item.AutoMount(out result),
+                (VirtualBox.Interop.V7_1_8.ISharedFolder item, out IntPtr result) => item.AutoMountPoint(out result),
+                (VirtualBox.Interop.V7_1_8.ISharedFolder item, out IntPtr result) => item.LastAccessError(out result),
+                (VirtualBox.Interop.V7_1_8.ISharedFolder item) =>
+                {
+                    HResult.ThrowIfFailed(item.SymlinkPolicy(out var policy), "ISharedFolder.SymlinkPolicy");
+                    return policy.ToString();
+                }));
     }
 
     private static IVirtualBoxMachineAdapter CreateMachineV72(VirtualBox.Interop.V7_2_24.IMachine machine)
@@ -2155,7 +2196,22 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IMachine>(pointer),
                 name,
                 (VirtualBox.Interop.V7_2_24.IMachine item, IntPtr key) => item.DeleteGuestProperty(key),
-                item => item.SaveSettings()));
+                item => item.SaveSettings()),
+            value => ReadSharedFolders(
+                value,
+                item => { var resultCode = item.SharedFolders(out var pointer); return (resultCode, pointer); },
+                (VirtualBox.Interop.V7_2_24.ISharedFolder item, out IntPtr result) => item.Name(out result),
+                (VirtualBox.Interop.V7_2_24.ISharedFolder item, out IntPtr result) => item.HostPath(out result),
+                (VirtualBox.Interop.V7_2_24.ISharedFolder item, out int result) => item.Accessible(out result),
+                (VirtualBox.Interop.V7_2_24.ISharedFolder item, out int result) => item.Writable(out result),
+                (VirtualBox.Interop.V7_2_24.ISharedFolder item, out int result) => item.AutoMount(out result),
+                (VirtualBox.Interop.V7_2_24.ISharedFolder item, out IntPtr result) => item.AutoMountPoint(out result),
+                (VirtualBox.Interop.V7_2_24.ISharedFolder item, out IntPtr result) => item.LastAccessError(out result),
+                (VirtualBox.Interop.V7_2_24.ISharedFolder item) =>
+                {
+                    HResult.ThrowIfFailed(item.SymlinkPolicy(out var policy), "ISharedFolder.SymlinkPolicy");
+                    return policy.ToString();
+                }));
     }
 
     private static IntPtr DeleteSnapshotV61(VirtualBox.Interop.V6_1_4.IMachine machine, IntPtr snapshotId)
@@ -2327,6 +2383,49 @@ internal static class VirtualBoxRuntimeAdapterFactory
         }
 
         return properties.AsReadOnly();
+    }
+
+    private static IReadOnlyList<VirtualBoxSharedFolder> ReadSharedFolders<TMachine, TSharedFolder>(
+        TMachine machine,
+        Func<TMachine, (int Result, IntPtr Pointer)> getSharedFolders,
+        BstrGetter<TSharedFolder> getName,
+        BstrGetter<TSharedFolder> getHostPath,
+        IntGetter<TSharedFolder> getAccessible,
+        IntGetter<TSharedFolder> getWritable,
+        IntGetter<TSharedFolder> getAutoMount,
+        BstrGetter<TSharedFolder> getAutoMountPoint,
+        BstrGetter<TSharedFolder> getLastAccessError,
+        Func<TSharedFolder, string?> getSymlinkPolicy)
+        where TMachine : class
+        where TSharedFolder : class
+    {
+        var result = getSharedFolders(machine);
+        using var array = ComSafeArrayHandle.FromOwned(result.Pointer);
+        HResult.ThrowIfFailed(result.Result, "IMachine.SharedFolders");
+        var sharedFolders = ComSafeArrayMarshaller.ReadInterfaceArray<TSharedFolder>(array);
+        try
+        {
+            var snapshots = new List<VirtualBoxSharedFolder>(sharedFolders.Count);
+            foreach (var sharedFolder in sharedFolders)
+            {
+                snapshots.Add(new VirtualBoxSharedFolder(
+                    ReadOwnedBstr(sharedFolder, getName, "ISharedFolder.Name"),
+                    ReadOwnedBstr(sharedFolder, getHostPath, "ISharedFolder.HostPath"),
+                    ReadBoolean(sharedFolder, getAccessible, "ISharedFolder.Accessible"),
+                    ReadBoolean(sharedFolder, getWritable, "ISharedFolder.Writable"),
+                    ReadBoolean(sharedFolder, getAutoMount, "ISharedFolder.AutoMount"),
+                    ReadOwnedBstr(sharedFolder, getAutoMountPoint, "ISharedFolder.AutoMountPoint"),
+                    ReadOwnedBstr(sharedFolder, getLastAccessError, "ISharedFolder.LastAccessError"),
+                    getSymlinkPolicy(sharedFolder)));
+            }
+
+            return snapshots.AsReadOnly();
+        }
+        finally
+        {
+            foreach (var sharedFolder in sharedFolders)
+                ComObjectMarshaller.Release(sharedFolder);
+        }
     }
 
     private static VirtualBoxGuestProperty ReadGuestProperty<TMachine>(

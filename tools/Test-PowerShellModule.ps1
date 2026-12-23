@@ -38,6 +38,7 @@ $expectedCommands = @(
     'Restore-VBoxSnapshot',
     'Get-VBoxHostNetworkInterface',
     'Get-VBoxMachineGuestProperty',
+    'Get-VBoxMachineSharedFolder',
     'Get-VBoxMachineGuestProperties',
     'Set-VBoxMachineGuestProperty',
     'Remove-VBoxMachineGuestProperty',
@@ -126,7 +127,7 @@ if ($null -eq $machineType.GetMethod('GetStorageControllers') -or $null -eq $mac
     throw 'VirtualBoxMachine must expose both managed storage inventory methods.'
 }
 
-foreach ($methodName in @('GetConfigurationInfo', 'GetExtraData', 'GetExtraDataKeys', 'GetGroups', 'GetCurrentSnapshotInfo', 'FindSnapshotInfo', 'RestoreSnapshot', 'GetGuestProperty', 'GetGuestProperties', 'SetGuestProperty', 'DeleteGuestProperty')) {
+foreach ($methodName in @('GetConfigurationInfo', 'GetExtraData', 'GetExtraDataKeys', 'GetGroups', 'GetCurrentSnapshotInfo', 'FindSnapshotInfo', 'RestoreSnapshot', 'GetGuestProperty', 'GetGuestProperties', 'GetSharedFolders', 'SetGuestProperty', 'DeleteGuestProperty')) {
     if ($null -eq $machineType.GetMethod($methodName)) {
         throw "VirtualBoxMachine must expose the '$methodName' managed method."
     }
