@@ -96,19 +96,29 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         Assert.Equal(missingGuestPropertyName, missingGuestProperty.Name);
         Assert.Equal(string.Empty, missingGuestProperty.Value);
         Assert.Equal(string.Empty, missingGuestProperty.Flags);
-        const string testGuestPropertyName = "/PowerShellSDK/IntegrationTest/GuestProperty";
-        machine.SetGuestProperty(testGuestPropertyName, "runtime-test-value");
-        var storedGuestProperty = machine.GetGuestProperty(testGuestPropertyName);
+        const string defaultFlagsGuestPropertyName = "/PowerShellSDK/IntegrationTest/GuestPropertyDefaultFlags";
+        machine.SetGuestProperty(defaultFlagsGuestPropertyName, "runtime-test-value");
+        var storedGuestProperty = machine.GetGuestProperty(defaultFlagsGuestPropertyName);
         Assert.Equal("runtime-test-value", storedGuestProperty.Value);
         Assert.True(storedGuestProperty.TimeStamp > 0);
-        var guestProperties = machine.GetGuestProperties("*");
+        Assert.Equal(string.Empty, storedGuestProperty.Flags);
+
+        const string explicitFlagsGuestPropertyName = "/PowerShellSDK/IntegrationTest/GuestPropertyExplicitFlags";
+        machine.SetGuestProperty(explicitFlagsGuestPropertyName, "runtime-test-value-with-flags", "TRANSIENT");
+        var storedGuestPropertyWithFlags = machine.GetGuestProperty(explicitFlagsGuestPropertyName);
+        Assert.Equal("runtime-test-value-with-flags", storedGuestPropertyWithFlags.Value);
+        Assert.True(storedGuestPropertyWithFlags.Flags.Contains("TRANSIENT", StringComparison.OrdinalIgnoreCase));
+
+        var guestProperties = machine.GetGuestProperties("/PowerShellSDK/IntegrationTest/GuestProperty*");
         Assert.NotNull(guestProperties);
         Assert.All(guestProperties, property => Assert.False(string.IsNullOrWhiteSpace(property.Name)));
-        var enumeratedGuestProperty = Assert.Single(guestProperties.Where(property => property.Name == testGuestPropertyName));
-        Assert.Equal("runtime-test-value", enumeratedGuestProperty.Value);
-        Assert.True(enumeratedGuestProperty.TimeStamp > 0);
-        machine.DeleteGuestProperty(testGuestPropertyName);
-        Assert.Equal(string.Empty, machine.GetGuestProperty(testGuestPropertyName).Value);
+        Assert.Contains(guestProperties, property => property.Name == defaultFlagsGuestPropertyName && property.Value == "runtime-test-value");
+        Assert.Contains(guestProperties, property => property.Name == explicitFlagsGuestPropertyName && property.Value == "runtime-test-value-with-flags");
+
+        machine.DeleteGuestProperty(defaultFlagsGuestPropertyName);
+        machine.DeleteGuestProperty(explicitFlagsGuestPropertyName);
+        Assert.Equal(string.Empty, machine.GetGuestProperty(defaultFlagsGuestPropertyName).Value);
+        Assert.Equal(string.Empty, machine.GetGuestProperty(explicitFlagsGuestPropertyName).Value);
         Assert.Null(machine.GetCurrentSnapshotInfo());
         Assert.Equal(extraDataKeys.Count, extraDataKeys.Distinct(StringComparer.Ordinal).Count());
         Assert.NotNull(machine.GetExtraData("GUI/LastCloseAction"));

@@ -1272,7 +1272,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
             value => MachineRuntimeOperations.SaveSettings(
                 value,
                 createSession,
-                (item, session) => item.LockMachine(session, VirtualBox.Interop.V6_1_4.LockType.Write),
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V6_1_4.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IMachine>(pointer),
                 mutable => HResult.ThrowIfFailed(mutable.SaveSettings(), "IMachine.SaveSettings")),
             (value, frontend, environment) => MachineRuntimeOperations.Launch(value, createSession,
@@ -1315,7 +1315,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
             (value, id) => MachineRuntimeOperations.DeleteSnapshot(
                 value,
                 createSession,
-                (item, session) => item.LockMachine(session, VirtualBox.Interop.V6_1_4.LockType.Write),
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V6_1_4.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IMachine>(pointer),
                 id,
                 DeleteSnapshotV61),
@@ -1380,7 +1380,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
             (value, snapshotId) => MachineRuntimeOperations.RestoreSnapshot(
                 value,
                 createSession,
-                (item, session) => item.LockMachine(session, VirtualBox.Interop.V6_1_4.LockType.Write),
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V6_1_4.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IMachine>(pointer),
                 snapshotId,
                 (item, id) => { var resultCode = item.FindSnapshot(id, out var pointer); return (resultCode, pointer); },
@@ -1417,19 +1417,22 @@ internal static class VirtualBoxRuntimeAdapterFactory
             (value, name, propertyValue, flags) => WriteGuestProperty(
                 value,
                 createSession,
-                (item, session) => item.LockMachine(session, VirtualBox.Interop.V6_1_4.LockType.Write),
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V6_1_4.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IMachine>(pointer),
                 name,
                 propertyValue,
                 flags,
-                (VirtualBox.Interop.V6_1_4.IMachine item, IntPtr key, IntPtr property, IntPtr propertyFlags) => item.SetGuestProperty(key, property, propertyFlags)),
+                (VirtualBox.Interop.V6_1_4.IMachine item, IntPtr key, IntPtr property) => item.SetGuestPropertyValue(key, property),
+                (VirtualBox.Interop.V6_1_4.IMachine item, IntPtr key, IntPtr property, IntPtr propertyFlags) => item.SetGuestProperty(key, property, propertyFlags),
+                item => item.SaveSettings()),
             (value, name) => RemoveGuestProperty(
                 value,
                 createSession,
-                (item, session) => item.LockMachine(session, VirtualBox.Interop.V6_1_4.LockType.Write),
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V6_1_4.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IMachine>(pointer),
                 name,
-                (VirtualBox.Interop.V6_1_4.IMachine item, IntPtr key) => item.DeleteGuestProperty(key)));
+                (VirtualBox.Interop.V6_1_4.IMachine item, IntPtr key) => item.DeleteGuestProperty(key),
+                item => item.SaveSettings()));
     }
 
     private static IVirtualBoxMachineAdapter CreateMachineV70(VirtualBox.Interop.V7_0_6.IMachine machine)
@@ -1510,7 +1513,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
             value => MachineRuntimeOperations.SaveSettings(
                 value,
                 createSession,
-                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_0_6.LockType.Write),
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_0_6.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IMachine>(pointer),
                 mutable => HResult.ThrowIfFailed(mutable.SaveSettings(), "IMachine.SaveSettings")),
             (value, frontend, environment) => MachineRuntimeOperations.Launch(value, createSession,
@@ -1553,7 +1556,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
             (value, id) => MachineRuntimeOperations.DeleteSnapshot(
                 value,
                 createSession,
-                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_0_6.LockType.Write),
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_0_6.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IMachine>(pointer),
                 id,
                 DeleteSnapshotV70),
@@ -1618,7 +1621,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
             (value, snapshotId) => MachineRuntimeOperations.RestoreSnapshot(
                 value,
                 createSession,
-                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_0_6.LockType.Write),
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_0_6.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IMachine>(pointer),
                 snapshotId,
                 (item, id) => { var resultCode = item.FindSnapshot(id, out var pointer); return (resultCode, pointer); },
@@ -1655,19 +1658,22 @@ internal static class VirtualBoxRuntimeAdapterFactory
             (value, name, propertyValue, flags) => WriteGuestProperty(
                 value,
                 createSession,
-                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_0_6.LockType.Write),
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_0_6.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IMachine>(pointer),
                 name,
                 propertyValue,
                 flags,
-                (VirtualBox.Interop.V7_0_6.IMachine item, IntPtr key, IntPtr property, IntPtr propertyFlags) => item.SetGuestProperty(key, property, propertyFlags)),
+                (VirtualBox.Interop.V7_0_6.IMachine item, IntPtr key, IntPtr property) => item.SetGuestPropertyValue(key, property),
+                (VirtualBox.Interop.V7_0_6.IMachine item, IntPtr key, IntPtr property, IntPtr propertyFlags) => item.SetGuestProperty(key, property, propertyFlags),
+                item => item.SaveSettings()),
             (value, name) => RemoveGuestProperty(
                 value,
                 createSession,
-                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_0_6.LockType.Write),
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_0_6.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IMachine>(pointer),
                 name,
-                (VirtualBox.Interop.V7_0_6.IMachine item, IntPtr key) => item.DeleteGuestProperty(key)));
+                (VirtualBox.Interop.V7_0_6.IMachine item, IntPtr key) => item.DeleteGuestProperty(key),
+                item => item.SaveSettings()));
     }
 
     private static IVirtualBoxMachineAdapter CreateMachineV71(VirtualBox.Interop.V7_1_8.IMachine machine)
@@ -1748,7 +1754,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
             value => MachineRuntimeOperations.SaveSettings(
                 value,
                 createSession,
-                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_1_8.LockType.Write),
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_1_8.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IMachine>(pointer),
                 mutable => HResult.ThrowIfFailed(mutable.SaveSettings(), "IMachine.SaveSettings")),
             (value, frontend, environment) => MachineRuntimeOperations.Launch(value, createSession,
@@ -1791,7 +1797,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
             (value, id) => MachineRuntimeOperations.DeleteSnapshot(
                 value,
                 createSession,
-                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_1_8.LockType.Write),
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_1_8.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IMachine>(pointer),
                 id,
                 DeleteSnapshotV71),
@@ -1856,7 +1862,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
             (value, snapshotId) => MachineRuntimeOperations.RestoreSnapshot(
                 value,
                 createSession,
-                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_1_8.LockType.Write),
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_1_8.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IMachine>(pointer),
                 snapshotId,
                 (item, id) => { var resultCode = item.FindSnapshot(id, out var pointer); return (resultCode, pointer); },
@@ -1893,19 +1899,22 @@ internal static class VirtualBoxRuntimeAdapterFactory
             (value, name, propertyValue, flags) => WriteGuestProperty(
                 value,
                 createSession,
-                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_1_8.LockType.Write),
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_1_8.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IMachine>(pointer),
                 name,
                 propertyValue,
                 flags,
-                (VirtualBox.Interop.V7_1_8.IMachine item, IntPtr key, IntPtr property, IntPtr propertyFlags) => item.SetGuestProperty(key, property, propertyFlags)),
+                (VirtualBox.Interop.V7_1_8.IMachine item, IntPtr key, IntPtr property) => item.SetGuestPropertyValue(key, property),
+                (VirtualBox.Interop.V7_1_8.IMachine item, IntPtr key, IntPtr property, IntPtr propertyFlags) => item.SetGuestProperty(key, property, propertyFlags),
+                item => item.SaveSettings()),
             (value, name) => RemoveGuestProperty(
                 value,
                 createSession,
-                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_1_8.LockType.Write),
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_1_8.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IMachine>(pointer),
                 name,
-                (VirtualBox.Interop.V7_1_8.IMachine item, IntPtr key) => item.DeleteGuestProperty(key)));
+                (VirtualBox.Interop.V7_1_8.IMachine item, IntPtr key) => item.DeleteGuestProperty(key),
+                item => item.SaveSettings()));
     }
 
     private static IVirtualBoxMachineAdapter CreateMachineV72(VirtualBox.Interop.V7_2_24.IMachine machine)
@@ -1986,7 +1995,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
             value => MachineRuntimeOperations.SaveSettings(
                 value,
                 createSession,
-                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_2_24.LockType.Write),
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_2_24.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IMachine>(pointer),
                 mutable => HResult.ThrowIfFailed(mutable.SaveSettings(), "IMachine.SaveSettings")),
             (value, frontend, environment) => MachineRuntimeOperations.Launch(value, createSession,
@@ -2029,7 +2038,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
             (value, id) => MachineRuntimeOperations.DeleteSnapshot(
                 value,
                 createSession,
-                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_2_24.LockType.Write),
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_2_24.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IMachine>(pointer),
                 id,
                 DeleteSnapshotV72),
@@ -2094,7 +2103,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
             (value, snapshotId) => MachineRuntimeOperations.RestoreSnapshot(
                 value,
                 createSession,
-                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_2_24.LockType.Write),
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_2_24.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IMachine>(pointer),
                 snapshotId,
                 (item, id) => { var resultCode = item.FindSnapshot(id, out var pointer); return (resultCode, pointer); },
@@ -2131,19 +2140,22 @@ internal static class VirtualBoxRuntimeAdapterFactory
             (value, name, propertyValue, flags) => WriteGuestProperty(
                 value,
                 createSession,
-                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_2_24.LockType.Write),
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_2_24.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IMachine>(pointer),
                 name,
                 propertyValue,
                 flags,
-                (VirtualBox.Interop.V7_2_24.IMachine item, IntPtr key, IntPtr property, IntPtr propertyFlags) => item.SetGuestProperty(key, property, propertyFlags)),
+                (VirtualBox.Interop.V7_2_24.IMachine item, IntPtr key, IntPtr property) => item.SetGuestPropertyValue(key, property),
+                (VirtualBox.Interop.V7_2_24.IMachine item, IntPtr key, IntPtr property, IntPtr propertyFlags) => item.SetGuestProperty(key, property, propertyFlags),
+                item => item.SaveSettings()),
             (value, name) => RemoveGuestProperty(
                 value,
                 createSession,
-                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_2_24.LockType.Write),
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_2_24.LockType.Shared),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IMachine>(pointer),
                 name,
-                (VirtualBox.Interop.V7_2_24.IMachine item, IntPtr key) => item.DeleteGuestProperty(key)));
+                (VirtualBox.Interop.V7_2_24.IMachine item, IntPtr key) => item.DeleteGuestProperty(key),
+                item => item.SaveSettings()));
     }
 
     private static IntPtr DeleteSnapshotV61(VirtualBox.Interop.V6_1_4.IMachine machine, IntPtr snapshotId)
@@ -2243,17 +2255,30 @@ internal static class VirtualBoxRuntimeAdapterFactory
         string name,
         string value,
         string flags,
-        Func<TMachine, IntPtr, IntPtr, IntPtr, int> setGuestProperty)
+        Func<TMachine, IntPtr, IntPtr, int> setGuestPropertyValue,
+        Func<TMachine, IntPtr, IntPtr, IntPtr, int> setGuestProperty,
+        Func<TMachine, int> saveSettings)
         where TMachine : class
     {
         ExecuteMachineWrite(machine, createSession, lockMachine, createMutableMachine, mutableMachine =>
         {
             using var nameHandle = BStrHandle.Allocate(name);
             using var valueHandle = BStrHandle.Allocate(value);
-            using var flagsHandle = BStrHandle.Allocate(flags);
-            HResult.ThrowIfFailed(
-                setGuestProperty(mutableMachine, nameHandle.DangerousGetHandle(), valueHandle.DangerousGetHandle(), flagsHandle.DangerousGetHandle()),
-                "IMachine.SetGuestProperty");
+            if (string.IsNullOrEmpty(flags))
+            {
+                HResult.ThrowIfFailed(
+                    setGuestPropertyValue(mutableMachine, nameHandle.DangerousGetHandle(), valueHandle.DangerousGetHandle()),
+                    "IMachine.SetGuestPropertyValue");
+            }
+            else
+            {
+                using var flagsHandle = BStrHandle.Allocate(flags);
+                HResult.ThrowIfFailed(
+                    setGuestProperty(mutableMachine, nameHandle.DangerousGetHandle(), valueHandle.DangerousGetHandle(), flagsHandle.DangerousGetHandle()),
+                    "IMachine.SetGuestProperty");
+            }
+
+            HResult.ThrowIfFailed(saveSettings(mutableMachine), "IMachine.SaveSettings");
         });
     }
 
@@ -2263,13 +2288,15 @@ internal static class VirtualBoxRuntimeAdapterFactory
         Func<TMachine, IntPtr, int> lockMachine,
         Func<IntPtr, TMachine> createMutableMachine,
         string name,
-        Func<TMachine, IntPtr, int> deleteGuestProperty)
+        Func<TMachine, IntPtr, int> deleteGuestProperty,
+        Func<TMachine, int> saveSettings)
         where TMachine : class
     {
         ExecuteMachineWrite(machine, createSession, lockMachine, createMutableMachine, mutableMachine =>
         {
             using var nameHandle = BStrHandle.Allocate(name);
             HResult.ThrowIfFailed(deleteGuestProperty(mutableMachine, nameHandle.DangerousGetHandle()), "IMachine.DeleteGuestProperty");
+            HResult.ThrowIfFailed(saveSettings(mutableMachine), "IMachine.SaveSettings");
         });
     }
 
