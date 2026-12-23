@@ -146,15 +146,17 @@ public sealed class VirtualBoxRuntimeIntegrationTests
             liveSnapshotId = liveSnapshot.SnapshotId;
         }
 
-        using (var deleteLiveProgress = machine.DeleteSnapshot(liveSnapshotId))
-            deleteLiveProgress.WaitForCompletion(120_000);
-
         machine.Reset();
         Assert.Equal("Running", machine.State.ToString());
 
         using (var powerDown = machine.PowerDown())
             powerDown.WaitForCompletion(120_000);
         Assert.Equal("PoweredOff", machine.State.ToString());
+
+        // Deleting the snapshot while VBoxHeadless is active can tear down
+        // the RPC channel on some VirtualBox 7.2 builds. Delete it after power-off.
+        using (var deleteLiveProgress = machine.DeleteSnapshot(liveSnapshotId))
+            deleteLiveProgress.WaitForCompletion(120_000);
     }
 
 
