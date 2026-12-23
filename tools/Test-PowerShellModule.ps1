@@ -35,6 +35,7 @@ $expectedCommands = @(
     'Get-VBoxMachineGroups',
     'Get-VBoxCurrentSnapshot',
     'Get-VBoxSnapshot',
+    'Restore-VBoxSnapshot',
     'Get-VBoxHost',
     'Get-VBoxSystemProperties',
     'Get-VBoxHostInfo',
@@ -106,7 +107,7 @@ if ($null -eq $machineType.GetMethod('GetStorageControllers') -or $null -eq $mac
     throw 'VirtualBoxMachine must expose both managed storage inventory methods.'
 }
 
-foreach ($methodName in @('GetConfigurationInfo', 'GetExtraData', 'GetExtraDataKeys', 'GetGroups', 'GetCurrentSnapshotInfo', 'FindSnapshotInfo')) {
+foreach ($methodName in @('GetConfigurationInfo', 'GetExtraData', 'GetExtraDataKeys', 'GetGroups', 'GetCurrentSnapshotInfo', 'FindSnapshotInfo', 'RestoreSnapshot')) {
     if ($null -eq $machineType.GetMethod($methodName)) {
         throw "VirtualBoxMachine must expose the '$methodName' managed method."
     }
@@ -121,6 +122,13 @@ if ($extraDataCommand.Parameters['Key'].ParameterType -ne [string]) {
 $groupsCommand = Get-Command Get-VBoxMachineGroups -Module $module.Name
 $snapshotCommand = Get-Command Get-VBoxCurrentSnapshot -Module $module.Name
 $findSnapshotCommand = Get-Command Get-VBoxSnapshot -Module $module.Name
+$restoreSnapshotCommand = Get-Command Restore-VBoxSnapshot -Module $module.Name
+if ($restoreSnapshotCommand.Parameters['Machine'].ParameterType -ne $machineType) {
+    throw 'Restore-VBoxSnapshot Machine parameter must be a VirtualBoxMachine.'
+}
+if (-not $restoreSnapshotCommand.Parameters.ContainsKey('Confirm')) {
+    throw 'Restore-VBoxSnapshot must support ShouldProcess confirmation.'
+}
 if ($findSnapshotCommand.Parameters['Machine'].ParameterType -ne $machineType) {
     throw 'Get-VBoxSnapshot Machine parameter must be a VirtualBoxMachine.'
 }

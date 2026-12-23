@@ -21,6 +21,8 @@ public sealed class VirtualBoxManagedMachineSurfaceTests
         Assert.Contains("GetGroups", methods);
         Assert.Contains("GetCurrentSnapshotInfo", methods);
         Assert.Contains("FindSnapshotInfo", methods);
+        Assert.Contains("RestoreSnapshot", methods);
+        Assert.Equal(typeof(VirtualBoxProgress), typeof(VirtualBoxMachine).GetMethod("RestoreSnapshot")!.ReturnType);
         Assert.Equal(typeof(VirtualBoxSnapshot), typeof(VirtualBoxMachine).GetMethod("FindSnapshotInfo")!.ReturnType);
         Assert.Equal(typeof(VirtualBoxSnapshot), typeof(VirtualBoxMachine).GetMethod("GetCurrentSnapshotInfo")!.ReturnType);
         Assert.Equal(new[] { "Id", "Name", "Description", "TimeStamp", "ChildrenCount", "IsOnline", "Children" }, typeof(VirtualBoxSnapshot).GetProperties().Select(property => property.Name).ToArray());

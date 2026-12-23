@@ -55,6 +55,14 @@ public sealed class VirtualBoxMachine : IDisposable
     /// <exception cref="VirtualBoxComException">The machine has no snapshots or no matching snapshot exists.</exception>
     public VirtualBoxSnapshot FindSnapshotInfo(string? nameOrId = null) => Adapter.FindSnapshotInfo(nameOrId);
 
+    /// <summary>Restores the machine to the specified snapshot.</summary>
+    /// <remarks>Restoring a snapshot discards the machine's current state and may revert virtual disk contents.</remarks>
+    public VirtualBoxProgress RestoreSnapshot(string snapshotId)
+    {
+        if (string.IsNullOrWhiteSpace(snapshotId)) throw new ArgumentException("A snapshot identifier is required.", nameof(snapshotId));
+        return Adapter.RestoreSnapshot(snapshotId);
+    }
+
     public IReadOnlyList<VirtualBoxStorageController> GetStorageControllers() => Adapter.GetStorageControllers();
 
     public IReadOnlyList<VirtualBoxMediumAttachment> GetMediumAttachments() => Adapter.GetMediumAttachments();

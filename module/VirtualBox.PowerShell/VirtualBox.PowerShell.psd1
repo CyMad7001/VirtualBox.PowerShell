@@ -22,6 +22,7 @@
         'Get-VBoxMachineGroups',
         'Get-VBoxCurrentSnapshot',
         'Get-VBoxSnapshot',
+        'Restore-VBoxSnapshot',
         'Get-VBoxHost',
         'Get-VBoxSystemProperties',
         'Get-VBoxHostInfo',

@@ -46,6 +46,7 @@ internal interface IVirtualBoxMachineAdapter : IDisposable
     uint SessionProcessId { get; }
     VirtualBoxSnapshot? GetCurrentSnapshotInfo();
     VirtualBoxSnapshot FindSnapshotInfo(string? nameOrId);
+    VirtualBoxProgress RestoreSnapshot(string snapshotId);
     void SaveSettings();
     VirtualBoxProgress Launch(string frontend, IEnumerable<string>? environmentChanges);
     VirtualBoxProgress SaveState();
@@ -155,6 +156,7 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
     private readonly Func<TMachine, uint> _sessionProcessId;
     private readonly Func<TMachine, VirtualBoxSnapshot?> _getCurrentSnapshotInfo;
     private readonly Func<TMachine, string?, VirtualBoxSnapshot> _findSnapshotInfo;
+    private readonly Func<TMachine, string, VirtualBoxProgress> _restoreSnapshot;
 
     internal VirtualBoxMachineRuntimeAdapter(
         TMachine machine,
@@ -186,7 +188,8 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
         Func<TMachine, string> sessionState,
         Func<TMachine, uint> sessionProcessId,
         Func<TMachine, VirtualBoxSnapshot?> getCurrentSnapshotInfo,
-        Func<TMachine, string?, VirtualBoxSnapshot> findSnapshotInfo)
+        Func<TMachine, string?, VirtualBoxSnapshot> findSnapshotInfo,
+        Func<TMachine, string, VirtualBoxProgress> restoreSnapshot)
     {
         _machine = machine ?? throw new ArgumentNullException(nameof(machine));
         _name = name;
@@ -218,6 +221,7 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
         _sessionProcessId = sessionProcessId;
         _getCurrentSnapshotInfo = getCurrentSnapshotInfo ?? throw new ArgumentNullException(nameof(getCurrentSnapshotInfo));
         _findSnapshotInfo = findSnapshotInfo ?? throw new ArgumentNullException(nameof(findSnapshotInfo));
+        _restoreSnapshot = restoreSnapshot ?? throw new ArgumentNullException(nameof(restoreSnapshot));
     }
 
     private TMachine Raw => Volatile.Read(ref _machine)
@@ -246,6 +250,7 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
     public uint SessionProcessId => _sessionProcessId(Raw);
     public VirtualBoxSnapshot? GetCurrentSnapshotInfo() => _getCurrentSnapshotInfo(Raw);
     public VirtualBoxSnapshot FindSnapshotInfo(string? nameOrId) => _findSnapshotInfo(Raw, nameOrId);
+    public VirtualBoxProgress RestoreSnapshot(string snapshotId) => _restoreSnapshot(Raw, snapshotId);
     public void SaveSettings() => _saveSettings(Raw);
     public VirtualBoxProgress Launch(string frontend, IEnumerable<string>? environmentChanges) => _launch(Raw, frontend, environmentChanges);
     public VirtualBoxProgress SaveState() => _saveState(Raw);
@@ -824,6 +829,84 @@ internal static class MachineRuntimeOperations
             ComObjectMarshaller.Release(mutableMachine);
         }
     }
+    public static VirtualBoxProgress RestoreSnapshot<TMachine, TSnapshot>(
+        TMachine machine,
+        Func<ISession> createSession,
+        Func<TMachine, IntPtr, int> lockMachine,
+        Func<IntPtr, TMachine> createMutableMachine,
+        string snapshotId,
+        Func<TMachine, IntPtr, (int Result, IntPtr Snapshot)> findSnapshot,
+        Func<IntPtr, TSnapshot> createSnapshot,
+        Func<TMachine, TSnapshot, (int Result, IntPtr Progress)> restoreSnapshot)
+        where TMachine : class
+        where TSnapshot : class
+    {
+        var session = createSession();
+        var locked = false;
+        TMachine? mutableMachine = null;
+        TSnapshot? snapshot = null;
+        try
+        {
+            var sessionPointer = ComObjectMarshaller.GetInterfacePointer<ISession>(session);
+            try
+            {
+                HResult.ThrowIfFailed(lockMachine(machine, sessionPointer), "IMachine.LockMachine");
+                locked = true;
+            }
+            finally
+            {
+                Marshal.Release(sessionPointer);
+            }
+
+            HResult.ThrowIfFailed(session.Machine(out var mutableMachinePointer), "ISession.Machine");
+            mutableMachine = createMutableMachine(mutableMachinePointer);
+            using var id = BStrHandle.Allocate(snapshotId);
+            var findResult = findSnapshot(mutableMachine, id.DangerousGetHandle());
+            if (findResult.Snapshot == IntPtr.Zero)
+            {
+                HResult.ThrowIfFailed(findResult.Result, "IMachine.FindSnapshot");
+                throw new InvalidOperationException("IMachine.FindSnapshot succeeded without returning an ISnapshot interface.");
+            }
+
+            snapshot = createSnapshot(findResult.Snapshot);
+            HResult.ThrowIfFailed(findResult.Result, "IMachine.FindSnapshot");
+            var restoreResult = restoreSnapshot(mutableMachine, snapshot);
+            if (restoreResult.Progress == IntPtr.Zero)
+            {
+                HResult.ThrowIfFailed(restoreResult.Result, "IMachine.RestoreSnapshot");
+                throw new InvalidOperationException("IMachine.RestoreSnapshot succeeded without returning an IProgress interface.");
+            }
+
+            var progress = ComObjectMarshaller.FromIUnknown<IProgress>(restoreResult.Progress);
+            try
+            {
+                HResult.ThrowIfFailed(restoreResult.Result, "IMachine.RestoreSnapshot");
+                return new VirtualBoxProgress(progress, session, () => UnlockSessionIfLocked(session));
+            }
+            catch
+            {
+                ComObjectMarshaller.Release(progress);
+                throw;
+            }
+        }
+        catch
+        {
+            if (locked)
+            {
+                try { UnlockSessionIfLocked(session); }
+                catch { /* Preserve the original COM failure. */ }
+            }
+
+            ComObjectMarshaller.Release(session);
+            throw;
+        }
+        finally
+        {
+            ComObjectMarshaller.Release(snapshot);
+            ComObjectMarshaller.Release(mutableMachine);
+        }
+    }
+
 }
 
 internal static class VirtualBoxRuntimeAdapterFactory
@@ -1195,7 +1278,16 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V6_1_4.ISnapshot item, out long result) => item.TimeStamp(out result),
                 (VirtualBox.Interop.V6_1_4.ISnapshot item, out uint result) => item.ChildrenCount(out result),
                 (VirtualBox.Interop.V6_1_4.ISnapshot item, out int result) => item.Online(out result),
-                (VirtualBox.Interop.V6_1_4.ISnapshot item, out IntPtr result) => item.Children(out result)));
+                (VirtualBox.Interop.V6_1_4.ISnapshot item, out IntPtr result) => item.Children(out result)),
+            (value, snapshotId) => MachineRuntimeOperations.RestoreSnapshot(
+                value,
+                createSession,
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V6_1_4.LockType.Write),
+                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IMachine>(pointer),
+                snapshotId,
+                (item, id) => { var resultCode = item.FindSnapshot(id, out var pointer); return (resultCode, pointer); },
+                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.ISnapshot>(pointer),
+                (item, snapshot) => { var resultCode = item.RestoreSnapshot(snapshot, out var pointer); return (resultCode, pointer); }));
     }
 
     private static IVirtualBoxMachineAdapter CreateMachineV70(VirtualBox.Interop.V7_0_6.IMachine machine)
@@ -1380,7 +1472,16 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_0_6.ISnapshot item, out long result) => item.TimeStamp(out result),
                 (VirtualBox.Interop.V7_0_6.ISnapshot item, out uint result) => item.ChildrenCount(out result),
                 (VirtualBox.Interop.V7_0_6.ISnapshot item, out int result) => item.Online(out result),
-                (VirtualBox.Interop.V7_0_6.ISnapshot item, out IntPtr result) => item.Children(out result)));
+                (VirtualBox.Interop.V7_0_6.ISnapshot item, out IntPtr result) => item.Children(out result)),
+            (value, snapshotId) => MachineRuntimeOperations.RestoreSnapshot(
+                value,
+                createSession,
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_0_6.LockType.Write),
+                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IMachine>(pointer),
+                snapshotId,
+                (item, id) => { var resultCode = item.FindSnapshot(id, out var pointer); return (resultCode, pointer); },
+                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.ISnapshot>(pointer),
+                (item, snapshot) => { var resultCode = item.RestoreSnapshot(snapshot, out var pointer); return (resultCode, pointer); }));
     }
 
     private static IVirtualBoxMachineAdapter CreateMachineV71(VirtualBox.Interop.V7_1_8.IMachine machine)
@@ -1565,7 +1666,16 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_1_8.ISnapshot item, out long result) => item.TimeStamp(out result),
                 (VirtualBox.Interop.V7_1_8.ISnapshot item, out uint result) => item.ChildrenCount(out result),
                 (VirtualBox.Interop.V7_1_8.ISnapshot item, out int result) => item.Online(out result),
-                (VirtualBox.Interop.V7_1_8.ISnapshot item, out IntPtr result) => item.Children(out result)));
+                (VirtualBox.Interop.V7_1_8.ISnapshot item, out IntPtr result) => item.Children(out result)),
+            (value, snapshotId) => MachineRuntimeOperations.RestoreSnapshot(
+                value,
+                createSession,
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_1_8.LockType.Write),
+                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IMachine>(pointer),
+                snapshotId,
+                (item, id) => { var resultCode = item.FindSnapshot(id, out var pointer); return (resultCode, pointer); },
+                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.ISnapshot>(pointer),
+                (item, snapshot) => { var resultCode = item.RestoreSnapshot(snapshot, out var pointer); return (resultCode, pointer); }));
     }
 
     private static IVirtualBoxMachineAdapter CreateMachineV72(VirtualBox.Interop.V7_2_24.IMachine machine)
@@ -1750,7 +1860,16 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_2_24.ISnapshot item, out long result) => item.TimeStamp(out result),
                 (VirtualBox.Interop.V7_2_24.ISnapshot item, out uint result) => item.ChildrenCount(out result),
                 (VirtualBox.Interop.V7_2_24.ISnapshot item, out int result) => item.Online(out result),
-                (VirtualBox.Interop.V7_2_24.ISnapshot item, out IntPtr result) => item.Children(out result)));
+                (VirtualBox.Interop.V7_2_24.ISnapshot item, out IntPtr result) => item.Children(out result)),
+            (value, snapshotId) => MachineRuntimeOperations.RestoreSnapshot(
+                value,
+                createSession,
+                (item, session) => item.LockMachine(session, VirtualBox.Interop.V7_2_24.LockType.Write),
+                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IMachine>(pointer),
+                snapshotId,
+                (item, id) => { var resultCode = item.FindSnapshot(id, out var pointer); return (resultCode, pointer); },
+                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.ISnapshot>(pointer),
+                (item, snapshot) => { var resultCode = item.RestoreSnapshot(snapshot, out var pointer); return (resultCode, pointer); }));
     }
 
     private static IntPtr DeleteSnapshotV61(VirtualBox.Interop.V6_1_4.IMachine machine, IntPtr snapshotId)
