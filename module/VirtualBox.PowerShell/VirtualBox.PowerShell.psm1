@@ -173,6 +173,19 @@ function Get-VBoxSystemProperties {
     $Connection.GetSystemPropertiesObject()
 }
 
+function Get-VBoxMachineAcpiStatus {
+    [CmdletBinding()]
+    param([Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMachine]$Machine)
+    process {
+        [pscustomobject]@{
+            Name = $Machine.Name
+            GuestEnteredAcpiMode = $Machine.GuestEnteredAcpiMode
+            PowerButtonHandled = $Machine.PowerButtonHandled
+            Machine = $Machine
+        }
+    }
+}
+
 function Get-VBoxMachineSummary {
     [CmdletBinding()]
     param([Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMachine]$Machine)
@@ -192,4 +205,4 @@ function Get-VBoxMachineSummary {
 
 Initialize-VirtualBoxModule
 
-Export-ModuleMember -Function Connect-VirtualBox,Disconnect-VirtualBox,Get-VBoxVersion,Get-VBoxMachine,Get-VBoxMachineSummary,Get-VBoxHost,Get-VBoxSystemProperties,Start-VBoxMachine,Stop-VBoxMachine,Suspend-VBoxMachine,Resume-VBoxMachine,Reset-VBoxMachine,Send-VBoxPowerButton,Send-VBoxSleepButton,Save-VBoxMachineState,New-VBoxSnapshot,Remove-VBoxSnapshot,Wait-VBoxOperation
+Export-ModuleMember -Function Connect-VirtualBox,Disconnect-VirtualBox,Get-VBoxVersion,Get-VBoxMachine,Get-VBoxMachineSummary,Get-VBoxMachineAcpiStatus,Get-VBoxHost,Get-VBoxSystemProperties,Start-VBoxMachine,Stop-VBoxMachine,Suspend-VBoxMachine,Resume-VBoxMachine,Reset-VBoxMachine,Send-VBoxPowerButton,Send-VBoxSleepButton,Save-VBoxMachineState,New-VBoxSnapshot,Remove-VBoxSnapshot,Wait-VBoxOperation

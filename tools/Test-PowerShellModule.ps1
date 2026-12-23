@@ -27,6 +27,7 @@ $expectedCommands = @(
     'Get-VBoxVersion',
     'Get-VBoxMachine',
     'Get-VBoxMachineSummary',
+    'Get-VBoxMachineAcpiStatus',
     'Get-VBoxHost',
     'Get-VBoxSystemProperties',
     'Start-VBoxMachine',
