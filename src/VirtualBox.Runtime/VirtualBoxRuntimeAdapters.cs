@@ -34,6 +34,7 @@ internal interface IVirtualBoxMachineAdapter : IDisposable
     string SettingsFilePath { get; }
     string SnapshotFolder { get; }
     uint CPUExecutionCap { get; }
+    VirtualBoxMachineConfiguration GetConfigurationInfo();
     IReadOnlyList<VirtualBoxStorageController> GetStorageControllers();
     IReadOnlyList<VirtualBoxMediumAttachment> GetMediumAttachments();
     bool GuestEnteredAcpiMode { get; }
@@ -130,6 +131,7 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
     private readonly Func<TMachine, string> _settingsFilePath;
     private readonly Func<TMachine, string> _snapshotFolder;
     private readonly Func<TMachine, uint> _cpuExecutionCap;
+    private readonly Func<TMachine, VirtualBoxMachineConfiguration> _getConfigurationInfo;
     private readonly Func<TMachine, IReadOnlyList<VirtualBoxStorageController>> _getStorageControllers;
     private readonly Func<TMachine, IReadOnlyList<VirtualBoxMediumAttachment>> _getMediumAttachments;
     private readonly Action<TMachine> _saveSettings;
@@ -156,6 +158,7 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
         Func<TMachine, string> settingsFilePath,
         Func<TMachine, string> snapshotFolder,
         Func<TMachine, uint> cpuExecutionCap,
+        Func<TMachine, VirtualBoxMachineConfiguration> getConfigurationInfo,
         Func<TMachine, IReadOnlyList<VirtualBoxStorageController>> getStorageControllers,
         Func<TMachine, IReadOnlyList<VirtualBoxMediumAttachment>> getMediumAttachments,
         Action<TMachine> saveSettings,
@@ -181,6 +184,7 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
         _settingsFilePath = settingsFilePath;
         _snapshotFolder = snapshotFolder;
         _cpuExecutionCap = cpuExecutionCap;
+        _getConfigurationInfo = getConfigurationInfo;
         _getStorageControllers = getStorageControllers;
         _getMediumAttachments = getMediumAttachments;
         _saveSettings = saveSettings;
@@ -210,6 +214,7 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
     public string SettingsFilePath => _settingsFilePath(Raw);
     public string SnapshotFolder => _snapshotFolder(Raw);
     public uint CPUExecutionCap => _cpuExecutionCap(Raw);
+    public VirtualBoxMachineConfiguration GetConfigurationInfo() => _getConfigurationInfo(Raw);
     public IReadOnlyList<VirtualBoxStorageController> GetStorageControllers() => _getStorageControllers(Raw);
     public IReadOnlyList<VirtualBoxMediumAttachment> GetMediumAttachments() => _getMediumAttachments(Raw);
     public bool GuestEnteredAcpiMode => _guestEnteredAcpiMode(Raw);
@@ -998,6 +1003,17 @@ internal static class VirtualBoxRuntimeAdapterFactory
             value => ReadBstr(value.SettingsFilePath, "IMachine.SettingsFilePath"),
             value => ReadBstr(value.SnapshotFolder, "IMachine.SnapshotFolder"),
             value => { HResult.ThrowIfFailed(value.CPUExecutionCap(out var cap), "IMachine.CPUExecutionCap"); return cap; },
+            value => new VirtualBoxMachineConfiguration(
+                ReadBstr(value.HardwareVersion, "IMachine.HardwareVersion"),
+                ReadBstr(value.HardwareUUID, "IMachine.HardwareUUID"),
+                ReadUInt(value.MemoryBalloonSize, "IMachine.MemoryBalloonSize"),
+                ReadBoolean(value.CPUHotPlugEnabled, "IMachine.CPUHotPlugEnabled"),
+                ReadBoolean(value.PageFusionEnabled, "IMachine.PageFusionEnabled"),
+                ReadUInt(value.CPUIDPortabilityLevel, "IMachine.CPUIDPortabilityLevel"),
+                ReadUInt(value.SnapshotCount, "IMachine.SnapshotCount"),
+                ReadLong(value.LastStateChange, "IMachine.LastStateChange"),
+                ReadBstr(value.StateFilePath, "IMachine.StateFilePath"),
+                ReadBstr(value.LogFolder, "IMachine.LogFolder")),
             value => ReadStorageControllers(
                 value,
                 (VirtualBox.Interop.V7_2_24.IMachine item, out IntPtr result) => item.StorageControllers(out result),
@@ -1208,6 +1224,17 @@ internal static class VirtualBoxRuntimeAdapterFactory
             value => ReadBstr(value.SettingsFilePath, "IMachine.SettingsFilePath"),
             value => ReadBstr(value.SnapshotFolder, "IMachine.SnapshotFolder"),
             value => { HResult.ThrowIfFailed(value.CPUExecutionCap(out var cap), "IMachine.CPUExecutionCap"); return cap; },
+            value => new VirtualBoxMachineConfiguration(
+                ReadBstr(value.HardwareVersion, "IMachine.HardwareVersion"),
+                ReadBstr(value.HardwareUUID, "IMachine.HardwareUUID"),
+                ReadUInt(value.MemoryBalloonSize, "IMachine.MemoryBalloonSize"),
+                ReadBoolean(value.CPUHotPlugEnabled, "IMachine.CPUHotPlugEnabled"),
+                ReadBoolean(value.PageFusionEnabled, "IMachine.PageFusionEnabled"),
+                ReadUInt(value.CPUIDPortabilityLevel, "IMachine.CPUIDPortabilityLevel"),
+                ReadUInt(value.SnapshotCount, "IMachine.SnapshotCount"),
+                ReadLong(value.LastStateChange, "IMachine.LastStateChange"),
+                ReadBstr(value.StateFilePath, "IMachine.StateFilePath"),
+                ReadBstr(value.LogFolder, "IMachine.LogFolder")),
             value => MachineRuntimeOperations.SaveSettings(
                 value,
                 createSession,
@@ -1310,6 +1337,17 @@ internal static class VirtualBoxRuntimeAdapterFactory
             value => ReadBstr(value.SettingsFilePath, "IMachine.SettingsFilePath"),
             value => ReadBstr(value.SnapshotFolder, "IMachine.SnapshotFolder"),
             value => { HResult.ThrowIfFailed(value.CPUExecutionCap(out var cap), "IMachine.CPUExecutionCap"); return cap; },
+            value => new VirtualBoxMachineConfiguration(
+                ReadBstr(value.HardwareVersion, "IMachine.HardwareVersion"),
+                ReadBstr(value.HardwareUUID, "IMachine.HardwareUUID"),
+                ReadUInt(value.MemoryBalloonSize, "IMachine.MemoryBalloonSize"),
+                ReadBoolean(value.CPUHotPlugEnabled, "IMachine.CPUHotPlugEnabled"),
+                ReadBoolean(value.PageFusionEnabled, "IMachine.PageFusionEnabled"),
+                ReadUInt(value.CPUIDPortabilityLevel, "IMachine.CPUIDPortabilityLevel"),
+                ReadUInt(value.SnapshotCount, "IMachine.SnapshotCount"),
+                ReadLong(value.LastStateChange, "IMachine.LastStateChange"),
+                ReadBstr(value.StateFilePath, "IMachine.StateFilePath"),
+                ReadBstr(value.LogFolder, "IMachine.LogFolder")),
             value => MachineRuntimeOperations.SaveSettings(
                 value,
                 createSession,
@@ -1412,6 +1450,17 @@ internal static class VirtualBoxRuntimeAdapterFactory
             value => ReadBstr(value.SettingsFilePath, "IMachine.SettingsFilePath"),
             value => ReadBstr(value.SnapshotFolder, "IMachine.SnapshotFolder"),
             value => { HResult.ThrowIfFailed(value.CPUExecutionCap(out var cap), "IMachine.CPUExecutionCap"); return cap; },
+            value => new VirtualBoxMachineConfiguration(
+                ReadBstr(value.HardwareVersion, "IMachine.HardwareVersion"),
+                ReadBstr(value.HardwareUUID, "IMachine.HardwareUUID"),
+                ReadUInt(value.MemoryBalloonSize, "IMachine.MemoryBalloonSize"),
+                ReadBoolean(value.CPUHotPlugEnabled, "IMachine.CPUHotPlugEnabled"),
+                ReadBoolean(value.PageFusionEnabled, "IMachine.PageFusionEnabled"),
+                ReadUInt(value.CPUIDPortabilityLevel, "IMachine.CPUIDPortabilityLevel"),
+                ReadUInt(value.SnapshotCount, "IMachine.SnapshotCount"),
+                ReadLong(value.LastStateChange, "IMachine.LastStateChange"),
+                ReadBstr(value.StateFilePath, "IMachine.StateFilePath"),
+                ReadBstr(value.LogFolder, "IMachine.LogFolder")),
             value => MachineRuntimeOperations.SaveSettings(
                 value,
                 createSession,

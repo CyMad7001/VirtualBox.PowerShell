@@ -78,6 +78,11 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         Assert.False(string.IsNullOrWhiteSpace(machine.SnapshotFolder));
         Assert.InRange(machine.CPUExecutionCap, 1u, 100u);
 
+        var configuration = machine.GetConfigurationInfo();
+        Assert.False(string.IsNullOrWhiteSpace(configuration.HardwareVersion));
+        Assert.False(string.IsNullOrWhiteSpace(configuration.HardwareUUID));
+        Assert.False(string.IsNullOrWhiteSpace(configuration.LogFolder));
+
         var storageControllers = machine.GetStorageControllers();
         var sataController = Assert.Single(storageControllers.Where(controller => controller.Name == "SATA Controller"));
         Assert.False(string.IsNullOrWhiteSpace(sataController.Bus));

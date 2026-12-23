@@ -215,6 +215,28 @@ function Get-VBoxSystemPropertiesInfo {
     $Connection.GetSystemPropertiesInfo()
 }
 
+function Get-VBoxMachineConfiguration {
+    [CmdletBinding()]
+    param([Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMachine]$Machine)
+    process {
+        $configuration = $Machine.GetConfigurationInfo()
+        [pscustomobject]@{
+            Name = $Machine.Name
+            HardwareVersion = $configuration.HardwareVersion
+            HardwareUUID = $configuration.HardwareUUID
+            MemoryBalloonSizeMB = $configuration.MemoryBalloonSize
+            CPUHotPlugEnabled = $configuration.CPUHotPlugEnabled
+            PageFusionEnabled = $configuration.PageFusionEnabled
+            CPUIDPortabilityLevel = $configuration.CPUIDPortabilityLevel
+            SnapshotCount = $configuration.SnapshotCount
+            LastStateChange = [DateTimeOffset]::FromUnixTimeMilliseconds($configuration.LastStateChange)
+            StateFilePath = $configuration.StateFilePath
+            LogFolder = $configuration.LogFolder
+            Machine = $Machine
+        }
+    }
+}
+
 function Get-VBoxMachineAcpiStatus {
     [CmdletBinding()]
     param([Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMachine]$Machine)
@@ -252,4 +274,4 @@ function Get-VBoxMachineSummary {
 
 Initialize-VirtualBoxModule
 
-Export-ModuleMember -Function Connect-VirtualBox,Disconnect-VirtualBox,Get-VBoxVersion,Get-VBoxMachine,Get-VBoxStorageController,Get-VBoxMediumAttachment,Get-VBoxMachineSummary,Get-VBoxMachineAcpiStatus,Get-VBoxHost,Get-VBoxSystemProperties,Get-VBoxHostInfo,Get-VBoxSystemPropertiesInfo,Start-VBoxMachine,Stop-VBoxMachine,Suspend-VBoxMachine,Resume-VBoxMachine,Reset-VBoxMachine,Send-VBoxPowerButton,Send-VBoxSleepButton,Save-VBoxMachineState,New-VBoxSnapshot,Remove-VBoxSnapshot,Wait-VBoxOperation
+Export-ModuleMember -Function Connect-VirtualBox,Disconnect-VirtualBox,Get-VBoxVersion,Get-VBoxMachine,Get-VBoxStorageController,Get-VBoxMediumAttachment,Get-VBoxMachineSummary,Get-VBoxMachineAcpiStatus,Get-VBoxMachineConfiguration,Get-VBoxHost,Get-VBoxSystemProperties,Get-VBoxHostInfo,Get-VBoxSystemPropertiesInfo,Start-VBoxMachine,Stop-VBoxMachine,Suspend-VBoxMachine,Resume-VBoxMachine,Reset-VBoxMachine,Send-VBoxPowerButton,Send-VBoxSleepButton,Save-VBoxMachineState,New-VBoxSnapshot,Remove-VBoxSnapshot,Wait-VBoxOperation

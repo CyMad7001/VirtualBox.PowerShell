@@ -30,6 +30,9 @@ public sealed class VirtualBoxMachine : IDisposable
     public string SnapshotFolder => Adapter.SnapshotFolder;
     public uint CPUExecutionCap => Adapter.CPUExecutionCap;
 
+    /// <summary>Gets a release-neutral snapshot of common machine configuration and lifecycle metadata.</summary>
+    public VirtualBoxMachineConfiguration GetConfigurationInfo() => Adapter.GetConfigurationInfo();
+
     public IReadOnlyList<VirtualBoxStorageController> GetStorageControllers() => Adapter.GetStorageControllers();
 
     public IReadOnlyList<VirtualBoxMediumAttachment> GetMediumAttachments() => Adapter.GetMediumAttachments();

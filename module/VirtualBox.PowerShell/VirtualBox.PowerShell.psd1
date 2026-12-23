@@ -17,6 +17,7 @@
         'Get-VBoxMediumAttachment',
         'Get-VBoxMachineSummary',
         'Get-VBoxMachineAcpiStatus',
+        'Get-VBoxMachineConfiguration',
         'Get-VBoxHost',
         'Get-VBoxSystemProperties',
         'Get-VBoxHostInfo',

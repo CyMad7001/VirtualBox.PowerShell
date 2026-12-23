@@ -62,7 +62,7 @@ Disconnect-VirtualBox $connection
 ## Commands
 
 - `Connect-VirtualBox`, `Disconnect-VirtualBox`
-- `Get-VBoxVersion`, `Get-VBoxMachine` (supports `-Name`, exact UUID `-Id`, `-State`, and `-OSTypeId` filters), `Get-VBoxMachineSummary`
+- `Get-VBoxVersion`, `Get-VBoxMachine` (supports `-Name`, exact UUID `-Id`, `-State`, and `-OSTypeId` filters), `Get-VBoxMachineSummary`, `Get-VBoxMachineConfiguration`
 - `Get-VBoxHost`, `Get-VBoxSystemProperties`
 - `Get-VBoxHostInfo`, `Get-VBoxSystemPropertiesInfo` (release-neutral managed snapshots; the original commands continue to return COM object leases)
 - `Start-VBoxMachine`, `Stop-VBoxMachine`, `Suspend-VBoxMachine`, `Resume-VBoxMachine`, `Reset-VBoxMachine`, `Send-VBoxPowerButton`, `Send-VBoxSleepButton`
@@ -102,3 +102,11 @@ This is an incremental high-level command layer, not yet a complete cmdlet proje
 The current release-family support is 6.1, 7.0, 7.1 and 7.2. COM automation requires Windows and a matching registered VirtualBox installation. Linux CI validates compilation, generator behavior and module packaging; it does not provide COM automation.
 
 Remaining work for a complete Main API SDK includes release-neutral wrappers and adapter mappings for the remaining COM interfaces, snapshot tree and metadata traversal, machine configuration and storage/network/device operations, host and system-property projections, broader event handling, corresponding PowerShell cmdlets, and exhaustive per-release integration coverage. Features should be considered supported only when their ABI mappings, tests and documentation are present.
+
+## Machine configuration metadata
+
+`Get-VBoxMachineConfiguration` returns a release-neutral snapshot of hardware compatibility version and UUID, memory balloon target, CPU hot-plug and page-fusion flags, CPUID portability, snapshot count, last state-change timestamp, saved-state path and log directory. The timestamp is exposed as a `DateTimeOffset` in UTC. These are read-only snapshots; configuration changes remain explicit operations on the underlying VirtualBox API.
+
+```powershell
+Get-VBoxMachine | Get-VBoxMachineConfiguration | Format-List *
+```
