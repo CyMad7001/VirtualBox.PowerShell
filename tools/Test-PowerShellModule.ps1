@@ -41,6 +41,7 @@ $expectedCommands = @(
     'Get-VBoxMachineGuestProperty',
     'Get-VBoxMachineSharedFolder',
     'Get-VBoxMachineUsbController',
+    'Get-VBoxMachineNetworkAdapter',
     'Get-VBoxMachineGuestProperties',
     'Set-VBoxMachineGuestProperty',
     'Remove-VBoxMachineGuestProperty',
@@ -114,6 +115,10 @@ $hostUsbCommand = Get-Command Get-VBoxHostUsbDevice -Module $module.Name
 if ($hostUsbCommand.Parameters['Connection'].ParameterType -ne $connectionType) {
     throw 'Get-VBoxHostUsbDevice Connection parameter must be a VirtualBoxConnection.'
 }
+$machineNetworkAdapterCommand = Get-Command Get-VBoxMachineNetworkAdapter -Module $module.Name
+if ($machineNetworkAdapterCommand.Parameters['Slot'].ParameterType -ne [uint32]) {
+    throw 'Get-VBoxMachineNetworkAdapter Slot parameter must be UInt32.'
+}
 
 $machineType = [VirtualBox.Runtime.VirtualBoxMachine]
 foreach ($propertyName in @('SettingsFilePath', 'SnapshotFolder', 'CPUExecutionCap')) {
@@ -136,7 +141,7 @@ if ($null -eq $machineType.GetMethod('GetStorageControllers') -or $null -eq $mac
     throw 'VirtualBoxMachine must expose both managed storage inventory methods.'
 }
 
-foreach ($methodName in @('GetConfigurationInfo', 'GetExtraData', 'GetExtraDataKeys', 'GetGroups', 'GetCurrentSnapshotInfo', 'FindSnapshotInfo', 'RestoreSnapshot', 'GetGuestProperty', 'GetGuestProperties', 'GetSharedFolders', 'GetUsbControllers', 'SetGuestProperty', 'DeleteGuestProperty')) {
+foreach ($methodName in @('GetConfigurationInfo', 'GetExtraData', 'GetExtraDataKeys', 'GetGroups', 'GetCurrentSnapshotInfo', 'FindSnapshotInfo', 'RestoreSnapshot', 'GetGuestProperty', 'GetGuestProperties', 'GetSharedFolders', 'GetUsbControllers', 'GetNetworkAdapter', 'SetGuestProperty', 'DeleteGuestProperty')) {
     if ($null -eq $machineType.GetMethod($methodName)) {
         throw "VirtualBoxMachine must expose the '$methodName' managed method."
     }

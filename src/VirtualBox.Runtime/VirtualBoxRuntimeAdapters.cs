@@ -45,6 +45,7 @@ internal interface IVirtualBoxMachineAdapter : IDisposable
     IReadOnlyList<VirtualBoxMediumAttachment> GetMediumAttachments();
     IReadOnlyList<VirtualBoxSharedFolder> GetSharedFolders();
     IReadOnlyList<VirtualBoxUsbController> GetUsbControllers();
+    VirtualBoxNetworkAdapter GetNetworkAdapter(uint slot);
     bool GuestEnteredAcpiMode { get; }
     bool PowerButtonHandled { get; }
     string SessionState { get; }
@@ -162,6 +163,7 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
     private readonly Func<TMachine, IReadOnlyList<VirtualBoxMediumAttachment>> _getMediumAttachments;
     private readonly Func<TMachine, IReadOnlyList<VirtualBoxSharedFolder>> _getSharedFolders;
     private readonly Func<TMachine, IReadOnlyList<VirtualBoxUsbController>> _getUsbControllers;
+    private readonly Func<TMachine, uint, VirtualBoxNetworkAdapter> _getNetworkAdapter;
     private readonly Action<TMachine> _saveSettings;
     private readonly Func<TMachine, string, IEnumerable<string>?, VirtualBoxProgress> _launch;
     private readonly Func<TMachine, VirtualBoxProgress> _saveState;
@@ -218,7 +220,8 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
         Action<TMachine, string, string, string> setGuestProperty,
         Action<TMachine, string> deleteGuestProperty,
         Func<TMachine, IReadOnlyList<VirtualBoxSharedFolder>> getSharedFolders,
-        Func<TMachine, IReadOnlyList<VirtualBoxUsbController>> getUsbControllers)
+        Func<TMachine, IReadOnlyList<VirtualBoxUsbController>> getUsbControllers,
+        Func<TMachine, uint, VirtualBoxNetworkAdapter> getNetworkAdapter)
     {
         _machine = machine ?? throw new ArgumentNullException(nameof(machine));
         _name = name;
@@ -257,6 +260,7 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
         _deleteGuestProperty = deleteGuestProperty ?? throw new ArgumentNullException(nameof(deleteGuestProperty));
         _getSharedFolders = getSharedFolders ?? throw new ArgumentNullException(nameof(getSharedFolders));
         _getUsbControllers = getUsbControllers ?? throw new ArgumentNullException(nameof(getUsbControllers));
+        _getNetworkAdapter = getNetworkAdapter ?? throw new ArgumentNullException(nameof(getNetworkAdapter));
     }
 
     private TMachine Raw => Volatile.Read(ref _machine)
@@ -281,6 +285,7 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
     public IReadOnlyList<VirtualBoxMediumAttachment> GetMediumAttachments() => _getMediumAttachments(Raw);
     public IReadOnlyList<VirtualBoxSharedFolder> GetSharedFolders() => _getSharedFolders(Raw);
     public IReadOnlyList<VirtualBoxUsbController> GetUsbControllers() => _getUsbControllers(Raw);
+    public VirtualBoxNetworkAdapter GetNetworkAdapter(uint slot) => _getNetworkAdapter(Raw, slot);
     public bool GuestEnteredAcpiMode => _guestEnteredAcpiMode(Raw);
     public bool PowerButtonHandled => _powerButtonHandled(Raw);
     public string SessionState => _sessionState(Raw);
@@ -1548,7 +1553,29 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V6_1_4.IMachine item, out IntPtr result) => item.USBControllers(out result),
                 (VirtualBox.Interop.V6_1_4.IUSBController item, out IntPtr result) => item.Name(out result),
                 (VirtualBox.Interop.V6_1_4.IUSBController item, out VirtualBox.Interop.V6_1_4.USBControllerType result) => item.Type(out result),
-                (VirtualBox.Interop.V6_1_4.IUSBController item, out ushort result) => item.USBStandard(out result)));
+                (VirtualBox.Interop.V6_1_4.IUSBController item, out ushort result) => item.USBStandard(out result)),
+            (value, slot) => ReadNetworkAdapter(
+                value,
+                slot,
+                (VirtualBox.Interop.V6_1_4.IMachine item, uint adapterSlot) => { var resultCode = item.GetNetworkAdapter(adapterSlot, out var pointer); return (resultCode, pointer); },
+                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.INetworkAdapter>(pointer),
+                (VirtualBox.Interop.V6_1_4.INetworkAdapter item, out VirtualBox.Interop.V6_1_4.NetworkAdapterType result) => item.AdapterType(out result),
+                (VirtualBox.Interop.V6_1_4.INetworkAdapter item, out uint result) => item.Slot(out result),
+                (VirtualBox.Interop.V6_1_4.INetworkAdapter item, out int result) => item.Enabled(out result),
+                (VirtualBox.Interop.V6_1_4.INetworkAdapter item, out IntPtr result) => item.MACAddress(out result),
+                (VirtualBox.Interop.V6_1_4.INetworkAdapter item, out VirtualBox.Interop.V6_1_4.NetworkAttachmentType result) => item.AttachmentType(out result),
+                (VirtualBox.Interop.V6_1_4.INetworkAdapter item, out IntPtr result) => item.BridgedInterface(out result),
+                (VirtualBox.Interop.V6_1_4.INetworkAdapter item, out IntPtr result) => item.HostOnlyInterface(out result),
+                (VirtualBox.Interop.V6_1_4.INetworkAdapter item, out IntPtr result) => item.InternalNetwork(out result),
+                (VirtualBox.Interop.V6_1_4.INetworkAdapter item, out IntPtr result) => item.NATNetwork(out result),
+                (VirtualBox.Interop.V6_1_4.INetworkAdapter item, out IntPtr result) => item.GenericDriver(out result),
+                (VirtualBox.Interop.V6_1_4.INetworkAdapter item, out int result) => item.CableConnected(out result),
+                (VirtualBox.Interop.V6_1_4.INetworkAdapter item, out VirtualBox.Interop.V6_1_4.NetworkAdapterPromiscModePolicy result) => item.PromiscModePolicy(out result),
+                (VirtualBox.Interop.V6_1_4.INetworkAdapter item, out int result) => item.TraceEnabled(out result),
+                (VirtualBox.Interop.V6_1_4.INetworkAdapter item, out IntPtr result) => item.TraceFile(out result),
+                (VirtualBox.Interop.V6_1_4.INetworkAdapter item, out uint result) => item.BootPriority(out result),
+                (VirtualBox.Interop.V6_1_4.INetworkAdapter item, out IntPtr result) => item.BandwidthGroup(out result)));
+
     }
 
     private static IVirtualBoxMachineAdapter CreateMachineV70(VirtualBox.Interop.V7_0_6.IMachine machine)
@@ -1806,7 +1833,29 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_0_6.IMachine item, out IntPtr result) => item.USBControllers(out result),
                 (VirtualBox.Interop.V7_0_6.IUSBController item, out IntPtr result) => item.Name(out result),
                 (VirtualBox.Interop.V7_0_6.IUSBController item, out VirtualBox.Interop.V7_0_6.USBControllerType result) => item.Type(out result),
-                (VirtualBox.Interop.V7_0_6.IUSBController item, out ushort result) => item.USBStandard(out result)));
+                (VirtualBox.Interop.V7_0_6.IUSBController item, out ushort result) => item.USBStandard(out result)),
+            (value, slot) => ReadNetworkAdapter(
+                value,
+                slot,
+                (VirtualBox.Interop.V7_0_6.IMachine item, uint adapterSlot) => { var resultCode = item.GetNetworkAdapter(adapterSlot, out var pointer); return (resultCode, pointer); },
+                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.INetworkAdapter>(pointer),
+                (VirtualBox.Interop.V7_0_6.INetworkAdapter item, out VirtualBox.Interop.V7_0_6.NetworkAdapterType result) => item.AdapterType(out result),
+                (VirtualBox.Interop.V7_0_6.INetworkAdapter item, out uint result) => item.Slot(out result),
+                (VirtualBox.Interop.V7_0_6.INetworkAdapter item, out int result) => item.Enabled(out result),
+                (VirtualBox.Interop.V7_0_6.INetworkAdapter item, out IntPtr result) => item.MACAddress(out result),
+                (VirtualBox.Interop.V7_0_6.INetworkAdapter item, out VirtualBox.Interop.V7_0_6.NetworkAttachmentType result) => item.AttachmentType(out result),
+                (VirtualBox.Interop.V7_0_6.INetworkAdapter item, out IntPtr result) => item.BridgedInterface(out result),
+                (VirtualBox.Interop.V7_0_6.INetworkAdapter item, out IntPtr result) => item.HostOnlyInterface(out result),
+                (VirtualBox.Interop.V7_0_6.INetworkAdapter item, out IntPtr result) => item.InternalNetwork(out result),
+                (VirtualBox.Interop.V7_0_6.INetworkAdapter item, out IntPtr result) => item.NATNetwork(out result),
+                (VirtualBox.Interop.V7_0_6.INetworkAdapter item, out IntPtr result) => item.GenericDriver(out result),
+                (VirtualBox.Interop.V7_0_6.INetworkAdapter item, out int result) => item.CableConnected(out result),
+                (VirtualBox.Interop.V7_0_6.INetworkAdapter item, out VirtualBox.Interop.V7_0_6.NetworkAdapterPromiscModePolicy result) => item.PromiscModePolicy(out result),
+                (VirtualBox.Interop.V7_0_6.INetworkAdapter item, out int result) => item.TraceEnabled(out result),
+                (VirtualBox.Interop.V7_0_6.INetworkAdapter item, out IntPtr result) => item.TraceFile(out result),
+                (VirtualBox.Interop.V7_0_6.INetworkAdapter item, out uint result) => item.BootPriority(out result),
+                (VirtualBox.Interop.V7_0_6.INetworkAdapter item, out IntPtr result) => item.BandwidthGroup(out result)));
+
     }
 
     private static IVirtualBoxMachineAdapter CreateMachineV71(VirtualBox.Interop.V7_1_8.IMachine machine)
@@ -2068,7 +2117,29 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_1_8.IMachine item, out IntPtr result) => item.USBControllers(out result),
                 (VirtualBox.Interop.V7_1_8.IUSBController item, out IntPtr result) => item.Name(out result),
                 (VirtualBox.Interop.V7_1_8.IUSBController item, out VirtualBox.Interop.V7_1_8.USBControllerType result) => item.Type(out result),
-                (VirtualBox.Interop.V7_1_8.IUSBController item, out ushort result) => item.USBStandard(out result)));
+                (VirtualBox.Interop.V7_1_8.IUSBController item, out ushort result) => item.USBStandard(out result)),
+            (value, slot) => ReadNetworkAdapter(
+                value,
+                slot,
+                (VirtualBox.Interop.V7_1_8.IMachine item, uint adapterSlot) => { var resultCode = item.GetNetworkAdapter(adapterSlot, out var pointer); return (resultCode, pointer); },
+                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.INetworkAdapter>(pointer),
+                (VirtualBox.Interop.V7_1_8.INetworkAdapter item, out VirtualBox.Interop.V7_1_8.NetworkAdapterType result) => item.AdapterType(out result),
+                (VirtualBox.Interop.V7_1_8.INetworkAdapter item, out uint result) => item.Slot(out result),
+                (VirtualBox.Interop.V7_1_8.INetworkAdapter item, out int result) => item.Enabled(out result),
+                (VirtualBox.Interop.V7_1_8.INetworkAdapter item, out IntPtr result) => item.MACAddress(out result),
+                (VirtualBox.Interop.V7_1_8.INetworkAdapter item, out VirtualBox.Interop.V7_1_8.NetworkAttachmentType result) => item.AttachmentType(out result),
+                (VirtualBox.Interop.V7_1_8.INetworkAdapter item, out IntPtr result) => item.BridgedInterface(out result),
+                (VirtualBox.Interop.V7_1_8.INetworkAdapter item, out IntPtr result) => item.HostOnlyInterface(out result),
+                (VirtualBox.Interop.V7_1_8.INetworkAdapter item, out IntPtr result) => item.InternalNetwork(out result),
+                (VirtualBox.Interop.V7_1_8.INetworkAdapter item, out IntPtr result) => item.NATNetwork(out result),
+                (VirtualBox.Interop.V7_1_8.INetworkAdapter item, out IntPtr result) => item.GenericDriver(out result),
+                (VirtualBox.Interop.V7_1_8.INetworkAdapter item, out int result) => item.CableConnected(out result),
+                (VirtualBox.Interop.V7_1_8.INetworkAdapter item, out VirtualBox.Interop.V7_1_8.NetworkAdapterPromiscModePolicy result) => item.PromiscModePolicy(out result),
+                (VirtualBox.Interop.V7_1_8.INetworkAdapter item, out int result) => item.TraceEnabled(out result),
+                (VirtualBox.Interop.V7_1_8.INetworkAdapter item, out IntPtr result) => item.TraceFile(out result),
+                (VirtualBox.Interop.V7_1_8.INetworkAdapter item, out uint result) => item.BootPriority(out result),
+                (VirtualBox.Interop.V7_1_8.INetworkAdapter item, out IntPtr result) => item.BandwidthGroup(out result)));
+
     }
 
     private static IVirtualBoxMachineAdapter CreateMachineV72(VirtualBox.Interop.V7_2_24.IMachine machine)
@@ -2330,7 +2401,29 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_2_24.IMachine item, out IntPtr result) => item.USBControllers(out result),
                 (VirtualBox.Interop.V7_2_24.IUSBController item, out IntPtr result) => item.Name(out result),
                 (VirtualBox.Interop.V7_2_24.IUSBController item, out VirtualBox.Interop.V7_2_24.USBControllerType result) => item.Type(out result),
-                (VirtualBox.Interop.V7_2_24.IUSBController item, out ushort result) => item.USBStandard(out result)));
+                (VirtualBox.Interop.V7_2_24.IUSBController item, out ushort result) => item.USBStandard(out result)),
+            (value, slot) => ReadNetworkAdapter(
+                value,
+                slot,
+                (VirtualBox.Interop.V7_2_24.IMachine item, uint adapterSlot) => { var resultCode = item.GetNetworkAdapter(adapterSlot, out var pointer); return (resultCode, pointer); },
+                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.INetworkAdapter>(pointer),
+                (VirtualBox.Interop.V7_2_24.INetworkAdapter item, out VirtualBox.Interop.V7_2_24.NetworkAdapterType result) => item.AdapterType(out result),
+                (VirtualBox.Interop.V7_2_24.INetworkAdapter item, out uint result) => item.Slot(out result),
+                (VirtualBox.Interop.V7_2_24.INetworkAdapter item, out int result) => item.Enabled(out result),
+                (VirtualBox.Interop.V7_2_24.INetworkAdapter item, out IntPtr result) => item.MACAddress(out result),
+                (VirtualBox.Interop.V7_2_24.INetworkAdapter item, out VirtualBox.Interop.V7_2_24.NetworkAttachmentType result) => item.AttachmentType(out result),
+                (VirtualBox.Interop.V7_2_24.INetworkAdapter item, out IntPtr result) => item.BridgedInterface(out result),
+                (VirtualBox.Interop.V7_2_24.INetworkAdapter item, out IntPtr result) => item.HostOnlyInterface(out result),
+                (VirtualBox.Interop.V7_2_24.INetworkAdapter item, out IntPtr result) => item.InternalNetwork(out result),
+                (VirtualBox.Interop.V7_2_24.INetworkAdapter item, out IntPtr result) => item.NATNetwork(out result),
+                (VirtualBox.Interop.V7_2_24.INetworkAdapter item, out IntPtr result) => item.GenericDriver(out result),
+                (VirtualBox.Interop.V7_2_24.INetworkAdapter item, out int result) => item.CableConnected(out result),
+                (VirtualBox.Interop.V7_2_24.INetworkAdapter item, out VirtualBox.Interop.V7_2_24.NetworkAdapterPromiscModePolicy result) => item.PromiscModePolicy(out result),
+                (VirtualBox.Interop.V7_2_24.INetworkAdapter item, out int result) => item.TraceEnabled(out result),
+                (VirtualBox.Interop.V7_2_24.INetworkAdapter item, out IntPtr result) => item.TraceFile(out result),
+                (VirtualBox.Interop.V7_2_24.INetworkAdapter item, out uint result) => item.BootPriority(out result),
+                (VirtualBox.Interop.V7_2_24.INetworkAdapter item, out IntPtr result) => item.BandwidthGroup(out result)));
+
     }
 
     private static IntPtr DeleteSnapshotV61(VirtualBox.Interop.V6_1_4.IMachine machine, IntPtr snapshotId)
@@ -2502,6 +2595,67 @@ internal static class VirtualBoxRuntimeAdapterFactory
         }
 
         return properties.AsReadOnly();
+    }
+
+    private static VirtualBoxNetworkAdapter ReadNetworkAdapter<TMachine, TAdapter, TAdapterType, TAttachmentType, TPromiscuousMode>(
+        TMachine machine,
+        uint slot,
+        Func<TMachine, uint, (int Result, IntPtr Pointer)> getNetworkAdapter,
+        Func<IntPtr, TAdapter> createNetworkAdapter,
+        EnumGetter<TAdapter, TAdapterType> getAdapterType,
+        UIntGetter<TAdapter> getSlot,
+        IntGetter<TAdapter> getEnabled,
+        BstrGetter<TAdapter> getMacAddress,
+        EnumGetter<TAdapter, TAttachmentType> getAttachmentType,
+        BstrGetter<TAdapter> getBridgedInterface,
+        BstrGetter<TAdapter> getHostOnlyInterface,
+        BstrGetter<TAdapter> getInternalNetwork,
+        BstrGetter<TAdapter> getNatNetwork,
+        BstrGetter<TAdapter> getGenericDriver,
+        IntGetter<TAdapter> getCableConnected,
+        EnumGetter<TAdapter, TPromiscuousMode> getPromiscuousMode,
+        IntGetter<TAdapter> getTraceEnabled,
+        BstrGetter<TAdapter> getTraceFile,
+        UIntGetter<TAdapter> getBootPriority,
+        BstrGetter<TAdapter> getBandwidthGroup)
+        where TAdapter : class
+        where TAdapterType : struct
+        where TAttachmentType : struct
+        where TPromiscuousMode : struct
+    {
+        var result = getNetworkAdapter(machine, slot);
+        if (result.Pointer == IntPtr.Zero)
+        {
+            HResult.ThrowIfFailed(result.Result, "IMachine.GetNetworkAdapter");
+            throw new InvalidOperationException($"IMachine.GetNetworkAdapter({slot}) succeeded without returning an INetworkAdapter interface.");
+        }
+
+        var adapter = createNetworkAdapter(result.Pointer);
+        try
+        {
+            HResult.ThrowIfFailed(result.Result, "IMachine.GetNetworkAdapter");
+            return new VirtualBoxNetworkAdapter(
+                ReadEnum(adapter, getAdapterType, "INetworkAdapter.AdapterType").ToString()!,
+                ReadUInt(adapter, getSlot, "INetworkAdapter.Slot"),
+                ReadBoolean(adapter, getEnabled, "INetworkAdapter.Enabled"),
+                ReadOwnedBstr(adapter, getMacAddress, "INetworkAdapter.MACAddress"),
+                ReadEnum(adapter, getAttachmentType, "INetworkAdapter.AttachmentType").ToString()!,
+                ReadOwnedBstr(adapter, getBridgedInterface, "INetworkAdapter.BridgedInterface"),
+                ReadOwnedBstr(adapter, getHostOnlyInterface, "INetworkAdapter.HostOnlyInterface"),
+                ReadOwnedBstr(adapter, getInternalNetwork, "INetworkAdapter.InternalNetwork"),
+                ReadOwnedBstr(adapter, getNatNetwork, "INetworkAdapter.NATNetwork"),
+                ReadOwnedBstr(adapter, getGenericDriver, "INetworkAdapter.GenericDriver"),
+                ReadBoolean(adapter, getCableConnected, "INetworkAdapter.CableConnected"),
+                ReadEnum(adapter, getPromiscuousMode, "INetworkAdapter.PromiscModePolicy").ToString()!,
+                ReadBoolean(adapter, getTraceEnabled, "INetworkAdapter.TraceEnabled"),
+                ReadOwnedBstr(adapter, getTraceFile, "INetworkAdapter.TraceFile"),
+                ReadUInt(adapter, getBootPriority, "INetworkAdapter.BootPriority"),
+                ReadOwnedBstr(adapter, getBandwidthGroup, "INetworkAdapter.BandwidthGroup"));
+        }
+        finally
+        {
+            ComObjectMarshaller.Release(adapter);
+        }
     }
 
     private static IReadOnlyList<VirtualBoxUsbController> ReadUsbControllers<TMachine, TController, TControllerType>(

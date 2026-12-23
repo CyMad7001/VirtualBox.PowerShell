@@ -109,6 +109,11 @@ public sealed class VirtualBoxRuntimeIntegrationTests
             Assert.False(string.IsNullOrWhiteSpace(controller.Type));
             Assert.True(controller.UsbStandard > 0);
         });
+        var networkAdapter = machine.GetNetworkAdapter(0);
+        Assert.Equal((uint)0, networkAdapter.Slot);
+        Assert.False(string.IsNullOrWhiteSpace(networkAdapter.AdapterType));
+        Assert.False(string.IsNullOrWhiteSpace(networkAdapter.MACAddress));
+        Assert.False(string.IsNullOrWhiteSpace(networkAdapter.AttachmentType));
         const string missingGuestPropertyName = "__virtualbox_ps_missing_guest_property_20261223__";
         var missingGuestProperty = machine.GetGuestProperty(missingGuestPropertyName);
         Assert.Equal(missingGuestPropertyName, missingGuestProperty.Name);

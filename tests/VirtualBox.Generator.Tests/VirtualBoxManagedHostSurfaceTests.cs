@@ -27,6 +27,9 @@ public sealed class VirtualBoxManagedHostSurfaceTests
         Assert.Equal(typeof(IReadOnlyList<VirtualBoxHostUsbDevice>), typeof(VirtualBoxConnection).GetMethod("GetHostUsbDevices")!.ReturnType);
         Assert.Equal(new[] { "Id", "VendorId", "ProductId", "Revision", "Manufacturer", "Product", "SerialNumber", "Address", "Port", "PortPath", "Version", "Speed", "Remote", "DeviceInfo", "Backend", "State" }, typeof(VirtualBoxHostUsbDevice).GetProperties().Select(property => property.Name).ToArray());
         Assert.Contains("GetUsbControllers", methods);
+        Assert.Contains("GetNetworkAdapter", methods);
+        Assert.Equal(typeof(VirtualBoxNetworkAdapter), typeof(VirtualBoxMachine).GetMethod("GetNetworkAdapter")!.ReturnType);
+        Assert.Equal(new[] { "AdapterType", "Slot", "Enabled", "MACAddress", "AttachmentType", "BridgedInterface", "HostOnlyInterface", "InternalNetwork", "NATNetwork", "GenericDriver", "CableConnected", "PromiscuousModePolicy", "TraceEnabled", "TraceFile", "BootPriority", "BandwidthGroup" }, typeof(VirtualBoxNetworkAdapter).GetProperties().Select(property => property.Name).ToArray());
         Assert.Equal(typeof(IReadOnlyList<VirtualBoxUsbController>), typeof(VirtualBoxMachine).GetMethod("GetUsbControllers")!.ReturnType);
         Assert.Equal(new[] { "Name", "Type", "UsbStandard" }, typeof(VirtualBoxUsbController).GetProperties().Select(property => property.Name).ToArray());
         Assert.Equal(typeof(IReadOnlyList<VirtualBoxSharedFolder>), typeof(VirtualBoxMachine).GetMethod("GetSharedFolders")!.ReturnType);
