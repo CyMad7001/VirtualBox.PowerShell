@@ -1,0 +1,45 @@
+@{
+    RootModule = 'VirtualBox.PowerShell.psm1'
+    ModuleVersion = '0.1.0'
+    GUID = 'e59eacb8-8b5a-4c32-a8a7-bf4dbb02d8f1'
+    Author = 'VirtualBox.PowerShell contributors'
+    CompanyName = 'Community'
+    Copyright = '(c) VirtualBox.PowerShell contributors'
+    Description = 'PowerShell management module for Oracle VirtualBox on Windows, backed by versioned COM interop.'
+    PowerShellVersion = '5.1'
+    CompatiblePSEditions = @('Desktop', 'Core')
+    FunctionsToExport = @(
+        'Connect-VirtualBox',
+        'Disconnect-VirtualBox',
+        'Get-VBoxVersion',
+        'Get-VBoxMachine',
+        'Get-VBoxMachineSummary',
+        'Get-VBoxMachineAcpiStatus',
+        'Get-VBoxHost',
+        'Get-VBoxSystemProperties',
+        'Get-VBoxHostInfo',
+        'Get-VBoxSystemPropertiesInfo',
+        'Start-VBoxMachine',
+        'Stop-VBoxMachine',
+        'Suspend-VBoxMachine',
+        'Resume-VBoxMachine',
+        'Reset-VBoxMachine',
+        'Send-VBoxPowerButton',
+        'Send-VBoxSleepButton',
+        'Save-VBoxMachineState',
+        'New-VBoxSnapshot',
+        'Remove-VBoxSnapshot',
+        'Wait-VBoxOperation'
+    )
+    CmdletsToExport = @()
+    VariablesToExport = @()
+    AliasesToExport = @()
+    PrivateData = @{
+        PSData = @{
+            Tags = @('VirtualBox', 'Hypervisor', 'VM', 'COM', 'Automation')
+            LicenseUri = 'https://github.com/CyMad7001/VirtualBox.PowerShell/blob/feature/v0.1/LICENSE'
+            ProjectUri = 'https://github.com/CyMad7001/VirtualBox.PowerShell'
+            ReleaseNotes = 'Adds state-filtered machine inventory alongside host/system-property access, machine summaries, ACPI status queries and VM execution controls.'
+        }
+    }
+}

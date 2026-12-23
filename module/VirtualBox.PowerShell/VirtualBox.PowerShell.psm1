@@ -1,0 +1,240 @@
+Set-StrictMode -Version Latest
+
+$script:DefaultVirtualBoxConnection = $null
+
+function Initialize-VirtualBoxModule {
+    $libraryRoot = Join-Path $PSScriptRoot 'lib/netstandard2.0'
+    $interopPath = Join-Path $libraryRoot 'VirtualBox.Interop.dll'
+    $runtimePath = Join-Path $libraryRoot 'VirtualBox.Runtime.dll'
+    foreach ($assemblyPath in @($interopPath, $runtimePath)) {
+        if (-not (Test-Path -LiteralPath $assemblyPath -PathType Leaf)) {
+            throw "VirtualBox module dependency is missing: $assemblyPath. Run tools/Build-PowerShellModule.ps1 first."
+        }
+        $assemblyName = [System.IO.Path]::GetFileNameWithoutExtension($assemblyPath)
+        $loaded = [AppDomain]::CurrentDomain.GetAssemblies() | Where-Object { $_.GetName().Name -eq $assemblyName } | Select-Object -First 1
+        if ($null -eq $loaded) { Add-Type -Path $assemblyPath -ErrorAction Stop }
+    }
+}
+
+function Get-DefaultVirtualBoxConnection {
+    if ($null -eq $script:DefaultVirtualBoxConnection) {
+        throw 'No default VirtualBox connection exists. Run Connect-VirtualBox first or pass -Connection.'
+    }
+    return $script:DefaultVirtualBoxConnection
+}
+
+function Connect-VirtualBox {
+    [CmdletBinding()]
+    param(
+        [Parameter()]
+        [ValidateNotNullOrEmpty()]
+        [string]$ApiVersion = '7.2.24',
+        [switch]$NoDefault
+    )
+    $connection = [VirtualBox.Runtime.VirtualBoxConnection]::Connect($ApiVersion)
+    if (-not $NoDefault) { $script:DefaultVirtualBoxConnection = $connection }
+    Write-Output $connection
+}
+
+function Disconnect-VirtualBox {
+    [CmdletBinding()]
+    param([Parameter(ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxConnection]$Connection)
+    process {
+        if ($null -eq $Connection) { $Connection = Get-DefaultVirtualBoxConnection }
+        $Connection.Dispose()
+        if ([object]::ReferenceEquals($Connection, $script:DefaultVirtualBoxConnection)) { $script:DefaultVirtualBoxConnection = $null }
+    }
+}
+
+function Get-VBoxVersion {
+    [CmdletBinding()]
+    param([VirtualBox.Runtime.VirtualBoxConnection]$Connection)
+    if ($null -eq $Connection) { $Connection = Get-DefaultVirtualBoxConnection }
+    [pscustomobject]@{ Version = $Connection.Version; Connection = $Connection }
+}
+
+function Get-VBoxMachine {
+    [CmdletBinding(DefaultParameterSetName='All')]
+    param(
+        [Parameter(Mandatory=$true,ParameterSetName='ByName')][ValidateNotNullOrEmpty()][string]$Name,
+        [Parameter(Mandatory=$true,ParameterSetName='ById')][ValidateNotNullOrEmpty()][string]$Id,
+        [Parameter()][ValidateNotNullOrEmpty()][string]$State,
+        [Parameter()][ValidateNotNullOrEmpty()][string]$OSTypeId,
+        [Parameter()][VirtualBox.Runtime.VirtualBoxConnection]$Connection
+    )
+    if ($null -eq $Connection) { $Connection = Get-DefaultVirtualBoxConnection }
+    $machines = if ($PSCmdlet.ParameterSetName -eq 'ByName') {
+        @($Connection.FindMachine($Name))
+    } else {
+        @($Connection.GetMachines())
+    }
+    if ($PSCmdlet.ParameterSetName -eq 'ById') {
+        $machines = @($machines | Where-Object { [string]$_.Id -eq $Id })
+    }
+    if ($PSBoundParameters.ContainsKey('State')) {
+        $machines = @($machines | Where-Object { [string]$_.State -eq $State })
+    }
+    if ($PSBoundParameters.ContainsKey('OSTypeId')) {
+        $machines = @($machines | Where-Object { [string]$_.OSTypeId -eq $OSTypeId })
+    }
+    $machines
+}
+
+function Start-VBoxMachine {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMachine]$Machine,
+        [ValidateSet('headless','gui','sdl')][string]$Frontend = 'headless',
+        [string[]]$EnvironmentChange = @()
+    )
+    process { $Machine.Launch($Frontend, $EnvironmentChange) }
+}
+
+function Stop-VBoxMachine {
+    [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='High')]
+    param([Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMachine]$Machine)
+    process { if ($PSCmdlet.ShouldProcess($Machine.Name, 'Power off virtual machine')) { $Machine.PowerDown() } }
+}
+
+function Suspend-VBoxMachine {
+    [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='Medium')]
+    param([Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMachine]$Machine)
+    process { if ($PSCmdlet.ShouldProcess($Machine.Name, 'Pause virtual machine')) { $Machine.Pause() } }
+}
+
+function Resume-VBoxMachine {
+    [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='Medium')]
+    param([Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMachine]$Machine)
+    process { if ($PSCmdlet.ShouldProcess($Machine.Name, 'Resume virtual machine')) { $Machine.Resume() } }
+}
+
+function Reset-VBoxMachine {
+    [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='High')]
+    param([Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMachine]$Machine)
+    process { if ($PSCmdlet.ShouldProcess($Machine.Name, 'Reset virtual machine')) { $Machine.Reset() } }
+}
+
+function Send-VBoxPowerButton {
+    [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='Medium')]
+    param([Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMachine]$Machine)
+    process { if ($PSCmdlet.ShouldProcess($Machine.Name, 'Send ACPI power button event')) { $Machine.SendPowerButton() } }
+}
+
+function Send-VBoxSleepButton {
+    [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='Medium')]
+    param([Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMachine]$Machine)
+    process { if ($PSCmdlet.ShouldProcess($Machine.Name, 'Send ACPI sleep button event')) { $Machine.SendSleepButton() } }
+}
+
+function Save-VBoxMachineState {
+    [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='Medium')]
+    param([Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMachine]$Machine)
+    process { if ($PSCmdlet.ShouldProcess($Machine.Name, 'Save virtual machine state')) { $Machine.SaveState() } }
+}
+
+function New-VBoxSnapshot {
+    [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='Medium')]
+    param(
+        [Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMachine]$Machine,
+        [Parameter(Mandatory=$true)][ValidateNotNullOrEmpty()][string]$Name,
+        [string]$Description = '',
+        [switch]$Pause
+    )
+    process { if ($PSCmdlet.ShouldProcess($Machine.Name, "Create snapshot '$Name'")) { $Machine.TakeSnapshot($Name, $Description, [bool]$Pause) } }
+}
+
+function Remove-VBoxSnapshot {
+    [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='High')]
+    param(
+        [Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMachine]$Machine,
+        [Parameter(Mandatory=$true)][ValidateNotNullOrEmpty()][string]$SnapshotId
+    )
+    process { if ($PSCmdlet.ShouldProcess($Machine.Name, "Delete snapshot '$SnapshotId'")) { $Machine.DeleteSnapshot($SnapshotId) } }
+}
+
+function Wait-VBoxOperation {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory=$true,ValueFromPipeline=$true)]$Operation,
+        [ValidateRange(-1,2147483647)][int]$TimeoutMilliseconds = -1
+    )
+    process {
+        $progress = if ($Operation -is [VirtualBox.Runtime.VirtualBoxSnapshotOperation]) { $Operation.Progress } else { $Operation }
+        if ($progress -isnot [VirtualBox.Runtime.VirtualBoxProgress]) { throw 'Operation must be a VirtualBoxProgress or VirtualBoxSnapshotOperation returned by this module.' }
+        try { $progress.WaitForCompletion($TimeoutMilliseconds) }
+        catch [System.TimeoutException] { throw }
+        catch { if ($progress.IsCompleted) { $Operation.Dispose() }; throw }
+        $result = [pscustomobject]@{
+            Completed = $progress.IsCompleted
+            Percent = $progress.Percent
+            Description = $progress.Description
+            SnapshotId = if ($Operation -is [VirtualBox.Runtime.VirtualBoxSnapshotOperation]) { $Operation.SnapshotId } else { $null }
+        }
+        $Operation.Dispose()
+        $result
+    }
+}
+
+function Get-VBoxHost {
+    [CmdletBinding()]
+    param([Parameter()][VirtualBox.Runtime.VirtualBoxConnection]$Connection)
+    if ($null -eq $Connection) { $Connection = Get-DefaultVirtualBoxConnection }
+    $Connection.GetHostObject()
+}
+
+function Get-VBoxSystemProperties {
+    [CmdletBinding()]
+    param([Parameter()][VirtualBox.Runtime.VirtualBoxConnection]$Connection)
+    if ($null -eq $Connection) { $Connection = Get-DefaultVirtualBoxConnection }
+    $Connection.GetSystemPropertiesObject()
+}
+
+function Get-VBoxHostInfo {
+    [CmdletBinding()]
+    param([Parameter()][VirtualBox.Runtime.VirtualBoxConnection]$Connection)
+    if ($null -eq $Connection) { $Connection = Get-DefaultVirtualBoxConnection }
+    $Connection.GetHostInfo()
+}
+
+function Get-VBoxSystemPropertiesInfo {
+    [CmdletBinding()]
+    param([Parameter()][VirtualBox.Runtime.VirtualBoxConnection]$Connection)
+    if ($null -eq $Connection) { $Connection = Get-DefaultVirtualBoxConnection }
+    $Connection.GetSystemPropertiesInfo()
+}
+
+function Get-VBoxMachineAcpiStatus {
+    [CmdletBinding()]
+    param([Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMachine]$Machine)
+    process {
+        [pscustomobject]@{
+            Name = $Machine.Name
+            GuestEnteredAcpiMode = $Machine.GuestEnteredAcpiMode
+            PowerButtonHandled = $Machine.PowerButtonHandled
+            Machine = $Machine
+        }
+    }
+}
+
+function Get-VBoxMachineSummary {
+    [CmdletBinding()]
+    param([Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMachine]$Machine)
+    process {
+        [pscustomobject]@{
+            Name = $Machine.Name
+            Id = $Machine.Id
+            Description = $Machine.Description
+            OSTypeId = $Machine.OSTypeId
+            State = $Machine.State
+            SessionState = $Machine.SessionState
+            SessionProcessId = $Machine.SessionProcessId
+            CPUCount = $Machine.CPUCount
+            MemorySizeMB = $Machine.MemorySize
+            Machine = $Machine
+        }
+    }
+}
+
+Initialize-VirtualBoxModule
+
+Export-ModuleMember -Function Connect-VirtualBox,Disconnect-VirtualBox,Get-VBoxVersion,Get-VBoxMachine,Get-VBoxMachineSummary,Get-VBoxMachineAcpiStatus,Get-VBoxHost,Get-VBoxSystemProperties,Get-VBoxHostInfo,Get-VBoxSystemPropertiesInfo,Start-VBoxMachine,Stop-VBoxMachine,Suspend-VBoxMachine,Resume-VBoxMachine,Reset-VBoxMachine,Send-VBoxPowerButton,Send-VBoxSleepButton,Save-VBoxMachineState,New-VBoxSnapshot,Remove-VBoxSnapshot,Wait-VBoxOperation

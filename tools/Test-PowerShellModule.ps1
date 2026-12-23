@@ -1,0 +1,86 @@
+[CmdletBinding()]
+param([switch]$SkipBuild)
+
+$ErrorActionPreference = 'Stop'
+$repositoryRoot = Split-Path -Parent $PSScriptRoot
+$moduleRoot = Join-Path $repositoryRoot 'module/VirtualBox.PowerShell'
+$manifestPath = Join-Path $moduleRoot 'VirtualBox.PowerShell.psd1'
+$moduleScript = Join-Path $moduleRoot 'VirtualBox.PowerShell.psm1'
+
+if (-not $SkipBuild) { & (Join-Path $PSScriptRoot 'Build-PowerShellModule.ps1') }
+
+foreach ($path in @($manifestPath, $moduleScript)) {
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Required module file is missing: $path" }
+}
+$tokens = $null
+$parseErrors = $null
+[System.Management.Automation.Language.Parser]::ParseFile($moduleScript, [ref]$tokens, [ref]$parseErrors) | Out-Null
+if ($parseErrors.Count -gt 0) {
+    $parseErrors | ForEach-Object { Write-Error $_.Message }
+    throw 'PowerShell module script contains parser errors.'
+}
+
+$module = Import-Module $manifestPath -Force -PassThru -ErrorAction Stop
+$expectedCommands = @(
+    'Connect-VirtualBox',
+    'Disconnect-VirtualBox',
+    'Get-VBoxVersion',
+    'Get-VBoxMachine',
+    'Get-VBoxMachineSummary',
+    'Get-VBoxMachineAcpiStatus',
+    'Get-VBoxHost',
+    'Get-VBoxSystemProperties',
+    'Get-VBoxHostInfo',
+    'Get-VBoxSystemPropertiesInfo',
+    'Start-VBoxMachine',
+    'Stop-VBoxMachine',
+    'Suspend-VBoxMachine',
+    'Resume-VBoxMachine',
+    'Reset-VBoxMachine',
+    'Send-VBoxPowerButton',
+    'Send-VBoxSleepButton',
+    'Save-VBoxMachineState',
+    'New-VBoxSnapshot',
+    'Remove-VBoxSnapshot',
+    'Wait-VBoxOperation'
+)
+$actualCommands = @(Get-Command -Module $module.Name -CommandType Function | Select-Object -ExpandProperty Name)
+$missing = @($expectedCommands | Where-Object { $_ -notin $actualCommands })
+if ($missing.Count -gt 0) { throw "Module is missing expected exported functions: $($missing -join ', ')" }
+
+$connectCommand = Get-Command Connect-VirtualBox -Module $module.Name
+if (-not $connectCommand.Parameters.ContainsKey('ApiVersion')) {
+    throw 'Connect-VirtualBox must expose the ApiVersion parameter.'
+}
+if ($connectCommand.Parameters['ApiVersion'].ParameterType -ne [string]) {
+    throw 'Connect-VirtualBox ApiVersion parameter must be a string.'
+}
+
+$machineCommand = Get-Command Get-VBoxMachine -Module $module.Name
+if (-not $machineCommand.Parameters.ContainsKey('State')) {
+    throw 'Get-VBoxMachine must expose the State filter parameter.'
+}
+if ($machineCommand.Parameters['State'].ParameterType -ne [string]) {
+    throw 'Get-VBoxMachine State parameter must be a string.'
+}
+
+if (-not $machineCommand.Parameters.ContainsKey('OSTypeId')) {
+    throw 'Get-VBoxMachine must expose the OSTypeId filter parameter.'
+}
+if ($machineCommand.Parameters['OSTypeId'].ParameterType -ne [string]) {
+    throw 'Get-VBoxMachine OSTypeId parameter must be a string.'
+}
+
+if (-not $machineCommand.Parameters.ContainsKey('Id')) {
+    throw 'Get-VBoxMachine must expose the Id lookup parameter.'
+}
+if ($machineCommand.Parameters['Id'].ParameterType -ne [string]) {
+    throw 'Get-VBoxMachine Id parameter must be a string.'
+}
+
+$loadedNames = @([AppDomain]::CurrentDomain.GetAssemblies() | ForEach-Object { $_.GetName().Name })
+foreach ($assemblyName in @('VirtualBox.Interop', 'VirtualBox.Runtime')) {
+    if ($assemblyName -notin $loadedNames) { throw "Module did not load required assembly '$assemblyName'." }
+}
+Remove-Module -Name $module.Name -Force
+Write-Host "PowerShell module import/export smoke test passed ($($expectedCommands.Count) commands)."
