@@ -26,6 +26,8 @@ $expectedCommands = @(
     'Disconnect-VirtualBox',
     'Get-VBoxVersion',
     'Get-VBoxMachine',
+    'Get-VBoxStorageController',
+    'Get-VBoxMediumAttachment',
     'Get-VBoxMachineSummary',
     'Get-VBoxMachineAcpiStatus',
     'Get-VBoxHost',
@@ -83,6 +85,20 @@ foreach ($propertyName in @('SettingsFilePath', 'SnapshotFolder', 'CPUExecutionC
     if ($null -eq $machineType.GetProperty($propertyName)) {
         throw "VirtualBoxMachine must expose the '$propertyName' managed property."
     }
+}
+
+foreach ($commandName in @('Get-VBoxStorageController', 'Get-VBoxMediumAttachment')) {
+    $storageCommand = Get-Command $commandName -Module $module.Name
+    if (-not $storageCommand.Parameters.ContainsKey('Machine')) {
+        throw "$commandName must expose a Machine pipeline parameter."
+    }
+    if ($storageCommand.Parameters['Machine'].ParameterType -ne [VirtualBox.Runtime.VirtualBoxMachine]) {
+        throw "$commandName Machine parameter must be a VirtualBoxMachine."
+    }
+}
+
+if ($null -eq $machineType.GetMethod('GetStorageControllers') -or $null -eq $machineType.GetMethod('GetMediumAttachments')) {
+    throw 'VirtualBoxMachine must expose both managed storage inventory methods.'
 }
 
 $loadedNames = @([AppDomain]::CurrentDomain.GetAssemblies() | ForEach-Object { $_.GetName().Name })

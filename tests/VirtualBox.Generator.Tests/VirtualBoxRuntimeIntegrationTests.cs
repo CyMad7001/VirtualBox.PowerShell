@@ -77,6 +77,25 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         Assert.False(string.IsNullOrWhiteSpace(machine.SettingsFilePath));
         Assert.False(string.IsNullOrWhiteSpace(machine.SnapshotFolder));
         Assert.InRange(machine.CPUExecutionCap, 1u, 100u);
+
+        var storageControllers = machine.GetStorageControllers();
+        var sataController = Assert.Single(storageControllers.Where(controller => controller.Name == "SATA Controller"));
+        Assert.False(string.IsNullOrWhiteSpace(sataController.Bus));
+        Assert.False(string.IsNullOrWhiteSpace(sataController.ControllerType));
+        Assert.True(sataController.PortCount > 0);
+        Assert.True(sataController.MaxPortCount >= sataController.PortCount);
+        var mediumAttachments = machine.GetMediumAttachments();
+        var systemDisk = Assert.Single(mediumAttachments.Where(attachment =>
+            attachment.Controller == "SATA Controller" && attachment.Port == 0 && attachment.Device == 0));
+        Assert.False(string.IsNullOrWhiteSpace(systemDisk.DeviceType));
+        Assert.False(string.IsNullOrWhiteSpace(systemDisk.MediumId));
+        Assert.False(string.IsNullOrWhiteSpace(systemDisk.MediumLocation));
+        Assert.False(string.IsNullOrWhiteSpace(systemDisk.MediumName));
+        Assert.False(string.IsNullOrWhiteSpace(systemDisk.MediumFormat));
+        Assert.False(string.IsNullOrWhiteSpace(systemDisk.MediumState));
+        Assert.False(string.IsNullOrWhiteSpace(systemDisk.MediumType));
+        Assert.True(systemDisk.MediumLocation!.EndsWith(".vdi", StringComparison.OrdinalIgnoreCase));
+
         Assert.False(string.IsNullOrWhiteSpace(machine.SessionState));
         Assert.Equal(0u, machine.SessionProcessId);
         machine.SaveSettings();

@@ -34,6 +34,8 @@ internal interface IVirtualBoxMachineAdapter : IDisposable
     string SettingsFilePath { get; }
     string SnapshotFolder { get; }
     uint CPUExecutionCap { get; }
+    IReadOnlyList<VirtualBoxStorageController> GetStorageControllers();
+    IReadOnlyList<VirtualBoxMediumAttachment> GetMediumAttachments();
     bool GuestEnteredAcpiMode { get; }
     bool PowerButtonHandled { get; }
     string SessionState { get; }
@@ -128,6 +130,8 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
     private readonly Func<TMachine, string> _settingsFilePath;
     private readonly Func<TMachine, string> _snapshotFolder;
     private readonly Func<TMachine, uint> _cpuExecutionCap;
+    private readonly Func<TMachine, IReadOnlyList<VirtualBoxStorageController>> _getStorageControllers;
+    private readonly Func<TMachine, IReadOnlyList<VirtualBoxMediumAttachment>> _getMediumAttachments;
     private readonly Action<TMachine> _saveSettings;
     private readonly Func<TMachine, string, IEnumerable<string>?, VirtualBoxProgress> _launch;
     private readonly Func<TMachine, VirtualBoxProgress> _saveState;
@@ -152,6 +156,8 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
         Func<TMachine, string> settingsFilePath,
         Func<TMachine, string> snapshotFolder,
         Func<TMachine, uint> cpuExecutionCap,
+        Func<TMachine, IReadOnlyList<VirtualBoxStorageController>> getStorageControllers,
+        Func<TMachine, IReadOnlyList<VirtualBoxMediumAttachment>> getMediumAttachments,
         Action<TMachine> saveSettings,
         Func<TMachine, string, IEnumerable<string>?, VirtualBoxProgress> launch,
         Func<TMachine, VirtualBoxProgress> saveState,
@@ -175,6 +181,8 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
         _settingsFilePath = settingsFilePath;
         _snapshotFolder = snapshotFolder;
         _cpuExecutionCap = cpuExecutionCap;
+        _getStorageControllers = getStorageControllers;
+        _getMediumAttachments = getMediumAttachments;
         _saveSettings = saveSettings;
         _launch = launch;
         _saveState = saveState;
@@ -202,6 +210,8 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
     public string SettingsFilePath => _settingsFilePath(Raw);
     public string SnapshotFolder => _snapshotFolder(Raw);
     public uint CPUExecutionCap => _cpuExecutionCap(Raw);
+    public IReadOnlyList<VirtualBoxStorageController> GetStorageControllers() => _getStorageControllers(Raw);
+    public IReadOnlyList<VirtualBoxMediumAttachment> GetMediumAttachments() => _getMediumAttachments(Raw);
     public bool GuestEnteredAcpiMode => _guestEnteredAcpiMode(Raw);
     public bool PowerButtonHandled => _powerButtonHandled(Raw);
     public string SessionState => _sessionState(Raw);
@@ -988,6 +998,114 @@ internal static class VirtualBoxRuntimeAdapterFactory
             value => ReadBstr(value.SettingsFilePath, "IMachine.SettingsFilePath"),
             value => ReadBstr(value.SnapshotFolder, "IMachine.SnapshotFolder"),
             value => { HResult.ThrowIfFailed(value.CPUExecutionCap(out var cap), "IMachine.CPUExecutionCap"); return cap; },
+            value => ReadStorageControllers(
+                value,
+                (VirtualBox.Interop.V7_2_24.IMachine item, out IntPtr result) => item.StorageControllers(out result),
+                (VirtualBox.Interop.V7_2_24.IStorageController item, out IntPtr result) => item.Name(out result),
+                (VirtualBox.Interop.V7_2_24.IStorageController item, out VirtualBox.Interop.V7_2_24.StorageBus result) => item.Bus(out result),
+                (VirtualBox.Interop.V7_2_24.IStorageController item, out VirtualBox.Interop.V7_2_24.StorageControllerType result) => item.ControllerType(out result),
+                (VirtualBox.Interop.V7_2_24.IStorageController item, out uint result) => item.PortCount(out result),
+                (VirtualBox.Interop.V7_2_24.IStorageController item, out uint result) => item.MaxPortCount(out result),
+                (VirtualBox.Interop.V7_2_24.IStorageController item, out uint result) => item.Instance(out result),
+                (VirtualBox.Interop.V7_2_24.IStorageController item, out int result) => item.UseHostIOCache(out result),
+                (VirtualBox.Interop.V7_2_24.IStorageController item, out int result) => item.Bootable(out result)),
+            value => ReadMediumAttachments(
+                value,
+                (VirtualBox.Interop.V7_2_24.IMachine item, out IntPtr result) => item.MediumAttachments(out result),
+                (VirtualBox.Interop.V7_2_24.IMediumAttachment item, out IntPtr result) => item.Controller(out result),
+                (VirtualBox.Interop.V7_2_24.IMediumAttachment item, out int result) => item.Port(out result),
+                (VirtualBox.Interop.V7_2_24.IMediumAttachment item, out int result) => item.Device(out result),
+                (VirtualBox.Interop.V7_2_24.IMediumAttachment item, out VirtualBox.Interop.V7_2_24.DeviceType result) => item.Type(out result),
+                (VirtualBox.Interop.V7_2_24.IMediumAttachment item, out int result) => item.Passthrough(out result),
+                (VirtualBox.Interop.V7_2_24.IMediumAttachment item, out IntPtr result) => item.Medium(out result),
+                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IMedium>(pointer),
+                (VirtualBox.Interop.V7_2_24.IMedium item, out IntPtr result) => item.Id(out result),
+                (VirtualBox.Interop.V7_2_24.IMedium item, out IntPtr result) => item.Location(out result),
+                (VirtualBox.Interop.V7_2_24.IMedium item, out IntPtr result) => item.Name(out result),
+                (VirtualBox.Interop.V7_2_24.IMedium item, out IntPtr result) => item.Format(out result),
+                (VirtualBox.Interop.V7_2_24.IMedium item, out VirtualBox.Interop.V7_2_24.MediumState result) => item.State(out result),
+                (VirtualBox.Interop.V7_2_24.IMedium item, out VirtualBox.Interop.V7_2_24.MediumType result) => item.Type(out result)),
+            value => ReadStorageControllers(
+                value,
+                (VirtualBox.Interop.V7_1_8.IMachine item, out IntPtr result) => item.StorageControllers(out result),
+                (VirtualBox.Interop.V7_1_8.IStorageController item, out IntPtr result) => item.Name(out result),
+                (VirtualBox.Interop.V7_1_8.IStorageController item, out VirtualBox.Interop.V7_1_8.StorageBus result) => item.Bus(out result),
+                (VirtualBox.Interop.V7_1_8.IStorageController item, out VirtualBox.Interop.V7_1_8.StorageControllerType result) => item.ControllerType(out result),
+                (VirtualBox.Interop.V7_1_8.IStorageController item, out uint result) => item.PortCount(out result),
+                (VirtualBox.Interop.V7_1_8.IStorageController item, out uint result) => item.MaxPortCount(out result),
+                (VirtualBox.Interop.V7_1_8.IStorageController item, out uint result) => item.Instance(out result),
+                (VirtualBox.Interop.V7_1_8.IStorageController item, out int result) => item.UseHostIOCache(out result),
+                (VirtualBox.Interop.V7_1_8.IStorageController item, out int result) => item.Bootable(out result)),
+            value => ReadMediumAttachments(
+                value,
+                (VirtualBox.Interop.V7_1_8.IMachine item, out IntPtr result) => item.MediumAttachments(out result),
+                (VirtualBox.Interop.V7_1_8.IMediumAttachment item, out IntPtr result) => item.Controller(out result),
+                (VirtualBox.Interop.V7_1_8.IMediumAttachment item, out int result) => item.Port(out result),
+                (VirtualBox.Interop.V7_1_8.IMediumAttachment item, out int result) => item.Device(out result),
+                (VirtualBox.Interop.V7_1_8.IMediumAttachment item, out VirtualBox.Interop.V7_1_8.DeviceType result) => item.Type(out result),
+                (VirtualBox.Interop.V7_1_8.IMediumAttachment item, out int result) => item.Passthrough(out result),
+                (VirtualBox.Interop.V7_1_8.IMediumAttachment item, out IntPtr result) => item.Medium(out result),
+                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IMedium>(pointer),
+                (VirtualBox.Interop.V7_1_8.IMedium item, out IntPtr result) => item.Id(out result),
+                (VirtualBox.Interop.V7_1_8.IMedium item, out IntPtr result) => item.Location(out result),
+                (VirtualBox.Interop.V7_1_8.IMedium item, out IntPtr result) => item.Name(out result),
+                (VirtualBox.Interop.V7_1_8.IMedium item, out IntPtr result) => item.Format(out result),
+                (VirtualBox.Interop.V7_1_8.IMedium item, out VirtualBox.Interop.V7_1_8.MediumState result) => item.State(out result),
+                (VirtualBox.Interop.V7_1_8.IMedium item, out VirtualBox.Interop.V7_1_8.MediumType result) => item.Type(out result)),
+            value => ReadStorageControllers(
+                value,
+                (VirtualBox.Interop.V7_0_6.IMachine item, out IntPtr result) => item.StorageControllers(out result),
+                (VirtualBox.Interop.V7_0_6.IStorageController item, out IntPtr result) => item.Name(out result),
+                (VirtualBox.Interop.V7_0_6.IStorageController item, out VirtualBox.Interop.V7_0_6.StorageBus result) => item.Bus(out result),
+                (VirtualBox.Interop.V7_0_6.IStorageController item, out VirtualBox.Interop.V7_0_6.StorageControllerType result) => item.ControllerType(out result),
+                (VirtualBox.Interop.V7_0_6.IStorageController item, out uint result) => item.PortCount(out result),
+                (VirtualBox.Interop.V7_0_6.IStorageController item, out uint result) => item.MaxPortCount(out result),
+                (VirtualBox.Interop.V7_0_6.IStorageController item, out uint result) => item.Instance(out result),
+                (VirtualBox.Interop.V7_0_6.IStorageController item, out int result) => item.UseHostIOCache(out result),
+                (VirtualBox.Interop.V7_0_6.IStorageController item, out int result) => item.Bootable(out result)),
+            value => ReadMediumAttachments(
+                value,
+                (VirtualBox.Interop.V7_0_6.IMachine item, out IntPtr result) => item.MediumAttachments(out result),
+                (VirtualBox.Interop.V7_0_6.IMediumAttachment item, out IntPtr result) => item.Controller(out result),
+                (VirtualBox.Interop.V7_0_6.IMediumAttachment item, out int result) => item.Port(out result),
+                (VirtualBox.Interop.V7_0_6.IMediumAttachment item, out int result) => item.Device(out result),
+                (VirtualBox.Interop.V7_0_6.IMediumAttachment item, out VirtualBox.Interop.V7_0_6.DeviceType result) => item.Type(out result),
+                (VirtualBox.Interop.V7_0_6.IMediumAttachment item, out int result) => item.Passthrough(out result),
+                (VirtualBox.Interop.V7_0_6.IMediumAttachment item, out IntPtr result) => item.Medium(out result),
+                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IMedium>(pointer),
+                (VirtualBox.Interop.V7_0_6.IMedium item, out IntPtr result) => item.Id(out result),
+                (VirtualBox.Interop.V7_0_6.IMedium item, out IntPtr result) => item.Location(out result),
+                (VirtualBox.Interop.V7_0_6.IMedium item, out IntPtr result) => item.Name(out result),
+                (VirtualBox.Interop.V7_0_6.IMedium item, out IntPtr result) => item.Format(out result),
+                (VirtualBox.Interop.V7_0_6.IMedium item, out VirtualBox.Interop.V7_0_6.MediumState result) => item.State(out result),
+                (VirtualBox.Interop.V7_0_6.IMedium item, out VirtualBox.Interop.V7_0_6.MediumType result) => item.Type(out result)),
+            value => ReadStorageControllers(
+                value,
+                (VirtualBox.Interop.V6_1_4.IMachine item, out IntPtr result) => item.StorageControllers(out result),
+                (VirtualBox.Interop.V6_1_4.IStorageController item, out IntPtr result) => item.Name(out result),
+                (VirtualBox.Interop.V6_1_4.IStorageController item, out VirtualBox.Interop.V6_1_4.StorageBus result) => item.Bus(out result),
+                (VirtualBox.Interop.V6_1_4.IStorageController item, out VirtualBox.Interop.V6_1_4.StorageControllerType result) => item.ControllerType(out result),
+                (VirtualBox.Interop.V6_1_4.IStorageController item, out uint result) => item.PortCount(out result),
+                (VirtualBox.Interop.V6_1_4.IStorageController item, out uint result) => item.MaxPortCount(out result),
+                (VirtualBox.Interop.V6_1_4.IStorageController item, out uint result) => item.Instance(out result),
+                (VirtualBox.Interop.V6_1_4.IStorageController item, out int result) => item.UseHostIOCache(out result),
+                (VirtualBox.Interop.V6_1_4.IStorageController item, out int result) => item.Bootable(out result)),
+            value => ReadMediumAttachments(
+                value,
+                (VirtualBox.Interop.V6_1_4.IMachine item, out IntPtr result) => item.MediumAttachments(out result),
+                (VirtualBox.Interop.V6_1_4.IMediumAttachment item, out IntPtr result) => item.Controller(out result),
+                (VirtualBox.Interop.V6_1_4.IMediumAttachment item, out int result) => item.Port(out result),
+                (VirtualBox.Interop.V6_1_4.IMediumAttachment item, out int result) => item.Device(out result),
+                (VirtualBox.Interop.V6_1_4.IMediumAttachment item, out VirtualBox.Interop.V6_1_4.DeviceType result) => item.Type(out result),
+                (VirtualBox.Interop.V6_1_4.IMediumAttachment item, out int result) => item.Passthrough(out result),
+                (VirtualBox.Interop.V6_1_4.IMediumAttachment item, out IntPtr result) => item.Medium(out result),
+                pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IMedium>(pointer),
+                (VirtualBox.Interop.V6_1_4.IMedium item, out IntPtr result) => item.Id(out result),
+                (VirtualBox.Interop.V6_1_4.IMedium item, out IntPtr result) => item.Location(out result),
+                (VirtualBox.Interop.V6_1_4.IMedium item, out IntPtr result) => item.Name(out result),
+                (VirtualBox.Interop.V6_1_4.IMedium item, out IntPtr result) => item.Format(out result),
+                (VirtualBox.Interop.V6_1_4.IMedium item, out VirtualBox.Interop.V6_1_4.MediumState result) => item.State(out result),
+                (VirtualBox.Interop.V6_1_4.IMedium item, out VirtualBox.Interop.V6_1_4.MediumType result) => item.Type(out result)),
             value => MachineRuntimeOperations.SaveSettings(
                 value,
                 createSession,
@@ -1488,6 +1606,122 @@ internal static class VirtualBoxRuntimeAdapterFactory
         return value;
     }
 
+    private static int ReadInt<T>(T instance, IntGetter<T> getter, string operation)
+    {
+        HResult.ThrowIfFailed(getter(instance, out var value), operation);
+        return value;
+    }
+
+    private static bool ReadBoolean<T>(T instance, IntGetter<T> getter, string operation) =>
+        ReadInt(instance, getter, operation) != 0;
+
+    private static TEnum ReadEnum<T, TEnum>(T instance, EnumGetter<T, TEnum> getter, string operation)
+    {
+        HResult.ThrowIfFailed(getter(instance, out var value), operation);
+        return value;
+    }
+
+    private static IReadOnlyList<VirtualBoxStorageController> ReadStorageControllers<TMachine, TController, TBus, TControllerType>(
+        TMachine machine,
+        SafeArrayGetter<TMachine> getControllers,
+        BstrGetter<TController> name,
+        EnumGetter<TController, TBus> bus,
+        EnumGetter<TController, TControllerType> controllerType,
+        UIntGetter<TController> portCount,
+        UIntGetter<TController> maxPortCount,
+        UIntGetter<TController> instance,
+        IntGetter<TController> useHostIOCache,
+        IntGetter<TController> bootable)
+        where TController : class
+    {
+        HResult.ThrowIfFailed(getControllers(machine, out var pointer), "IMachine.StorageControllers");
+        using var array = ComSafeArrayHandle.FromOwned(pointer);
+        var controllers = ComSafeArrayMarshaller.ReadInterfaceArray<TController>(array);
+        try
+        {
+            var snapshots = new List<VirtualBoxStorageController>(controllers.Count);
+            foreach (var controller in controllers)
+            {
+                snapshots.Add(new VirtualBoxStorageController(
+                    ReadBstr(controller, name, "IStorageController.Name"),
+                    ReadEnum(controller, bus, "IStorageController.Bus").ToString()!,
+                    ReadEnum(controller, controllerType, "IStorageController.ControllerType").ToString()!,
+                    ReadUInt(controller, portCount, "IStorageController.PortCount"),
+                    ReadUInt(controller, maxPortCount, "IStorageController.MaxPortCount"),
+                    ReadUInt(controller, instance, "IStorageController.Instance"),
+                    ReadBoolean(controller, useHostIOCache, "IStorageController.UseHostIOCache"),
+                    ReadBoolean(controller, bootable, "IStorageController.Bootable")));
+            }
+
+            return snapshots.ToArray();
+        }
+        finally
+        {
+            foreach (var controller in controllers)
+                ComObjectMarshaller.Release(controller);
+        }
+    }
+
+    private static IReadOnlyList<VirtualBoxMediumAttachment> ReadMediumAttachments<TMachine, TAttachment, TMedium, TDeviceType, TMediumState, TMediumType>(
+        TMachine machine,
+        SafeArrayGetter<TMachine> getAttachments,
+        BstrGetter<TAttachment> controller,
+        IntGetter<TAttachment> port,
+        IntGetter<TAttachment> device,
+        EnumGetter<TAttachment, TDeviceType> deviceType,
+        IntGetter<TAttachment> passthrough,
+        InterfaceGetter<TAttachment> medium,
+        Func<IntPtr, TMedium> createMedium,
+        BstrGetter<TMedium> mediumId,
+        BstrGetter<TMedium> mediumLocation,
+        BstrGetter<TMedium> mediumName,
+        BstrGetter<TMedium> mediumFormat,
+        EnumGetter<TMedium, TMediumState> mediumState,
+        EnumGetter<TMedium, TMediumType> mediumType)
+        where TAttachment : class
+        where TMedium : class
+    {
+        HResult.ThrowIfFailed(getAttachments(machine, out var pointer), "IMachine.MediumAttachments");
+        using var array = ComSafeArrayHandle.FromOwned(pointer);
+        var attachments = ComSafeArrayMarshaller.ReadInterfaceArray<TAttachment>(array);
+        try
+        {
+            var snapshots = new List<VirtualBoxMediumAttachment>(attachments.Count);
+            foreach (var attachment in attachments)
+            {
+                HResult.ThrowIfFailed(medium(attachment, out var mediumPointer), "IMediumAttachment.Medium");
+                TMedium? mediumObject = mediumPointer == IntPtr.Zero ? null : createMedium(mediumPointer);
+                try
+                {
+                    snapshots.Add(new VirtualBoxMediumAttachment(
+                        ReadBstr(attachment, controller, "IMediumAttachment.Controller"),
+                        ReadInt(attachment, port, "IMediumAttachment.Port"),
+                        ReadInt(attachment, device, "IMediumAttachment.Device"),
+                        ReadEnum(attachment, deviceType, "IMediumAttachment.Type").ToString()!,
+                        ReadBoolean(attachment, passthrough, "IMediumAttachment.Passthrough"),
+                        mediumObject is null ? null : ReadBstr(mediumObject, mediumId, "IMedium.Id"),
+                        mediumObject is null ? null : ReadBstr(mediumObject, mediumLocation, "IMedium.Location"),
+                        mediumObject is null ? null : ReadBstr(mediumObject, mediumName, "IMedium.Name"),
+                        mediumObject is null ? null : ReadBstr(mediumObject, mediumFormat, "IMedium.Format"),
+                        mediumObject is null ? null : ReadEnum(mediumObject, mediumState, "IMedium.State").ToString(),
+                        mediumObject is null ? null : ReadEnum(mediumObject, mediumType, "IMedium.Type").ToString()));
+                }
+                finally
+                {
+                    if (mediumObject is not null)
+                        ComObjectMarshaller.Release(mediumObject);
+                }
+            }
+
+            return snapshots.ToArray();
+        }
+        finally
+        {
+            foreach (var attachment in attachments)
+                ComObjectMarshaller.Release(attachment);
+        }
+    }
+
     private static string ReadBstr<T>(T instance, BstrGetter<T> getter, string operation)
     {
         HResult.ThrowIfFailed(getter(instance, out var pointer), operation);
@@ -1510,6 +1744,10 @@ internal static class VirtualBoxRuntimeAdapterFactory
 
     private delegate int BstrGetter(out IntPtr value);
     private delegate int InterfaceGetter(out IntPtr value);
+    private delegate int SafeArrayGetter<T>(T instance, out IntPtr value);
+    private delegate int InterfaceGetter<T>(T instance, out IntPtr value);
+    private delegate int IntGetter<T>(T instance, out int value);
+    private delegate int EnumGetter<T, TEnum>(T instance, out TEnum value);
     private delegate int UIntGetter<T>(T instance, out uint value);
     private delegate int LongGetter<T>(T instance, out long value);
     private delegate int BstrGetter<T>(T instance, out IntPtr value);

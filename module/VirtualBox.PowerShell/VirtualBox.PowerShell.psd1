@@ -13,6 +13,8 @@
         'Disconnect-VirtualBox',
         'Get-VBoxVersion',
         'Get-VBoxMachine',
+        'Get-VBoxStorageController',
+        'Get-VBoxMediumAttachment',
         'Get-VBoxMachineSummary',
         'Get-VBoxMachineAcpiStatus',
         'Get-VBoxHost',

@@ -30,6 +30,10 @@ public sealed class VirtualBoxMachine : IDisposable
     public string SnapshotFolder => Adapter.SnapshotFolder;
     public uint CPUExecutionCap => Adapter.CPUExecutionCap;
 
+    public IReadOnlyList<VirtualBoxStorageController> GetStorageControllers() => Adapter.GetStorageControllers();
+
+    public IReadOnlyList<VirtualBoxMediumAttachment> GetMediumAttachments() => Adapter.GetMediumAttachments();
+
     public bool GuestEnteredAcpiMode => Adapter.GuestEnteredAcpiMode;
 
     public bool PowerButtonHandled => Adapter.PowerButtonHandled;

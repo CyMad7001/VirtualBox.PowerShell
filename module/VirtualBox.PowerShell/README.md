@@ -69,6 +69,18 @@ Disconnect-VirtualBox $connection
 - `Save-VBoxMachineState`, `New-VBoxSnapshot`, `Remove-VBoxSnapshot`, `Wait-VBoxOperation`
 
 
+## Storage inventory
+
+Inspect a machine's storage controllers and attached media without retaining release-specific COM interfaces:
+
+```powershell
+$machine = Get-VBoxMachine | Select-Object -First 1
+$machine | Get-VBoxStorageController | Format-Table Name, Bus, ControllerType, PortCount, MaxPortCount
+$machine | Get-VBoxMediumAttachment | Format-Table Controller, Port, Device, DeviceType, MediumLocation
+```
+
+Controller snapshots include bus, controller type, port limits, instance, host I/O cache and bootable flags. Attachment snapshots include device coordinates and, when a medium is present, its identifier, location, name, format, state and type. Empty drive slots have null medium metadata.
+
 ## Release-neutral host information
 
 Use the `Info` commands when you want ordinary managed .NET objects instead of release-specific COM interfaces:
