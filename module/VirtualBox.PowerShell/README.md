@@ -32,16 +32,23 @@ Wait-VBoxOperation $progress
 $snapshot = $machines[0] | New-VBoxSnapshot -Name 'Before maintenance'
 Wait-VBoxOperation $snapshot
 
+# Pause/resume/reset are synchronous VM execution controls.
+$machine = $machines | Where-Object Name -eq 'Development'
+$machine | Suspend-VBoxMachine
+$machine | Resume-VBoxMachine
+$machine | Reset-VBoxMachine -WhatIf
+
 Disconnect-VirtualBox $connection
 ```
 
-`Stop-VBoxMachine` invokes VirtualBox `PowerDown` (an immediate power-off, not a guest OS shutdown). `Save-VBoxMachineState` requests a saved state. Destructive and state-changing commands support `-WhatIf`/`-Confirm` where appropriate. Always wait for returned progress objects and dispose connections when finished.
+`Stop-VBoxMachine` invokes VirtualBox `PowerDown` (an immediate power-off, not a guest OS shutdown). `Suspend-VBoxMachine` and `Resume-VBoxMachine` map to the VirtualBox pause/resume controls; `Reset-VBoxMachine` resets the running VM. These three controls are synchronous. `Save-VBoxMachineState` requests a saved state and returns progress. Destructive and state-changing commands support `-WhatIf`/`-Confirm` where appropriate. Always wait for returned progress objects and dispose connections when finished.
 
 ## Commands
 
 - `Connect-VirtualBox`, `Disconnect-VirtualBox`
-- `Get-VBoxVersion`, `Get-VBoxMachine`
-- `Start-VBoxMachine`, `Stop-VBoxMachine`, `Save-VBoxMachineState`
-- `New-VBoxSnapshot`, `Remove-VBoxSnapshot`, `Wait-VBoxOperation`
+- `Get-VBoxVersion`, `Get-VBoxMachine`, `Get-VBoxMachineSummary`
+- `Get-VBoxHost`, `Get-VBoxSystemProperties`
+- `Start-VBoxMachine`, `Stop-VBoxMachine`, `Suspend-VBoxMachine`, `Resume-VBoxMachine`, `Reset-VBoxMachine`
+- `Save-VBoxMachineState`, `New-VBoxSnapshot`, `Remove-VBoxSnapshot`, `Wait-VBoxOperation`
 
-This is the initial command layer, not yet a complete cmdlet projection of the VirtualBox Main API. Unsupported Main API members remain accessible through the versioned low-level interop surface as that surface is expanded.
+This is the initial command layer, not yet a complete cmdlet projection of the VirtualBox Main API. The versioned low-level interop assemblies expose generated COM interfaces for the supported release baselines; high-level managed wrappers and cmdlets for the remaining Main API members are still being added.
