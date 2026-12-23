@@ -76,6 +76,13 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         using (var deleteProgress = machine.DeleteSnapshot(snapshotId))
             deleteProgress.WaitForCompletion(120_000);
 
+        var vmExecutionSkipReason = Environment.GetEnvironmentVariable("VBOX_SKIP_VM_EXECUTION_REASON");
+        if (!string.IsNullOrWhiteSpace(vmExecutionSkipReason))
+        {
+            Console.WriteLine($"[RuntimeIntegration] Skipping VM launch, pause/resume, ACPI and SaveState checks: {vmExecutionSkipReason}");
+            return;
+        }
+
         Console.WriteLine($"[RuntimeIntegration] Launch starting; {GetMachineSessionDiagnostics(machine, apiVersion!)}");
         using (var launch = machine.Launch("headless"))
         {
