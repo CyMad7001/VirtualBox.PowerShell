@@ -83,6 +83,12 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         Assert.False(string.IsNullOrWhiteSpace(configuration.HardwareUUID));
         Assert.False(string.IsNullOrWhiteSpace(configuration.LogFolder));
 
+        var extraDataKeys = machine.GetExtraDataKeys();
+        Assert.NotNull(extraDataKeys);
+        Assert.Equal(extraDataKeys.Count, extraDataKeys.Distinct(StringComparer.Ordinal).Count());
+        Assert.NotNull(machine.GetExtraData("GUI/LastCloseAction"));
+        if (extraDataKeys.Count > 0 && !string.IsNullOrWhiteSpace(extraDataKeys[0])) _ = machine.GetExtraData(extraDataKeys[0]);
+
         var storageControllers = machine.GetStorageControllers();
         var sataController = Assert.Single(storageControllers.Where(controller => controller.Name == "SATA Controller"));
         Assert.False(string.IsNullOrWhiteSpace(sataController.Bus));

@@ -62,7 +62,7 @@ Disconnect-VirtualBox $connection
 ## Commands
 
 - `Connect-VirtualBox`, `Disconnect-VirtualBox`
-- `Get-VBoxVersion`, `Get-VBoxMachine` (supports `-Name`, exact UUID `-Id`, `-State`, and `-OSTypeId` filters), `Get-VBoxMachineSummary`, `Get-VBoxMachineConfiguration`
+- `Get-VBoxVersion`, `Get-VBoxMachine` (supports `-Name`, exact UUID `-Id`, `-State`, and `-OSTypeId` filters), `Get-VBoxMachineSummary`, `Get-VBoxMachineConfiguration`, `Get-VBoxMachineExtraData`
 - `Get-VBoxHost`, `Get-VBoxSystemProperties`
 - `Get-VBoxHostInfo`, `Get-VBoxSystemPropertiesInfo` (release-neutral managed snapshots; the original commands continue to return COM object leases)
 - `Start-VBoxMachine`, `Stop-VBoxMachine`, `Suspend-VBoxMachine`, `Resume-VBoxMachine`, `Reset-VBoxMachine`, `Send-VBoxPowerButton`, `Send-VBoxSleepButton`
@@ -101,7 +101,7 @@ This is an incremental high-level command layer, not yet a complete cmdlet proje
 
 The current release-family support is 6.1, 7.0, 7.1 and 7.2. COM automation requires Windows and a matching registered VirtualBox installation. Linux CI validates compilation, generator behavior and module packaging; it does not provide COM automation.
 
-Remaining work for a complete Main API SDK includes release-neutral wrappers and adapter mappings for the remaining COM interfaces, snapshot tree and metadata traversal, machine configuration and storage/network/device operations, host and system-property projections, broader event handling, corresponding PowerShell cmdlets, and exhaustive per-release integration coverage. Features should be considered supported only when their ABI mappings, tests and documentation are present.
+Remaining work for a complete Main API SDK includes release-neutral wrappers and adapter mappings for the remaining COM interfaces, snapshot tree and metadata traversal, broader machine configuration and mutation, network/device operations, fuller host and system-property projections, event handling, corresponding PowerShell cmdlets, and exhaustive per-release integration coverage. The current machine configuration, storage inventory and extra-data reads are selected read-only slices, not complete projections of those interfaces. Features should be considered supported only when their ABI mappings, tests and documentation are present.
 
 ## Machine configuration metadata
 
@@ -110,3 +110,20 @@ Remaining work for a complete Main API SDK includes release-neutral wrappers and
 ```powershell
 Get-VBoxMachine | Get-VBoxMachineConfiguration | Format-List *
 ```
+
+## Machine extra data
+
+`Get-VBoxMachineExtraData` reads machine extra-data without changing machine configuration. By default it returns all key/value pairs; use `-Key` to retrieve one value or `-KeysOnly` to enumerate keys. A missing value is represented by an empty string.
+
+```powershell
+# Enumerate keys
+Get-VBoxMachine | Get-VBoxMachineExtraData -KeysOnly
+
+# Read one value
+Get-VBoxMachine -Name 'BuildAgent' | Get-VBoxMachineExtraData -Key 'GUI/LastCloseAction'
+
+# Read all values for each machine
+Get-VBoxMachine | Get-VBoxMachineExtraData
+```
+
+The managed API intentionally exposes these operations as read-only. Writing extra-data is not exposed until its VirtualBox machine-state and persistence requirements are covered by the session/locking layer.

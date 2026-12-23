@@ -33,6 +33,16 @@ public sealed class VirtualBoxMachine : IDisposable
     /// <summary>Gets a release-neutral snapshot of common machine configuration and lifecycle metadata.</summary>
     public VirtualBoxMachineConfiguration GetConfigurationInfo() => Adapter.GetConfigurationInfo();
 
+    /// <summary>Gets a machine extra-data value by key. Returns an empty string when the key has no value.</summary>
+    public string GetExtraData(string key)
+    {
+        if (string.IsNullOrWhiteSpace(key)) throw new ArgumentException("Extra-data key cannot be null, empty or whitespace.", nameof(key));
+        return Adapter.GetExtraData(key);
+    }
+
+    /// <summary>Gets the keys of all extra-data values stored on the machine.</summary>
+    public IReadOnlyList<string> GetExtraDataKeys() => Adapter.GetExtraDataKeys();
+
     public IReadOnlyList<VirtualBoxStorageController> GetStorageControllers() => Adapter.GetStorageControllers();
 
     public IReadOnlyList<VirtualBoxMediumAttachment> GetMediumAttachments() => Adapter.GetMediumAttachments();

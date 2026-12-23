@@ -14,7 +14,12 @@ public sealed class VirtualBoxManagedMachineSurfaceTests
         Assert.Contains("SettingsFilePath", properties);
         Assert.Contains("SnapshotFolder", properties);
         Assert.Contains("CPUExecutionCap", properties);
-        Assert.Contains("GetConfigurationInfo", typeof(VirtualBoxMachine).GetMethods().Select(method => method.Name));
+        var methods = typeof(VirtualBoxMachine).GetMethods().Select(method => method.Name).ToArray();
+        Assert.Contains("GetConfigurationInfo", methods);
+        Assert.Contains("GetExtraData", methods);
+        Assert.Contains("GetExtraDataKeys", methods);
+        Assert.Equal(typeof(string), typeof(VirtualBoxMachine).GetMethod("GetExtraData")!.ReturnType);
+        Assert.Equal(typeof(System.Collections.Generic.IReadOnlyList<string>), typeof(VirtualBoxMachine).GetMethod("GetExtraDataKeys")!.ReturnType);
         Assert.Equal(new[] { "HardwareVersion", "HardwareUUID", "MemoryBalloonSize", "CPUHotPlugEnabled", "PageFusionEnabled", "CPUIDPortabilityLevel", "SnapshotCount", "LastStateChange", "StateFilePath", "LogFolder" },
             typeof(VirtualBoxMachineConfiguration).GetProperties().Select(property => property.Name).ToArray());
     }

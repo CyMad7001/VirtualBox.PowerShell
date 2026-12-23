@@ -35,6 +35,8 @@ internal interface IVirtualBoxMachineAdapter : IDisposable
     string SnapshotFolder { get; }
     uint CPUExecutionCap { get; }
     VirtualBoxMachineConfiguration GetConfigurationInfo();
+    string GetExtraData(string key);
+    IReadOnlyList<string> GetExtraDataKeys();
     IReadOnlyList<VirtualBoxStorageController> GetStorageControllers();
     IReadOnlyList<VirtualBoxMediumAttachment> GetMediumAttachments();
     bool GuestEnteredAcpiMode { get; }
@@ -132,6 +134,8 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
     private readonly Func<TMachine, string> _snapshotFolder;
     private readonly Func<TMachine, uint> _cpuExecutionCap;
     private readonly Func<TMachine, VirtualBoxMachineConfiguration> _getConfigurationInfo;
+    private readonly Func<TMachine, string, string> _getExtraData;
+    private readonly Func<TMachine, IReadOnlyList<string>> _getExtraDataKeys;
     private readonly Func<TMachine, IReadOnlyList<VirtualBoxStorageController>> _getStorageControllers;
     private readonly Func<TMachine, IReadOnlyList<VirtualBoxMediumAttachment>> _getMediumAttachments;
     private readonly Action<TMachine> _saveSettings;
@@ -159,6 +163,8 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
         Func<TMachine, string> snapshotFolder,
         Func<TMachine, uint> cpuExecutionCap,
         Func<TMachine, VirtualBoxMachineConfiguration> getConfigurationInfo,
+        Func<TMachine, string, string> getExtraData,
+        Func<TMachine, IReadOnlyList<string>> getExtraDataKeys,
         Func<TMachine, IReadOnlyList<VirtualBoxStorageController>> getStorageControllers,
         Func<TMachine, IReadOnlyList<VirtualBoxMediumAttachment>> getMediumAttachments,
         Action<TMachine> saveSettings,
@@ -185,6 +191,8 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
         _snapshotFolder = snapshotFolder;
         _cpuExecutionCap = cpuExecutionCap;
         _getConfigurationInfo = getConfigurationInfo;
+        _getExtraData = getExtraData;
+        _getExtraDataKeys = getExtraDataKeys;
         _getStorageControllers = getStorageControllers;
         _getMediumAttachments = getMediumAttachments;
         _saveSettings = saveSettings;
@@ -215,6 +223,8 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
     public string SnapshotFolder => _snapshotFolder(Raw);
     public uint CPUExecutionCap => _cpuExecutionCap(Raw);
     public VirtualBoxMachineConfiguration GetConfigurationInfo() => _getConfigurationInfo(Raw);
+    public string GetExtraData(string key) => _getExtraData(Raw, key);
+    public IReadOnlyList<string> GetExtraDataKeys() => _getExtraDataKeys(Raw);
     public IReadOnlyList<VirtualBoxStorageController> GetStorageControllers() => _getStorageControllers(Raw);
     public IReadOnlyList<VirtualBoxMediumAttachment> GetMediumAttachments() => _getMediumAttachments(Raw);
     public bool GuestEnteredAcpiMode => _guestEnteredAcpiMode(Raw);
@@ -1014,6 +1024,21 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 ReadLong(value, (VirtualBox.Interop.V6_1_4.IMachine item, out long result) => item.LastStateChange(out result), "IMachine.LastStateChange"),
                 ReadBstr(value.StateFilePath, "IMachine.StateFilePath"),
                 ReadBstr(value.LogFolder, "IMachine.LogFolder")),
+            (value, key) =>
+            {
+                using var keyHandle = BStrHandle.Allocate(key);
+                var resultCode = value.GetExtraData(keyHandle.DangerousGetHandle(), out var result);
+                using var resultHandle = BStrHandle.FromOwned(result);
+                HResult.ThrowIfFailed(resultCode, "IMachine.GetExtraData");
+                return resultHandle.ToManagedString();
+            },
+            value =>
+            {
+                var resultCode = value.GetExtraDataKeys(out var pointer);
+                using var array = ComSafeArrayHandle.FromOwned(pointer);
+                HResult.ThrowIfFailed(resultCode, "IMachine.GetExtraDataKeys");
+                return ComSafeArrayMarshaller.ReadBstrArray(array);
+            },
             value => ReadStorageControllers(
                 value,
                 (VirtualBox.Interop.V6_1_4.IMachine item, out IntPtr result) => item.StorageControllers(out result),
@@ -1154,6 +1179,21 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 ReadLong(value, (VirtualBox.Interop.V7_0_6.IMachine item, out long result) => item.LastStateChange(out result), "IMachine.LastStateChange"),
                 ReadBstr(value.StateFilePath, "IMachine.StateFilePath"),
                 ReadBstr(value.LogFolder, "IMachine.LogFolder")),
+            (value, key) =>
+            {
+                using var keyHandle = BStrHandle.Allocate(key);
+                var resultCode = value.GetExtraData(keyHandle.DangerousGetHandle(), out var result);
+                using var resultHandle = BStrHandle.FromOwned(result);
+                HResult.ThrowIfFailed(resultCode, "IMachine.GetExtraData");
+                return resultHandle.ToManagedString();
+            },
+            value =>
+            {
+                var resultCode = value.GetExtraDataKeys(out var pointer);
+                using var array = ComSafeArrayHandle.FromOwned(pointer);
+                HResult.ThrowIfFailed(resultCode, "IMachine.GetExtraDataKeys");
+                return ComSafeArrayMarshaller.ReadBstrArray(array);
+            },
             value => ReadStorageControllers(
                 value,
                 (VirtualBox.Interop.V7_0_6.IMachine item, out IntPtr result) => item.StorageControllers(out result),
@@ -1294,6 +1334,21 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 ReadLong(value, (VirtualBox.Interop.V7_1_8.IMachine item, out long result) => item.LastStateChange(out result), "IMachine.LastStateChange"),
                 ReadBstr(value.StateFilePath, "IMachine.StateFilePath"),
                 ReadBstr(value.LogFolder, "IMachine.LogFolder")),
+            (value, key) =>
+            {
+                using var keyHandle = BStrHandle.Allocate(key);
+                var resultCode = value.GetExtraData(keyHandle.DangerousGetHandle(), out var result);
+                using var resultHandle = BStrHandle.FromOwned(result);
+                HResult.ThrowIfFailed(resultCode, "IMachine.GetExtraData");
+                return resultHandle.ToManagedString();
+            },
+            value =>
+            {
+                var resultCode = value.GetExtraDataKeys(out var pointer);
+                using var array = ComSafeArrayHandle.FromOwned(pointer);
+                HResult.ThrowIfFailed(resultCode, "IMachine.GetExtraDataKeys");
+                return ComSafeArrayMarshaller.ReadBstrArray(array);
+            },
             value => ReadStorageControllers(
                 value,
                 (VirtualBox.Interop.V7_1_8.IMachine item, out IntPtr result) => item.StorageControllers(out result),
@@ -1434,6 +1489,21 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 ReadLong(value, (VirtualBox.Interop.V7_2_24.IMachine item, out long result) => item.LastStateChange(out result), "IMachine.LastStateChange"),
                 ReadBstr(value.StateFilePath, "IMachine.StateFilePath"),
                 ReadBstr(value.LogFolder, "IMachine.LogFolder")),
+            (value, key) =>
+            {
+                using var keyHandle = BStrHandle.Allocate(key);
+                var resultCode = value.GetExtraData(keyHandle.DangerousGetHandle(), out var result);
+                using var resultHandle = BStrHandle.FromOwned(result);
+                HResult.ThrowIfFailed(resultCode, "IMachine.GetExtraData");
+                return resultHandle.ToManagedString();
+            },
+            value =>
+            {
+                var resultCode = value.GetExtraDataKeys(out var pointer);
+                using var array = ComSafeArrayHandle.FromOwned(pointer);
+                HResult.ThrowIfFailed(resultCode, "IMachine.GetExtraDataKeys");
+                return ComSafeArrayMarshaller.ReadBstrArray(array);
+            },
             value => ReadStorageControllers(
                 value,
                 (VirtualBox.Interop.V7_2_24.IMachine item, out IntPtr result) => item.StorageControllers(out result),
