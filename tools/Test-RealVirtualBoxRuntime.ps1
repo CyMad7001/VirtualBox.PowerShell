@@ -33,6 +33,7 @@ $machineName = "VirtualBox.PowerShell.Integration.$([guid]::NewGuid().ToString('
 $machineRegistered = $false
 
 $previousRunFlag = $env:VBOX_RUN_REAL_COM_INTEGRATION
+$previousEncryptionRunFlag = $env:VBOX_RUN_ENCRYPTION_INTEGRATION
 $previousMachineName = $env:VBOX_INTEGRATION_MACHINE_NAME
 $previousApiVersion = $env:VBOX_INTEGRATION_API_VERSION
 $previousLogFolder = $env:VBOX_INTEGRATION_LOG_FOLDER
@@ -119,6 +120,19 @@ try {
         throw "Expected VirtualBox $version but VBoxManage reported '$installedVersion'."
     }
 
+    $extensionPackInfo = (& $vboxManage list extpacks 2>&1 | Out-String)
+    if ($LASTEXITCODE -ne 0) {
+        throw "VBoxManage could not list extension packs: $extensionPackInfo"
+    }
+    if ($extensionPackInfo -match '(?im)^\s*Extension Packs:\s*0\s*$') {
+        $env:VBOX_RUN_ENCRYPTION_INTEGRATION = '0'
+        Write-Warning 'No VirtualBox extension pack is installed; encrypted machine creation integration will be statically skipped. Contract and secure-BSTR tests still run.'
+    }
+    else {
+        $env:VBOX_RUN_ENCRYPTION_INTEGRATION = '1'
+        Write-Host 'A VirtualBox extension pack is installed; encrypted machine creation integration will run and any missing cryptographic module will fail visibly.'
+    }
+
     $hostInfo = (& $vboxManage list hostinfo 2>&1 | Out-String)
     if ($LASTEXITCODE -ne 0) {
         throw "VBoxManage could not report host virtualization capabilities: $hostInfo"
@@ -157,6 +171,27 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'VBoxManage could not add a SATA controller to the disposable VM.' }
     & $vboxManage storageattach $machineName --storagectl 'SATA Controller' --port 0 --device 0 --type hdd --medium $diskPath
     if ($LASTEXITCODE -ne 0) { throw 'VBoxManage could not attach the disposable VM disk.' }
+
+    if ([string]::IsNullOrWhiteSpace($vmExecutionSkipReason)) {
+        Write-Host 'Preflighting actual headless VM execution before enabling launch/save-state integration assertions.'
+        $preflightOutput = (& $vboxManage startvm $machineName --type headless 2>&1 | Out-String)
+        $preflightExitCode = $LASTEXITCODE
+        if ($preflightExitCode -eq 0) {
+            Start-Sleep -Seconds 3
+            $powerOffOutput = (& $vboxManage controlvm $machineName poweroff 2>&1 | Out-String)
+            if ($LASTEXITCODE -ne 0) {
+                throw "VM execution preflight started the VM but could not power it off cleanly: $powerOffOutput"
+            }
+            Write-Host 'PASS: VBoxManage started and powered off the disposable VM; VM execution checks will run.'
+        }
+        elseif ($preflightOutput -match '(?i)VERR_VMX_NO_VMX|VERR_SVM_NO_SVM|VERR_NEM_NOT_AVAILABLE|VERR_NEM_NOT_ENABLED|VERR_SUPDRV_COMPONENT_NOT_FOUND|VERR_VMM_DRIVER_NOT_INSTALLED') {
+            $vmExecutionSkipReason = "VBoxManage headless preflight confirmed unavailable host/nested virtualization: $preflightOutput"
+            Write-Warning "Skipping only VM execution checks: $vmExecutionSkipReason"
+        }
+        else {
+            throw "VBoxManage headless VM execution preflight failed for an unclassified reason; this remains a test failure: $preflightOutput"
+        }
+    }
 
     $env:VBOX_RUN_REAL_COM_INTEGRATION = '1'
     $env:VBOX_INTEGRATION_MACHINE_NAME = $machineName
@@ -231,6 +266,7 @@ finally {
     }
 
     $env:VBOX_RUN_REAL_COM_INTEGRATION = $previousRunFlag
+    $env:VBOX_RUN_ENCRYPTION_INTEGRATION = $previousEncryptionRunFlag
     $env:VBOX_INTEGRATION_MACHINE_NAME = $previousMachineName
     $env:VBOX_INTEGRATION_API_VERSION = $previousApiVersion
     $env:VBOX_INTEGRATION_LOG_FOLDER = $previousLogFolder
