@@ -20,7 +20,43 @@ try {
         $sourceUri = 'https://raw.githubusercontent.com/VirtualBox/virtualbox/v' + $release.Version + '/src/VBox/Main/idl/VirtualBox.xidl'
 
         Write-Host ('Checking upstream VirtualBox ' + $release.Version)
-        Invoke-WebRequest -Uri $sourceUri -OutFile $sourcePath -TimeoutSec 120
+        $downloadCompleted = $false
+        for ($attempt = 1; $attempt -le 6; $attempt++) {
+            try {
+                Invoke-WebRequest -Uri $sourceUri -OutFile $sourcePath -TimeoutSec 120 -Headers @{ 'User-Agent' = 'VirtualBox.PowerShell-XidlCorpus/1.0' }
+                $downloadCompleted = $true
+                break
+            }
+            catch {
+                $statusCode = 0
+                if ($null -ne $_.Exception.Response) {
+                    try { $statusCode = [int]$_.Exception.Response.StatusCode } catch { $statusCode = 0 }
+                }
+
+                $isTransient = $statusCode -in @(429, 500, 502, 503, 504) -or $statusCode -eq 0
+                if (-not $isTransient -or $attempt -eq 6) {
+                    throw
+                }
+
+                $retryAfterSeconds = 0
+                if ($null -ne $_.Exception.Response) {
+                    try {
+                        $retryAfterHeader = $_.Exception.Response.Headers['Retry-After']
+                        [void][int]::TryParse([string]$retryAfterHeader, [ref]$retryAfterSeconds)
+                    }
+                    catch { $retryAfterSeconds = 0 }
+                }
+                if ($retryAfterSeconds -le 0) {
+                    $retryAfterSeconds = [int][Math]::Min(60, [Math]::Pow(2, $attempt) * 2)
+                }
+
+                Write-Warning ("GitHub returned HTTP {0} while fetching VirtualBox {1} XIDL; retry {2}/6 in {3}s." -f $statusCode, $release.Version, $attempt, $retryAfterSeconds)
+                Start-Sleep -Seconds $retryAfterSeconds
+            }
+        }
+        if (-not $downloadCompleted) {
+            throw ("Unable to download VirtualBox {0} XIDL after six attempts." -f $release.Version)
+        }
         $actualHash = (Get-FileHash -Path $sourcePath -Algorithm SHA256).Hash.ToLowerInvariant()
         if ($actualHash -ne $release.Sha256) {
             throw ('SHA-256 mismatch for VirtualBox ' + $release.Version + ': expected ' + $release.Sha256 + ', got ' + $actualHash)
