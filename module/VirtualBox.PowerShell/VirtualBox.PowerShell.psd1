@@ -1,6 +1,5 @@
 @{
     RootModule = 'VirtualBox.PowerShell.psm1'
-    NestedModules = @('VirtualBox.PowerShell.ExtraData.psm1')
     ModuleVersion = '0.1.0'
     GUID = 'e59eacb8-8b5a-4c32-a8a7-bf4dbb02d8f1'
     Author = 'VirtualBox.PowerShell contributors'
