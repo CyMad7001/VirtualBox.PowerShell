@@ -88,7 +88,7 @@ public sealed partial class VirtualBoxMachine
     private static void ApplyNetworkAdapterConfigurationV61(
         VirtualBox.Interop.V6_1_4.IMachine machine, uint slot, VirtualBoxNetworkAdapterConfiguration configuration) =>
         WithNetworkAdapter(machine, slot,
-            (item, adapterSlot, out IntPtr pointer) => item.GetNetworkAdapter(adapterSlot, out pointer),
+            (VirtualBox.Interop.V6_1_4.IMachine item, uint adapterSlot, out IntPtr pointer) => item.GetNetworkAdapter(adapterSlot, out pointer),
             pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.INetworkAdapter>(pointer),
             adapter => ApplyNetworkAdapterConfiguration(
                 adapter, configuration,
@@ -104,7 +104,7 @@ public sealed partial class VirtualBoxMachine
     private static void ApplyNetworkAdapterConfigurationV70(
         VirtualBox.Interop.V7_0_6.IMachine machine, uint slot, VirtualBoxNetworkAdapterConfiguration configuration) =>
         WithNetworkAdapter(machine, slot,
-            (item, adapterSlot, out IntPtr pointer) => item.GetNetworkAdapter(adapterSlot, out pointer),
+            (VirtualBox.Interop.V7_0_6.IMachine item, uint adapterSlot, out IntPtr pointer) => item.GetNetworkAdapter(adapterSlot, out pointer),
             pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.INetworkAdapter>(pointer),
             adapter => ApplyNetworkAdapterConfiguration(
                 adapter, configuration,
@@ -120,7 +120,7 @@ public sealed partial class VirtualBoxMachine
     private static void ApplyNetworkAdapterConfigurationV71(
         VirtualBox.Interop.V7_1_8.IMachine machine, uint slot, VirtualBoxNetworkAdapterConfiguration configuration) =>
         WithNetworkAdapter(machine, slot,
-            (item, adapterSlot, out IntPtr pointer) => item.GetNetworkAdapter(adapterSlot, out pointer),
+            (VirtualBox.Interop.V7_1_8.IMachine item, uint adapterSlot, out IntPtr pointer) => item.GetNetworkAdapter(adapterSlot, out pointer),
             pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.INetworkAdapter>(pointer),
             adapter => ApplyNetworkAdapterConfiguration(
                 adapter, configuration,
@@ -136,7 +136,7 @@ public sealed partial class VirtualBoxMachine
     private static void ApplyNetworkAdapterConfigurationV72(
         VirtualBox.Interop.V7_2_24.IMachine machine, uint slot, VirtualBoxNetworkAdapterConfiguration configuration) =>
         WithNetworkAdapter(machine, slot,
-            (item, adapterSlot, out IntPtr pointer) => item.GetNetworkAdapter(adapterSlot, out pointer),
+            (VirtualBox.Interop.V7_2_24.IMachine item, uint adapterSlot, out IntPtr pointer) => item.GetNetworkAdapter(adapterSlot, out pointer),
             pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.INetworkAdapter>(pointer),
             adapter => ApplyNetworkAdapterConfiguration(
                 adapter, configuration,
