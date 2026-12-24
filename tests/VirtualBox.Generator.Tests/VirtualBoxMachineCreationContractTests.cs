@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Security;
 using VirtualBox.Runtime;
 using Xunit;
 
@@ -162,6 +163,26 @@ public sealed class VirtualBoxMachineCreationContractTests
         var parameter = Assert.Single(method.GetParameters());
         Assert.Equal(typeof(VirtualBoxMachineCleanupMode), parameter.ParameterType);
         Assert.Equal(VirtualBoxMachineCleanupMode.UnregisterOnly, parameter.DefaultValue);
+    }
+
+    [Fact]
+    public void OpenMachineInteropSignaturesMatchEachReleaseFamily()
+    {
+        Assert.Equal(2, typeof(VirtualBox.Interop.V6_1_4.IVirtualBox).GetMethod("OpenMachine")!.GetParameters().Length);
+        Assert.Equal(3, typeof(VirtualBox.Interop.V7_0_6.IVirtualBox).GetMethod("OpenMachine")!.GetParameters().Length);
+        Assert.Equal(3, typeof(VirtualBox.Interop.V7_1_8.IVirtualBox).GetMethod("OpenMachine")!.GetParameters().Length);
+        Assert.Equal(3, typeof(VirtualBox.Interop.V7_2_24.IVirtualBox).GetMethod("OpenMachine")!.GetParameters().Length);
+    }
+
+    [Fact]
+    public void ConnectionExposesPasswordAwareOpenMachine()
+    {
+        var method = typeof(VirtualBoxConnection).GetMethod(nameof(VirtualBoxConnection.OpenMachine));
+        Assert.NotNull(method);
+        Assert.Equal(typeof(VirtualBoxMachine), method!.ReturnType);
+        Assert.Equal(typeof(string), method.GetParameters()[0].ParameterType);
+        Assert.Equal(typeof(SecureString), method.GetParameters()[1].ParameterType);
+        Assert.Null(method.GetParameters()[1].DefaultValue);
     }
 
     [Fact]

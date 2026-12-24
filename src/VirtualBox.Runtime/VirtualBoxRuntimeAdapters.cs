@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Security;
 using System.Threading;
 using VirtualBox.Interop.V7_2_24;
 
@@ -16,6 +17,7 @@ internal interface IVirtualBoxRuntimeAdapter : IDisposable
     string HomeFolder { get; }
     IReadOnlyList<VirtualBoxMachine> GetMachines();
     VirtualBoxMachine FindMachine(string nameOrId);
+    VirtualBoxMachine OpenMachine(string settingsFile, SecureString? password);
     VirtualBoxMachine CreateMachine(VirtualBoxMachineCreateOptions options);
     void RegisterMachine(VirtualBoxMachine machine);
     VirtualBoxHost GetHost();
@@ -99,6 +101,7 @@ internal sealed class VirtualBoxRuntimeAdapter<TVirtualBox, TMachine> : IVirtual
     private readonly Func<TVirtualBox, object> _getSystemPropertiesObject;
     private readonly Func<TMachine, IVirtualBoxMachineAdapter> _createMachineAdapter;
     private readonly Func<TVirtualBox, VirtualBoxMachineCreateOptions, TMachine> _createMachine;
+    private readonly Func<TVirtualBox, string, SecureString?, TMachine> _openMachine;
     private readonly Action<TVirtualBox, object> _registerMachine;
 
     internal VirtualBoxRuntimeAdapter(
@@ -116,6 +119,7 @@ internal sealed class VirtualBoxRuntimeAdapter<TVirtualBox, TMachine> : IVirtual
         Func<TVirtualBox, object> getSystemPropertiesObject,
         Func<TMachine, IVirtualBoxMachineAdapter> createMachineAdapter,
         Func<TVirtualBox, VirtualBoxMachineCreateOptions, TMachine> createMachine,
+        Func<TVirtualBox, string, SecureString?, TMachine> openMachine,
         Action<TVirtualBox, object> registerMachine)
     {
         _session = session ?? throw new ArgumentNullException(nameof(session));
@@ -132,6 +136,7 @@ internal sealed class VirtualBoxRuntimeAdapter<TVirtualBox, TMachine> : IVirtual
         _getSystemPropertiesObject = getSystemPropertiesObject ?? throw new ArgumentNullException(nameof(getSystemPropertiesObject));
         _createMachineAdapter = createMachineAdapter ?? throw new ArgumentNullException(nameof(createMachineAdapter));
         _createMachine = createMachine ?? throw new ArgumentNullException(nameof(createMachine));
+        _openMachine = openMachine ?? throw new ArgumentNullException(nameof(openMachine));
         _registerMachine = registerMachine ?? throw new ArgumentNullException(nameof(registerMachine));
     }
 
@@ -156,6 +161,18 @@ internal sealed class VirtualBoxRuntimeAdapter<TVirtualBox, TMachine> : IVirtual
     {
         if (options is null) throw new ArgumentNullException(nameof(options));
         var machine = _createMachine(Raw, options);
+        try { return new VirtualBoxMachine(_createMachineAdapter(machine)); }
+        catch { ComObjectMarshaller.Release(machine); throw; }
+    }
+
+    public VirtualBoxMachine OpenMachine(string settingsFile, SecureString? password)
+    {
+        if (string.IsNullOrWhiteSpace(settingsFile))
+            throw new ArgumentException("A machine settings-file path is required.", nameof(settingsFile));
+        if (password is not null && password.Length == 0)
+            throw new ArgumentException("An encrypted-machine password must not be empty.", nameof(password));
+
+        var machine = _openMachine(Raw, settingsFile, password);
         try { return new VirtualBoxMachine(_createMachineAdapter(machine)); }
         catch { ComObjectMarshaller.Release(machine); throw; }
     }
@@ -1222,6 +1239,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.ISystemProperties>(pointer)),
             CreateMachineV61,
             CreateMachineObjectV61,
+            OpenMachineObjectV61,
             RegisterMachineObjectV61);
 
     private static IVirtualBoxRuntimeAdapter CreateV70(VirtualBoxComSession session) =>
@@ -1318,6 +1336,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.ISystemProperties>(pointer)),
             CreateMachineV70,
             CreateMachineObjectV70,
+            OpenMachineObjectV70,
             RegisterMachineObjectV70);
 
     private static IVirtualBoxRuntimeAdapter CreateV71(VirtualBoxComSession session) =>
@@ -1414,6 +1433,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.ISystemProperties>(pointer)),
             CreateMachineV71,
             CreateMachineObjectV71,
+            OpenMachineObjectV71,
             RegisterMachineObjectV71);
 
     private static IVirtualBoxRuntimeAdapter CreateV72(VirtualBoxComSession session) =>
@@ -1510,6 +1530,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.ISystemProperties>(pointer)),
             CreateMachineV72,
             CreateMachineObjectV72,
+            OpenMachineObjectV72,
             RegisterMachineObjectV72);
 
     private static TMachine CompleteMachineCreation<TMachine>(int result, IntPtr machinePointer, string operation)
@@ -1521,6 +1542,43 @@ internal static class VirtualBoxRuntimeAdapterFactory
             HResult.ThrowIfFailed(result, operation);
         }
         return ComObjectMarshaller.FromIUnknown<TMachine>(machinePointer);
+    }
+
+    private static VirtualBox.Interop.V6_1_4.IMachine OpenMachineObjectV61(
+        VirtualBox.Interop.V6_1_4.IVirtualBox virtualBox, string settingsFile, SecureString? password)
+    {
+        if (password is not null)
+            throw new NotSupportedException("VirtualBox 6.1 does not expose password-protected OpenMachine.");
+        using var settingsFileHandle = BStrHandle.Allocate(settingsFile);
+        var result = virtualBox.OpenMachine(settingsFileHandle.DangerousGetHandle(), out var pointer);
+        return CompleteMachineCreation<VirtualBox.Interop.V6_1_4.IMachine>(result, pointer, "IVirtualBox.OpenMachine (6.1)");
+    }
+
+    private static VirtualBox.Interop.V7_0_6.IMachine OpenMachineObjectV70(
+        VirtualBox.Interop.V7_0_6.IVirtualBox virtualBox, string settingsFile, SecureString? password)
+    {
+        using var settingsFileHandle = BStrHandle.Allocate(settingsFile);
+        using var passwordHandle = SecureBStrHandle.Allocate(password);
+        var result = virtualBox.OpenMachine(settingsFileHandle.DangerousGetHandle(), passwordHandle.DangerousGetHandle(), out var pointer);
+        return CompleteMachineCreation<VirtualBox.Interop.V7_0_6.IMachine>(result, pointer, "IVirtualBox.OpenMachine (7.0)");
+    }
+
+    private static VirtualBox.Interop.V7_1_8.IMachine OpenMachineObjectV71(
+        VirtualBox.Interop.V7_1_8.IVirtualBox virtualBox, string settingsFile, SecureString? password)
+    {
+        using var settingsFileHandle = BStrHandle.Allocate(settingsFile);
+        using var passwordHandle = SecureBStrHandle.Allocate(password);
+        var result = virtualBox.OpenMachine(settingsFileHandle.DangerousGetHandle(), passwordHandle.DangerousGetHandle(), out var pointer);
+        return CompleteMachineCreation<VirtualBox.Interop.V7_1_8.IMachine>(result, pointer, "IVirtualBox.OpenMachine (7.1)");
+    }
+
+    private static VirtualBox.Interop.V7_2_24.IMachine OpenMachineObjectV72(
+        VirtualBox.Interop.V7_2_24.IVirtualBox virtualBox, string settingsFile, SecureString? password)
+    {
+        using var settingsFileHandle = BStrHandle.Allocate(settingsFile);
+        using var passwordHandle = SecureBStrHandle.Allocate(password);
+        var result = virtualBox.OpenMachine(settingsFileHandle.DangerousGetHandle(), passwordHandle.DangerousGetHandle(), out var pointer);
+        return CompleteMachineCreation<VirtualBox.Interop.V7_2_24.IMachine>(result, pointer, "IVirtualBox.OpenMachine (7.2)");
     }
 
     private static VirtualBox.Interop.V6_1_4.IMachine CreateMachineObjectV61(VirtualBox.Interop.V6_1_4.IVirtualBox virtualBox, VirtualBoxMachineCreateOptions options)

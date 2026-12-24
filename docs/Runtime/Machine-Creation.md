@@ -99,3 +99,23 @@ For an unregistered machine, setters write to the creation object and the caller
 The 7.0 IVirtualBox.CreateMachine signature adds cipher, password ID and password BSTR arguments; 7.1 and 7.2 retain those arguments and add the platform architecture parameter. The SDK passes the supplied cipher and password ID as scoped BSTRs and uses SecureBStrHandle for the password. SecureBStrHandle uses Marshal.SecureStringToBSTR and Marshal.ZeroFreeBSTR; no immutable managed password string is created by the SDK. The caller owns the supplied SecureString and remains responsible for disposing it.
 
 All three encryption inputs are required together. The cipher and password ID must be non-empty and the SecureString must contain at least one character. VirtualBox 6.1 has no encrypted-create ABI and the SDK rejects the request before making a COM call. Cipher availability and password policy remain governed by the installed VirtualBox release.
+
+
+## Opening an existing machine
+
+OpenMachine loads an existing machine definition from its .vbox settings file and returns an unregistered machine object. Register it explicitly with RegisterMachine when required. VirtualBox 6.1 exposes the passwordless OpenMachine ABI and rejects a supplied password. VirtualBox 7.0, 7.1 and 7.2 accept an optional SecureString password; the SDK marshals it with SecureBStrHandle and zeroes the unmanaged BSTR when released.
+
+C# usage:
+
+    using var password = new System.Security.SecureString();
+    // Populate password from a secure input source, then make it read-only.
+    using var machine = connection.OpenMachine(@"D:\VMs\Encrypted\Encrypted.vbox", password);
+    connection.RegisterMachine(machine);
+
+PowerShell usage:
+
+    $securePassword = Read-Host 'VM encryption password' -AsSecureString
+    $machine = Open-VBoxMachine -SettingsFile 'D:\VMs\Encrypted\Encrypted.vbox' -Password $securePassword
+    $machine | Register-VBoxMachine
+
+The caller owns and must dispose the SecureString. Opening a machine does not register it automatically.

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using System.Security;
 using System.Threading;
 using VirtualBox.Interop.V7_2_24;
 
@@ -76,6 +77,12 @@ public sealed class VirtualBoxConnection : IDisposable
 
     /// <summary>Creates a machine definition. The returned machine is not registered until RegisterMachine is called.</summary>
     public VirtualBoxMachine CreateMachine(VirtualBoxMachineCreateOptions options) => Adapter.CreateMachine(options);
+
+    /// <summary>Opens an existing machine settings file. The returned machine remains unregistered until RegisterMachine is called.</summary>
+    /// <param name="settingsFile">Path to the existing VirtualBox machine settings file.</param>
+    /// <param name="password">Optional SecureString password for an encrypted machine. Supported by VirtualBox 7.0 and later.</param>
+    public VirtualBoxMachine OpenMachine(string settingsFile, SecureString? password = null) =>
+        Adapter.OpenMachine(settingsFile, password);
 
     /// <summary>Registers a machine previously created or opened by this release-matched connection.</summary>
     public void RegisterMachine(VirtualBoxMachine machine)
