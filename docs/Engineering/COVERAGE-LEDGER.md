@@ -1,0 +1,50 @@
+# Main API managed coverage ledger
+
+This ledger is the source of truth for claims about callable managed and PowerShell coverage. The generated XIDL catalog and generated COM inventory are metadata/discovery outputs, not proof that an operation is exposed by the managed SDK.
+
+## Status definitions
+
+- **Implemented** — public managed contract, all supported release adapters, validation, deterministic lifetime and tests exist.
+- **Partial** — only some release families, parameters, states or public layers are implemented.
+- **Discovered** — present in XIDL/catalog/COM inventory but not fully callable through the managed contract.
+- **Not started** — no verified managed implementation.
+- **Blocked** — required authoritative ABI/runtime evidence is unavailable.
+
+## Baseline release corpus
+
+| XIDL / generated interop baseline | XIDL interfaces | Runtime family |
+|---|---:|---|
+| 6.1.4 | 196 | 6.1 |
+| 7.0.6 | 226 | 7.0 |
+| 7.1.8 | 242 | 7.1 |
+| 7.2.4 | 242 | 7.2 compatibility corpus |
+| 7.2.24 | 242 | 7.2 |
+
+Real installed-runtime CI targets: 6.1.50, 7.0.20, 7.1.8 and 7.2.24.
+
+## Current managed surface (initial ledger)
+
+| Area | Current status | Evidence / notes | Next work |
+|---|---|---|---|
+| XIDL discovery, semantic model and catalog | Implemented | Release corpus tests and deterministic catalog generation | Expand semantic coverage only when upstream constructs require it |
+| COM interface/type-library reconciliation and generation | Implemented for verified corpus | ABI, vtable, SAFEARRAY, coclass and type-resolution checks; generated files compile | Continue adversarial ABI/marshalling review |
+| Connection, version detection, machine enumeration/lookup | Implemented | Per-release adapters and Windows runtime CI | Add machine creation and registration |
+| Machine identity/configuration/state and common lifecycle | Partial | Launch, save-state, power-down, pause/resume/reset, snapshots and session diagnostics | Expand remaining Main API lifecycle methods |
+| Host/system properties, host network and USB | Partial | Managed host snapshots and related device/filter APIs | Audit every XIDL member against wrappers |
+| Guest properties, storage controllers, media attachments, network adapters, shared folders, USB controllers/filters | Partial | Existing managed projections; exact operation coverage varies by area | Build per-interface member-level audit |
+| Machine creation/configuration/registration | Not started | Generated IVirtualBox declarations exist; no managed CreateMachine/RegisterMachine surface yet | Add safe version-aware create/register lifecycle |
+| Session, console, progress and COM resource ownership | Partial | Explicit handles, progress and session disposal tests | Continue failure-path/real-runtime stress testing |
+| PowerShell command surface | Partial | Module packaging and 5.1/7 smoke tests | Add commands for each completed managed vertical slice |
+| Complete Main API projection | Discovered | Catalog is broader than managed wrappers | Track every XIDL member and publish measured coverage only |
+
+## Required evidence before changing a row to Implemented
+
+- Public managed API and any intended PowerShell command exist.
+- Every supported release family is implemented or explicitly version-gated.
+- ABI evidence is recorded for each family.
+- Tests cover validation, successful calls, HRESULT failures and ownership cleanup.
+- Windows installed-runtime integration passes where a real VirtualBox host is required.
+- Both supported PowerShell hosts pass when the module surface changes.
+- Documentation and examples match the actual behavior.
+
+Do not convert qualitative status into a percentage unless the member-level denominator, excluded members, version applicability and test evidence are generated and reviewable.
