@@ -39,6 +39,9 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         var hostUsbDevices = connection.GetHostUsbDevices();
         Assert.NotNull(hostUsbDevices);
         Assert.All(hostUsbDevices, device => Assert.False(string.IsNullOrWhiteSpace(device.Id)));
+        var hostUsbFilters = connection.GetHostUsbDeviceFilters();
+        Assert.NotNull(hostUsbFilters);
+        Assert.All(hostUsbFilters, filter => Assert.NotNull(filter.Name));
 
 
         Assert.StartsWith(apiVersion!, connection.Version);
@@ -109,6 +112,9 @@ public sealed class VirtualBoxRuntimeIntegrationTests
             Assert.False(string.IsNullOrWhiteSpace(controller.Type));
             Assert.True(controller.UsbStandard > 0);
         });
+        var machineUsbFilters = machine.GetUsbDeviceFilters();
+        Assert.NotNull(machineUsbFilters);
+        Assert.All(machineUsbFilters, filter => Assert.NotNull(filter.Name));
         var networkAdapter = machine.GetNetworkAdapter(0);
         Assert.Equal((uint)0, networkAdapter.Slot);
         Assert.False(string.IsNullOrWhiteSpace(networkAdapter.AdapterType));

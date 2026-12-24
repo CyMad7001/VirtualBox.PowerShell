@@ -19,6 +19,7 @@ internal interface IVirtualBoxRuntimeAdapter : IDisposable
     VirtualBoxHost GetHost();
     IReadOnlyList<VirtualBoxHostNetworkInterface> GetHostNetworkInterfaces();
     IReadOnlyList<VirtualBoxHostUsbDevice> GetHostUsbDevices();
+    IReadOnlyList<VirtualBoxUsbDeviceFilter> GetHostUsbDeviceFilters();
     VirtualBoxSystemProperties GetSystemProperties();
     object GetHostObject();
     object GetSystemPropertiesObject();
@@ -46,6 +47,7 @@ internal interface IVirtualBoxMachineAdapter : IDisposable
     IReadOnlyList<VirtualBoxSharedFolder> GetSharedFolders();
     IReadOnlyList<VirtualBoxUsbController> GetUsbControllers();
     VirtualBoxNetworkAdapter GetNetworkAdapter(uint slot);
+    IReadOnlyList<VirtualBoxUsbDeviceFilter> GetUsbDeviceFilters();
     bool GuestEnteredAcpiMode { get; }
     bool PowerButtonHandled { get; }
     string SessionState { get; }
@@ -82,6 +84,7 @@ internal sealed class VirtualBoxRuntimeAdapter<TVirtualBox, TMachine> : IVirtual
     private readonly Func<TVirtualBox, VirtualBoxHost> _getHost;
     private readonly Func<TVirtualBox, IReadOnlyList<VirtualBoxHostNetworkInterface>> _getHostNetworkInterfaces;
     private readonly Func<TVirtualBox, IReadOnlyList<VirtualBoxHostUsbDevice>> _getHostUsbDevices;
+    private readonly Func<TVirtualBox, IReadOnlyList<VirtualBoxUsbDeviceFilter>> _getHostUsbDeviceFilters;
     private readonly Func<TVirtualBox, VirtualBoxSystemProperties> _getSystemProperties;
     private readonly Func<TVirtualBox, object> _getHostObject;
     private readonly Func<TVirtualBox, object> _getSystemPropertiesObject;
@@ -96,6 +99,7 @@ internal sealed class VirtualBoxRuntimeAdapter<TVirtualBox, TMachine> : IVirtual
         Func<TVirtualBox, VirtualBoxHost> getHost,
         Func<TVirtualBox, IReadOnlyList<VirtualBoxHostNetworkInterface>> getHostNetworkInterfaces,
         Func<TVirtualBox, IReadOnlyList<VirtualBoxHostUsbDevice>> getHostUsbDevices,
+        Func<TVirtualBox, IReadOnlyList<VirtualBoxUsbDeviceFilter>> getHostUsbDeviceFilters,
         Func<TVirtualBox, VirtualBoxSystemProperties> getSystemProperties,
         Func<TVirtualBox, object> getHostObject,
         Func<TVirtualBox, object> getSystemPropertiesObject,
@@ -109,6 +113,7 @@ internal sealed class VirtualBoxRuntimeAdapter<TVirtualBox, TMachine> : IVirtual
         _getHost = getHost ?? throw new ArgumentNullException(nameof(getHost));
         _getHostNetworkInterfaces = getHostNetworkInterfaces ?? throw new ArgumentNullException(nameof(getHostNetworkInterfaces));
         _getHostUsbDevices = getHostUsbDevices ?? throw new ArgumentNullException(nameof(getHostUsbDevices));
+        _getHostUsbDeviceFilters = getHostUsbDeviceFilters ?? throw new ArgumentNullException(nameof(getHostUsbDeviceFilters));
         _getSystemProperties = getSystemProperties ?? throw new ArgumentNullException(nameof(getSystemProperties));
         _getHostObject = getHostObject ?? throw new ArgumentNullException(nameof(getHostObject));
         _getSystemPropertiesObject = getSystemPropertiesObject ?? throw new ArgumentNullException(nameof(getSystemPropertiesObject));
@@ -135,6 +140,7 @@ internal sealed class VirtualBoxRuntimeAdapter<TVirtualBox, TMachine> : IVirtual
     public VirtualBoxHost GetHost() => _getHost(Raw);
     public IReadOnlyList<VirtualBoxHostNetworkInterface> GetHostNetworkInterfaces() => _getHostNetworkInterfaces(Raw);
     public IReadOnlyList<VirtualBoxHostUsbDevice> GetHostUsbDevices() => _getHostUsbDevices(Raw);
+    public IReadOnlyList<VirtualBoxUsbDeviceFilter> GetHostUsbDeviceFilters() => _getHostUsbDeviceFilters(Raw);
     public VirtualBoxSystemProperties GetSystemProperties() => _getSystemProperties(Raw);
     public object GetHostObject() => _getHostObject(Raw);
     public object GetSystemPropertiesObject() => _getSystemPropertiesObject(Raw);
@@ -164,6 +170,7 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
     private readonly Func<TMachine, IReadOnlyList<VirtualBoxSharedFolder>> _getSharedFolders;
     private readonly Func<TMachine, IReadOnlyList<VirtualBoxUsbController>> _getUsbControllers;
     private readonly Func<TMachine, uint, VirtualBoxNetworkAdapter> _getNetworkAdapter;
+    private readonly Func<TMachine, IReadOnlyList<VirtualBoxUsbDeviceFilter>> _getUsbDeviceFilters;
     private readonly Action<TMachine> _saveSettings;
     private readonly Func<TMachine, string, IEnumerable<string>?, VirtualBoxProgress> _launch;
     private readonly Func<TMachine, VirtualBoxProgress> _saveState;
@@ -221,7 +228,8 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
         Action<TMachine, string> deleteGuestProperty,
         Func<TMachine, IReadOnlyList<VirtualBoxSharedFolder>> getSharedFolders,
         Func<TMachine, IReadOnlyList<VirtualBoxUsbController>> getUsbControllers,
-        Func<TMachine, uint, VirtualBoxNetworkAdapter> getNetworkAdapter)
+        Func<TMachine, uint, VirtualBoxNetworkAdapter> getNetworkAdapter,
+        Func<TMachine, IReadOnlyList<VirtualBoxUsbDeviceFilter>> getUsbDeviceFilters)
     {
         _machine = machine ?? throw new ArgumentNullException(nameof(machine));
         _name = name;
@@ -261,6 +269,7 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
         _getSharedFolders = getSharedFolders ?? throw new ArgumentNullException(nameof(getSharedFolders));
         _getUsbControllers = getUsbControllers ?? throw new ArgumentNullException(nameof(getUsbControllers));
         _getNetworkAdapter = getNetworkAdapter ?? throw new ArgumentNullException(nameof(getNetworkAdapter));
+        _getUsbDeviceFilters = getUsbDeviceFilters ?? throw new ArgumentNullException(nameof(getUsbDeviceFilters));
     }
 
     private TMachine Raw => Volatile.Read(ref _machine)
@@ -286,6 +295,7 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
     public IReadOnlyList<VirtualBoxSharedFolder> GetSharedFolders() => _getSharedFolders(Raw);
     public IReadOnlyList<VirtualBoxUsbController> GetUsbControllers() => _getUsbControllers(Raw);
     public VirtualBoxNetworkAdapter GetNetworkAdapter(uint slot) => _getNetworkAdapter(Raw, slot);
+    public IReadOnlyList<VirtualBoxUsbDeviceFilter> GetUsbDeviceFilters() => _getUsbDeviceFilters(Raw);
     public bool GuestEnteredAcpiMode => _guestEnteredAcpiMode(Raw);
     public bool PowerButtonHandled => _powerButtonHandled(Raw);
     public string SessionState => _sessionState(Raw);
@@ -1031,7 +1041,26 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V6_1_4.IHostNetworkInterface item, out VirtualBox.Interop.V6_1_4.HostNetworkInterfaceMediumType result) => item.MediumType(out result),
                 (VirtualBox.Interop.V6_1_4.IHostNetworkInterface item, out VirtualBox.Interop.V6_1_4.HostNetworkInterfaceStatus result) => item.Status(out result),
                 (VirtualBox.Interop.V6_1_4.IHostNetworkInterface item, out int result) => item.Wireless(out result)),
-            virtualBox => ReadHostUsbDevices(
+
+
+
+             virtualBox => ReadHostUsbDeviceFilters(
+                 virtualBox,
+                 item => { var resultCode = item.Host(out var pointer); return (resultCode, pointer); },
+                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IHost>(pointer),
+                 (VirtualBox.Interop.V6_1_4.IHost item, out IntPtr result) => item.USBDeviceFilters(out result),
+                 (VirtualBox.Interop.V6_1_4.IUSBDeviceFilter item, out IntPtr result) => item.Name(out result),
+                 (VirtualBox.Interop.V6_1_4.IUSBDeviceFilter item, out int result) => item.Active(out result),
+                 (VirtualBox.Interop.V6_1_4.IUSBDeviceFilter item, out IntPtr result) => item.VendorId(out result),
+                 (VirtualBox.Interop.V6_1_4.IUSBDeviceFilter item, out IntPtr result) => item.ProductId(out result),
+                 (VirtualBox.Interop.V6_1_4.IUSBDeviceFilter item, out IntPtr result) => item.Revision(out result),
+                 (VirtualBox.Interop.V6_1_4.IUSBDeviceFilter item, out IntPtr result) => item.Manufacturer(out result),
+                 (VirtualBox.Interop.V6_1_4.IUSBDeviceFilter item, out IntPtr result) => item.Product(out result),
+                 (VirtualBox.Interop.V6_1_4.IUSBDeviceFilter item, out IntPtr result) => item.SerialNumber(out result),
+                 (VirtualBox.Interop.V6_1_4.IUSBDeviceFilter item, out IntPtr result) => item.Port(out result),
+                 (VirtualBox.Interop.V6_1_4.IUSBDeviceFilter item, out IntPtr result) => item.Remote(out result),
+                 (VirtualBox.Interop.V6_1_4.IUSBDeviceFilter item, out uint result) => item.MaskedInterfaces(out result)),
+             virtualBox => ReadHostUsbDevices(
                  virtualBox,
                  item => { var resultCode = item.Host(out var pointer); return (resultCode, pointer); },
                  pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IHost>(pointer),
@@ -1109,7 +1138,23 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_0_6.IHostNetworkInterface item, out VirtualBox.Interop.V7_0_6.HostNetworkInterfaceMediumType result) => item.MediumType(out result),
                 (VirtualBox.Interop.V7_0_6.IHostNetworkInterface item, out VirtualBox.Interop.V7_0_6.HostNetworkInterfaceStatus result) => item.Status(out result),
                 (VirtualBox.Interop.V7_0_6.IHostNetworkInterface item, out int result) => item.Wireless(out result)),
-            virtualBox => ReadHostUsbDevices(
+            virtualBox => ReadHostUsbDeviceFilters(
+                 virtualBox,
+                 item => { var resultCode = item.Host(out var pointer); return (resultCode, pointer); },
+                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IHost>(pointer),
+                 (VirtualBox.Interop.V7_0_6.IHost item, out IntPtr result) => item.USBDeviceFilters(out result),
+                 (VirtualBox.Interop.V7_0_6.IUSBDeviceFilter item, out IntPtr result) => item.Name(out result),
+                 (VirtualBox.Interop.V7_0_6.IUSBDeviceFilter item, out int result) => item.Active(out result),
+                 (VirtualBox.Interop.V7_0_6.IUSBDeviceFilter item, out IntPtr result) => item.VendorId(out result),
+                 (VirtualBox.Interop.V7_0_6.IUSBDeviceFilter item, out IntPtr result) => item.ProductId(out result),
+                 (VirtualBox.Interop.V7_0_6.IUSBDeviceFilter item, out IntPtr result) => item.Revision(out result),
+                 (VirtualBox.Interop.V7_0_6.IUSBDeviceFilter item, out IntPtr result) => item.Manufacturer(out result),
+                 (VirtualBox.Interop.V7_0_6.IUSBDeviceFilter item, out IntPtr result) => item.Product(out result),
+                 (VirtualBox.Interop.V7_0_6.IUSBDeviceFilter item, out IntPtr result) => item.SerialNumber(out result),
+                 (VirtualBox.Interop.V7_0_6.IUSBDeviceFilter item, out IntPtr result) => item.Port(out result),
+                 (VirtualBox.Interop.V7_0_6.IUSBDeviceFilter item, out IntPtr result) => item.Remote(out result),
+                 (VirtualBox.Interop.V7_0_6.IUSBDeviceFilter item, out uint result) => item.MaskedInterfaces(out result)),
+             virtualBox => ReadHostUsbDevices(
                  virtualBox,
                  item => { var resultCode = item.Host(out var pointer); return (resultCode, pointer); },
                  pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IHost>(pointer),
@@ -1187,7 +1232,23 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_1_8.IHostNetworkInterface item, out VirtualBox.Interop.V7_1_8.HostNetworkInterfaceMediumType result) => item.MediumType(out result),
                 (VirtualBox.Interop.V7_1_8.IHostNetworkInterface item, out VirtualBox.Interop.V7_1_8.HostNetworkInterfaceStatus result) => item.Status(out result),
                 (VirtualBox.Interop.V7_1_8.IHostNetworkInterface item, out int result) => item.Wireless(out result)),
-            virtualBox => ReadHostUsbDevices(
+            virtualBox => ReadHostUsbDeviceFilters(
+                 virtualBox,
+                 item => { var resultCode = item.Host(out var pointer); return (resultCode, pointer); },
+                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IHost>(pointer),
+                 (VirtualBox.Interop.V7_1_8.IHost item, out IntPtr result) => item.USBDeviceFilters(out result),
+                 (VirtualBox.Interop.V7_1_8.IUSBDeviceFilter item, out IntPtr result) => item.Name(out result),
+                 (VirtualBox.Interop.V7_1_8.IUSBDeviceFilter item, out int result) => item.Active(out result),
+                 (VirtualBox.Interop.V7_1_8.IUSBDeviceFilter item, out IntPtr result) => item.VendorId(out result),
+                 (VirtualBox.Interop.V7_1_8.IUSBDeviceFilter item, out IntPtr result) => item.ProductId(out result),
+                 (VirtualBox.Interop.V7_1_8.IUSBDeviceFilter item, out IntPtr result) => item.Revision(out result),
+                 (VirtualBox.Interop.V7_1_8.IUSBDeviceFilter item, out IntPtr result) => item.Manufacturer(out result),
+                 (VirtualBox.Interop.V7_1_8.IUSBDeviceFilter item, out IntPtr result) => item.Product(out result),
+                 (VirtualBox.Interop.V7_1_8.IUSBDeviceFilter item, out IntPtr result) => item.SerialNumber(out result),
+                 (VirtualBox.Interop.V7_1_8.IUSBDeviceFilter item, out IntPtr result) => item.Port(out result),
+                 (VirtualBox.Interop.V7_1_8.IUSBDeviceFilter item, out IntPtr result) => item.Remote(out result),
+                 (VirtualBox.Interop.V7_1_8.IUSBDeviceFilter item, out uint result) => item.MaskedInterfaces(out result)),
+             virtualBox => ReadHostUsbDevices(
                  virtualBox,
                  item => { var resultCode = item.Host(out var pointer); return (resultCode, pointer); },
                  pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IHost>(pointer),
@@ -1265,7 +1326,23 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_2_24.IHostNetworkInterface item, out VirtualBox.Interop.V7_2_24.HostNetworkInterfaceMediumType result) => item.MediumType(out result),
                 (VirtualBox.Interop.V7_2_24.IHostNetworkInterface item, out VirtualBox.Interop.V7_2_24.HostNetworkInterfaceStatus result) => item.Status(out result),
                 (VirtualBox.Interop.V7_2_24.IHostNetworkInterface item, out int result) => item.Wireless(out result)),
-            virtualBox => ReadHostUsbDevices(
+            virtualBox => ReadHostUsbDeviceFilters(
+                 virtualBox,
+                 item => { var resultCode = item.Host(out var pointer); return (resultCode, pointer); },
+                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IHost>(pointer),
+                 (VirtualBox.Interop.V7_2_24.IHost item, out IntPtr result) => item.USBDeviceFilters(out result),
+                 (VirtualBox.Interop.V7_2_24.IUSBDeviceFilter item, out IntPtr result) => item.Name(out result),
+                 (VirtualBox.Interop.V7_2_24.IUSBDeviceFilter item, out int result) => item.Active(out result),
+                 (VirtualBox.Interop.V7_2_24.IUSBDeviceFilter item, out IntPtr result) => item.VendorId(out result),
+                 (VirtualBox.Interop.V7_2_24.IUSBDeviceFilter item, out IntPtr result) => item.ProductId(out result),
+                 (VirtualBox.Interop.V7_2_24.IUSBDeviceFilter item, out IntPtr result) => item.Revision(out result),
+                 (VirtualBox.Interop.V7_2_24.IUSBDeviceFilter item, out IntPtr result) => item.Manufacturer(out result),
+                 (VirtualBox.Interop.V7_2_24.IUSBDeviceFilter item, out IntPtr result) => item.Product(out result),
+                 (VirtualBox.Interop.V7_2_24.IUSBDeviceFilter item, out IntPtr result) => item.SerialNumber(out result),
+                 (VirtualBox.Interop.V7_2_24.IUSBDeviceFilter item, out IntPtr result) => item.Port(out result),
+                 (VirtualBox.Interop.V7_2_24.IUSBDeviceFilter item, out IntPtr result) => item.Remote(out result),
+                 (VirtualBox.Interop.V7_2_24.IUSBDeviceFilter item, out uint result) => item.MaskedInterfaces(out result)),
+             virtualBox => ReadHostUsbDevices(
                  virtualBox,
                  item => { var resultCode = item.Host(out var pointer); return (resultCode, pointer); },
                  pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IHost>(pointer),
@@ -1574,7 +1651,22 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V6_1_4.INetworkAdapter item, out int result) => item.TraceEnabled(out result),
                 (VirtualBox.Interop.V6_1_4.INetworkAdapter item, out IntPtr result) => item.TraceFile(out result),
                 (VirtualBox.Interop.V6_1_4.INetworkAdapter item, out uint result) => item.BootPriority(out result),
-                (VirtualBox.Interop.V6_1_4.INetworkAdapter item, out IntPtr result) => item.BandwidthGroup(out result)));
+                (VirtualBox.Interop.V6_1_4.INetworkAdapter item, out IntPtr result) => item.BandwidthGroup(out result)),
+            value => ReadUsbDeviceFilters(
+                value,
+                (VirtualBox.Interop.V6_1_4.IMachine item, out IntPtr result) => item.USBDeviceFilters(out result),
+                (VirtualBox.Interop.V6_1_4.IUSBDeviceFilter item, out IntPtr result) => item.Name(out result),
+                (VirtualBox.Interop.V6_1_4.IUSBDeviceFilter item, out int result) => item.Active(out result),
+                (VirtualBox.Interop.V6_1_4.IUSBDeviceFilter item, out IntPtr result) => item.VendorId(out result),
+                (VirtualBox.Interop.V6_1_4.IUSBDeviceFilter item, out IntPtr result) => item.ProductId(out result),
+                (VirtualBox.Interop.V6_1_4.IUSBDeviceFilter item, out IntPtr result) => item.Revision(out result),
+                (VirtualBox.Interop.V6_1_4.IUSBDeviceFilter item, out IntPtr result) => item.Manufacturer(out result),
+                (VirtualBox.Interop.V6_1_4.IUSBDeviceFilter item, out IntPtr result) => item.Product(out result),
+                (VirtualBox.Interop.V6_1_4.IUSBDeviceFilter item, out IntPtr result) => item.SerialNumber(out result),
+                (VirtualBox.Interop.V6_1_4.IUSBDeviceFilter item, out IntPtr result) => item.Port(out result),
+                (VirtualBox.Interop.V6_1_4.IUSBDeviceFilter item, out IntPtr result) => item.Remote(out result),
+                (VirtualBox.Interop.V6_1_4.IUSBDeviceFilter item, out uint result) => item.MaskedInterfaces(out result)));
+
 
     }
 
@@ -1854,7 +1946,22 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_0_6.INetworkAdapter item, out int result) => item.TraceEnabled(out result),
                 (VirtualBox.Interop.V7_0_6.INetworkAdapter item, out IntPtr result) => item.TraceFile(out result),
                 (VirtualBox.Interop.V7_0_6.INetworkAdapter item, out uint result) => item.BootPriority(out result),
-                (VirtualBox.Interop.V7_0_6.INetworkAdapter item, out IntPtr result) => item.BandwidthGroup(out result)));
+                (VirtualBox.Interop.V7_0_6.INetworkAdapter item, out IntPtr result) => item.BandwidthGroup(out result)),
+            value => ReadUsbDeviceFilters(
+                value,
+                (VirtualBox.Interop.V7_0_6.IMachine item, out IntPtr result) => item.USBDeviceFilters(out result),
+                (VirtualBox.Interop.V7_0_6.IUSBDeviceFilter item, out IntPtr result) => item.Name(out result),
+                (VirtualBox.Interop.V7_0_6.IUSBDeviceFilter item, out int result) => item.Active(out result),
+                (VirtualBox.Interop.V7_0_6.IUSBDeviceFilter item, out IntPtr result) => item.VendorId(out result),
+                (VirtualBox.Interop.V7_0_6.IUSBDeviceFilter item, out IntPtr result) => item.ProductId(out result),
+                (VirtualBox.Interop.V7_0_6.IUSBDeviceFilter item, out IntPtr result) => item.Revision(out result),
+                (VirtualBox.Interop.V7_0_6.IUSBDeviceFilter item, out IntPtr result) => item.Manufacturer(out result),
+                (VirtualBox.Interop.V7_0_6.IUSBDeviceFilter item, out IntPtr result) => item.Product(out result),
+                (VirtualBox.Interop.V7_0_6.IUSBDeviceFilter item, out IntPtr result) => item.SerialNumber(out result),
+                (VirtualBox.Interop.V7_0_6.IUSBDeviceFilter item, out IntPtr result) => item.Port(out result),
+                (VirtualBox.Interop.V7_0_6.IUSBDeviceFilter item, out IntPtr result) => item.Remote(out result),
+                (VirtualBox.Interop.V7_0_6.IUSBDeviceFilter item, out uint result) => item.MaskedInterfaces(out result)));
+
 
     }
 
@@ -2138,7 +2245,22 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_1_8.INetworkAdapter item, out int result) => item.TraceEnabled(out result),
                 (VirtualBox.Interop.V7_1_8.INetworkAdapter item, out IntPtr result) => item.TraceFile(out result),
                 (VirtualBox.Interop.V7_1_8.INetworkAdapter item, out uint result) => item.BootPriority(out result),
-                (VirtualBox.Interop.V7_1_8.INetworkAdapter item, out IntPtr result) => item.BandwidthGroup(out result)));
+                (VirtualBox.Interop.V7_1_8.INetworkAdapter item, out IntPtr result) => item.BandwidthGroup(out result)),
+            value => ReadUsbDeviceFilters(
+                value,
+                (VirtualBox.Interop.V7_1_8.IMachine item, out IntPtr result) => item.USBDeviceFilters(out result),
+                (VirtualBox.Interop.V7_1_8.IUSBDeviceFilter item, out IntPtr result) => item.Name(out result),
+                (VirtualBox.Interop.V7_1_8.IUSBDeviceFilter item, out int result) => item.Active(out result),
+                (VirtualBox.Interop.V7_1_8.IUSBDeviceFilter item, out IntPtr result) => item.VendorId(out result),
+                (VirtualBox.Interop.V7_1_8.IUSBDeviceFilter item, out IntPtr result) => item.ProductId(out result),
+                (VirtualBox.Interop.V7_1_8.IUSBDeviceFilter item, out IntPtr result) => item.Revision(out result),
+                (VirtualBox.Interop.V7_1_8.IUSBDeviceFilter item, out IntPtr result) => item.Manufacturer(out result),
+                (VirtualBox.Interop.V7_1_8.IUSBDeviceFilter item, out IntPtr result) => item.Product(out result),
+                (VirtualBox.Interop.V7_1_8.IUSBDeviceFilter item, out IntPtr result) => item.SerialNumber(out result),
+                (VirtualBox.Interop.V7_1_8.IUSBDeviceFilter item, out IntPtr result) => item.Port(out result),
+                (VirtualBox.Interop.V7_1_8.IUSBDeviceFilter item, out IntPtr result) => item.Remote(out result),
+                (VirtualBox.Interop.V7_1_8.IUSBDeviceFilter item, out uint result) => item.MaskedInterfaces(out result)));
+
 
     }
 
@@ -2422,7 +2544,22 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_2_24.INetworkAdapter item, out int result) => item.TraceEnabled(out result),
                 (VirtualBox.Interop.V7_2_24.INetworkAdapter item, out IntPtr result) => item.TraceFile(out result),
                 (VirtualBox.Interop.V7_2_24.INetworkAdapter item, out uint result) => item.BootPriority(out result),
-                (VirtualBox.Interop.V7_2_24.INetworkAdapter item, out IntPtr result) => item.BandwidthGroup(out result)));
+                (VirtualBox.Interop.V7_2_24.INetworkAdapter item, out IntPtr result) => item.BandwidthGroup(out result)),
+            value => ReadUsbDeviceFilters(
+                value,
+                (VirtualBox.Interop.V7_2_24.IMachine item, out IntPtr result) => item.USBDeviceFilters(out result),
+                (VirtualBox.Interop.V7_2_24.IUSBDeviceFilter item, out IntPtr result) => item.Name(out result),
+                (VirtualBox.Interop.V7_2_24.IUSBDeviceFilter item, out int result) => item.Active(out result),
+                (VirtualBox.Interop.V7_2_24.IUSBDeviceFilter item, out IntPtr result) => item.VendorId(out result),
+                (VirtualBox.Interop.V7_2_24.IUSBDeviceFilter item, out IntPtr result) => item.ProductId(out result),
+                (VirtualBox.Interop.V7_2_24.IUSBDeviceFilter item, out IntPtr result) => item.Revision(out result),
+                (VirtualBox.Interop.V7_2_24.IUSBDeviceFilter item, out IntPtr result) => item.Manufacturer(out result),
+                (VirtualBox.Interop.V7_2_24.IUSBDeviceFilter item, out IntPtr result) => item.Product(out result),
+                (VirtualBox.Interop.V7_2_24.IUSBDeviceFilter item, out IntPtr result) => item.SerialNumber(out result),
+                (VirtualBox.Interop.V7_2_24.IUSBDeviceFilter item, out IntPtr result) => item.Port(out result),
+                (VirtualBox.Interop.V7_2_24.IUSBDeviceFilter item, out IntPtr result) => item.Remote(out result),
+                (VirtualBox.Interop.V7_2_24.IUSBDeviceFilter item, out uint result) => item.MaskedInterfaces(out result)));
+
 
     }
 
@@ -2655,6 +2792,92 @@ internal static class VirtualBoxRuntimeAdapterFactory
         finally
         {
             ComObjectMarshaller.Release(adapter);
+        }
+    }
+
+    private static IReadOnlyList<VirtualBoxUsbDeviceFilter> ReadUsbDeviceFilters<TContainer, TFilter>(
+        TContainer container,
+        SafeArrayGetter<TContainer> getFilters,
+        BstrGetter<TFilter> getName,
+        IntGetter<TFilter> getActive,
+        BstrGetter<TFilter> getVendorId,
+        BstrGetter<TFilter> getProductId,
+        BstrGetter<TFilter> getRevision,
+        BstrGetter<TFilter> getManufacturer,
+        BstrGetter<TFilter> getProduct,
+        BstrGetter<TFilter> getSerialNumber,
+        BstrGetter<TFilter> getPort,
+        BstrGetter<TFilter> getRemote,
+        UIntGetter<TFilter> getMaskedInterfaces)
+        where TFilter : class
+    {
+        var result = getFilters(container, out var pointer);
+        using var array = ComSafeArrayHandle.FromOwned(pointer);
+        HResult.ThrowIfFailed(result, "USBDeviceFilters");
+        var filters = ComSafeArrayMarshaller.ReadInterfaceArray<TFilter>(array);
+        try
+        {
+            var snapshots = new List<VirtualBoxUsbDeviceFilter>(filters.Count);
+            foreach (var filter in filters)
+            {
+                snapshots.Add(new VirtualBoxUsbDeviceFilter(
+                    ReadOwnedBstr(filter, getName, "IUSBDeviceFilter.Name"),
+                    ReadBoolean(filter, getActive, "IUSBDeviceFilter.Active"),
+                    ReadOwnedBstr(filter, getVendorId, "IUSBDeviceFilter.VendorId"),
+                    ReadOwnedBstr(filter, getProductId, "IUSBDeviceFilter.ProductId"),
+                    ReadOwnedBstr(filter, getRevision, "IUSBDeviceFilter.Revision"),
+                    ReadOwnedBstr(filter, getManufacturer, "IUSBDeviceFilter.Manufacturer"),
+                    ReadOwnedBstr(filter, getProduct, "IUSBDeviceFilter.Product"),
+                    ReadOwnedBstr(filter, getSerialNumber, "IUSBDeviceFilter.SerialNumber"),
+                    ReadOwnedBstr(filter, getPort, "IUSBDeviceFilter.Port"),
+                    ReadOwnedBstr(filter, getRemote, "IUSBDeviceFilter.Remote"),
+                    ReadUInt(filter, getMaskedInterfaces, "IUSBDeviceFilter.MaskedInterfaces")));
+            }
+
+            return snapshots.AsReadOnly();
+        }
+        finally
+        {
+            foreach (var filter in filters)
+                ComObjectMarshaller.Release(filter);
+        }
+    }
+
+    private static IReadOnlyList<VirtualBoxUsbDeviceFilter> ReadHostUsbDeviceFilters<TVirtualBox, THost, TFilter>(
+        TVirtualBox virtualBox,
+        Func<TVirtualBox, (int Result, IntPtr Host)> getHost,
+        Func<IntPtr, THost> createHost,
+        SafeArrayGetter<THost> getFilters,
+        BstrGetter<TFilter> getName,
+        IntGetter<TFilter> getActive,
+        BstrGetter<TFilter> getVendorId,
+        BstrGetter<TFilter> getProductId,
+        BstrGetter<TFilter> getRevision,
+        BstrGetter<TFilter> getManufacturer,
+        BstrGetter<TFilter> getProduct,
+        BstrGetter<TFilter> getSerialNumber,
+        BstrGetter<TFilter> getPort,
+        BstrGetter<TFilter> getRemote,
+        UIntGetter<TFilter> getMaskedInterfaces)
+        where THost : class
+        where TFilter : class
+    {
+        var hostResult = getHost(virtualBox);
+        if (hostResult.Host == IntPtr.Zero)
+        {
+            HResult.ThrowIfFailed(hostResult.Result, "IVirtualBox.Host");
+            throw new InvalidOperationException("IVirtualBox.Host succeeded without returning an IHost interface.");
+        }
+
+        var host = createHost(hostResult.Host);
+        try
+        {
+            HResult.ThrowIfFailed(hostResult.Result, "IVirtualBox.Host");
+            return ReadUsbDeviceFilters(host, getFilters, getName, getActive, getVendorId, getProductId, getRevision, getManufacturer, getProduct, getSerialNumber, getPort, getRemote, getMaskedInterfaces);
+        }
+        finally
+        {
+            ComObjectMarshaller.Release(host);
         }
     }
 

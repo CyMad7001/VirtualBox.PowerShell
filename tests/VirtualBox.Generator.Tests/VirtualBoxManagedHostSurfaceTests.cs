@@ -28,6 +28,10 @@ public sealed class VirtualBoxManagedHostSurfaceTests
         Assert.Equal(new[] { "Id", "VendorId", "ProductId", "Revision", "Manufacturer", "Product", "SerialNumber", "Address", "Port", "PortPath", "Version", "Speed", "Remote", "DeviceInfo", "Backend", "State" }, typeof(VirtualBoxHostUsbDevice).GetProperties().Select(property => property.Name).ToArray());
         Assert.Contains("GetUsbControllers", methods);
         Assert.Contains("GetNetworkAdapter", methods);
+        Assert.Contains("GetUsbDeviceFilters", methods);
+        Assert.Equal(typeof(IReadOnlyList<VirtualBoxUsbDeviceFilter>), typeof(VirtualBoxMachine).GetMethod("GetUsbDeviceFilters")!.ReturnType);
+        Assert.Equal(typeof(IReadOnlyList<VirtualBoxUsbDeviceFilter>), typeof(VirtualBoxConnection).GetMethod("GetHostUsbDeviceFilters")!.ReturnType);
+        Assert.Equal(new[] { "Name", "Active", "VendorId", "ProductId", "Revision", "Manufacturer", "Product", "SerialNumber", "Port", "Remote", "MaskedInterfaces" }, typeof(VirtualBoxUsbDeviceFilter).GetProperties().Select(property => property.Name).ToArray());
         Assert.Equal(typeof(VirtualBoxNetworkAdapter), typeof(VirtualBoxMachine).GetMethod("GetNetworkAdapter")!.ReturnType);
         Assert.Equal(new[] { "AdapterType", "Slot", "Enabled", "MACAddress", "AttachmentType", "BridgedInterface", "HostOnlyInterface", "InternalNetwork", "NATNetwork", "GenericDriver", "CableConnected", "PromiscuousModePolicy", "TraceEnabled", "TraceFile", "BootPriority", "BandwidthGroup" }, typeof(VirtualBoxNetworkAdapter).GetProperties().Select(property => property.Name).ToArray());
         Assert.Equal(typeof(IReadOnlyList<VirtualBoxUsbController>), typeof(VirtualBoxMachine).GetMethod("GetUsbControllers")!.ReturnType);

@@ -101,6 +101,7 @@ public sealed class VirtualBoxMachine : IDisposable
     public IReadOnlyList<VirtualBoxSharedFolder> GetSharedFolders() => Adapter.GetSharedFolders();
     public IReadOnlyList<VirtualBoxUsbController> GetUsbControllers() => Adapter.GetUsbControllers();
     public VirtualBoxNetworkAdapter GetNetworkAdapter(uint slot) => Adapter.GetNetworkAdapter(slot);
+    public IReadOnlyList<VirtualBoxUsbDeviceFilter> GetUsbDeviceFilters() => Adapter.GetUsbDeviceFilters();
 
     public bool GuestEnteredAcpiMode => Adapter.GuestEnteredAcpiMode;
 

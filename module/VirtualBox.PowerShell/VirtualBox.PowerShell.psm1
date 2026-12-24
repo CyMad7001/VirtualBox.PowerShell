@@ -366,6 +366,53 @@ function Get-VBoxHostNetworkInterface {
     }
 }
 
+function Get-VBoxMachineUsbDeviceFilter {
+    [CmdletBinding()]
+    param([Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMachine]$Machine)
+    process {
+        foreach ($filter in $Machine.GetUsbDeviceFilters()) {
+            [pscustomobject]@{
+                MachineName = $Machine.Name
+                Name = $filter.Name
+                Active = $filter.Active
+                VendorId = $filter.VendorId
+                ProductId = $filter.ProductId
+                Revision = $filter.Revision
+                Manufacturer = $filter.Manufacturer
+                Product = $filter.Product
+                SerialNumber = $filter.SerialNumber
+                Port = $filter.Port
+                Remote = $filter.Remote
+                MaskedInterfaces = $filter.MaskedInterfaces
+                Machine = $Machine
+            }
+        }
+    }
+}
+
+function Get-VBoxHostUsbDeviceFilter {
+    [CmdletBinding()]
+    param([Parameter()][VirtualBox.Runtime.VirtualBoxConnection]$Connection)
+    process {
+        if ($null -eq $Connection) { $Connection = Get-DefaultVirtualBoxConnection }
+        foreach ($filter in $Connection.GetHostUsbDeviceFilters()) {
+            [pscustomobject]@{
+                Name = $filter.Name
+                Active = $filter.Active
+                VendorId = $filter.VendorId
+                ProductId = $filter.ProductId
+                Revision = $filter.Revision
+                Manufacturer = $filter.Manufacturer
+                Product = $filter.Product
+                SerialNumber = $filter.SerialNumber
+                Port = $filter.Port
+                Remote = $filter.Remote
+                MaskedInterfaces = $filter.MaskedInterfaces
+            }
+        }
+    }
+}
+
 function Get-VBoxMachineNetworkAdapter {
     [CmdletBinding()]
     param(
@@ -572,4 +619,4 @@ function Get-VBoxMachineSummary {
 
 Initialize-VirtualBoxModule
 
-Export-ModuleMember -Function Connect-VirtualBox,Disconnect-VirtualBox,Get-VBoxVersion,Get-VBoxMachine,Get-VBoxStorageController,Get-VBoxMediumAttachment,Get-VBoxMachineSummary,Get-VBoxMachineAcpiStatus,Get-VBoxMachineConfiguration,Get-VBoxMachineExtraData,Get-VBoxMachineGroups,Get-VBoxCurrentSnapshot,Get-VBoxSnapshot,Restore-VBoxSnapshot,Get-VBoxHostUsbDevice,Get-VBoxHostNetworkInterface,Get-VBoxMachineGuestProperty,Get-VBoxMachineSharedFolder,Get-VBoxMachineUsbController,Get-VBoxMachineNetworkAdapter,Get-VBoxMachineGuestProperties,Set-VBoxMachineGuestProperty,Remove-VBoxMachineGuestProperty,Get-VBoxHost,Get-VBoxSystemProperties,Get-VBoxHostInfo,Get-VBoxSystemPropertiesInfo,Start-VBoxMachine,Stop-VBoxMachine,Suspend-VBoxMachine,Resume-VBoxMachine,Reset-VBoxMachine,Send-VBoxPowerButton,Send-VBoxSleepButton,Save-VBoxMachineState,New-VBoxSnapshot,Remove-VBoxSnapshot,Wait-VBoxOperation
+Export-ModuleMember -Function Connect-VirtualBox,Disconnect-VirtualBox,Get-VBoxVersion,Get-VBoxMachine,Get-VBoxStorageController,Get-VBoxMediumAttachment,Get-VBoxMachineSummary,Get-VBoxMachineAcpiStatus,Get-VBoxMachineConfiguration,Get-VBoxMachineExtraData,Get-VBoxMachineGroups,Get-VBoxCurrentSnapshot,Get-VBoxSnapshot,Restore-VBoxSnapshot,Get-VBoxHostUsbDevice,Get-VBoxHostNetworkInterface,Get-VBoxMachineGuestProperty,Get-VBoxMachineSharedFolder,Get-VBoxMachineUsbController,Get-VBoxMachineUsbDeviceFilter,Get-VBoxHostUsbDeviceFilter,Get-VBoxMachineNetworkAdapter,Get-VBoxMachineGuestProperties,Set-VBoxMachineGuestProperty,Remove-VBoxMachineGuestProperty,Get-VBoxHost,Get-VBoxSystemProperties,Get-VBoxHostInfo,Get-VBoxSystemPropertiesInfo,Start-VBoxMachine,Stop-VBoxMachine,Suspend-VBoxMachine,Resume-VBoxMachine,Reset-VBoxMachine,Send-VBoxPowerButton,Send-VBoxSleepButton,Save-VBoxMachineState,New-VBoxSnapshot,Remove-VBoxSnapshot,Wait-VBoxOperation
