@@ -31,7 +31,6 @@ public sealed class VirtualBoxMachineNetworkAdapterIntegrationTests
                 AttachmentType = "NAT",
                 MACAddress = macAddress
             });
-            machine.SaveSettings();
 
             connection.RegisterMachine(machine);
             registered = true;
@@ -46,7 +45,7 @@ public sealed class VirtualBoxMachineNetworkAdapterIntegrationTests
 
             var adapter = machine.GetNetworkAdapter(0);
             Assert.True(adapter.Enabled);
-            Assert.True(string.Equals(macAddress, adapter.MACAddress, StringComparison.OrdinalIgnoreCase));
+            Assert.Equal(macAddress.ToUpperInvariant(), adapter.MACAddress.ToUpperInvariant());
             Assert.Equal("NAT", adapter.AttachmentType);
             Assert.True(adapter.CableConnected);
             Assert.Equal("Deny", adapter.PromiscuousModePolicy);
