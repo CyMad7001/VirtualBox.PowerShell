@@ -98,7 +98,7 @@ For an unregistered machine, setters write to the creation object and the caller
 
 The 7.0 IVirtualBox.CreateMachine signature adds cipher, password ID and password BSTR arguments; 7.1 and 7.2 retain those arguments and add the platform architecture parameter. The SDK passes the supplied cipher and password ID as scoped BSTRs and uses SecureBStrHandle for the password. SecureBStrHandle uses Marshal.SecureStringToBSTR and Marshal.ZeroFreeBSTR; no immutable managed password string is created by the SDK. The caller owns the supplied SecureString and remains responsible for disposing it.
 
-All three encryption inputs are required together. The cipher and password ID must be non-empty and the SecureString must contain at least one character. VirtualBox 6.1 has no encrypted-create ABI and the SDK rejects the request before making a COM call. Cipher availability and password policy remain governed by the installed VirtualBox release.
+All three encryption inputs are required together. The cipher must be AES-128 or AES-256 (the VM-level cipher identifiers); AES-XTS128-PLAIN64 and AES-XTS256-PLAIN64 are disk-image encryption identifiers and are not valid for IVirtualBox.CreateMachine. The password ID must be non-empty and the SecureString must contain at least one character. VirtualBox 6.1 has no encrypted-create ABI and the SDK rejects the request before making a COM call. Encrypted creation also requires the installed VirtualBox release to provide its cryptographic support module; when that module is unavailable, VirtualBox reports HRESULT 0x80BB0001. The integration test skips only this explicit missing-prerequisite result and fails for all other COM errors.
 
 
 ## Opening an existing machine
@@ -119,3 +119,6 @@ PowerShell usage:
     $machine | Register-VBoxMachine
 
 The caller owns and must dispose the SecureString. Opening a machine does not register it automatically.
+
+
+VirtualBox documents AES-128 and AES-256 as the VM-level CreateMachine cipher choices. The AES-XTS128-PLAIN64 and AES-XTS256-PLAIN64 identifiers belong to disk-image encryption and must not be passed to VM creation.

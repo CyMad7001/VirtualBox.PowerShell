@@ -55,12 +55,12 @@ public sealed class VirtualBoxMachineCreationContractTests
 
         var options = new VirtualBoxMachineCreateOptions(
             "Encrypted VM", "Other_64",
-            encryptionCipher: "AES-XTS256-PLAIN64",
+            encryptionCipher: "AES-256",
             encryptionPasswordId: "build-key-01",
             encryptionPassword: password);
 
         Assert.NotNull(options.EncryptionPassword);
-        Assert.Equal("AES-XTS256-PLAIN64", options.EncryptionCipher);
+        Assert.Equal("AES-256", options.EncryptionCipher);
         Assert.Equal("build-key-01", options.EncryptionPasswordId);
         Assert.Same(password, options.EncryptionPassword);
     }
@@ -69,11 +69,23 @@ public sealed class VirtualBoxMachineCreationContractTests
     public void CreateOptionsRejectPartialEncryptionConfiguration()
     {
         Assert.Throws<ArgumentException>(() => new VirtualBoxMachineCreateOptions(
-            "Encrypted VM", "Other_64", encryptionCipher: "AES-XTS256-PLAIN64"));
+            "Encrypted VM", "Other_64", encryptionCipher: "AES-256"));
         Assert.Throws<ArgumentException>(() => new VirtualBoxMachineCreateOptions(
             "Encrypted VM", "Other_64", encryptionPasswordId: "key-01"));
         Assert.Throws<ArgumentException>(() => new VirtualBoxMachineCreateOptions(
             "Encrypted VM", "Other_64", encryptionPassword: new System.Security.SecureString()));
+    }
+
+    [Fact]
+    public void CreateOptionsRejectDiskImageCipherForVmEncryption()
+    {
+        using var password = new System.Security.SecureString();
+        password.AppendChar('x');
+        Assert.Throws<ArgumentException>(() => new VirtualBoxMachineCreateOptions(
+            "Encrypted VM", "Other_64",
+            encryptionCipher: "AES-XTS256-PLAIN64",
+            encryptionPasswordId: "key-01",
+            encryptionPassword: password));
     }
 
     [Fact]
@@ -82,7 +94,7 @@ public sealed class VirtualBoxMachineCreationContractTests
         using var password = new System.Security.SecureString();
         Assert.Throws<ArgumentException>(() => new VirtualBoxMachineCreateOptions(
             "Encrypted VM", "Other_64",
-            encryptionCipher: "AES-XTS256-PLAIN64",
+            encryptionCipher: "AES-256",
             encryptionPasswordId: "key-01",
             encryptionPassword: password));
     }

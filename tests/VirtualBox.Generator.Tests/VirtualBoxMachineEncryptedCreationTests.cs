@@ -27,7 +27,7 @@ public sealed class VirtualBoxMachineEncryptedCreationTests
             machineName,
             "Other_64",
             settingsFile,
-            encryptionCipher: "AES-XTS256-PLAIN64",
+            encryptionCipher: "AES-256",
             encryptionPasswordId: "VirtualBox.PowerShell.Integration",
             encryptionPassword: password);
 
@@ -37,9 +37,18 @@ public sealed class VirtualBoxMachineEncryptedCreationTests
             return;
         }
 
-        using var machine = connection.CreateMachine(options);
-        Assert.Equal(machineName, machine.Name);
-        Assert.False(string.IsNullOrWhiteSpace(machine.Id));
-        Assert.Equal(settingsFile, machine.SettingsFilePath);
+        try
+        {
+            using var machine = connection.CreateMachine(options);
+            Assert.Equal(machineName, machine.Name);
+            Assert.False(string.IsNullOrWhiteSpace(machine.Id));
+            Assert.Equal(settingsFile, machine.SettingsFilePath);
+        }
+        catch (VirtualBoxComException exception) when (
+            exception.HResult == unchecked((int)0x80BB0001) &&
+            exception.Message.Contains("cryptographic support module", StringComparison.OrdinalIgnoreCase))
+        {
+            throw Xunit.Sdk.SkipException.ForSkip("The installed VirtualBox release has no extension pack providing a cryptographic support module; encrypted VM creation cannot be exercised on this runner.");
+        }
     }
 }

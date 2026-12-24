@@ -60,6 +60,10 @@ public sealed class VirtualBoxMachineCreateOptions
             throw new ArgumentException("Encrypted creation requires a cipher, password identifier and non-empty SecureString password together.");
         if (hasPassword && encryptionPassword!.Length == 0)
             throw new ArgumentException("The encryption password must not be empty.", nameof(encryptionPassword));
+        if (hasCipher &&
+            !string.Equals(encryptionCipher, "AES-128", StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(encryptionCipher, "AES-256", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("VirtualBox VM encryption supports AES-128 or AES-256. Disk-image cipher identifiers are not valid VM encryption ciphers.", nameof(encryptionCipher));
         if ((encryptionCipher is not null && !hasCipher) || (encryptionPasswordId is not null && !hasPasswordId))
             throw new ArgumentException("Encryption cipher and password identifier must not be empty or whitespace.");
 
