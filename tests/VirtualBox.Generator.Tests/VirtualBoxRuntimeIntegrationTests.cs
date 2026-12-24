@@ -112,9 +112,17 @@ public sealed class VirtualBoxRuntimeIntegrationTests
             Assert.False(string.IsNullOrWhiteSpace(controller.Type));
             Assert.True(controller.UsbStandard > 0);
         });
-        var machineUsbFilters = machine.GetUsbDeviceFilters();
-        Assert.NotNull(machineUsbFilters);
-        Assert.All(machineUsbFilters, filter => Assert.NotNull(filter.Name));
+        Console.WriteLine($"[RuntimeIntegration] Machine USB controller count={usbControllers.Count}.");
+        if (usbControllers.Count > 0)
+        {
+            var machineUsbFilters = machine.GetUsbDeviceFilters();
+            Assert.NotNull(machineUsbFilters);
+            Assert.All(machineUsbFilters, filter => Assert.NotNull(filter.Name));
+        }
+        else
+        {
+            Console.WriteLine("[RuntimeIntegration] Skipping machine USB filter enumeration because this VM has no USB controller configured.");
+        }
         var networkAdapter = machine.GetNetworkAdapter(0);
         Assert.Equal((uint)0, networkAdapter.Slot);
         Assert.False(string.IsNullOrWhiteSpace(networkAdapter.AdapterType));
