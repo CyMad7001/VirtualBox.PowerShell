@@ -733,6 +733,97 @@ function Get-VBoxMachineSummary {
     }
 }
 
+function Add-VBoxStorageController {
+    [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='Medium')]
+    param(
+        [Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMachine]$Machine,
+        [Parameter(Mandatory=$true)][ValidateNotNullOrEmpty()][string]$Name,
+        [Parameter(Mandatory=$true)][ValidateSet('IDE','SATA','SCSI','Floppy','SAS','USB','PCIe','VirtioSCSI')][string]$Bus
+    )
+    process {
+        if ($PSCmdlet.ShouldProcess($Machine.Name, "Add $Bus storage controller '$Name'")) {
+            $busValue = [Enum]::Parse([VirtualBox.Runtime.VirtualBoxStorageBus], $Bus, $true)
+            $Machine.AddStorageController($Name, $busValue)
+            $Machine
+        }
+    }
+}
+
+function Remove-VBoxStorageController {
+    [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='Medium')]
+    param(
+        [Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMachine]$Machine,
+        [Parameter(Mandatory=$true)][ValidateNotNullOrEmpty()][string]$Name
+    )
+    process {
+        if ($PSCmdlet.ShouldProcess($Machine.Name, "Remove storage controller '$Name'")) {
+            $Machine.RemoveStorageController($Name)
+            $Machine
+        }
+    }
+}
+
+function Set-VBoxStorageControllerPortCount {
+    [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='Medium')]
+    param(
+        [Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMachine]$Machine,
+        [Parameter(Mandatory=$true)][ValidateNotNullOrEmpty()][string]$Name,
+        [Parameter(Mandatory=$true)][ValidateScript({ $_ -gt 0 })][uint32]$PortCount
+    )
+    process {
+        if ($PSCmdlet.ShouldProcess($Machine.Name, "Set storage controller '$Name' port count to $PortCount")) {
+            $Machine.SetStorageControllerPortCount($Name, $PortCount)
+            $Machine
+        }
+    }
+}
+
+function Set-VBoxStorageControllerType {
+    [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='Medium')]
+    param(
+        [Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMachine]$Machine,
+        [Parameter(Mandatory=$true)][ValidateNotNullOrEmpty()][string]$Name,
+        [Parameter(Mandatory=$true)][ValidateSet('LsiLogic','BusLogic','IntelAhci','PIIX3','PIIX4','ICH6','I82078','LsiLogicSas','USB','NVMe','VirtioSCSI')][string]$ControllerType
+    )
+    process {
+        if ($PSCmdlet.ShouldProcess($Machine.Name, "Set storage controller '$Name' type to $ControllerType")) {
+            $typeValue = [Enum]::Parse([VirtualBox.Runtime.VirtualBoxStorageControllerType], $ControllerType, $true)
+            $Machine.SetStorageControllerType($Name, $typeValue)
+            $Machine
+        }
+    }
+}
+
+function Set-VBoxStorageControllerUseHostIOCache {
+    [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='Medium')]
+    param(
+        [Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMachine]$Machine,
+        [Parameter(Mandatory=$true)][ValidateNotNullOrEmpty()][string]$Name,
+        [Parameter(Mandatory=$true)][bool]$Enabled
+    )
+    process {
+        if ($PSCmdlet.ShouldProcess($Machine.Name, "Set storage controller '$Name' host I/O cache to $Enabled")) {
+            $Machine.SetStorageControllerUseHostIOCache($Name, $Enabled)
+            $Machine
+        }
+    }
+}
+
+function Set-VBoxStorageControllerBootable {
+    [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='Medium')]
+    param(
+        [Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMachine]$Machine,
+        [Parameter(Mandatory=$true)][ValidateNotNullOrEmpty()][string]$Name,
+        [Parameter(Mandatory=$true)][bool]$Bootable
+    )
+    process {
+        if ($PSCmdlet.ShouldProcess($Machine.Name, "Set storage controller '$Name' bootable to $Bootable")) {
+            $Machine.SetStorageControllerBootable($Name, $Bootable)
+            $Machine
+        }
+    }
+}
+
 Initialize-VirtualBoxModule
 
-Export-ModuleMember -Function Connect-VirtualBox,Disconnect-VirtualBox,Get-VBoxVersion,Get-VBoxMachine,New-VBoxMachine,Open-VBoxMachine,Register-VBoxMachine,Set-VBoxMachine,Remove-VBoxMachine,Get-VBoxStorageController,Get-VBoxMediumAttachment,Get-VBoxMachineSummary,Get-VBoxMachineAcpiStatus,Get-VBoxMachineConfiguration,Get-VBoxMachineExtraData,Set-VBoxMachineExtraData,Get-VBoxMachineGroups,Get-VBoxCurrentSnapshot,Get-VBoxSnapshot,Restore-VBoxSnapshot,Get-VBoxHostUsbDevice,Get-VBoxHostNetworkInterface,Get-VBoxMachineGuestProperty,Get-VBoxMachineSharedFolder,Get-VBoxMachineUsbController,Get-VBoxMachineUsbDeviceFilter,Get-VBoxHostUsbDeviceFilter,Get-VBoxMachineNetworkAdapter,Get-VBoxMachineGuestProperties,Set-VBoxMachineGuestProperty,Remove-VBoxMachineGuestProperty,Get-VBoxHost,Get-VBoxSystemProperties,Get-VBoxHostInfo,Get-VBoxSystemPropertiesInfo,Start-VBoxMachine,Stop-VBoxMachine,Suspend-VBoxMachine,Resume-VBoxMachine,Reset-VBoxMachine,Send-VBoxPowerButton,Send-VBoxSleepButton,Save-VBoxMachineState,New-VBoxSnapshot,Remove-VBoxSnapshot,Wait-VBoxOperation
+Export-ModuleMember -Function Connect-VirtualBox,Disconnect-VirtualBox,Get-VBoxVersion,Get-VBoxMachine,New-VBoxMachine,Open-VBoxMachine,Register-VBoxMachine,Set-VBoxMachine,Remove-VBoxMachine,Get-VBoxStorageController,Add-VBoxStorageController,Remove-VBoxStorageController,Set-VBoxStorageControllerPortCount,Set-VBoxStorageControllerType,Set-VBoxStorageControllerUseHostIOCache,Set-VBoxStorageControllerBootable,Get-VBoxMediumAttachment,Get-VBoxMachineSummary,Get-VBoxMachineAcpiStatus,Get-VBoxMachineConfiguration,Get-VBoxMachineExtraData,Set-VBoxMachineExtraData,Get-VBoxMachineGroups,Get-VBoxCurrentSnapshot,Get-VBoxSnapshot,Restore-VBoxSnapshot,Get-VBoxHostUsbDevice,Get-VBoxHostNetworkInterface,Get-VBoxMachineGuestProperty,Get-VBoxMachineSharedFolder,Get-VBoxMachineUsbController,Get-VBoxMachineUsbDeviceFilter,Get-VBoxHostUsbDeviceFilter,Get-VBoxMachineNetworkAdapter,Get-VBoxMachineGuestProperties,Set-VBoxMachineGuestProperty,Remove-VBoxMachineGuestProperty,Get-VBoxHost,Get-VBoxSystemProperties,Get-VBoxHostInfo,Get-VBoxSystemPropertiesInfo,Start-VBoxMachine,Stop-VBoxMachine,Suspend-VBoxMachine,Resume-VBoxMachine,Reset-VBoxMachine,Send-VBoxPowerButton,Send-VBoxSleepButton,Save-VBoxMachineState,New-VBoxSnapshot,Remove-VBoxSnapshot,Wait-VBoxOperation

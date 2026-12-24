@@ -18,3 +18,15 @@ Example:
     machine.RemoveStorageController("SATA Controller");
 
 Removal is rejected by VirtualBox while devices remain attached to the controller. Device attachment and detachment are covered by the next storage API implementation slice.
+
+
+## PowerShell commands
+
+The module exports the storage controller operations as pipeline-friendly commands. Mutating commands support WhatIf/Confirm:
+
+    $machine | Add-VBoxStorageController -Name 'SATA Controller' -Bus SATA
+    $machine | Set-VBoxStorageControllerType -Name 'SATA Controller' -ControllerType IntelAhci
+    $machine | Set-VBoxStorageControllerPortCount -Name 'SATA Controller' -PortCount 4
+    $machine | Set-VBoxStorageControllerUseHostIOCache -Name 'SATA Controller' -Enabled $true
+    $machine | Set-VBoxStorageControllerBootable -Name 'SATA Controller' -Bootable $true
+    $machine | Remove-VBoxStorageController -Name 'SATA Controller'
