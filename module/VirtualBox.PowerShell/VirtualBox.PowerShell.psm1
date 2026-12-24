@@ -125,11 +125,12 @@ function Set-VBoxMachine {
         [uint32]$CPUCount,
         [uint32]$MemorySize,
         [ValidateRange(1,100)][uint32]$CPUExecutionCap,
+        [AllowEmptyString()][string]$SnapshotFolder,
         [string[]]$Groups,
         [switch]$PassThru
     )
     process {
-        $changes = @('Name','Description','OSTypeId','CPUCount','MemorySize','CPUExecutionCap','Groups') | Where-Object { $PSBoundParameters.ContainsKey($_) }
+        $changes = @('Name','Description','OSTypeId','CPUCount','MemorySize','CPUExecutionCap','SnapshotFolder','Groups') | Where-Object { $PSBoundParameters.ContainsKey($_) }
         if ($changes.Count -eq 0) {
             if ($PassThru) { $Machine }
         }
@@ -142,6 +143,7 @@ function Set-VBoxMachine {
                 if ($PSBoundParameters.ContainsKey('CPUCount')) { $Machine.SetCPUCount($CPUCount) }
                 if ($PSBoundParameters.ContainsKey('MemorySize')) { $Machine.SetMemorySize($MemorySize) }
                 if ($PSBoundParameters.ContainsKey('CPUExecutionCap')) { $Machine.SetCPUExecutionCap($CPUExecutionCap) }
+                if ($PSBoundParameters.ContainsKey('SnapshotFolder')) { $Machine.SetSnapshotFolder($SnapshotFolder) }
                 if ($PSBoundParameters.ContainsKey('Groups')) { $Machine.SetGroups($Groups) }
                 $Machine.SaveSettings()
                 if ($PassThru) { $Machine }

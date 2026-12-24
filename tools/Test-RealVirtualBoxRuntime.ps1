@@ -165,7 +165,7 @@ try {
     $env:VBOX_SKIP_VM_EXECUTION_REASON = $vmExecutionSkipReason
 
     Write-Host 'Running the real COM runtime integration test.'
-    & dotnet test $testProject --configuration Release --no-build --no-restore --filter 'FullyQualifiedName~VirtualBoxRuntimeIntegrationTests' --results-directory $artifactRoot --logger 'trx;LogFileName=virtualbox-runtime-integration.trx'
+    & dotnet test $testProject --configuration Release --no-build --no-restore --filter 'FullyQualifiedName~VirtualBoxRuntimeIntegrationTests|FullyQualifiedName~VirtualBoxMachine' --results-directory $artifactRoot --logger 'trx;LogFileName=virtualbox-runtime-integration.trx'
     if ($LASTEXITCODE -ne 0) {
         throw "The real VirtualBox runtime integration test failed (exit code $LASTEXITCODE)."
     }

@@ -76,3 +76,12 @@ The existing Set-VBoxMachine cmdlet accepts -CPUExecutionCap and batches it with
     $machine | Set-VBoxMachine -CPUExecutionCap 75 -PassThru
 
 The parameter supports pipeline input through the machine object and -WhatIf/-Confirm like the other machine settings.
+
+
+## Snapshot folder
+
+The machine SnapshotFolder property controls where VirtualBox stores snapshots. The managed setter uses the generated BSTR property setter for the connected release family, checks the HRESULT, and accepts an empty string to restore VirtualBox's default snapshot-folder behavior. The path is applied as part of the machine configuration and should be saved with SaveSettings().
+
+    $machine | Set-VBoxMachine -SnapshotFolder 'D:\VirtualBox\Snapshots' -PassThru
+
+VirtualBox validates the path and machine-state constraints; the cmdlet exposes -WhatIf/-Confirm through the existing Set-VBoxMachine command.
