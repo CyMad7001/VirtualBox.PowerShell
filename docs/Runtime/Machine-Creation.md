@@ -20,7 +20,7 @@ PowerShell provides `New-VBoxMachine` and `Register-VBoxMachine`. Both support `
 
 ## Runtime verification
 
-The opt-in Windows integration test exercises the full create/register/find lifecycle against an installed VirtualBox runtime. It uses the generated release-specific `IMachine.Unregister` and `DeleteConfig` calls to remove the disposable test machine and wait for cleanup progress. The earlier raw-COM cleanup version passed against all four supported runtime families. The test now exercises the public managed `UnregisterAndDeleteConfig` wrapper; its fresh release-matrix verification is pending on the current development branch.
+The opt-in Windows integration test exercises the full create/register/find lifecycle against an installed VirtualBox runtime. It uses the generated release-specific `IMachine.Unregister` and `DeleteConfig` calls to remove the disposable test machine and wait for cleanup progress. The opt-in Windows integration test exercises the public managed create/register/remove lifecycle and passes against all four supported runtime families: [6.1](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/51497842190), [7.0](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/51498259474), [7.1](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/51498779834) and [7.2](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/51497274683).
 
 
 ## Unregistering and removing a machine
