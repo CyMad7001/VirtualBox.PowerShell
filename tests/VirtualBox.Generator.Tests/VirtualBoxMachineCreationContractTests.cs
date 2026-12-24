@@ -94,6 +94,26 @@ public sealed class VirtualBoxMachineCreationContractTests
     }
 
     [Fact]
+    public void SecurePasswordBstrHandleMarshalsSecureStringAndRetainsCallerOwnership()
+    {
+        if (!System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform.Windows))
+            return;
+
+        const string expected = "secure-test-password";
+        using var password = new System.Security.SecureString();
+        foreach (var character in expected)
+            password.AppendChar(character);
+        password.MakeReadOnly();
+
+        using (var handle = SecureBStrHandle.Allocate(password))
+        {
+            Assert.Equal(expected, System.Runtime.InteropServices.Marshal.PtrToStringBSTR(handle.DangerousGetHandle()));
+        }
+
+        Assert.Equal(expected.Length, password.Length);
+    }
+
+    [Fact]
     public void CreateMachineInteropSignaturesMatchEachReleaseFamily()
     {
         Assert.Equal(6, typeof(VirtualBox.Interop.V6_1_4.IVirtualBox).GetMethod("CreateMachine")!.GetParameters().Length);
