@@ -55,3 +55,13 @@ $progress = $machine | Remove-VBoxMachine -CleanupMode Full -Confirm
 ```
 
 `Remove-VBoxMachine` uses `ShouldProcess` with high confirmation impact and returns progress rather than blocking. VirtualBox 6.1 supports cleanup modes 1–4; mode 5 is rejected by the 6.1 adapter before COM invocation.
+
+
+## Machine extra data
+
+Machine extra data is a key/value store associated with a machine. VirtualBoxMachine.SetExtraData(key, value) writes or updates a key; passing an empty string as the value removes the key, matching the VirtualBox Main API contract. The method allocates both arguments as scoped BSTR handles, checks the returned HRESULT and dispatches through the generated interface for the connected release family.
+
+PowerShell exposes the operation as Set-VBoxMachineExtraData, with pipeline input and -WhatIf/-Confirm support:
+
+    $machine | Set-VBoxMachineExtraData -Key 'org.example.build' -Value 'agent-01'
+    $machine | Set-VBoxMachineExtraData -Key 'org.example.build' -Value '' # removes the key

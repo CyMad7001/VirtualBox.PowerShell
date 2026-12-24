@@ -5,7 +5,7 @@ using VirtualBox.Interop.V7_2_24;
 
 namespace VirtualBox.Runtime;
 
-public sealed class VirtualBoxMachine : IDisposable
+public sealed partial class VirtualBoxMachine : IDisposable
 {
     private IVirtualBoxMachineAdapter? _adapter;
 

@@ -36,6 +36,7 @@ $expectedCommands = @(
     'Get-VBoxMachineAcpiStatus',
     'Get-VBoxMachineConfiguration',
     'Get-VBoxMachineExtraData',
+    'Set-VBoxMachineExtraData',
     'Get-VBoxMachineGroups',
     'Get-VBoxCurrentSnapshot',
     'Get-VBoxSnapshot',
