@@ -493,7 +493,7 @@ public sealed class VirtualBoxRuntimeIntegrationTests
                 progress => progress.WaitForCompletion(120_000),
                 progress => { var hr = progress.Completed(out var completed); return Tuple.Create(hr, completed); },
                 progress => { var hr = progress.ResultCode(out var resultCode); return Tuple.Create(hr, resultCode); },
-                progress => Marshal.ReleaseComObject(progress));
+                progress => { Marshal.ReleaseComObject(progress); });
             return;
         }
 
@@ -507,7 +507,7 @@ public sealed class VirtualBoxRuntimeIntegrationTests
                 progress => progress.WaitForCompletion(120_000),
                 progress => { var hr = progress.Completed(out var completed); return Tuple.Create(hr, completed); },
                 progress => { var hr = progress.ResultCode(out var resultCode); return Tuple.Create(hr, resultCode); },
-                progress => Marshal.ReleaseComObject(progress));
+                progress => { Marshal.ReleaseComObject(progress); });
             return;
         }
 
@@ -521,7 +521,7 @@ public sealed class VirtualBoxRuntimeIntegrationTests
                 progress => progress.WaitForCompletion(120_000),
                 progress => { var hr = progress.Completed(out var completed); return Tuple.Create(hr, completed); },
                 progress => { var hr = progress.ResultCode(out var resultCode); return Tuple.Create(hr, resultCode); },
-                progress => Marshal.ReleaseComObject(progress));
+                progress => { Marshal.ReleaseComObject(progress); });
             return;
         }
 
@@ -535,7 +535,7 @@ public sealed class VirtualBoxRuntimeIntegrationTests
                 progress => progress.WaitForCompletion(120_000),
                 progress => { var hr = progress.Completed(out var completed); return Tuple.Create(hr, completed); },
                 progress => { var hr = progress.ResultCode(out var resultCode); return Tuple.Create(hr, resultCode); },
-                progress => Marshal.ReleaseComObject(progress));
+                progress => { Marshal.ReleaseComObject(progress); });
             return;
         }
 
