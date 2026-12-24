@@ -139,14 +139,13 @@ try {
     }
     $vmExecutionSkipReason = $null
     if ($hostInfo -match '(?im)^\s*Processor supports HW virtualization:\s*no\s*$') {
-        $vmExecutionSkipReason = 'VBoxManage reports that this CI host does not expose VT-x/AMD-V. VM execution tests are skipped; COM connection, machine, settings and snapshot checks still run.'
-        Write-Warning $vmExecutionSkipReason
+        Write-Warning 'VBoxManage hostinfo reports no VT-x/AMD-V, but this is informational only; the actual headless VM start preflight will determine whether execution is possible.'
     }
     elseif ($hostInfo -match '(?im)^\s*Processor supports HW virtualization:\s*yes\s*$') {
-        Write-Host 'VirtualBox host reports hardware virtualization support; full VM lifecycle checks will run.'
+        Write-Host 'VBoxManage hostinfo reports hardware virtualization support; an actual headless VM start preflight will verify it.'
     }
     else {
-        Write-Warning 'VBoxManage hostinfo did not report hardware virtualization capability; VM launch will be attempted and any failure will remain a test failure.'
+        Write-Warning 'VBoxManage hostinfo did not report hardware virtualization capability; the actual headless VM start preflight will decide whether VM execution checks can run.'
     }
 
     Write-Host "Creating a disposable, powered-off VM for runtime adapter verification: $machineName"
