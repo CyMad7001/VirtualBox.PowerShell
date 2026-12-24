@@ -65,3 +65,14 @@ PowerShell exposes the operation as Set-VBoxMachineExtraData, with pipeline inpu
 
     $machine | Set-VBoxMachineExtraData -Key 'org.example.build' -Value 'agent-01'
     $machine | Set-VBoxMachineExtraData -Key 'org.example.build' -Value '' # removes the key
+
+
+## CPU execution cap
+
+The machine CPU execution cap limits the percentage of host CPU execution time available to the guest. VirtualBox accepts values from 1 through 100. The managed setter validates that range, then calls the release-specific generated IMachine.CPUExecutionCap setter and checks its HRESULT. VirtualBox remains authoritative for machine-state restrictions.
+
+The existing Set-VBoxMachine cmdlet accepts -CPUExecutionCap and batches it with other supplied settings before one SaveSettings() call:
+
+    $machine | Set-VBoxMachine -CPUExecutionCap 75 -PassThru
+
+The parameter supports pipeline input through the machine object and -WhatIf/-Confirm like the other machine settings.
