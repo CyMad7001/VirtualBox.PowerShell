@@ -7,13 +7,22 @@ public sealed partial class VirtualBoxMachine
     /// <summary>Sets a machine extra-data value.</summary>
     /// <param name="key">The non-empty extra-data key.</param>
     /// <param name="value">The value to store. An empty string removes the key.</param>
-    /// <remarks>The change is persisted with <see cref="SaveSettings"/>.</remarks>
     public void SetExtraData(string key, string value)
     {
         if (string.IsNullOrWhiteSpace(key))
             throw new ArgumentException("An extra-data key is required.", nameof(key));
         if (value is null)
             throw new ArgumentNullException(nameof(value));
+
+        if (IsRegistered)
+        {
+            ExecuteWrite(
+                mutable => InvokeSetExtraData(mutable, (item, k, v) => item.SetExtraData(k, v), key, value, "IMachine.SetExtraData (6.1)"),
+                mutable => InvokeSetExtraData(mutable, (item, k, v) => item.SetExtraData(k, v), key, value, "IMachine.SetExtraData (7.0)"),
+                mutable => InvokeSetExtraData(mutable, (item, k, v) => item.SetExtraData(k, v), key, value, "IMachine.SetExtraData (7.1)"),
+                mutable => InvokeSetExtraData(mutable, (item, k, v) => item.SetExtraData(k, v), key, value, "IMachine.SetExtraData (7.2)"));
+            return;
+        }
 
         switch (Adapter.RawObject)
         {

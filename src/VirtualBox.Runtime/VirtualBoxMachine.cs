@@ -8,9 +8,14 @@ namespace VirtualBox.Runtime;
 public sealed partial class VirtualBoxMachine : IDisposable
 {
     private IVirtualBoxMachineAdapter? _adapter;
+    private int _isRegistered;
 
     internal VirtualBoxMachine(IVirtualBoxMachineAdapter adapter) =>
         _adapter = adapter ?? throw new ArgumentNullException(nameof(adapter));
+
+    internal void MarkRegistered() => Interlocked.Exchange(ref _isRegistered, 1);
+
+    private bool IsRegistered => Volatile.Read(ref _isRegistered) != 0;
 
     /// <summary>Gets the raw VirtualBox 7.2 machine interface.</summary>
     public IMachine Raw => RawObject as IMachine
@@ -50,21 +55,36 @@ public sealed partial class VirtualBoxMachine : IDisposable
     public void SetName(string name)
     {
         if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("Machine name must not be empty.", nameof(name));
-        Adapter.SetName(name);
+        if (!IsRegistered) { Adapter.SetName(name); return; }
+        ExecuteWrite(
+            mutable => MachineRuntimeOperations.SetBstrProperty(name, pointer => mutable.Name(pointer), "IMachine.Name (6.1)"),
+            mutable => MachineRuntimeOperations.SetBstrProperty(name, pointer => mutable.Name(pointer), "IMachine.Name (7.0)"),
+            mutable => MachineRuntimeOperations.SetBstrProperty(name, pointer => mutable.Name(pointer), "IMachine.Name (7.1)"),
+            mutable => MachineRuntimeOperations.SetBstrProperty(name, pointer => mutable.Name(pointer), "IMachine.Name (7.2)"));
     }
 
     /// <summary>Changes the machine description. Call <see cref="SaveSettings"/> to persist the change.</summary>
     public void SetDescription(string description)
     {
         if (description is null) throw new ArgumentNullException(nameof(description));
-        Adapter.SetDescription(description);
+        if (!IsRegistered) { Adapter.SetDescription(description); return; }
+        ExecuteWrite(
+            mutable => MachineRuntimeOperations.SetBstrProperty(description, pointer => mutable.Description(pointer), "IMachine.Description (6.1)"),
+            mutable => MachineRuntimeOperations.SetBstrProperty(description, pointer => mutable.Description(pointer), "IMachine.Description (7.0)"),
+            mutable => MachineRuntimeOperations.SetBstrProperty(description, pointer => mutable.Description(pointer), "IMachine.Description (7.1)"),
+            mutable => MachineRuntimeOperations.SetBstrProperty(description, pointer => mutable.Description(pointer), "IMachine.Description (7.2)"));
     }
 
     /// <summary>Changes the guest OS type identifier. Call <see cref="SaveSettings"/> to persist the change.</summary>
     public void SetOSTypeId(string osTypeId)
     {
         if (string.IsNullOrWhiteSpace(osTypeId)) throw new ArgumentException("OS type identifier must not be empty.", nameof(osTypeId));
-        Adapter.SetOSTypeId(osTypeId);
+        if (!IsRegistered) { Adapter.SetOSTypeId(osTypeId); return; }
+        ExecuteWrite(
+            mutable => MachineRuntimeOperations.SetBstrProperty(osTypeId, pointer => mutable.OSTypeId(pointer), "IMachine.OSTypeId (6.1)"),
+            mutable => MachineRuntimeOperations.SetBstrProperty(osTypeId, pointer => mutable.OSTypeId(pointer), "IMachine.OSTypeId (7.0)"),
+            mutable => MachineRuntimeOperations.SetBstrProperty(osTypeId, pointer => mutable.OSTypeId(pointer), "IMachine.OSTypeId (7.1)"),
+            mutable => MachineRuntimeOperations.SetBstrProperty(osTypeId, pointer => mutable.OSTypeId(pointer), "IMachine.OSTypeId (7.2)"));
     }
 
     /// <summary>Changes the machine's group paths. An empty sequence clears all groups.</summary>
@@ -77,21 +97,37 @@ public sealed partial class VirtualBoxMachine : IDisposable
             if (string.IsNullOrWhiteSpace(group)) throw new ArgumentException("Group paths must not be null or empty.", nameof(groups));
             values.Add(group);
         }
-        Adapter.SetGroups(values);
+
+        if (!IsRegistered) { Adapter.SetGroups(values); return; }
+        ExecuteWrite(
+            mutable => MachineRuntimeOperations.SetBstrArrayProperty(values, pointer => mutable.Groups(pointer), "IMachine.Groups (6.1)"),
+            mutable => MachineRuntimeOperations.SetBstrArrayProperty(values, pointer => mutable.Groups(pointer), "IMachine.Groups (7.0)"),
+            mutable => MachineRuntimeOperations.SetBstrArrayProperty(values, pointer => mutable.Groups(pointer), "IMachine.Groups (7.1)"),
+            mutable => MachineRuntimeOperations.SetBstrArrayProperty(values, pointer => mutable.Groups(pointer), "IMachine.Groups (7.2)"));
     }
 
     /// <summary>Changes the configured virtual CPU count. Call <see cref="SaveSettings"/> to persist the change.</summary>
     public void SetCPUCount(uint cpuCount)
     {
         if (cpuCount == 0) throw new ArgumentOutOfRangeException(nameof(cpuCount), "CPU count must be at least one.");
-        Adapter.SetCPUCount(cpuCount);
+        if (!IsRegistered) { Adapter.SetCPUCount(cpuCount); return; }
+        ExecuteWrite(
+            mutable => MachineRuntimeOperations.SetUIntProperty(cpuCount, value => mutable.CPUCount(value), "IMachine.CPUCount (6.1)"),
+            mutable => MachineRuntimeOperations.SetUIntProperty(cpuCount, value => mutable.CPUCount(value), "IMachine.CPUCount (7.0)"),
+            mutable => MachineRuntimeOperations.SetUIntProperty(cpuCount, value => mutable.CPUCount(value), "IMachine.CPUCount (7.1)"),
+            mutable => MachineRuntimeOperations.SetUIntProperty(cpuCount, value => mutable.CPUCount(value), "IMachine.CPUCount (7.2)"));
     }
 
     /// <summary>Changes the configured memory size in megabytes. Call <see cref="SaveSettings"/> to persist the change.</summary>
     public void SetMemorySize(uint memorySizeMb)
     {
         if (memorySizeMb == 0) throw new ArgumentOutOfRangeException(nameof(memorySizeMb), "Memory size must be at least one megabyte.");
-        Adapter.SetMemorySize(memorySizeMb);
+        if (!IsRegistered) { Adapter.SetMemorySize(memorySizeMb); return; }
+        ExecuteWrite(
+            mutable => MachineRuntimeOperations.SetUIntProperty(memorySizeMb, value => mutable.MemorySize(value), "IMachine.MemorySize (6.1)"),
+            mutable => MachineRuntimeOperations.SetUIntProperty(memorySizeMb, value => mutable.MemorySize(value), "IMachine.MemorySize (7.0)"),
+            mutable => MachineRuntimeOperations.SetUIntProperty(memorySizeMb, value => mutable.MemorySize(value), "IMachine.MemorySize (7.1)"),
+            mutable => MachineRuntimeOperations.SetUIntProperty(memorySizeMb, value => mutable.MemorySize(value), "IMachine.MemorySize (7.2)"));
     }
 
     /// <summary>Gets metadata for the current snapshot, or null when the machine has no current snapshot.</summary>
@@ -172,7 +208,11 @@ public sealed partial class VirtualBoxMachine : IDisposable
         return Adapter.UnregisterAndDeleteConfig(cleanupMode);
     }
 
-    public void SaveSettings() => Adapter.SaveSettings();
+    public void SaveSettings()
+    {
+        if (!IsRegistered) { Adapter.SaveSettings(); return; }
+        ExecuteWrite(_ => { }, _ => { }, _ => { }, _ => { });
+    }
 
     public VirtualBoxProgress Launch(string frontend = "headless", IEnumerable<string>? environmentChanges = null) =>
         Adapter.Launch(frontend, environmentChanges);
@@ -200,6 +240,31 @@ public sealed partial class VirtualBoxMachine : IDisposable
     {
         var adapter = Interlocked.Exchange(ref _adapter, null);
         adapter?.Dispose();
+    }
+
+    private void ExecuteWrite(
+        Action<VirtualBox.Interop.V6_1_4.IMachine> operation61,
+        Action<VirtualBox.Interop.V7_0_6.IMachine> operation70,
+        Action<VirtualBox.Interop.V7_1_8.IMachine> operation71,
+        Action<VirtualBox.Interop.V7_2_24.IMachine> operation72)
+    {
+        switch (Adapter.RawObject)
+        {
+            case VirtualBox.Interop.V6_1_4.IMachine machine61:
+                VirtualBoxMachineWriteLock.ExecuteV61(machine61, operation61);
+                break;
+            case VirtualBox.Interop.V7_0_6.IMachine machine70:
+                VirtualBoxMachineWriteLock.ExecuteV70(machine70, operation70);
+                break;
+            case VirtualBox.Interop.V7_1_8.IMachine machine71:
+                VirtualBoxMachineWriteLock.ExecuteV71(machine71, operation71);
+                break;
+            case VirtualBox.Interop.V7_2_24.IMachine machine72:
+                VirtualBoxMachineWriteLock.ExecuteV72(machine72, operation72);
+                break;
+            default:
+                throw new NotSupportedException("The machine COM interface does not match a supported VirtualBox release family.");
+        }
     }
 
     private IVirtualBoxMachineAdapter Adapter => Volatile.Read(ref _adapter)

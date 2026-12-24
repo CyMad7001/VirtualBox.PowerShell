@@ -59,15 +59,30 @@ public sealed class VirtualBoxConnection : IDisposable
         }
     }
 
-    public IReadOnlyList<VirtualBoxMachine> GetMachines() => Adapter.GetMachines();
+    public IReadOnlyList<VirtualBoxMachine> GetMachines()
+    {
+        var machines = Adapter.GetMachines();
+        foreach (var machine in machines)
+            machine.MarkRegistered();
+        return machines;
+    }
 
-    public VirtualBoxMachine FindMachine(string nameOrId) => Adapter.FindMachine(nameOrId);
+    public VirtualBoxMachine FindMachine(string nameOrId)
+    {
+        var machine = Adapter.FindMachine(nameOrId);
+        machine.MarkRegistered();
+        return machine;
+    }
 
     /// <summary>Creates a machine definition. The returned machine is not registered until RegisterMachine is called.</summary>
     public VirtualBoxMachine CreateMachine(VirtualBoxMachineCreateOptions options) => Adapter.CreateMachine(options);
 
     /// <summary>Registers a machine previously created or opened by this release-matched connection.</summary>
-    public void RegisterMachine(VirtualBoxMachine machine) => Adapter.RegisterMachine(machine);
+    public void RegisterMachine(VirtualBoxMachine machine)
+    {
+        Adapter.RegisterMachine(machine);
+        machine.MarkRegistered();
+    }
 
     public string HomeFolder => Adapter.HomeFolder;
 
