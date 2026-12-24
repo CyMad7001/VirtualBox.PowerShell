@@ -210,7 +210,28 @@ public sealed partial class VirtualBoxMachine : IDisposable
 
     public void SaveSettings()
     {
-        if (!IsRegistered) { Adapter.SaveSettings(); return; }
+        if (!IsRegistered)
+        {
+            switch (Adapter.RawObject)
+            {
+                case VirtualBox.Interop.V6_1_4.IMachine machine61:
+                    HResult.ThrowIfFailed(machine61.SaveSettings(), "IMachine.SaveSettings (6.1)");
+                    break;
+                case VirtualBox.Interop.V7_0_6.IMachine machine70:
+                    HResult.ThrowIfFailed(machine70.SaveSettings(), "IMachine.SaveSettings (7.0)");
+                    break;
+                case VirtualBox.Interop.V7_1_8.IMachine machine71:
+                    HResult.ThrowIfFailed(machine71.SaveSettings(), "IMachine.SaveSettings (7.1)");
+                    break;
+                case VirtualBox.Interop.V7_2_24.IMachine machine72:
+                    HResult.ThrowIfFailed(machine72.SaveSettings(), "IMachine.SaveSettings (7.2)");
+                    break;
+                default:
+                    throw new NotSupportedException("The machine COM interface does not match a supported VirtualBox release family.");
+            }
+            return;
+        }
+
         ExecuteWrite(_ => { }, _ => { }, _ => { }, _ => { });
     }
 

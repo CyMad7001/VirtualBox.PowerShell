@@ -31,6 +31,7 @@ public sealed class VirtualBoxMachineNetworkAdapterIntegrationTests
                 AttachmentType = "NAT",
                 MACAddress = macAddress
             });
+            machine.SaveSettings();
 
             connection.RegisterMachine(machine);
             registered = true;
