@@ -44,6 +44,56 @@ public sealed class VirtualBoxMachineCreationContractTests
     }
 
     [Fact]
+    public void CreateOptionsAcceptCompleteEncryptionConfigurationWithoutPlaintextPassword()
+    {
+        using var password = new System.Security.SecureString();
+        password.AppendChar('s');
+        password.AppendChar('e');
+        password.AppendChar('c');
+        password.MakeReadOnly();
+
+        var options = new VirtualBoxMachineCreateOptions(
+            "Encrypted VM", "Other_64",
+            encryptionCipher: "AES-XTS256-PLAIN64",
+            encryptionPasswordId: "build-key-01",
+            encryptionPassword: password);
+
+        Assert.NotNull(options.EncryptionPassword);
+        Assert.Equal("AES-XTS256-PLAIN64", options.EncryptionCipher);
+        Assert.Equal("build-key-01", options.EncryptionPasswordId);
+        Assert.Same(password, options.EncryptionPassword);
+    }
+
+    [Fact]
+    public void CreateOptionsRejectPartialEncryptionConfiguration()
+    {
+        Assert.Throws<ArgumentException>(() => new VirtualBoxMachineCreateOptions(
+            "Encrypted VM", "Other_64", encryptionCipher: "AES-XTS256-PLAIN64"));
+        Assert.Throws<ArgumentException>(() => new VirtualBoxMachineCreateOptions(
+            "Encrypted VM", "Other_64", encryptionPasswordId: "key-01"));
+        Assert.Throws<ArgumentException>(() => new VirtualBoxMachineCreateOptions(
+            "Encrypted VM", "Other_64", encryptionPassword: new System.Security.SecureString()));
+    }
+
+    [Fact]
+    public void CreateOptionsRejectEmptyEncryptionPassword()
+    {
+        using var password = new System.Security.SecureString();
+        Assert.Throws<ArgumentException>(() => new VirtualBoxMachineCreateOptions(
+            "Encrypted VM", "Other_64",
+            encryptionCipher: "AES-XTS256-PLAIN64",
+            encryptionPasswordId: "key-01",
+            encryptionPassword: password));
+    }
+
+    [Fact]
+    public void SecurePasswordBstrHandleUsesDedicatedZeroFreeSafeHandle()
+    {
+        Assert.True(typeof(SecureBStrHandle).IsSubclassOf(typeof(Microsoft.Win32.SafeHandles.SafeHandleZeroOrMinusOneIsInvalid)));
+        Assert.NotNull(typeof(SecureBStrHandle).GetMethod(nameof(SecureBStrHandle.Allocate)));
+    }
+
+    [Fact]
     public void CreateMachineInteropSignaturesMatchEachReleaseFamily()
     {
         Assert.Equal(6, typeof(VirtualBox.Interop.V6_1_4.IVirtualBox).GetMethod("CreateMachine")!.GetParameters().Length);

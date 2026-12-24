@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Security;
 
 namespace VirtualBox.Runtime;
 
@@ -13,7 +14,12 @@ public enum VirtualBoxPlatformArchitecture
 }
 
 /// <summary>Release-neutral options for creating an unregistered VirtualBox machine.</summary>
-/// <remarks>Encrypted machine creation is not yet supported. Register the returned machine separately with VirtualBoxConnection.RegisterMachine.</remarks>
+/// <remarks>
+/// Encrypted creation is supported by VirtualBox 7.0 and later. The password is accepted as a
+/// SecureString and marshalled directly to a zero-freed BSTR; callers retain ownership of the
+/// supplied SecureString. VirtualBox 6.1 does not expose encryption parameters.
+/// Register the returned machine separately with VirtualBoxConnection.RegisterMachine.
+/// </remarks>
 public sealed class VirtualBoxMachineCreateOptions
 {
     public VirtualBoxMachineCreateOptions(
@@ -22,7 +28,10 @@ public sealed class VirtualBoxMachineCreateOptions
         string? settingsFile = null,
         IEnumerable<string>? groups = null,
         string? flags = null,
-        VirtualBoxPlatformArchitecture platformArchitecture = VirtualBoxPlatformArchitecture.Host)
+        VirtualBoxPlatformArchitecture platformArchitecture = VirtualBoxPlatformArchitecture.Host,
+        string? encryptionCipher = null,
+        string? encryptionPasswordId = null,
+        SecureString? encryptionPassword = null)
     {
         if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("A machine name is required.", nameof(name));
         if (string.IsNullOrWhiteSpace(osTypeId)) throw new ArgumentException("An operating-system type identifier is required.", nameof(osTypeId));
@@ -43,6 +52,20 @@ public sealed class VirtualBoxMachineCreateOptions
         Groups = groupValues.AsReadOnly();
         Flags = flags ?? string.Empty;
         PlatformArchitecture = platformArchitecture;
+
+        var hasCipher = !string.IsNullOrWhiteSpace(encryptionCipher);
+        var hasPasswordId = !string.IsNullOrWhiteSpace(encryptionPasswordId);
+        var hasPassword = encryptionPassword is not null;
+        if (hasCipher != hasPasswordId || hasCipher != hasPassword)
+            throw new ArgumentException("Encrypted creation requires a cipher, password identifier and non-empty SecureString password together.");
+        if (hasPassword && encryptionPassword!.Length == 0)
+            throw new ArgumentException("The encryption password must not be empty.", nameof(encryptionPassword));
+        if ((encryptionCipher is not null && !hasCipher) || (encryptionPasswordId is not null && !hasPasswordId))
+            throw new ArgumentException("Encryption cipher and password identifier must not be empty or whitespace.");
+
+        EncryptionCipher = hasCipher ? encryptionCipher! : string.Empty;
+        EncryptionPasswordId = hasPasswordId ? encryptionPasswordId! : string.Empty;
+        EncryptionPassword = encryptionPassword;
     }
 
     public string Name { get; }
@@ -51,4 +74,9 @@ public sealed class VirtualBoxMachineCreateOptions
     public IReadOnlyList<string> Groups { get; }
     public string Flags { get; }
     public VirtualBoxPlatformArchitecture PlatformArchitecture { get; }
+    public string EncryptionCipher { get; }
+    public string EncryptionPasswordId { get; }
+    /// <summary>The caller owns and must dispose this SecureString.</summary>
+    public SecureString? EncryptionPassword { get; }
+    internal bool IsEncrypted => EncryptionPassword is not null;
 }

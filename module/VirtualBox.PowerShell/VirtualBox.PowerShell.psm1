@@ -89,13 +89,17 @@ function New-VBoxMachine {
         [string[]]$Group = @(),
         [string]$Flags = '',
         [ValidateSet('Host','X86','ARM')][string]$PlatformArchitecture = 'Host',
+        [string]$EncryptionCipher,
+        [string]$EncryptionPasswordId,
+        [System.Security.SecureString]$EncryptionPassword,
         [VirtualBox.Runtime.VirtualBoxConnection]$Connection
     )
     if ($null -eq $Connection) { $Connection = Get-DefaultVirtualBoxConnection }
     if ($PSCmdlet.ShouldProcess($Name, 'Create unregistered virtual machine')) {
         $options = [VirtualBox.Runtime.VirtualBoxMachineCreateOptions]::new(
             $Name, $OSTypeId, $SettingsFile, $Group, $Flags,
-            [VirtualBox.Runtime.VirtualBoxPlatformArchitecture]$PlatformArchitecture)
+            [VirtualBox.Runtime.VirtualBoxPlatformArchitecture]$PlatformArchitecture,
+            $EncryptionCipher, $EncryptionPasswordId, $EncryptionPassword)
         $Connection.CreateMachine($options)
     }
 }

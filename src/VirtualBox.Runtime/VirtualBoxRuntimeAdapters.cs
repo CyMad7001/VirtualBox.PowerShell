@@ -1526,6 +1526,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
     private static VirtualBox.Interop.V6_1_4.IMachine CreateMachineObjectV61(VirtualBox.Interop.V6_1_4.IVirtualBox virtualBox, VirtualBoxMachineCreateOptions options)
     {
         if (options.PlatformArchitecture != VirtualBoxPlatformArchitecture.Host) throw new NotSupportedException("VirtualBox 6.1 does not expose the CreateMachine platform-architecture parameter.");
+        if (options.IsEncrypted) throw new NotSupportedException("VirtualBox 6.1 does not expose encrypted machine creation.");
         using var settingsFile = BStrHandle.Allocate(options.SettingsFile ?? string.Empty);
         using var name = BStrHandle.Allocate(options.Name);
         using var groups = ComSafeArrayMarshaller.CreateBstrArray(options.Groups);
@@ -1551,9 +1552,9 @@ internal static class VirtualBoxRuntimeAdapterFactory
         using var groups = ComSafeArrayMarshaller.CreateBstrArray(options.Groups);
         using var osTypeId = BStrHandle.Allocate(options.OSTypeId);
         using var flags = BStrHandle.Allocate(options.Flags);
-        using var cipher = BStrHandle.Allocate(string.Empty);
-        using var passwordId = BStrHandle.Allocate(string.Empty);
-        using var password = BStrHandle.Allocate(string.Empty);
+        using var cipher = BStrHandle.Allocate(options.EncryptionCipher);
+        using var passwordId = BStrHandle.Allocate(options.EncryptionPasswordId);
+        using var password = SecureBStrHandle.Allocate(options.EncryptionPassword);
         var result = virtualBox.CreateMachine(settingsFile.DangerousGetHandle(), name.DangerousGetHandle(), groups.DangerousGetHandle(), osTypeId.DangerousGetHandle(), flags.DangerousGetHandle(), cipher.DangerousGetHandle(), passwordId.DangerousGetHandle(), password.DangerousGetHandle(), out var pointer);
         return CompleteMachineCreation<VirtualBox.Interop.V7_0_6.IMachine>(result, pointer, "IVirtualBox.CreateMachine (7.0)");
     }
@@ -1611,9 +1612,9 @@ internal static class VirtualBoxRuntimeAdapterFactory
         using var groups = ComSafeArrayMarshaller.CreateBstrArray(options.Groups);
         using var osTypeId = BStrHandle.Allocate(options.OSTypeId);
         using var flags = BStrHandle.Allocate(options.Flags);
-        using var cipher = BStrHandle.Allocate(string.Empty);
-        using var passwordId = BStrHandle.Allocate(string.Empty);
-        using var password = BStrHandle.Allocate(string.Empty);
+        using var cipher = BStrHandle.Allocate(options.EncryptionCipher);
+        using var passwordId = BStrHandle.Allocate(options.EncryptionPasswordId);
+        using var password = SecureBStrHandle.Allocate(options.EncryptionPassword);
         var platform = options.PlatformArchitecture == VirtualBoxPlatformArchitecture.Host
             ? GetHostPlatformArchitectureV71(virtualBox)
             : (VirtualBox.Interop.V7_1_8.PlatformArchitecture)(int)options.PlatformArchitecture;
@@ -1636,9 +1637,9 @@ internal static class VirtualBoxRuntimeAdapterFactory
         using var groups = ComSafeArrayMarshaller.CreateBstrArray(options.Groups);
         using var osTypeId = BStrHandle.Allocate(options.OSTypeId);
         using var flags = BStrHandle.Allocate(options.Flags);
-        using var cipher = BStrHandle.Allocate(string.Empty);
-        using var passwordId = BStrHandle.Allocate(string.Empty);
-        using var password = BStrHandle.Allocate(string.Empty);
+        using var cipher = BStrHandle.Allocate(options.EncryptionCipher);
+        using var passwordId = BStrHandle.Allocate(options.EncryptionPasswordId);
+        using var password = SecureBStrHandle.Allocate(options.EncryptionPassword);
         var platform = options.PlatformArchitecture == VirtualBoxPlatformArchitecture.Host
             ? GetHostPlatformArchitectureV72(virtualBox)
             : (VirtualBox.Interop.V7_2_24.PlatformArchitecture)(int)options.PlatformArchitecture;
