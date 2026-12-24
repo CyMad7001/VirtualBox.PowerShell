@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using VirtualBox.Runtime;
 using Xunit;
 
@@ -443,4 +444,147 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         return $"VirtualBox 7.2 IMachine.SessionState HRESULT=0x{latestStateResult:X8}, state={latestState}; " +
                $"SessionPID HRESULT=0x{latestPidResult:X8}, pid={latestProcessId}; {DescribeSessionProcess(latestProcessId)}.";
     }
+    [RealVirtualBoxIntegrationFact]
+    public void CreatesAndRegistersMachineUsingManagedApi()
+    {
+        var apiVersion = Environment.GetEnvironmentVariable("VBOX_INTEGRATION_API_VERSION");
+        Assert.False(string.IsNullOrWhiteSpace(apiVersion));
+
+        using var connection = VirtualBoxConnection.Connect(apiVersion!);
+        var machineName = "VirtualBox.PowerShell.CreateRegister." + Guid.NewGuid().ToString("N");
+        var settingsFile = Path.Combine(Path.GetTempPath(), machineName + ".vbox");
+        var options = new VirtualBoxMachineCreateOptions(machineName, "Other_64", settingsFile);
+        using var machine = connection.CreateMachine(options);
+        var registered = false;
+
+        try
+        {
+            Assert.Equal(machineName, machine.Name);
+            Assert.Equal("Other_64", machine.OSTypeId);
+            Assert.False(string.IsNullOrWhiteSpace(machine.Id));
+
+            connection.RegisterMachine(machine);
+            registered = true;
+
+            using var found = connection.FindMachine(machine.Id);
+            Assert.Equal(machine.Id, found.Id);
+            Assert.Equal(machineName, found.Name);
+            Assert.Equal(settingsFile, found.SettingsFilePath);
+        }
+        finally
+        {
+            if (registered)
+            {
+                CleanupCreatedMachine(connection.Version, machine.RawObject);
+                Assert.False(File.Exists(settingsFile), "DeleteConfig should remove the temporary machine settings file.");
+            }
+        }
+    }
+
+    private static void CleanupCreatedMachine(string version, object rawMachine)
+    {
+        if (version.StartsWith("6.1", StringComparison.Ordinal))
+        {
+            CleanupCreatedMachine(
+                (VirtualBox.Interop.V6_1_4.IMachine)rawMachine,
+                machine => { var hr = machine.Unregister(VirtualBox.Interop.V6_1_4.CleanupMode.Full, out var media); return Tuple.Create(hr, media); },
+                (machine, media) => { var hr = machine.DeleteConfig(media, out var progress); return Tuple.Create(hr, progress); },
+                pointer => (VirtualBox.Interop.V6_1_4.IProgress)Marshal.GetObjectForIUnknown(pointer),
+                progress => progress.WaitForCompletion(120_000),
+                progress => { var hr = progress.Completed(out var completed); return Tuple.Create(hr, completed); },
+                progress => { var hr = progress.ResultCode(out var resultCode); return Tuple.Create(hr, resultCode); },
+                progress => Marshal.ReleaseComObject(progress));
+            return;
+        }
+
+        if (version.StartsWith("7.0", StringComparison.Ordinal))
+        {
+            CleanupCreatedMachine(
+                (VirtualBox.Interop.V7_0_6.IMachine)rawMachine,
+                machine => { var hr = machine.Unregister(VirtualBox.Interop.V7_0_6.CleanupMode.Full, out var media); return Tuple.Create(hr, media); },
+                (machine, media) => { var hr = machine.DeleteConfig(media, out var progress); return Tuple.Create(hr, progress); },
+                pointer => (VirtualBox.Interop.V7_0_6.IProgress)Marshal.GetObjectForIUnknown(pointer),
+                progress => progress.WaitForCompletion(120_000),
+                progress => { var hr = progress.Completed(out var completed); return Tuple.Create(hr, completed); },
+                progress => { var hr = progress.ResultCode(out var resultCode); return Tuple.Create(hr, resultCode); },
+                progress => Marshal.ReleaseComObject(progress));
+            return;
+        }
+
+        if (version.StartsWith("7.1", StringComparison.Ordinal))
+        {
+            CleanupCreatedMachine(
+                (VirtualBox.Interop.V7_1_8.IMachine)rawMachine,
+                machine => { var hr = machine.Unregister(VirtualBox.Interop.V7_1_8.CleanupMode.Full, out var media); return Tuple.Create(hr, media); },
+                (machine, media) => { var hr = machine.DeleteConfig(media, out var progress); return Tuple.Create(hr, progress); },
+                pointer => (VirtualBox.Interop.V7_1_8.IProgress)Marshal.GetObjectForIUnknown(pointer),
+                progress => progress.WaitForCompletion(120_000),
+                progress => { var hr = progress.Completed(out var completed); return Tuple.Create(hr, completed); },
+                progress => { var hr = progress.ResultCode(out var resultCode); return Tuple.Create(hr, resultCode); },
+                progress => Marshal.ReleaseComObject(progress));
+            return;
+        }
+
+        if (version.StartsWith("7.2", StringComparison.Ordinal))
+        {
+            CleanupCreatedMachine(
+                (VirtualBox.Interop.V7_2_24.IMachine)rawMachine,
+                machine => { var hr = machine.Unregister(VirtualBox.Interop.V7_2_24.CleanupMode.Full, out var media); return Tuple.Create(hr, media); },
+                (machine, media) => { var hr = machine.DeleteConfig(media, out var progress); return Tuple.Create(hr, progress); },
+                pointer => (VirtualBox.Interop.V7_2_24.IProgress)Marshal.GetObjectForIUnknown(pointer),
+                progress => progress.WaitForCompletion(120_000),
+                progress => { var hr = progress.Completed(out var completed); return Tuple.Create(hr, completed); },
+                progress => { var hr = progress.ResultCode(out var resultCode); return Tuple.Create(hr, resultCode); },
+                progress => Marshal.ReleaseComObject(progress));
+            return;
+        }
+
+        throw new NotSupportedException($"No generated cleanup adapter is available for VirtualBox {version}.");
+    }
+
+    private static void CleanupCreatedMachine<TMachine, TProgress>(
+        TMachine machine,
+        Func<TMachine, Tuple<int, IntPtr>> unregister,
+        Func<TMachine, IntPtr, Tuple<int, IntPtr>> deleteConfig,
+        Func<IntPtr, TProgress> getProgress,
+        Func<TProgress, int> waitForCompletion,
+        Func<TProgress, Tuple<int, bool>> getCompleted,
+        Func<TProgress, Tuple<int, int>> getResultCode,
+        Action<TProgress> releaseProgress)
+        where TMachine : class
+        where TProgress : class
+    {
+        var unregisterResult = unregister(machine);
+        using var media = ComSafeArrayHandle.FromOwned(unregisterResult.Item2);
+        Assert.True(unregisterResult.Item1 >= 0, $"IMachine.Unregister failed: 0x{unregisterResult.Item1:X8}.");
+
+        var deleteResult = deleteConfig(machine, media.DangerousGetHandle());
+        if (deleteResult.Item1 < 0)
+        {
+            if (deleteResult.Item2 != IntPtr.Zero) Marshal.Release(deleteResult.Item2);
+            Assert.True(deleteResult.Item1 >= 0, $"IMachine.DeleteConfig failed: 0x{deleteResult.Item1:X8}.");
+        }
+        Assert.NotEqual(IntPtr.Zero, deleteResult.Item2);
+
+        TProgress progress;
+        try { progress = getProgress(deleteResult.Item2); }
+        finally { Marshal.Release(deleteResult.Item2); }
+
+        try
+        {
+            var waitResult = waitForCompletion(progress);
+            Assert.True(waitResult >= 0, $"IProgress.WaitForCompletion failed: 0x{waitResult:X8}.");
+            var completed = getCompleted(progress);
+            Assert.True(completed.Item1 >= 0, $"IProgress.Completed failed: 0x{completed.Item1:X8}.");
+            Assert.True(completed.Item2, "DeleteConfig progress did not complete.");
+            var resultCode = getResultCode(progress);
+            Assert.True(resultCode.Item1 >= 0, $"IProgress.ResultCode failed: 0x{resultCode.Item1:X8}.");
+            Assert.True(resultCode.Item2 >= 0, $"VirtualBox DeleteConfig failed: 0x{resultCode.Item2:X8}.");
+        }
+        finally
+        {
+            releaseProgress(progress);
+        }
+    }
+
 }
