@@ -548,7 +548,7 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         Func<TMachine, IntPtr, Tuple<int, IntPtr>> deleteConfig,
         Func<IntPtr, TProgress> getProgress,
         Func<TProgress, int> waitForCompletion,
-        Func<TProgress, Tuple<int, bool>> getCompleted,
+        Func<TProgress, Tuple<int, int>> getCompleted,
         Func<TProgress, Tuple<int, int>> getResultCode,
         Action<TProgress> releaseProgress)
         where TMachine : class
@@ -576,7 +576,7 @@ public sealed class VirtualBoxRuntimeIntegrationTests
             Assert.True(waitResult >= 0, $"IProgress.WaitForCompletion failed: 0x{waitResult:X8}.");
             var completed = getCompleted(progress);
             Assert.True(completed.Item1 >= 0, $"IProgress.Completed failed: 0x{completed.Item1:X8}.");
-            Assert.True(completed.Item2, "DeleteConfig progress did not complete.");
+            Assert.Equal(1, completed.Item2);
             var resultCode = getResultCode(progress);
             Assert.True(resultCode.Item1 >= 0, $"IProgress.ResultCode failed: 0x{resultCode.Item1:X8}.");
             Assert.True(resultCode.Item2 >= 0, $"VirtualBox DeleteConfig failed: 0x{resultCode.Item2:X8}.");
