@@ -85,3 +85,10 @@ The machine SnapshotFolder property controls where VirtualBox stores snapshots. 
     $machine | Set-VBoxMachine -SnapshotFolder 'D:\VirtualBox\Snapshots' -PassThru
 
 VirtualBox validates the path and machine-state constraints; the cmdlet exposes -WhatIf/-Confirm through the existing Set-VBoxMachine command.
+
+
+## Registered machine configuration writes
+
+VirtualBox only permits configuration changes on a registered machine through the mutable machine interface returned by an exclusive write-locked session. The SDK tracks whether a wrapper represents an unregistered machine created by CreateMachine or a registered machine returned by GetMachines/FindMachine or successfully passed to RegisterMachine.
+
+For an unregistered machine, setters write to the creation object and the caller saves settings before registration. For a registered machine, setters acquire LockType.Write, mutate ISession.Machine, call SaveSettings while the lock is held, then unlock and release the COM objects in order. HRESULT failures are preserved; unlock failures do not mask an earlier operation failure.
