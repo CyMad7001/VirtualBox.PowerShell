@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
 using VirtualBox.Runtime;
 using Xunit;
 
@@ -445,6 +446,7 @@ public sealed class VirtualBoxRuntimeIntegrationTests
                $"SessionPID HRESULT=0x{latestPidResult:X8}, pid={latestProcessId}; {DescribeSessionProcess(latestProcessId)}.";
     }
     [RealVirtualBoxIntegrationFact]
+    [SupportedOSPlatform("windows")]
     public void CreatesAndRegistersMachineUsingManagedApi()
     {
         var apiVersion = Environment.GetEnvironmentVariable("VBOX_INTEGRATION_API_VERSION");
@@ -481,6 +483,7 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         }
     }
 
+    [SupportedOSPlatform("windows")]
     private static void CleanupCreatedMachine(string version, object rawMachine)
     {
         if (version.StartsWith("6.1", StringComparison.Ordinal))
@@ -542,6 +545,7 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         throw new NotSupportedException($"No generated cleanup adapter is available for VirtualBox {version}.");
     }
 
+    [SupportedOSPlatform("windows")]
     private static void CleanupCreatedMachine<TMachine, TProgress>(
         TMachine machine,
         Func<TMachine, Tuple<int, IntPtr>> unregister,

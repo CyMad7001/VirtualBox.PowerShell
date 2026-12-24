@@ -1418,7 +1418,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
 
     private static VirtualBox.Interop.V6_1_4.IMachine CreateMachineObjectV61(VirtualBox.Interop.V6_1_4.IVirtualBox virtualBox, VirtualBoxMachineCreateOptions options)
     {
-        if (options.PlatformArchitecture != VirtualBoxPlatformArchitecture.None) throw new NotSupportedException("VirtualBox 6.1 does not expose the CreateMachine platform-architecture parameter.");
+        if (options.PlatformArchitecture != VirtualBoxPlatformArchitecture.Host) throw new NotSupportedException("VirtualBox 6.1 does not expose the CreateMachine platform-architecture parameter.");
         using var settingsFile = BStrHandle.Allocate(options.SettingsFile ?? string.Empty);
         using var name = BStrHandle.Allocate(options.Name);
         using var groups = ComSafeArrayMarshaller.CreateBstrArray(options.Groups);
@@ -1438,7 +1438,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
 
     private static VirtualBox.Interop.V7_0_6.IMachine CreateMachineObjectV70(VirtualBox.Interop.V7_0_6.IVirtualBox virtualBox, VirtualBoxMachineCreateOptions options)
     {
-        if (options.PlatformArchitecture != VirtualBoxPlatformArchitecture.None) throw new NotSupportedException("VirtualBox 7.0 does not expose the CreateMachine platform-architecture parameter.");
+        if (options.PlatformArchitecture != VirtualBoxPlatformArchitecture.Host) throw new NotSupportedException("VirtualBox 7.0 does not expose the CreateMachine platform-architecture parameter.");
         using var settingsFile = BStrHandle.Allocate(options.SettingsFile ?? string.Empty);
         using var name = BStrHandle.Allocate(options.Name);
         using var groups = ComSafeArrayMarshaller.CreateBstrArray(options.Groups);
@@ -1459,6 +1459,44 @@ internal static class VirtualBoxRuntimeAdapterFactory
         finally { Marshal.Release(pointer); }
     }
 
+    private static VirtualBox.Interop.V7_1_8.PlatformArchitecture GetHostPlatformArchitectureV71(VirtualBox.Interop.V7_1_8.IVirtualBox virtualBox)
+    {
+        var result = virtualBox.Host(out var pointer);
+        if (result < 0)
+        {
+            if (pointer != IntPtr.Zero) Marshal.Release(pointer);
+            HResult.ThrowIfFailed(result, "IVirtualBox.Host (7.1)");
+        }
+        var host = ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IHost>(pointer);
+        try
+        {
+            HResult.ThrowIfFailed(host.Architecture(out var architecture), "IHost.Architecture (7.1)");
+            if (architecture == VirtualBox.Interop.V7_1_8.PlatformArchitecture.None)
+                throw new NotSupportedException("VirtualBox 7.1 did not report a usable host platform architecture.");
+            return architecture;
+        }
+        finally { ComObjectMarshaller.Release(host); }
+    }
+
+    private static VirtualBox.Interop.V7_2_24.PlatformArchitecture GetHostPlatformArchitectureV72(VirtualBox.Interop.V7_2_24.IVirtualBox virtualBox)
+    {
+        var result = virtualBox.Host(out var pointer);
+        if (result < 0)
+        {
+            if (pointer != IntPtr.Zero) Marshal.Release(pointer);
+            HResult.ThrowIfFailed(result, "IVirtualBox.Host (7.2)");
+        }
+        var host = ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IHost>(pointer);
+        try
+        {
+            HResult.ThrowIfFailed(host.Architecture(out var architecture), "IHost.Architecture (7.2)");
+            if (architecture == VirtualBox.Interop.V7_2_24.PlatformArchitecture.None)
+                throw new NotSupportedException("VirtualBox 7.2 did not report a usable host platform architecture.");
+            return architecture;
+        }
+        finally { ComObjectMarshaller.Release(host); }
+    }
+
     private static VirtualBox.Interop.V7_1_8.IMachine CreateMachineObjectV71(VirtualBox.Interop.V7_1_8.IVirtualBox virtualBox, VirtualBoxMachineCreateOptions options)
     {
         using var settingsFile = BStrHandle.Allocate(options.SettingsFile ?? string.Empty);
@@ -1469,7 +1507,9 @@ internal static class VirtualBoxRuntimeAdapterFactory
         using var cipher = BStrHandle.Allocate(string.Empty);
         using var passwordId = BStrHandle.Allocate(string.Empty);
         using var password = BStrHandle.Allocate(string.Empty);
-        var platform = (VirtualBox.Interop.V7_1_8.PlatformArchitecture)(int)options.PlatformArchitecture;
+        var platform = options.PlatformArchitecture == VirtualBoxPlatformArchitecture.Host
+            ? GetHostPlatformArchitectureV71(virtualBox)
+            : (VirtualBox.Interop.V7_1_8.PlatformArchitecture)(int)options.PlatformArchitecture;
         var result = virtualBox.CreateMachine(settingsFile.DangerousGetHandle(), name.DangerousGetHandle(), platform, groups.DangerousGetHandle(), osTypeId.DangerousGetHandle(), flags.DangerousGetHandle(), cipher.DangerousGetHandle(), passwordId.DangerousGetHandle(), password.DangerousGetHandle(), out var pointer);
         return CompleteMachineCreation<VirtualBox.Interop.V7_1_8.IMachine>(result, pointer, "IVirtualBox.CreateMachine (7.1)");
     }
@@ -1492,7 +1532,9 @@ internal static class VirtualBoxRuntimeAdapterFactory
         using var cipher = BStrHandle.Allocate(string.Empty);
         using var passwordId = BStrHandle.Allocate(string.Empty);
         using var password = BStrHandle.Allocate(string.Empty);
-        var platform = (VirtualBox.Interop.V7_2_24.PlatformArchitecture)(int)options.PlatformArchitecture;
+        var platform = options.PlatformArchitecture == VirtualBoxPlatformArchitecture.Host
+            ? GetHostPlatformArchitectureV72(virtualBox)
+            : (VirtualBox.Interop.V7_2_24.PlatformArchitecture)(int)options.PlatformArchitecture;
         var result = virtualBox.CreateMachine(settingsFile.DangerousGetHandle(), name.DangerousGetHandle(), platform, groups.DangerousGetHandle(), osTypeId.DangerousGetHandle(), flags.DangerousGetHandle(), cipher.DangerousGetHandle(), passwordId.DangerousGetHandle(), password.DangerousGetHandle(), out var pointer);
         return CompleteMachineCreation<VirtualBox.Interop.V7_2_24.IMachine>(result, pointer, "IVirtualBox.CreateMachine (7.2)");
     }

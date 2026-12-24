@@ -28,6 +28,16 @@ public sealed class VirtualBoxMachineCreationContractTests
     }
 
     [Fact]
+    public void CreateOptionsDefaultToHostAndMapExplicitArchitecturesToTheGeneratedAbi()
+    {
+        var options = new VirtualBoxMachineCreateOptions("Test", "Other_64");
+        Assert.Equal(VirtualBoxPlatformArchitecture.Host, options.PlatformArchitecture);
+        Assert.Equal(0, (int)VirtualBox.Interop.V7_2_24.PlatformArchitecture.None);
+        Assert.Equal(1, (int)VirtualBox.Interop.V7_2_24.PlatformArchitecture.x86);
+        Assert.Equal(2, (int)VirtualBox.Interop.V7_2_24.PlatformArchitecture.ARM);
+    }
+
+    [Fact]
     public void CreateOptionsRejectUnknownPlatformArchitecture()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => new VirtualBoxMachineCreateOptions("Test", "Other", platformArchitecture: (VirtualBoxPlatformArchitecture)99));

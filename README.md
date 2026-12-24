@@ -78,7 +78,7 @@ $machine = New-VBoxMachine -Name 'Build VM' -OSTypeId 'Ubuntu_64' -Group '/Devel
 Register-VBoxMachine -Machine $machine
 ```
 
-`New-VBoxMachine` returns an unregistered machine definition; `Register-VBoxMachine` registers it. The release-specific adapters use the verified 6.1, 7.0, 7.1 and 7.2 `CreateMachine` signatures. Encrypted creation is not exposed yet. `PlatformArchitecture` is available only on 7.1+; selecting it on 6.1/7.0 is rejected. See [Machine creation and registration](docs/Runtime/Machine-Creation.md).
+`New-VBoxMachine` returns an unregistered machine definition; `Register-VBoxMachine` registers it. The release-specific adapters use the verified 6.1, 7.0, 7.1 and 7.2 `CreateMachine` signatures. Encrypted creation is not exposed yet. Explicit `X86`/`ARM` platform selection is available on 7.1+; the default `Host` choice resolves to the detected host architecture. The 6.1/7.0 APIs reject explicit platform choices. See [Machine creation and registration](docs/Runtime/Machine-Creation.md).
 
 ## Runtime library
 

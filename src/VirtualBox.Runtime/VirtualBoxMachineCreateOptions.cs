@@ -6,7 +6,8 @@ namespace VirtualBox.Runtime;
 /// <summary>CPU architecture requested when creating a virtual machine.</summary>
 public enum VirtualBoxPlatformArchitecture
 {
-    None = 0,
+    /// <summary>Use the host's architecture where the API requires an explicit platform.</summary>
+    Host = 0,
     X86 = 1,
     ARM = 2
 }
@@ -21,7 +22,7 @@ public sealed class VirtualBoxMachineCreateOptions
         string? settingsFile = null,
         IEnumerable<string>? groups = null,
         string? flags = null,
-        VirtualBoxPlatformArchitecture platformArchitecture = VirtualBoxPlatformArchitecture.None)
+        VirtualBoxPlatformArchitecture platformArchitecture = VirtualBoxPlatformArchitecture.Host)
     {
         if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("A machine name is required.", nameof(name));
         if (string.IsNullOrWhiteSpace(osTypeId)) throw new ArgumentException("An operating-system type identifier is required.", nameof(osTypeId));

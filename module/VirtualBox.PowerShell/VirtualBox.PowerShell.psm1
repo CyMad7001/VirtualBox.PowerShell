@@ -88,7 +88,7 @@ function New-VBoxMachine {
         [string]$SettingsFile,
         [string[]]$Group = @(),
         [string]$Flags = '',
-        [ValidateSet('None','X86','ARM')][string]$PlatformArchitecture = 'None',
+        [ValidateSet('Host','X86','ARM')][string]$PlatformArchitecture = 'Host',
         [VirtualBox.Runtime.VirtualBoxConnection]$Connection
     )
     if ($null -eq $Connection) { $Connection = Get-DefaultVirtualBoxConnection }

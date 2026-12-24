@@ -146,4 +146,4 @@ $machine = New-VBoxMachine -Name 'Build VM' -OSTypeId 'Ubuntu_64' -Group '/Devel
 Register-VBoxMachine -Machine $machine
 ```
 
-Both commands support `-WhatIf` and `-Confirm`. `New-VBoxMachine` accepts `-SettingsFile`, `-Group`, `-Flags` and `-PlatformArchitecture` (`None`, `X86` or `ARM`). Platform architecture is supported by the VirtualBox 7.1/7.2 API families; 6.1/7.0 reject non-default values. Encrypted machine creation is not yet exposed. Dispose the returned machine object when finished.
+Both commands support `-WhatIf` and `-Confirm`. `New-VBoxMachine` accepts `-SettingsFile`, `-Group`, `-Flags` and `-PlatformArchitecture` (`Host`, `X86` or `ARM`). `Host` resolves to the host architecture on 7.1/7.2; 6.1/7.0 accept only the `Host` default because their API signatures have no platform parameter. Encrypted machine creation is not yet exposed. Dispose the returned machine object when finished.
