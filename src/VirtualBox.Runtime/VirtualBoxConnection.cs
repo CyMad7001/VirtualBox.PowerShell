@@ -84,6 +84,107 @@ public sealed class VirtualBoxConnection : IDisposable
     public VirtualBoxMachine OpenMachine(string settingsFile, SecureString? password = null) =>
         Adapter.OpenMachine(settingsFile, password);
 
+
+    /// <summary>Opens a disk, DVD or floppy medium through the connected VirtualBox release.</summary>
+    /// <param name="location">Path or URI identifying the medium.</param>
+    /// <param name="deviceType">The medium device type.</param>
+    /// <param name="accessMode">Whether VirtualBox should open the medium read-only or read-write.</param>
+    /// <param name="forceNewUuid">Whether VirtualBox should assign a new UUID when opening the medium.</param>
+    public VirtualBoxMedium OpenMedium(
+        string location,
+        VirtualBoxDeviceType deviceType = VirtualBoxDeviceType.HardDisk,
+        VirtualBoxAccessMode accessMode = VirtualBoxAccessMode.ReadWrite,
+        bool forceNewUuid = false)
+    {
+        if (string.IsNullOrWhiteSpace(location))
+            throw new ArgumentException("A medium location is required.", nameof(location));
+        if (deviceType is not VirtualBoxDeviceType.HardDisk and not VirtualBoxDeviceType.DVD and not VirtualBoxDeviceType.Floppy)
+            throw new ArgumentOutOfRangeException(nameof(deviceType), deviceType, "OpenMedium supports HardDisk, DVD and Floppy media.");
+        if (!Enum.IsDefined(typeof(VirtualBoxAccessMode), accessMode))
+            throw new ArgumentOutOfRangeException(nameof(accessMode), accessMode, "Unknown VirtualBox medium access mode.");
+
+        return Adapter.RawObject switch
+        {
+            VirtualBox.Interop.V6_1_4.IVirtualBox virtualBox => OpenMediumV61(virtualBox, location, deviceType, accessMode, forceNewUuid),
+            VirtualBox.Interop.V7_0_6.IVirtualBox virtualBox => OpenMediumV70(virtualBox, location, deviceType, accessMode, forceNewUuid),
+            VirtualBox.Interop.V7_1_8.IVirtualBox virtualBox => OpenMediumV71(virtualBox, location, deviceType, accessMode, forceNewUuid),
+            VirtualBox.Interop.V7_2_24.IVirtualBox virtualBox => OpenMediumV72(virtualBox, location, deviceType, accessMode, forceNewUuid),
+            _ => throw new NotSupportedException("The VirtualBox COM interface does not match a supported release family.")
+        };
+    }
+
+    private static VirtualBoxMedium OpenMediumV61(
+        VirtualBox.Interop.V6_1_4.IVirtualBox virtualBox, string location,
+        VirtualBoxDeviceType deviceType, VirtualBoxAccessMode accessMode, bool forceNewUuid)
+    {
+        using var locationHandle = BStrHandle.Allocate(location);
+        var result = virtualBox.OpenMedium(locationHandle.DangerousGetHandle(),
+            (VirtualBox.Interop.V6_1_4.DeviceType)(int)deviceType,
+            (VirtualBox.Interop.V6_1_4.AccessMode)(int)accessMode,
+            forceNewUuid ? 1 : 0, out var pointer);
+        return CreateMedium<VirtualBox.Interop.V6_1_4.IMedium>(result, pointer, "IVirtualBox.OpenMedium (6.1)");
+    }
+
+    private static VirtualBoxMedium OpenMediumV70(
+        VirtualBox.Interop.V7_0_6.IVirtualBox virtualBox, string location,
+        VirtualBoxDeviceType deviceType, VirtualBoxAccessMode accessMode, bool forceNewUuid)
+    {
+        using var locationHandle = BStrHandle.Allocate(location);
+        var result = virtualBox.OpenMedium(locationHandle.DangerousGetHandle(),
+            (VirtualBox.Interop.V7_0_6.DeviceType)(int)deviceType,
+            (VirtualBox.Interop.V7_0_6.AccessMode)(int)accessMode,
+            forceNewUuid ? 1 : 0, out var pointer);
+        return CreateMedium<VirtualBox.Interop.V7_0_6.IMedium>(result, pointer, "IVirtualBox.OpenMedium (7.0)");
+    }
+
+    private static VirtualBoxMedium OpenMediumV71(
+        VirtualBox.Interop.V7_1_8.IVirtualBox virtualBox, string location,
+        VirtualBoxDeviceType deviceType, VirtualBoxAccessMode accessMode, bool forceNewUuid)
+    {
+        using var locationHandle = BStrHandle.Allocate(location);
+        var result = virtualBox.OpenMedium(locationHandle.DangerousGetHandle(),
+            (VirtualBox.Interop.V7_1_8.DeviceType)(int)deviceType,
+            (VirtualBox.Interop.V7_1_8.AccessMode)(int)accessMode,
+            forceNewUuid ? 1 : 0, out var pointer);
+        return CreateMedium<VirtualBox.Interop.V7_1_8.IMedium>(result, pointer, "IVirtualBox.OpenMedium (7.1)");
+    }
+
+    private static VirtualBoxMedium OpenMediumV72(
+        VirtualBox.Interop.V7_2_24.IVirtualBox virtualBox, string location,
+        VirtualBoxDeviceType deviceType, VirtualBoxAccessMode accessMode, bool forceNewUuid)
+    {
+        using var locationHandle = BStrHandle.Allocate(location);
+        var result = virtualBox.OpenMedium(locationHandle.DangerousGetHandle(),
+            (VirtualBox.Interop.V7_2_24.DeviceType)(int)deviceType,
+            (VirtualBox.Interop.V7_2_24.AccessMode)(int)accessMode,
+            forceNewUuid ? 1 : 0, out var pointer);
+        return CreateMedium<VirtualBox.Interop.V7_2_24.IMedium>(result, pointer, "IVirtualBox.OpenMedium (7.2)");
+    }
+
+    private static VirtualBoxMedium CreateMedium<TMedium>(int result, IntPtr pointer, string operation)
+        where TMedium : class
+    {
+        if (result < 0)
+        {
+            if (pointer != IntPtr.Zero)
+                Marshal.Release(pointer);
+            HResult.ThrowIfFailed(result, operation);
+        }
+        if (pointer == IntPtr.Zero)
+            throw new InvalidOperationException(operation + " succeeded without returning an IMedium interface.");
+
+        var medium = ComObjectMarshaller.FromIUnknown<TMedium>(pointer);
+        try
+        {
+            return new VirtualBoxMedium(medium);
+        }
+        catch
+        {
+            ComObjectMarshaller.Release(medium);
+            throw;
+        }
+    }
+
     /// <summary>Registers a machine previously created or opened by this release-matched connection.</summary>
     public void RegisterMachine(VirtualBoxMachine machine)
     {
