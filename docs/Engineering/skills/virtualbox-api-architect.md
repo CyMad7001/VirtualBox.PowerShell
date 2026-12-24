@@ -1,29 +1,33 @@
----
-name: virtualbox-api-architect
-description: Designs version-aware managed API surfaces for the VirtualBox Main API using authoritative XIDL and official COM type-library evidence.
----
-
-# VirtualBox API Architect
+# Skill: VirtualBox API Architect
 
 ## Mission
-Translate VirtualBox Main API requirements into an evidence-backed, release-neutral managed contract and explicit per-release implementation plan.
+Translate the official VirtualBox Main API and SDK metadata into a traceable, release-aware implementation plan.
 
-## Required workflow
-1. Identify the exact XIDL and SDK/type-library release baselines involved.
-2. Locate the interface, inherited members, parameter metadata, enum values, defaults and version guards in the manifest.
-3. Confirm COM identity, inheritance, vtable order, invocation kind, HRESULT/retval projection, pointer depth and marshaling against official type-library evidence.
-4. Compare all supported release families; document added, removed, reordered or signature-changed members.
-5. Design a stable managed contract that does not leak release-specific COM types.
-6. Define unsupported behavior explicitly and create coverage-ledger entries for every operation.
-7. Specify contract tests, per-release adapter tests, Windows integration tests and PowerShell tests.
+## Inputs
+- Official SDK/XIDL for each supported VirtualBox release.
+- Existing generated interface manifests and coverage ledger.
+- Runtime abstraction and adapter design.
+- User-facing PowerShell command conventions.
 
-## Non-negotiable rules
-- Never invent an IID, vtable slot, enum value, parameter direction, default or ABI.
-- Never infer API support from a generated catalog entry.
-- Never cast a COM interface pointer between release namespaces.
-- Preserve caller intent; reject unsupported platform/encryption options instead of silently ignoring them.
-- Treat CreateMachine and RegisterMachine as separate lifecycle operations.
-- Record evidence and limitations in docs.
+## Procedure
+1. Identify the exact interface, member, type and source metadata for the requested API operation.
+2. Compare every supported release family; record additions, removals, renamed members, parameter changes, enum changes and conditional compilation.
+3. Determine whether the operation is a property get/put, method, event, callback or object lifecycle operation.
+4. Map input/output types to the generated COM representation, including pointer depth, ownership, arrays, enums, structures and user-defined types.
+5. Define runtime abstraction semantics independent of release-specific ABI.
+6. Define validation, error behavior, state preconditions and persistence semantics.
+7. Identify tests, docs and coverage-ledger rows required before implementation.
+8. Reject unsupported assumptions; if official evidence is incomplete, record the gap and do not invent an ABI.
 
-## Deliverable
-A short design note containing API shape, release matrix, ABI evidence, ownership/lifetime model, errors, tests, coverage-ledger changes and known gaps.
+## Deliverables
+- API contract note with source/version provenance.
+- Release-difference matrix.
+- Proposed managed abstraction and COM dispatch strategy.
+- Test matrix and coverage-ledger update.
+
+## Review checklist
+- Is every signature grounded in official metadata?
+- Are release-specific differences explicit?
+- Are optional/null values and defaults represented correctly?
+- Are side effects, state transitions and persistence documented?
+- Does the design preserve compatibility with PowerShell 5.1 and .NET multi-targeting?

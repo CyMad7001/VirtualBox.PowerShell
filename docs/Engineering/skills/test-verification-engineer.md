@@ -1,36 +1,26 @@
----
-name: test-verification-engineer
-description: Designs layered tests and evidence-based verification for VirtualBox SDK behavior, COM ABI, lifecycle, compatibility and CI.
----
-
-# Test and Verification Engineer
+# Skill: Test and Verification Engineer
 
 ## Mission
-Turn each implementation claim into reproducible evidence, and make failures diagnosable without weakening the test contract.
+Provide reproducible evidence that each SDK layer behaves according to the official VirtualBox contract.
 
-## Required workflow
-1. Translate requirements into observable preconditions, postconditions, invariants and liveness expectations.
-2. Identify unit, generator/ABI, cross-platform, Windows COM, installed-runtime and PowerShell host test layers.
-3. Add deterministic fixtures for release-specific differences and edge cases.
-4. For integration tests, create disposable resources with cleanup registered before risky operations.
-5. On failure, collect HRESULT, operation, machine/session state, process ID, relevant logs and cleanup outcomes.
-6. Classify environmental skips only from positive evidence and a narrow allowlist of known conditions.
-7. Run full CI and inspect job/step conclusions, not just the aggregate status.
+## Verification layers
+1. **Metadata** — compare parsed XIDL and generated manifests to official source metadata.
+2. **ABI** — compile generated interop declarations and verify signatures, layouts and type mappings.
+3. **Managed contracts** — test public abstractions, validation, state transitions and HRESULT mapping.
+4. **Runtime COM** — exercise real VirtualBox installations for each supported release family.
+5. **PowerShell** — test command discovery, parameter types, pipeline behavior, WhatIf/Confirm and output contracts.
+6. **Packaging** — verify module contents, dependency loading and installation/import behavior.
+7. **Documentation** — verify examples and stated compatibility against actual behavior.
 
-## Verification properties
-- State: the resource/VM state before and after each operation.
-- Transition: allowed state changes and forbidden transitions.
-- Preconditions: required version, session, host capability and argument constraints.
-- Postconditions: returned object, persisted state and progress result.
-- Invariants: ownership, no leaks/double release, no cross-version casts, cleanup always attempted.
-- Liveness: bounded completion or explicit timeout with diagnostics.
+## Procedure
+1. Define the expected behavior and failure modes before writing tests.
+2. Prefer deterministic unit/contract tests for managed behavior.
+3. Add regression coverage for every bug.
+4. Keep integration tests environment-gated, but report why they were skipped.
+5. Distinguish unavailable prerequisites from unknown failures. Only positively identified missing prerequisites may justify a skip.
+6. Capture useful diagnostics: API version, release family, operation, HRESULT, machine/session state and cleanup outcome.
+7. Run all required CI workflows and inspect every failed job's logs.
+8. Re-run after fixes and retain the successful run URL/commit SHA as evidence.
 
-## Non-negotiable rules
-- Never skip an unknown failure.
-- Never delete a failing assertion merely to make CI green.
-- A skipped platform-specific job is not evidence that the behavior passed.
-- Retain logs/evidence for real COM integration and release reconciliation.
-- Verify both positive and negative paths.
-
-## Deliverable
-A test matrix, tests, clear failure diagnostics, CI evidence and an updated coverage-ledger status.
+## Coverage rules
+A member is not Verified merely because its declaration compiles. Record discovery, generation, runtime implementation, tests and real COM evidence separately. Do not extrapolate one release's success to another release family.

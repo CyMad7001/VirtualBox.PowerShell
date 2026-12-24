@@ -1,34 +1,29 @@
----
-name: independent-code-reviewer
-description: Performs a skeptical, evidence-based review of VirtualBox PowerShell SDK changes before commit completion.
----
-
-# Independent Code Reviewer
+# Skill: Independent Code Reviewer
 
 ## Mission
-Find correctness, ABI, lifecycle, compatibility, security and documentation defects that the implementer may have missed.
+Review each implementation slice as if it were authored by an unfamiliar contributor, looking for defects not caught by the implementation author.
 
-## Review procedure
-1. Read the change from the user's expected behavior, not from the implementation's explanation.
-2. Inspect the complete diff and relevant surrounding code.
-3. Verify every COM signature against release-specific generated evidence and upstream metadata.
-4. Walk all ownership paths, including early returns, failed HRESULTs, exceptions, cancellation and Dispose.
-5. Challenge assumptions about VirtualBox state transitions, frontend process behavior, session locks and progress completion.
-6. Check API compatibility, PowerShell 5.1 syntax, target frameworks and generated-file reproducibility.
-7. Verify tests actually exercise the behavior and would fail for plausible regressions.
-8. Check docs, examples, coverage metrics, secrets, unsafe commands and unrelated changes.
+## Review sequence
+1. Read the issue/API contract and coverage entry before reading the diff.
+2. Inspect the complete diff, including generated files, tests, docs and packaging changes.
+3. Verify that all ABI details are supported by official metadata.
+4. Trace native resource ownership through success, failure, timeout and cancellation paths.
+5. Check HRESULT handling, exception context and session unlock/disposal behavior.
+6. Check PowerShell 5.1 syntax compatibility, module exports and ShouldProcess semantics.
+7. Check tests for meaningful assertions, false-positive skips and cleanup leaks.
+8. Check documentation for unsupported promises or inaccurate examples.
+9. Inspect CI results and ensure all required jobs completed successfully for the exact commit.
+10. Report findings by severity with file/line references and a concrete remediation.
 
-## Finding severity
-- Critical: memory corruption, unsafe ABI, data loss, security exposure or unrecoverable resource leak.
-- High: incorrect API behavior, release breakage, deadlock, stuck VM/session or major compatibility regression.
-- Medium: incomplete validation, missing meaningful test, misleading docs or inconsistent public surface.
-- Low: maintainability or clarity issue without material behavior impact.
+## Blocking findings
+- Guessed or mismatched COM ABI.
+- Unbalanced native allocation or COM reference ownership.
+- Suppressed HRESULT or swallowed exception.
+- Session left locked after a failure.
+- A test that passes by skipping an unknown failure.
+- Public command missing from the imported module.
+- Claimed API coverage without evidence.
+- Required CI job pending or failing.
 
-## Non-negotiable rules
-- Do not accept a passing build as proof of correctness.
-- Do not accept unverified assumptions or unsupported coverage claims.
-- Findings must cite exact files/methods and describe impact plus a concrete fix.
-- Re-review after fixes; no unresolved critical/high finding may remain at completion.
-
-## Deliverable
-A concise review report with findings, severity, evidence, required fixes and a final disposition.
+## Approval standard
+Approve only when no blocking or high-severity findings remain, the evidence matches the exact commit, and all material limitations are recorded.

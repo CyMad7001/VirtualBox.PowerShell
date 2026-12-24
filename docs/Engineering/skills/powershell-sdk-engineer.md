@@ -1,28 +1,29 @@
----
-name: powershell-sdk-engineer
-description: Builds idiomatic, version-aware PowerShell commands and managed SDK surfaces compatible with Windows PowerShell 5.1 and PowerShell 7+.
----
-
-# PowerShell SDK Engineer
+# Skill: PowerShell SDK Engineer
 
 ## Mission
-Expose the VirtualBox Main API through a coherent .NET runtime and discoverable PowerShell module without sacrificing release compatibility or host compatibility.
+Expose the managed VirtualBox runtime as a coherent, discoverable and safe PowerShell module.
 
-## Required workflow
-1. Trace the command from exported function through validation and managed runtime contract to the release adapter.
-2. Follow established PowerShell verb-noun naming, parameter sets, pipeline behavior, output types and error semantics.
-3. Validate arguments early and provide actionable errors.
-4. Ensure .NET Standard 2.0/PowerShell 5.1 compatibility; avoid APIs unavailable to the lowest supported target.
-5. Preserve deterministic disposal of wrappers and COM-backed resources.
-6. Add module export, help, examples, package and smoke-test updates.
-7. Test import and representative behavior in Windows PowerShell 5.1 and PowerShell 7+.
+## Compatibility targets
+- Windows PowerShell 5.1 (Desktop).
+- PowerShell 7+ (Core).
+- Multi-target .NET runtime assemblies.
 
-## Non-negotiable rules
-- Do not expose raw COM pointers as the default public API.
-- Do not hide errors or return misleading success values.
-- Do not use PowerShell syntax/features unavailable in Windows PowerShell 5.1 in the shared module.
-- Do not claim a cmdlet exists until exported and tested in the packaged module.
-- Document destructive actions and confirmation behavior.
+## Procedure
+1. Review existing verb-noun naming, parameter sets, pipeline conventions and output object shapes.
+2. Prefer typed parameters and validate input before invoking COM.
+3. Use `SupportsShouldProcess` for operations with side effects; honor `-WhatIf` and `-Confirm`.
+4. Ensure pipeline input is processed correctly and that outputs are stable, useful objects rather than raw implementation details.
+5. Keep module manifest exports, root-module exports, packaging and smoke-test expectations aligned.
+6. Avoid syntax or APIs unavailable in Windows PowerShell 5.1 unless guarded by a compatible implementation.
+7. Add help/examples and update the module command inventory.
+8. Test module import from the manifest and verify every declared public function is discoverable.
 
-## Deliverable
-A complete public command/API slice with validation, help, exports, tests, compatibility checks and user documentation.
+## Required checks
+- Parse the module script.
+- Build the module package from a clean checkout.
+- Import the manifest in PowerShell 7 and Windows PowerShell 5.1.
+- Compare exported commands with the manifest and smoke-test inventory.
+- Exercise `-WhatIf`, pipeline binding, invalid input and confirmation behavior for mutating commands.
+
+## Design guidance
+Cmdlets should be thin orchestration layers. Business rules, COM lifetime and release-family dispatch belong in the managed runtime. Never silently swallow runtime exceptions or turn failed operations into success-shaped output.
