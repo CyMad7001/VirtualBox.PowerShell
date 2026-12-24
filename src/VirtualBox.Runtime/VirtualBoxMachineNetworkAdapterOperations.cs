@@ -18,6 +18,8 @@ public sealed partial class VirtualBoxMachine
         if (configuration is null) throw new ArgumentNullException(nameof(configuration));
         if (!configuration.HasChanges)
             throw new ArgumentException("At least one network-adapter setting must be supplied.", nameof(configuration));
+        if (configuration.AdapterType is not null && string.IsNullOrWhiteSpace(configuration.AdapterType))
+            throw new ArgumentException("An adapter type is required.", nameof(configuration));
         if (configuration.MACAddress is not null && string.IsNullOrWhiteSpace(configuration.MACAddress))
             throw new ArgumentException("A MAC address cannot be empty.", nameof(configuration));
         if (configuration.AttachmentType is not null && string.IsNullOrWhiteSpace(configuration.AttachmentType))
@@ -92,15 +94,24 @@ public sealed partial class VirtualBoxMachine
             pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.INetworkAdapter>(pointer),
             adapter => ApplyNetworkAdapterConfiguration(
                 adapter, configuration,
+                value => ParseEnum<VirtualBox.Interop.V6_1_4.NetworkAdapterType>(value, nameof(configuration.AdapterType)),
                 value => ParseEnum<VirtualBox.Interop.V6_1_4.NetworkAttachmentType>(value, nameof(configuration.AttachmentType)),
                 value => ParseEnum<VirtualBox.Interop.V6_1_4.NetworkAdapterPromiscModePolicy>(value, nameof(configuration.PromiscuousModePolicy)),
+                (item, value) => item.AdapterType(value),
                 (item, value) => item.Enabled(value),
                 (item, value) => item.MACAddress(value),
                 (item, value) => item.AttachmentType(value),
+                (item, value) => item.BridgedInterface(value),
+                (item, value) => item.HostOnlyInterface(value),
+                (item, value) => item.InternalNetwork(value),
+                (item, value) => item.NATNetwork(value),
+                (item, value) => item.GenericDriver(value),
                 (item, value) => item.CableConnected(value),
                 (item, value) => item.PromiscModePolicy(value),
-                (item, value) => item.BootPriority(value)));
-
+                (item, value) => item.TraceEnabled(value),
+                (item, value) => item.TraceFile(value),
+                (item, value) => item.BootPriority(value),
+                (item, value) => item.BandwidthGroup(value)));
     private static void ApplyNetworkAdapterConfigurationV70(
         VirtualBox.Interop.V7_0_6.IMachine machine, uint slot, VirtualBoxNetworkAdapterConfiguration configuration) =>
         WithNetworkAdapter(machine, slot,
@@ -108,15 +119,24 @@ public sealed partial class VirtualBoxMachine
             pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.INetworkAdapter>(pointer),
             adapter => ApplyNetworkAdapterConfiguration(
                 adapter, configuration,
+                value => ParseEnum<VirtualBox.Interop.V7_0_6.NetworkAdapterType>(value, nameof(configuration.AdapterType)),
                 value => ParseEnum<VirtualBox.Interop.V7_0_6.NetworkAttachmentType>(value, nameof(configuration.AttachmentType)),
                 value => ParseEnum<VirtualBox.Interop.V7_0_6.NetworkAdapterPromiscModePolicy>(value, nameof(configuration.PromiscuousModePolicy)),
+                (item, value) => item.AdapterType(value),
                 (item, value) => item.Enabled(value),
                 (item, value) => item.MACAddress(value),
                 (item, value) => item.AttachmentType(value),
+                (item, value) => item.BridgedInterface(value),
+                (item, value) => item.HostOnlyInterface(value),
+                (item, value) => item.InternalNetwork(value),
+                (item, value) => item.NATNetwork(value),
+                (item, value) => item.GenericDriver(value),
                 (item, value) => item.CableConnected(value),
                 (item, value) => item.PromiscModePolicy(value),
-                (item, value) => item.BootPriority(value)));
-
+                (item, value) => item.TraceEnabled(value),
+                (item, value) => item.TraceFile(value),
+                (item, value) => item.BootPriority(value),
+                (item, value) => item.BandwidthGroup(value)));
     private static void ApplyNetworkAdapterConfigurationV71(
         VirtualBox.Interop.V7_1_8.IMachine machine, uint slot, VirtualBoxNetworkAdapterConfiguration configuration) =>
         WithNetworkAdapter(machine, slot,
@@ -124,15 +144,24 @@ public sealed partial class VirtualBoxMachine
             pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.INetworkAdapter>(pointer),
             adapter => ApplyNetworkAdapterConfiguration(
                 adapter, configuration,
+                value => ParseEnum<VirtualBox.Interop.V7_1_8.NetworkAdapterType>(value, nameof(configuration.AdapterType)),
                 value => ParseEnum<VirtualBox.Interop.V7_1_8.NetworkAttachmentType>(value, nameof(configuration.AttachmentType)),
                 value => ParseEnum<VirtualBox.Interop.V7_1_8.NetworkAdapterPromiscModePolicy>(value, nameof(configuration.PromiscuousModePolicy)),
+                (item, value) => item.AdapterType(value),
                 (item, value) => item.Enabled(value),
                 (item, value) => item.MACAddress(value),
                 (item, value) => item.AttachmentType(value),
+                (item, value) => item.BridgedInterface(value),
+                (item, value) => item.HostOnlyInterface(value),
+                (item, value) => item.InternalNetwork(value),
+                (item, value) => item.NATNetwork(value),
+                (item, value) => item.GenericDriver(value),
                 (item, value) => item.CableConnected(value),
                 (item, value) => item.PromiscModePolicy(value),
-                (item, value) => item.BootPriority(value)));
-
+                (item, value) => item.TraceEnabled(value),
+                (item, value) => item.TraceFile(value),
+                (item, value) => item.BootPriority(value),
+                (item, value) => item.BandwidthGroup(value)));
     private static void ApplyNetworkAdapterConfigurationV72(
         VirtualBox.Interop.V7_2_24.IMachine machine, uint slot, VirtualBoxNetworkAdapterConfiguration configuration) =>
         WithNetworkAdapter(machine, slot,
@@ -140,42 +169,83 @@ public sealed partial class VirtualBoxMachine
             pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.INetworkAdapter>(pointer),
             adapter => ApplyNetworkAdapterConfiguration(
                 adapter, configuration,
+                value => ParseEnum<VirtualBox.Interop.V7_2_24.NetworkAdapterType>(value, nameof(configuration.AdapterType)),
                 value => ParseEnum<VirtualBox.Interop.V7_2_24.NetworkAttachmentType>(value, nameof(configuration.AttachmentType)),
                 value => ParseEnum<VirtualBox.Interop.V7_2_24.NetworkAdapterPromiscModePolicy>(value, nameof(configuration.PromiscuousModePolicy)),
+                (item, value) => item.AdapterType(value),
                 (item, value) => item.Enabled(value),
                 (item, value) => item.MACAddress(value),
                 (item, value) => item.AttachmentType(value),
+                (item, value) => item.BridgedInterface(value),
+                (item, value) => item.HostOnlyInterface(value),
+                (item, value) => item.InternalNetwork(value),
+                (item, value) => item.NATNetwork(value),
+                (item, value) => item.GenericDriver(value),
                 (item, value) => item.CableConnected(value),
                 (item, value) => item.PromiscModePolicy(value),
-                (item, value) => item.BootPriority(value)));
+                (item, value) => item.TraceEnabled(value),
+                (item, value) => item.TraceFile(value),
+                (item, value) => item.BootPriority(value),
+                (item, value) => item.BandwidthGroup(value)));
 
-    private static void ApplyNetworkAdapterConfiguration<TAdapter, TAttachmentType, TPromiscuousPolicy>(
+    private static void ApplyNetworkAdapterConfiguration<TAdapter, TAdapterType, TAttachmentType, TPromiscuousPolicy>(
         TAdapter adapter,
         VirtualBoxNetworkAdapterConfiguration configuration,
+        Func<string, TAdapterType> parseAdapterType,
         Func<string, TAttachmentType> parseAttachmentType,
         Func<string, TPromiscuousPolicy> parsePromiscuousPolicy,
+        Func<TAdapter, TAdapterType, int> setAdapterType,
         Func<TAdapter, int, int> setEnabled,
         Func<TAdapter, IntPtr, int> setMacAddress,
         Func<TAdapter, TAttachmentType, int> setAttachmentType,
+        Func<TAdapter, IntPtr, int> setBridgedInterface,
+        Func<TAdapter, IntPtr, int> setHostOnlyInterface,
+        Func<TAdapter, IntPtr, int> setInternalNetwork,
+        Func<TAdapter, IntPtr, int> setNatNetwork,
+        Func<TAdapter, IntPtr, int> setGenericDriver,
         Func<TAdapter, int, int> setCableConnected,
         Func<TAdapter, TPromiscuousPolicy, int> setPromiscuousPolicy,
-        Func<TAdapter, uint, int> setBootPriority)
+        Func<TAdapter, int, int> setTraceEnabled,
+        Func<TAdapter, IntPtr, int> setTraceFile,
+        Func<TAdapter, uint, int> setBootPriority,
+        Func<TAdapter, IntPtr, int> setBandwidthGroup)
     {
+        if (configuration.AdapterType is not null)
+            HResult.ThrowIfFailed(setAdapterType(adapter, parseAdapterType(configuration.AdapterType)), "INetworkAdapter.AdapterType");
         if (configuration.AttachmentType is not null)
             HResult.ThrowIfFailed(setAttachmentType(adapter, parseAttachmentType(configuration.AttachmentType)), "INetworkAdapter.AttachmentType");
         if (configuration.MACAddress is not null)
-        {
-            using var macAddress = BStrHandle.Allocate(configuration.MACAddress);
-            HResult.ThrowIfFailed(setMacAddress(adapter, macAddress.DangerousGetHandle()), "INetworkAdapter.MACAddress");
-        }
+            SetBStr(adapter, configuration.MACAddress, setMacAddress, "INetworkAdapter.MACAddress");
+        if (configuration.BridgedInterface is not null)
+            SetBStr(adapter, configuration.BridgedInterface, setBridgedInterface, "INetworkAdapter.BridgedInterface");
+        if (configuration.HostOnlyInterface is not null)
+            SetBStr(adapter, configuration.HostOnlyInterface, setHostOnlyInterface, "INetworkAdapter.HostOnlyInterface");
+        if (configuration.InternalNetwork is not null)
+            SetBStr(adapter, configuration.InternalNetwork, setInternalNetwork, "INetworkAdapter.InternalNetwork");
+        if (configuration.NATNetwork is not null)
+            SetBStr(adapter, configuration.NATNetwork, setNatNetwork, "INetworkAdapter.NATNetwork");
+        if (configuration.GenericDriver is not null)
+            SetBStr(adapter, configuration.GenericDriver, setGenericDriver, "INetworkAdapter.GenericDriver");
         if (configuration.CableConnected.HasValue)
             HResult.ThrowIfFailed(setCableConnected(adapter, configuration.CableConnected.Value ? 1 : 0), "INetworkAdapter.CableConnected");
         if (configuration.PromiscuousModePolicy is not null)
             HResult.ThrowIfFailed(setPromiscuousPolicy(adapter, parsePromiscuousPolicy(configuration.PromiscuousModePolicy)), "INetworkAdapter.PromiscModePolicy");
+        if (configuration.TraceFile is not null)
+            SetBStr(adapter, configuration.TraceFile, setTraceFile, "INetworkAdapter.TraceFile");
+        if (configuration.TraceEnabled.HasValue)
+            HResult.ThrowIfFailed(setTraceEnabled(adapter, configuration.TraceEnabled.Value ? 1 : 0), "INetworkAdapter.TraceEnabled");
+        if (configuration.BandwidthGroup is not null)
+            SetBStr(adapter, configuration.BandwidthGroup, setBandwidthGroup, "INetworkAdapter.BandwidthGroup");
         if (configuration.BootPriority.HasValue)
             HResult.ThrowIfFailed(setBootPriority(adapter, configuration.BootPriority.Value), "INetworkAdapter.BootPriority");
         if (configuration.Enabled.HasValue)
             HResult.ThrowIfFailed(setEnabled(adapter, configuration.Enabled.Value ? 1 : 0), "INetworkAdapter.Enabled");
+    }
+
+    private static void SetBStr<TAdapter>(TAdapter adapter, string value, Func<TAdapter, IntPtr, int> setter, string operation)
+    {
+        using var handle = BStrHandle.Allocate(value);
+        HResult.ThrowIfFailed(setter(adapter, handle.DangerousGetHandle()), operation);
     }
 
     private static TEnum ParseEnum<TEnum>(string value, string parameterName)

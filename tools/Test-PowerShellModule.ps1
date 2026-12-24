@@ -174,6 +174,13 @@ if ($machineNetworkAdapterCommand.Parameters['Slot'].ParameterType -ne [uint32])
     throw 'Get-VBoxMachineNetworkAdapter Slot parameter must be UInt32.'
 }
 
+$setNetworkAdapterCommand = Get-Command Set-VBoxMachineNetworkAdapter -Module $module.Name
+foreach ($parameterName in @('Machine', 'Slot', 'AdapterType', 'Enabled', 'MACAddress', 'AttachmentType', 'BridgedInterface', 'HostOnlyInterface', 'InternalNetwork', 'NATNetwork', 'GenericDriver', 'CableConnected', 'PromiscuousModePolicy', 'TraceEnabled', 'TraceFile', 'BootPriority', 'BandwidthGroup')) {
+    if (-not $setNetworkAdapterCommand.Parameters.ContainsKey($parameterName)) {
+        throw "Set-VBoxMachineNetworkAdapter must expose the '$parameterName' parameter."
+    }
+}
+
 $machineType = [VirtualBox.Runtime.VirtualBoxMachine]
 foreach ($propertyName in @('SettingsFilePath', 'SnapshotFolder', 'CPUExecutionCap')) {
     if ($null -eq $machineType.GetProperty($propertyName)) {

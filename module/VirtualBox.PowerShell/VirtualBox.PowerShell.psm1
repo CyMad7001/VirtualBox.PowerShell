@@ -550,21 +550,39 @@ function Set-VBoxMachineNetworkAdapter {
     param(
         [Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMachine]$Machine,
         [Parameter(Mandatory=$true)][uint32]$Slot,
+        [Parameter()][ValidateNotNullOrEmpty()][string]$AdapterType,
         [Parameter()][Nullable[bool]]$Enabled,
-        [Parameter()][AllowEmptyString()][string]$MACAddress,
+        [Parameter()][string]$MACAddress,
         [Parameter()][ValidateNotNullOrEmpty()][string]$AttachmentType,
+        [Parameter()][AllowEmptyString()][string]$BridgedInterface,
+        [Parameter()][AllowEmptyString()][string]$HostOnlyInterface,
+        [Parameter()][AllowEmptyString()][string]$InternalNetwork,
+        [Parameter()][AllowEmptyString()][string]$NATNetwork,
+        [Parameter()][AllowEmptyString()][string]$GenericDriver,
         [Parameter()][Nullable[bool]]$CableConnected,
         [Parameter()][ValidateSet('Deny','AllowNetwork','AllowAll')][string]$PromiscuousModePolicy,
-        [Parameter()][Nullable[uint32]]$BootPriority
+        [Parameter()][Nullable[bool]]$TraceEnabled,
+        [Parameter()][AllowEmptyString()][string]$TraceFile,
+        [Parameter()][Nullable[uint32]]$BootPriority,
+        [Parameter()][AllowEmptyString()][string]$BandwidthGroup
     )
     process {
         $configuration = [VirtualBox.Runtime.VirtualBoxNetworkAdapterConfiguration]::new()
+        if ($PSBoundParameters.ContainsKey('AdapterType')) { $configuration.AdapterType = $AdapterType }
         if ($PSBoundParameters.ContainsKey('Enabled')) { $configuration.Enabled = $Enabled }
         if ($PSBoundParameters.ContainsKey('MACAddress')) { $configuration.MACAddress = $MACAddress }
         if ($PSBoundParameters.ContainsKey('AttachmentType')) { $configuration.AttachmentType = $AttachmentType }
+        if ($PSBoundParameters.ContainsKey('BridgedInterface')) { $configuration.BridgedInterface = $BridgedInterface }
+        if ($PSBoundParameters.ContainsKey('HostOnlyInterface')) { $configuration.HostOnlyInterface = $HostOnlyInterface }
+        if ($PSBoundParameters.ContainsKey('InternalNetwork')) { $configuration.InternalNetwork = $InternalNetwork }
+        if ($PSBoundParameters.ContainsKey('NATNetwork')) { $configuration.NATNetwork = $NATNetwork }
+        if ($PSBoundParameters.ContainsKey('GenericDriver')) { $configuration.GenericDriver = $GenericDriver }
         if ($PSBoundParameters.ContainsKey('CableConnected')) { $configuration.CableConnected = $CableConnected }
         if ($PSBoundParameters.ContainsKey('PromiscuousModePolicy')) { $configuration.PromiscuousModePolicy = $PromiscuousModePolicy }
+        if ($PSBoundParameters.ContainsKey('TraceEnabled')) { $configuration.TraceEnabled = $TraceEnabled }
+        if ($PSBoundParameters.ContainsKey('TraceFile')) { $configuration.TraceFile = $TraceFile }
         if ($PSBoundParameters.ContainsKey('BootPriority')) { $configuration.BootPriority = $BootPriority }
+        if ($PSBoundParameters.ContainsKey('BandwidthGroup')) { $configuration.BandwidthGroup = $BandwidthGroup }
 
         if ($PSCmdlet.ShouldProcess($Machine.Name, "Configure network adapter slot $Slot")) {
             $Machine.SetNetworkAdapterConfiguration($Slot, $configuration)

@@ -28,8 +28,10 @@ public sealed class VirtualBoxMachineNetworkAdapterIntegrationTests
         {
             machine.SetNetworkAdapterConfiguration(0, new VirtualBoxNetworkAdapterConfiguration
             {
-                AttachmentType = "NAT",
-                MACAddress = macAddress
+                AdapterType = "Am79C973",
+                AttachmentType = "Internal",
+                MACAddress = macAddress,
+                InternalNetwork = "SDKInternal"
             });
             machine.SaveSettings();
 
@@ -41,13 +43,17 @@ public sealed class VirtualBoxMachineNetworkAdapterIntegrationTests
                 Enabled = true,
                 CableConnected = true,
                 PromiscuousModePolicy = "Deny",
+                TraceEnabled = false,
                 BootPriority = 1
             });
 
             var adapter = machine.GetNetworkAdapter(0);
             Assert.True(adapter.Enabled);
             Assert.Equal(macAddress.ToUpperInvariant(), adapter.MACAddress.ToUpperInvariant());
-            Assert.Equal("NAT", adapter.AttachmentType);
+            Assert.Equal("Am79C973", adapter.AdapterType);
+            Assert.Equal("Internal", adapter.AttachmentType);
+            Assert.Equal("SDKInternal", adapter.InternalNetwork);
+            Assert.False(adapter.TraceEnabled);
             Assert.True(adapter.CableConnected);
             Assert.Equal("Deny", adapter.PromiscuousModePolicy);
             Assert.Equal((uint)1, adapter.BootPriority);
