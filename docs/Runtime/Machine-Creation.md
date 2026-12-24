@@ -20,4 +20,24 @@ PowerShell provides `New-VBoxMachine` and `Register-VBoxMachine`. Both support `
 
 ## Runtime verification
 
-The opt-in Windows integration test exercises the full create/register/find lifecycle against an installed VirtualBox runtime. It uses the generated release-specific `IMachine.Unregister` and `DeleteConfig` calls to remove the disposable test machine and wait for cleanup progress. This end-to-end path has passed against VirtualBox 7.2.24; the same workflow is being run against the 6.1, 7.0 and 7.1 runtime families before the slice is considered release-matrix verified.
+The opt-in Windows integration test exercises the full create/register/find lifecycle against an installed VirtualBox runtime. It uses the generated release-specific `IMachine.Unregister` and `DeleteConfig` calls to remove the disposable test machine and wait for cleanup progress. The earlier raw-COM cleanup version passed against all four supported runtime families. The test now exercises the public managed `UnregisterAndDeleteConfig` wrapper; its fresh release-matrix verification is pending on the current development branch.
+
+
+## Unregistering and removing a machine
+
+`VirtualBoxMachine.UnregisterAndDeleteConfig` performs the Main API `IMachine.Unregister` followed by `IMachine.DeleteConfig` and returns a `VirtualBoxProgress` for the asynchronous cleanup. The default `UnregisterOnly` mode removes the registration/configuration while preserving media files. `DetachAllReturnNone` detaches all media but preserves their files; `DetachAllReturnHardDisksOnly` returns hard disks for deletion; `Full` returns all media for deletion. VirtualBox 7.0+ additionally supports `DetachAllReturnHardDisksAndVMRemovable`.
+
+```powershell
+$progress = $machine.UnregisterAndDeleteConfig()
+$progress.WaitForCompletion()
+
+# Destructive: this can delete attached virtual disks and removable media.
+$progress = $machine.UnregisterAndDeleteConfig([VirtualBox.Runtime.VirtualBoxMachineCleanupMode]::Full)
+$progress.WaitForCompletion()
+
+# PowerShell cmdlet supports -WhatIf and -Confirm; default mode preserves media.
+$progress = $machine | Remove-VBoxMachine
+$progress = $machine | Remove-VBoxMachine -CleanupMode Full -Confirm
+```
+
+`Remove-VBoxMachine` uses `ShouldProcess` with high confirmation impact and returns progress rather than blocking. VirtualBox 6.1 supports cleanup modes 1–4; mode 5 is rejected by the 6.1 adapter before COM invocation.

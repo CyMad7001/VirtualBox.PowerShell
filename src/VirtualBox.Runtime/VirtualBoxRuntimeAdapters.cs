@@ -62,6 +62,7 @@ internal interface IVirtualBoxMachineAdapter : IDisposable
     void SetGuestProperty(string name, string value, string flags);
     void DeleteGuestProperty(string name);
     void SaveSettings();
+    VirtualBoxProgress UnregisterAndDeleteConfig(VirtualBoxMachineCleanupMode cleanupMode);
     VirtualBoxProgress Launch(string frontend, IEnumerable<string>? environmentChanges);
     VirtualBoxProgress SaveState();
     VirtualBoxProgress PowerDown();
@@ -211,6 +212,7 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
     private readonly Func<TMachine, string, IReadOnlyList<VirtualBoxGuestProperty>> _getGuestProperties;
     private readonly Action<TMachine, string, string, string> _setGuestProperty;
     private readonly Action<TMachine, string> _deleteGuestProperty;
+    private readonly Func<TMachine, VirtualBoxMachineCleanupMode, VirtualBoxProgress> _unregisterAndDeleteConfig;
 
     internal VirtualBoxMachineRuntimeAdapter(
         TMachine machine,
@@ -251,7 +253,8 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
         Func<TMachine, IReadOnlyList<VirtualBoxSharedFolder>> getSharedFolders,
         Func<TMachine, IReadOnlyList<VirtualBoxUsbController>> getUsbControllers,
         Func<TMachine, uint, VirtualBoxNetworkAdapter> getNetworkAdapter,
-        Func<TMachine, IReadOnlyList<VirtualBoxUsbDeviceFilter>> getUsbDeviceFilters)
+        Func<TMachine, IReadOnlyList<VirtualBoxUsbDeviceFilter>> getUsbDeviceFilters,
+        Func<TMachine, VirtualBoxMachineCleanupMode, VirtualBoxProgress> unregisterAndDeleteConfig)
     {
         _machine = machine ?? throw new ArgumentNullException(nameof(machine));
         _name = name;
@@ -292,6 +295,7 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
         _getUsbControllers = getUsbControllers ?? throw new ArgumentNullException(nameof(getUsbControllers));
         _getNetworkAdapter = getNetworkAdapter ?? throw new ArgumentNullException(nameof(getNetworkAdapter));
         _getUsbDeviceFilters = getUsbDeviceFilters ?? throw new ArgumentNullException(nameof(getUsbDeviceFilters));
+        _unregisterAndDeleteConfig = unregisterAndDeleteConfig ?? throw new ArgumentNullException(nameof(unregisterAndDeleteConfig));
     }
 
     private TMachine Raw => Volatile.Read(ref _machine)
@@ -330,6 +334,7 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
     public void SetGuestProperty(string name, string value, string flags) => _setGuestProperty(Raw, name, value, flags);
     public void DeleteGuestProperty(string name) => _deleteGuestProperty(Raw, name);
     public void SaveSettings() => _saveSettings(Raw);
+    public VirtualBoxProgress UnregisterAndDeleteConfig(VirtualBoxMachineCleanupMode cleanupMode) => _unregisterAndDeleteConfig(Raw, cleanupMode);
     public VirtualBoxProgress Launch(string frontend, IEnumerable<string>? environmentChanges) => _launch(Raw, frontend, environmentChanges);
     public VirtualBoxProgress SaveState() => _saveState(Raw);
     public VirtualBoxProgress PowerDown() => _powerDown(Raw);
@@ -367,6 +372,40 @@ internal enum VirtualBoxConsoleCommand
 
 internal static class MachineRuntimeOperations
 {
+    internal delegate int UnregisterMachine<TMachine>(TMachine machine, VirtualBoxMachineCleanupMode cleanupMode, out IntPtr media);
+    internal delegate int DeleteMachineConfig<TMachine>(TMachine machine, IntPtr media, out IntPtr progress);
+
+    internal static VirtualBoxProgress UnregisterAndDeleteConfig<TMachine>(
+        TMachine machine,
+        VirtualBoxMachineCleanupMode cleanupMode,
+        int maximumCleanupMode,
+        string releaseName,
+        UnregisterMachine<TMachine> unregister,
+        DeleteMachineConfig<TMachine> deleteConfig)
+        where TMachine : class
+    {
+        if (!Enum.IsDefined(typeof(VirtualBoxMachineCleanupMode), cleanupMode))
+            throw new ArgumentOutOfRangeException(nameof(cleanupMode), cleanupMode, "Unknown VirtualBox machine cleanup mode.");
+        if ((int)cleanupMode > maximumCleanupMode)
+            throw new NotSupportedException($"VirtualBox {releaseName} does not support cleanup mode '{cleanupMode}'.");
+
+        var unregisterResult = unregister(machine, cleanupMode, out var mediaPointer);
+        using var media = ComSafeArrayHandle.FromOwned(mediaPointer);
+        HResult.ThrowIfFailed(unregisterResult, $"IMachine.Unregister ({releaseName})");
+
+        var deleteResult = deleteConfig(machine, media.DangerousGetHandle(), out var progressPointer);
+        if (deleteResult < 0)
+        {
+            if (progressPointer != IntPtr.Zero) Marshal.Release(progressPointer);
+            HResult.ThrowIfFailed(deleteResult, $"IMachine.DeleteConfig ({releaseName})");
+        }
+        if (progressPointer == IntPtr.Zero)
+            throw new InvalidOperationException($"IMachine.DeleteConfig ({releaseName}) succeeded without returning an IProgress interface.");
+
+        var progress = ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IProgress>(progressPointer);
+        return new VirtualBoxProgress(progress);
+    }
+
     internal static void UnlockSessionForState(SessionState state, Func<int> unlockMachine)
     {
         if (unlockMachine is null) throw new ArgumentNullException(nameof(unlockMachine));
@@ -1837,7 +1876,14 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V6_1_4.IUSBDeviceFilter item, out IntPtr result) => item.SerialNumber(out result),
                 (VirtualBox.Interop.V6_1_4.IUSBDeviceFilter item, out IntPtr result) => item.Port(out result),
                 (VirtualBox.Interop.V6_1_4.IUSBDeviceFilter item, out IntPtr result) => item.Remote(out result),
-                (VirtualBox.Interop.V6_1_4.IUSBDeviceFilter item, out uint result) => item.MaskedInterfaces(out result)));
+                (VirtualBox.Interop.V6_1_4.IUSBDeviceFilter item, out uint result) => item.MaskedInterfaces(out result)),
+            (value, cleanupMode) => MachineRuntimeOperations.UnregisterAndDeleteConfig(
+                value,
+                cleanupMode,
+                4,
+                "6.1",
+                (VirtualBox.Interop.V6_1_4.IMachine item, VirtualBoxMachineCleanupMode mode, out IntPtr media) => item.Unregister((VirtualBox.Interop.V6_1_4.CleanupMode)(int)mode, out media),
+                (VirtualBox.Interop.V6_1_4.IMachine item, IntPtr media, out IntPtr progress) => item.DeleteConfig(media, out progress)));
 
 
     }
@@ -2132,7 +2178,14 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_0_6.IUSBDeviceFilter item, out IntPtr result) => item.SerialNumber(out result),
                 (VirtualBox.Interop.V7_0_6.IUSBDeviceFilter item, out IntPtr result) => item.Port(out result),
                 (VirtualBox.Interop.V7_0_6.IUSBDeviceFilter item, out IntPtr result) => item.Remote(out result),
-                (VirtualBox.Interop.V7_0_6.IUSBDeviceFilter item, out uint result) => item.MaskedInterfaces(out result)));
+                (VirtualBox.Interop.V7_0_6.IUSBDeviceFilter item, out uint result) => item.MaskedInterfaces(out result)),
+            (value, cleanupMode) => MachineRuntimeOperations.UnregisterAndDeleteConfig(
+                value,
+                cleanupMode,
+                5,
+                "7.0",
+                (VirtualBox.Interop.V7_0_6.IMachine item, VirtualBoxMachineCleanupMode mode, out IntPtr media) => item.Unregister((VirtualBox.Interop.V7_0_6.CleanupMode)(int)mode, out media),
+                (VirtualBox.Interop.V7_0_6.IMachine item, IntPtr media, out IntPtr progress) => item.DeleteConfig(media, out progress)));
 
 
     }
@@ -2431,7 +2484,14 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_1_8.IUSBDeviceFilter item, out IntPtr result) => item.SerialNumber(out result),
                 (VirtualBox.Interop.V7_1_8.IUSBDeviceFilter item, out IntPtr result) => item.Port(out result),
                 (VirtualBox.Interop.V7_1_8.IUSBDeviceFilter item, out IntPtr result) => item.Remote(out result),
-                (VirtualBox.Interop.V7_1_8.IUSBDeviceFilter item, out uint result) => item.MaskedInterfaces(out result)));
+                (VirtualBox.Interop.V7_1_8.IUSBDeviceFilter item, out uint result) => item.MaskedInterfaces(out result)),
+            (value, cleanupMode) => MachineRuntimeOperations.UnregisterAndDeleteConfig(
+                value,
+                cleanupMode,
+                5,
+                "7.1",
+                (VirtualBox.Interop.V7_1_8.IMachine item, VirtualBoxMachineCleanupMode mode, out IntPtr media) => item.Unregister((VirtualBox.Interop.V7_1_8.CleanupMode)(int)mode, out media),
+                (VirtualBox.Interop.V7_1_8.IMachine item, IntPtr media, out IntPtr progress) => item.DeleteConfig(media, out progress)));
 
 
     }
@@ -2730,7 +2790,14 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_2_24.IUSBDeviceFilter item, out IntPtr result) => item.SerialNumber(out result),
                 (VirtualBox.Interop.V7_2_24.IUSBDeviceFilter item, out IntPtr result) => item.Port(out result),
                 (VirtualBox.Interop.V7_2_24.IUSBDeviceFilter item, out IntPtr result) => item.Remote(out result),
-                (VirtualBox.Interop.V7_2_24.IUSBDeviceFilter item, out uint result) => item.MaskedInterfaces(out result)));
+                (VirtualBox.Interop.V7_2_24.IUSBDeviceFilter item, out uint result) => item.MaskedInterfaces(out result)),
+            (value, cleanupMode) => MachineRuntimeOperations.UnregisterAndDeleteConfig(
+                value,
+                cleanupMode,
+                5,
+                "7.2",
+                (VirtualBox.Interop.V7_2_24.IMachine item, VirtualBoxMachineCleanupMode mode, out IntPtr media) => item.Unregister((VirtualBox.Interop.V7_2_24.CleanupMode)(int)mode, out media),
+                (VirtualBox.Interop.V7_2_24.IMachine item, IntPtr media, out IntPtr progress) => item.DeleteConfig(media, out progress)));
 
 
     }

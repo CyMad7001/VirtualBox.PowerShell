@@ -147,3 +147,6 @@ Register-VBoxMachine -Machine $machine
 ```
 
 Both commands support `-WhatIf` and `-Confirm`. `New-VBoxMachine` accepts `-SettingsFile`, `-Group`, `-Flags` and `-PlatformArchitecture` (`Host`, `X86` or `ARM`). `Host` resolves to the host architecture on 7.1/7.2; 6.1/7.0 accept only the `Host` default because their API signatures have no platform parameter. Encrypted machine creation is not yet exposed. Dispose the returned machine object when finished.
+
+
+`Remove-VBoxMachine` supports `-WhatIf`/`-Confirm` and returns asynchronous cleanup progress. Its default `UnregisterOnly` mode preserves media; `-CleanupMode Full` is destructive and can delete attached media.

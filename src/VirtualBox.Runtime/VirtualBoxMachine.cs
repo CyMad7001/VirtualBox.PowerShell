@@ -115,6 +115,15 @@ public sealed class VirtualBoxMachine : IDisposable
         ? Adapter.SessionProcessId
         : 0;
 
+    /// <summary>Unregisters the machine and deletes its configuration using the selected media cleanup policy.</summary>
+    /// <remarks>The returned progress must be waited on or disposed. The default mode preserves attached media; <see cref="VirtualBoxMachineCleanupMode.Full"/> can delete virtual disks and other attached media.</remarks>
+    public VirtualBoxProgress UnregisterAndDeleteConfig(VirtualBoxMachineCleanupMode cleanupMode = VirtualBoxMachineCleanupMode.UnregisterOnly)
+    {
+        if (!Enum.IsDefined(typeof(VirtualBoxMachineCleanupMode), cleanupMode))
+            throw new ArgumentOutOfRangeException(nameof(cleanupMode), cleanupMode, "Unknown VirtualBox machine cleanup mode.");
+        return Adapter.UnregisterAndDeleteConfig(cleanupMode);
+    }
+
     public void SaveSettings() => Adapter.SaveSettings();
 
     public VirtualBoxProgress Launch(string frontend = "headless", IEnumerable<string>? environmentChanges = null) =>

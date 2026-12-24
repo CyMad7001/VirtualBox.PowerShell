@@ -26,6 +26,9 @@ $expectedCommands = @(
     'Disconnect-VirtualBox',
     'Get-VBoxVersion',
     'Get-VBoxMachine',
+    'New-VBoxMachine',
+    'Register-VBoxMachine',
+    'Remove-VBoxMachine',
     'Get-VBoxStorageController',
     'Get-VBoxMediumAttachment',
     'Get-VBoxMachineSummary',
@@ -95,6 +98,22 @@ if (-not $machineCommand.Parameters.ContainsKey('Id')) {
 }
 if ($machineCommand.Parameters['Id'].ParameterType -ne [string]) {
     throw 'Get-VBoxMachine Id parameter must be a string.'
+}
+
+$createMachineCommand = Get-Command New-VBoxMachine -Module $module.Name
+if ($createMachineCommand.Parameters['Connection'].ParameterType -ne [VirtualBox.Runtime.VirtualBoxConnection]) {
+    throw 'New-VBoxMachine Connection parameter must be a VirtualBoxConnection.'
+}
+$registerMachineCommand = Get-Command Register-VBoxMachine -Module $module.Name
+if ($registerMachineCommand.Parameters['Connection'].ParameterType -ne [VirtualBox.Runtime.VirtualBoxConnection] -or $registerMachineCommand.Parameters['Machine'].ParameterType -ne [VirtualBox.Runtime.VirtualBoxMachine]) {
+    throw 'Register-VBoxMachine must accept a VirtualBoxConnection and VirtualBoxMachine.'
+}
+$removeMachineCommand = Get-Command Remove-VBoxMachine -Module $module.Name
+if ($removeMachineCommand.Parameters['Machine'].ParameterType -ne [VirtualBox.Runtime.VirtualBoxMachine] -or $removeMachineCommand.Parameters['CleanupMode'].ParameterType -ne [VirtualBox.Runtime.VirtualBoxMachineCleanupMode]) {
+    throw 'Remove-VBoxMachine must accept a VirtualBoxMachine and VirtualBoxMachineCleanupMode.'
+}
+if (-not $removeMachineCommand.Parameters.ContainsKey('WhatIf') -or -not $removeMachineCommand.Parameters.ContainsKey('Confirm')) {
+    throw 'Remove-VBoxMachine must support WhatIf and Confirm through ShouldProcess.'
 }
 
 $connectionType = [VirtualBox.Runtime.VirtualBoxConnection]

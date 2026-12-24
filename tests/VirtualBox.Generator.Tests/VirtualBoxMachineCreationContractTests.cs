@@ -56,6 +56,32 @@ public sealed class VirtualBoxMachineCreationContractTests
         Assert.Equal(1, typeof(VirtualBox.Interop.V7_2_24.IVirtualBox).GetMethod("RegisterMachine")!.GetParameters().Length);
     }
 
+
+    [Fact]
+    public void CleanupModesMatchTheSupportedReleaseInteropEnums()
+    {
+        Assert.Equal(1, (int)VirtualBoxMachineCleanupMode.UnregisterOnly);
+        Assert.Equal(2, (int)VirtualBoxMachineCleanupMode.DetachAllReturnNone);
+        Assert.Equal(3, (int)VirtualBoxMachineCleanupMode.DetachAllReturnHardDisksOnly);
+        Assert.Equal(4, (int)VirtualBoxMachineCleanupMode.Full);
+        Assert.Equal(5, (int)VirtualBoxMachineCleanupMode.DetachAllReturnHardDisksAndVMRemovable);
+        Assert.Equal(4, (int)VirtualBox.Interop.V6_1_4.CleanupMode.Full);
+        Assert.Equal(5, (int)VirtualBox.Interop.V7_0_6.CleanupMode.DetachAllReturnHardDisksAndVMRemovable);
+        Assert.Equal(5, (int)VirtualBox.Interop.V7_1_8.CleanupMode.DetachAllReturnHardDisksAndVMRemovable);
+        Assert.Equal(5, (int)VirtualBox.Interop.V7_2_24.CleanupMode.DetachAllReturnHardDisksAndVMRemovable);
+    }
+
+    [Fact]
+    public void MachineExposesManagedUnregisterAndDeleteConfigProgress()
+    {
+        var method = typeof(VirtualBoxMachine).GetMethod(nameof(VirtualBoxMachine.UnregisterAndDeleteConfig));
+        Assert.NotNull(method);
+        Assert.Equal(typeof(VirtualBoxProgress), method!.ReturnType);
+        var parameter = Assert.Single(method.GetParameters());
+        Assert.Equal(typeof(VirtualBoxMachineCleanupMode), parameter.ParameterType);
+        Assert.Equal(VirtualBoxMachineCleanupMode.UnregisterOnly, parameter.DefaultValue);
+    }
+
     [Fact]
     public void ConnectionExposesDistinctCreateAndRegisterOperations()
     {
