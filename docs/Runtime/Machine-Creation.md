@@ -23,6 +23,20 @@ PowerShell provides `New-VBoxMachine` and `Register-VBoxMachine`. Both support `
 The opt-in Windows integration test exercises the full create/register/find lifecycle against an installed VirtualBox runtime. It uses the generated release-specific `IMachine.Unregister` and `DeleteConfig` calls to remove the disposable test machine and wait for cleanup progress. The opt-in Windows integration test exercises the public managed create/register/remove lifecycle and passes against all four supported runtime families: [6.1](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/51497842190), [7.0](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/51498259474), [7.1](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/51498779834) and [7.2](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/51497274683).
 
 
+## Updating machine settings
+
+The machine wrapper exposes release-neutral setters for Name, Description, OSTypeId, Groups, CPUCount and MemorySize. These update the COM machine object; call SaveSettings() once after batching the changes.
+
+    machine.SetDescription("Build agent VM");
+    machine.SetCPUCount(4);
+    machine.SetMemorySize(8192);
+    machine.SetGroups(new[] { "/BuildAgents" });
+    machine.SaveSettings();
+
+The PowerShell Set-VBoxMachine cmdlet batches any supplied parameters, saves once, supports pipeline input and provides -WhatIf/-Confirm:
+
+    $machine | Set-VBoxMachine -Description 'Build agent VM' -CPUCount 4 -MemorySize 8192 -Groups '/BuildAgents' -PassThru
+
 ## Unregistering and removing a machine
 
 `VirtualBoxMachine.UnregisterAndDeleteConfig` performs the Main API `IMachine.Unregister` followed by `IMachine.DeleteConfig` and returns a `VirtualBoxProgress` for the asynchronous cleanup. The default `UnregisterOnly` mode removes the registration/configuration while preserving media files. `DetachAllReturnNone` detaches all media but preserves their files; `DetachAllReturnHardDisksOnly` returns hard disks for deletion; `Full` returns all media for deletion. VirtualBox 7.0+ additionally supports `DetachAllReturnHardDisksAndVMRemovable`.

@@ -462,12 +462,30 @@ public sealed class VirtualBoxRuntimeIntegrationTests
             Assert.Equal("Other_64", machine.OSTypeId);
             Assert.False(string.IsNullOrWhiteSpace(machine.Id));
 
+            machine.SetName(machineName);
+            machine.SetDescription("Managed API integration test");
+            machine.SetOSTypeId("Other_64");
+            machine.SetCPUCount(2);
+            machine.SetMemorySize(512);
+            machine.SetGroups(new[] { "/sdk-managed" });
+
             connection.RegisterMachine(machine);
             registered = true;
+            machine.SaveSettings();
+
+            Assert.Equal("Managed API integration test", machine.Description);
+            Assert.Equal(2u, machine.CPUCount);
+            Assert.Equal(512u, machine.MemorySize);
+            Assert.Contains("/sdk-managed", machine.GetGroups());
 
             using var found = connection.FindMachine(machine.Id);
             Assert.Equal(machine.Id, found.Id);
             Assert.Equal(machineName, found.Name);
+            Assert.Equal("Managed API integration test", found.Description);
+            Assert.Equal("Other_64", found.OSTypeId);
+            Assert.Equal(2u, found.CPUCount);
+            Assert.Equal(512u, found.MemorySize);
+            Assert.Contains("/sdk-managed", found.GetGroups());
             Assert.Equal(settingsFile, found.SettingsFilePath);
         }
         finally

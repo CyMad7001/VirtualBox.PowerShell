@@ -150,3 +150,5 @@ Both commands support `-WhatIf` and `-Confirm`. `New-VBoxMachine` accepts `-Sett
 
 
 `Remove-VBoxMachine` supports `-WhatIf`/`-Confirm` and returns asynchronous cleanup progress. Its default `UnregisterOnly` mode preserves media; `-CleanupMode Full` is destructive and can delete attached media.
+
+Set-VBoxMachine batches the supplied configuration changes and calls SaveSettings() once; it supports -WhatIf, -Confirm and -PassThru.

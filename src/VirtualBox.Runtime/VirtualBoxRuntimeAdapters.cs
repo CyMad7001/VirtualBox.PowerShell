@@ -44,6 +44,12 @@ internal interface IVirtualBoxMachineAdapter : IDisposable
     string GetExtraData(string key);
     IReadOnlyList<string> GetExtraDataKeys();
     IReadOnlyList<string> GetGroups();
+    void SetName(string value);
+    void SetDescription(string value);
+    void SetOSTypeId(string value);
+    void SetGroups(IReadOnlyList<string> values);
+    void SetCPUCount(uint value);
+    void SetMemorySize(uint value);
     IReadOnlyList<VirtualBoxStorageController> GetStorageControllers();
     IReadOnlyList<VirtualBoxMediumAttachment> GetMediumAttachments();
     IReadOnlyList<VirtualBoxSharedFolder> GetSharedFolders();
@@ -170,6 +176,40 @@ internal sealed class VirtualBoxRuntimeAdapter<TVirtualBox, TMachine> : IVirtual
     public void Dispose() => _session.Dispose();
 }
 
+internal sealed class VirtualBoxMachineSettingsAdapter<TMachine>
+    where TMachine : class
+{
+    private readonly Action<TMachine, string> _setName;
+    private readonly Action<TMachine, string> _setDescription;
+    private readonly Action<TMachine, string> _setOSTypeId;
+    private readonly Action<TMachine, IReadOnlyList<string>> _setGroups;
+    private readonly Action<TMachine, uint> _setCPUCount;
+    private readonly Action<TMachine, uint> _setMemorySize;
+
+    internal VirtualBoxMachineSettingsAdapter(
+        Action<TMachine, string> setName,
+        Action<TMachine, string> setDescription,
+        Action<TMachine, string> setOSTypeId,
+        Action<TMachine, IReadOnlyList<string>> setGroups,
+        Action<TMachine, uint> setCPUCount,
+        Action<TMachine, uint> setMemorySize)
+    {
+        _setName = setName ?? throw new ArgumentNullException(nameof(setName));
+        _setDescription = setDescription ?? throw new ArgumentNullException(nameof(setDescription));
+        _setOSTypeId = setOSTypeId ?? throw new ArgumentNullException(nameof(setOSTypeId));
+        _setGroups = setGroups ?? throw new ArgumentNullException(nameof(setGroups));
+        _setCPUCount = setCPUCount ?? throw new ArgumentNullException(nameof(setCPUCount));
+        _setMemorySize = setMemorySize ?? throw new ArgumentNullException(nameof(setMemorySize));
+    }
+
+    internal void SetName(TMachine machine, string value) => _setName(machine, value);
+    internal void SetDescription(TMachine machine, string value) => _setDescription(machine, value);
+    internal void SetOSTypeId(TMachine machine, string value) => _setOSTypeId(machine, value);
+    internal void SetGroups(TMachine machine, IReadOnlyList<string> values) => _setGroups(machine, values);
+    internal void SetCPUCount(TMachine machine, uint value) => _setCPUCount(machine, value);
+    internal void SetMemorySize(TMachine machine, uint value) => _setMemorySize(machine, value);
+}
+
 internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMachineAdapter
     where TMachine : class
 {
@@ -213,6 +253,7 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
     private readonly Action<TMachine, string, string, string> _setGuestProperty;
     private readonly Action<TMachine, string> _deleteGuestProperty;
     private readonly Func<TMachine, VirtualBoxMachineCleanupMode, VirtualBoxProgress> _unregisterAndDeleteConfig;
+    private readonly VirtualBoxMachineSettingsAdapter<TMachine> _settingsAdapter;
 
     internal VirtualBoxMachineRuntimeAdapter(
         TMachine machine,
@@ -254,7 +295,8 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
         Func<TMachine, IReadOnlyList<VirtualBoxUsbController>> getUsbControllers,
         Func<TMachine, uint, VirtualBoxNetworkAdapter> getNetworkAdapter,
         Func<TMachine, IReadOnlyList<VirtualBoxUsbDeviceFilter>> getUsbDeviceFilters,
-        Func<TMachine, VirtualBoxMachineCleanupMode, VirtualBoxProgress> unregisterAndDeleteConfig)
+        Func<TMachine, VirtualBoxMachineCleanupMode, VirtualBoxProgress> unregisterAndDeleteConfig,
+        VirtualBoxMachineSettingsAdapter<TMachine> settingsAdapter)
     {
         _machine = machine ?? throw new ArgumentNullException(nameof(machine));
         _name = name;
@@ -296,6 +338,7 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
         _getNetworkAdapter = getNetworkAdapter ?? throw new ArgumentNullException(nameof(getNetworkAdapter));
         _getUsbDeviceFilters = getUsbDeviceFilters ?? throw new ArgumentNullException(nameof(getUsbDeviceFilters));
         _unregisterAndDeleteConfig = unregisterAndDeleteConfig ?? throw new ArgumentNullException(nameof(unregisterAndDeleteConfig));
+        _settingsAdapter = settingsAdapter ?? throw new ArgumentNullException(nameof(settingsAdapter));
     }
 
     private TMachine Raw => Volatile.Read(ref _machine)
@@ -316,6 +359,12 @@ internal sealed class VirtualBoxMachineRuntimeAdapter<TMachine> : IVirtualBoxMac
     public string GetExtraData(string key) => _getExtraData(Raw, key);
     public IReadOnlyList<string> GetExtraDataKeys() => _getExtraDataKeys(Raw);
     public IReadOnlyList<string> GetGroups() => _getGroups(Raw);
+    public void SetName(string value) => _settingsAdapter.SetName(Raw, value);
+    public void SetDescription(string value) => _settingsAdapter.SetDescription(Raw, value);
+    public void SetOSTypeId(string value) => _settingsAdapter.SetOSTypeId(Raw, value);
+    public void SetGroups(IReadOnlyList<string> values) => _settingsAdapter.SetGroups(Raw, values);
+    public void SetCPUCount(uint value) => _settingsAdapter.SetCPUCount(Raw, value);
+    public void SetMemorySize(uint value) => _settingsAdapter.SetMemorySize(Raw, value);
     public IReadOnlyList<VirtualBoxStorageController> GetStorageControllers() => _getStorageControllers(Raw);
     public IReadOnlyList<VirtualBoxMediumAttachment> GetMediumAttachments() => _getMediumAttachments(Raw);
     public IReadOnlyList<VirtualBoxSharedFolder> GetSharedFolders() => _getSharedFolders(Raw);
@@ -372,6 +421,25 @@ internal enum VirtualBoxConsoleCommand
 
 internal static class MachineRuntimeOperations
 {
+    internal static void SetBstrProperty(string value, Func<IntPtr, int> setter, string operation)
+    {
+        if (value is null) throw new ArgumentNullException(nameof(value));
+        using var bstr = BStrHandle.Allocate(value);
+        HResult.ThrowIfFailed(setter(bstr.DangerousGetHandle()), operation);
+    }
+
+    internal static void SetBstrArrayProperty(IReadOnlyList<string> values, Func<IntPtr, int> setter, string operation)
+    {
+        if (values is null) throw new ArgumentNullException(nameof(values));
+        using var safeArray = ComSafeArrayMarshaller.CreateBstrArray(values);
+        HResult.ThrowIfFailed(setter(safeArray.DangerousGetHandle()), operation);
+    }
+
+    internal static void SetUIntProperty(uint value, Func<uint, int> setter, string operation)
+    {
+        HResult.ThrowIfFailed(setter(value), operation);
+    }
+
     internal delegate int UnregisterMachine<TMachine>(TMachine machine, VirtualBoxMachineCleanupMode cleanupMode, out IntPtr media);
     internal delegate int DeleteMachineConfig<TMachine>(TMachine machine, IntPtr media, out IntPtr progress);
 
@@ -1883,7 +1951,14 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 4,
                 "6.1",
                 (VirtualBox.Interop.V6_1_4.IMachine item, VirtualBoxMachineCleanupMode mode, out IntPtr media) => item.Unregister((VirtualBox.Interop.V6_1_4.CleanupMode)(int)mode, out media),
-                (VirtualBox.Interop.V6_1_4.IMachine item, IntPtr media, out IntPtr progress) => item.DeleteConfig(media, out progress)));
+                (VirtualBox.Interop.V6_1_4.IMachine item, IntPtr media, out IntPtr progress) => item.DeleteConfig(media, out progress)),
+            new VirtualBoxMachineSettingsAdapter<VirtualBox.Interop.V6_1_4.IMachine>(
+                (item, value) => MachineRuntimeOperations.SetBstrProperty(value, pointer => item.Name(pointer), "IMachine.Name (6.1)"),
+                (item, value) => MachineRuntimeOperations.SetBstrProperty(value, pointer => item.Description(pointer), "IMachine.Description (6.1)"),
+                (item, value) => MachineRuntimeOperations.SetBstrProperty(value, pointer => item.OSTypeId(pointer), "IMachine.OSTypeId (6.1)"),
+                (item, value) => MachineRuntimeOperations.SetBstrArrayProperty(value, pointer => item.Groups(pointer), "IMachine.Groups (6.1)"),
+                (item, value) => MachineRuntimeOperations.SetUIntProperty(value, count => item.CPUCount(count), "IMachine.CPUCount (6.1)"),
+                (item, value) => MachineRuntimeOperations.SetUIntProperty(value, size => item.MemorySize(size), "IMachine.MemorySize (6.1)")));
 
 
     }
@@ -2185,7 +2260,14 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 5,
                 "7.0",
                 (VirtualBox.Interop.V7_0_6.IMachine item, VirtualBoxMachineCleanupMode mode, out IntPtr media) => item.Unregister((VirtualBox.Interop.V7_0_6.CleanupMode)(int)mode, out media),
-                (VirtualBox.Interop.V7_0_6.IMachine item, IntPtr media, out IntPtr progress) => item.DeleteConfig(media, out progress)));
+                (VirtualBox.Interop.V7_0_6.IMachine item, IntPtr media, out IntPtr progress) => item.DeleteConfig(media, out progress)),
+            new VirtualBoxMachineSettingsAdapter<VirtualBox.Interop.V7_0_6.IMachine>(
+                (item, value) => MachineRuntimeOperations.SetBstrProperty(value, pointer => item.Name(pointer), "IMachine.Name (7.0)"),
+                (item, value) => MachineRuntimeOperations.SetBstrProperty(value, pointer => item.Description(pointer), "IMachine.Description (7.0)"),
+                (item, value) => MachineRuntimeOperations.SetBstrProperty(value, pointer => item.OSTypeId(pointer), "IMachine.OSTypeId (7.0)"),
+                (item, value) => MachineRuntimeOperations.SetBstrArrayProperty(value, pointer => item.Groups(pointer), "IMachine.Groups (7.0)"),
+                (item, value) => MachineRuntimeOperations.SetUIntProperty(value, count => item.CPUCount(count), "IMachine.CPUCount (7.0)"),
+                (item, value) => MachineRuntimeOperations.SetUIntProperty(value, size => item.MemorySize(size), "IMachine.MemorySize (7.0)")));
 
 
     }
@@ -2491,7 +2573,14 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 5,
                 "7.1",
                 (VirtualBox.Interop.V7_1_8.IMachine item, VirtualBoxMachineCleanupMode mode, out IntPtr media) => item.Unregister((VirtualBox.Interop.V7_1_8.CleanupMode)(int)mode, out media),
-                (VirtualBox.Interop.V7_1_8.IMachine item, IntPtr media, out IntPtr progress) => item.DeleteConfig(media, out progress)));
+                (VirtualBox.Interop.V7_1_8.IMachine item, IntPtr media, out IntPtr progress) => item.DeleteConfig(media, out progress)),
+            new VirtualBoxMachineSettingsAdapter<VirtualBox.Interop.V7_1_8.IMachine>(
+                (item, value) => MachineRuntimeOperations.SetBstrProperty(value, pointer => item.Name(pointer), "IMachine.Name (7.1)"),
+                (item, value) => MachineRuntimeOperations.SetBstrProperty(value, pointer => item.Description(pointer), "IMachine.Description (7.1)"),
+                (item, value) => MachineRuntimeOperations.SetBstrProperty(value, pointer => item.OSTypeId(pointer), "IMachine.OSTypeId (7.1)"),
+                (item, value) => MachineRuntimeOperations.SetBstrArrayProperty(value, pointer => item.Groups(pointer), "IMachine.Groups (7.1)"),
+                (item, value) => MachineRuntimeOperations.SetUIntProperty(value, count => item.CPUCount(count), "IMachine.CPUCount (7.1)"),
+                (item, value) => MachineRuntimeOperations.SetUIntProperty(value, size => item.MemorySize(size), "IMachine.MemorySize (7.1)")));
 
 
     }
@@ -2797,7 +2886,14 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 5,
                 "7.2",
                 (VirtualBox.Interop.V7_2_24.IMachine item, VirtualBoxMachineCleanupMode mode, out IntPtr media) => item.Unregister((VirtualBox.Interop.V7_2_24.CleanupMode)(int)mode, out media),
-                (VirtualBox.Interop.V7_2_24.IMachine item, IntPtr media, out IntPtr progress) => item.DeleteConfig(media, out progress)));
+                (VirtualBox.Interop.V7_2_24.IMachine item, IntPtr media, out IntPtr progress) => item.DeleteConfig(media, out progress)),
+            new VirtualBoxMachineSettingsAdapter<VirtualBox.Interop.V7_2_24.IMachine>(
+                (item, value) => MachineRuntimeOperations.SetBstrProperty(value, pointer => item.Name(pointer), "IMachine.Name (7.2)"),
+                (item, value) => MachineRuntimeOperations.SetBstrProperty(value, pointer => item.Description(pointer), "IMachine.Description (7.2)"),
+                (item, value) => MachineRuntimeOperations.SetBstrProperty(value, pointer => item.OSTypeId(pointer), "IMachine.OSTypeId (7.2)"),
+                (item, value) => MachineRuntimeOperations.SetBstrArrayProperty(value, pointer => item.Groups(pointer), "IMachine.Groups (7.2)"),
+                (item, value) => MachineRuntimeOperations.SetUIntProperty(value, count => item.CPUCount(count), "IMachine.CPUCount (7.2)"),
+                (item, value) => MachineRuntimeOperations.SetUIntProperty(value, size => item.MemorySize(size), "IMachine.MemorySize (7.2)")));
 
 
     }

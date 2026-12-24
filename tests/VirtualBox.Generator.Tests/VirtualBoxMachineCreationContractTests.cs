@@ -72,6 +72,18 @@ public sealed class VirtualBoxMachineCreationContractTests
     }
 
     [Fact]
+    public void MachineExposesCoreConfigurationSetters()
+    {
+        var type = typeof(VirtualBoxMachine);
+        foreach (var methodName in new[] { "SetName", "SetDescription", "SetOSTypeId", "SetGroups", "SetCPUCount", "SetMemorySize" })
+        {
+            var method = type.GetMethod(methodName);
+            Assert.NotNull(method);
+            Assert.Equal(typeof(void), method!.ReturnType);
+        }
+    }
+
+    [Fact]
     public void MachineExposesManagedUnregisterAndDeleteConfigProgress()
     {
         var method = typeof(VirtualBoxMachine).GetMethod(nameof(VirtualBoxMachine.UnregisterAndDeleteConfig));

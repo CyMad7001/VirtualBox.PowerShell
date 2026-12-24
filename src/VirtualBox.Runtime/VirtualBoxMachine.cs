@@ -46,6 +46,54 @@ public sealed class VirtualBoxMachine : IDisposable
     /// <summary>Gets the group paths assigned to this machine.</summary>
     public IReadOnlyList<string> GetGroups() => Adapter.GetGroups();
 
+    /// <summary>Changes the machine name. Call <see cref="SaveSettings"/> to persist the change.</summary>
+    public void SetName(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("Machine name must not be empty.", nameof(name));
+        Adapter.SetName(name);
+    }
+
+    /// <summary>Changes the machine description. Call <see cref="SaveSettings"/> to persist the change.</summary>
+    public void SetDescription(string description)
+    {
+        if (description is null) throw new ArgumentNullException(nameof(description));
+        Adapter.SetDescription(description);
+    }
+
+    /// <summary>Changes the guest OS type identifier. Call <see cref="SaveSettings"/> to persist the change.</summary>
+    public void SetOSTypeId(string osTypeId)
+    {
+        if (string.IsNullOrWhiteSpace(osTypeId)) throw new ArgumentException("OS type identifier must not be empty.", nameof(osTypeId));
+        Adapter.SetOSTypeId(osTypeId);
+    }
+
+    /// <summary>Changes the machine's group paths. An empty sequence clears all groups.</summary>
+    public void SetGroups(IEnumerable<string> groups)
+    {
+        if (groups is null) throw new ArgumentNullException(nameof(groups));
+        var values = new List<string>();
+        foreach (var group in groups)
+        {
+            if (string.IsNullOrWhiteSpace(group)) throw new ArgumentException("Group paths must not be null or empty.", nameof(groups));
+            values.Add(group);
+        }
+        Adapter.SetGroups(values);
+    }
+
+    /// <summary>Changes the configured virtual CPU count. Call <see cref="SaveSettings"/> to persist the change.</summary>
+    public void SetCPUCount(uint cpuCount)
+    {
+        if (cpuCount == 0) throw new ArgumentOutOfRangeException(nameof(cpuCount), "CPU count must be at least one.");
+        Adapter.SetCPUCount(cpuCount);
+    }
+
+    /// <summary>Changes the configured memory size in megabytes. Call <see cref="SaveSettings"/> to persist the change.</summary>
+    public void SetMemorySize(uint memorySizeMb)
+    {
+        if (memorySizeMb == 0) throw new ArgumentOutOfRangeException(nameof(memorySizeMb), "Memory size must be at least one megabyte.");
+        Adapter.SetMemorySize(memorySizeMb);
+    }
+
     /// <summary>Gets metadata for the current snapshot, or null when the machine has no current snapshot.</summary>
     public VirtualBoxSnapshot? GetCurrentSnapshotInfo() => Adapter.GetCurrentSnapshotInfo();
 

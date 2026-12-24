@@ -115,6 +115,39 @@ function Register-VBoxMachine {
     }
 }
 
+function Set-VBoxMachine {
+    [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='Medium')]
+    param(
+        [Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMachine]$Machine,
+        [string]$Name,
+        [AllowEmptyString()][string]$Description,
+        [string]$OSTypeId,
+        [uint32]$CPUCount,
+        [uint32]$MemorySize,
+        [string[]]$Groups,
+        [switch]$PassThru
+    )
+    process {
+        $changes = @('Name','Description','OSTypeId','CPUCount','MemorySize','Groups') | Where-Object { $PSBoundParameters.ContainsKey($_) }
+        if ($changes.Count -eq 0) {
+            if ($PassThru) { $Machine }
+        }
+        else {
+            $action = "Update machine settings: $($changes -join ', ')"
+            if ($PSCmdlet.ShouldProcess($Machine.Name, $action)) {
+                if ($PSBoundParameters.ContainsKey('Name')) { $Machine.SetName($Name) }
+                if ($PSBoundParameters.ContainsKey('Description')) { $Machine.SetDescription($Description) }
+                if ($PSBoundParameters.ContainsKey('OSTypeId')) { $Machine.SetOSTypeId($OSTypeId) }
+                if ($PSBoundParameters.ContainsKey('CPUCount')) { $Machine.SetCPUCount($CPUCount) }
+                if ($PSBoundParameters.ContainsKey('MemorySize')) { $Machine.SetMemorySize($MemorySize) }
+                if ($PSBoundParameters.ContainsKey('Groups')) { $Machine.SetGroups($Groups) }
+                $Machine.SaveSettings()
+                if ($PassThru) { $Machine }
+            }
+        }
+    }
+}
+
 function Remove-VBoxMachine {
     [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='High')]
     param(
@@ -668,4 +701,4 @@ function Get-VBoxMachineSummary {
 
 Initialize-VirtualBoxModule
 
-Export-ModuleMember -Function Connect-VirtualBox,Disconnect-VirtualBox,Get-VBoxVersion,Get-VBoxMachine,New-VBoxMachine,Register-VBoxMachine,Remove-VBoxMachine,Get-VBoxStorageController,Get-VBoxMediumAttachment,Get-VBoxMachineSummary,Get-VBoxMachineAcpiStatus,Get-VBoxMachineConfiguration,Get-VBoxMachineExtraData,Get-VBoxMachineGroups,Get-VBoxCurrentSnapshot,Get-VBoxSnapshot,Restore-VBoxSnapshot,Get-VBoxHostUsbDevice,Get-VBoxHostNetworkInterface,Get-VBoxMachineGuestProperty,Get-VBoxMachineSharedFolder,Get-VBoxMachineUsbController,Get-VBoxMachineUsbDeviceFilter,Get-VBoxHostUsbDeviceFilter,Get-VBoxMachineNetworkAdapter,Get-VBoxMachineGuestProperties,Set-VBoxMachineGuestProperty,Remove-VBoxMachineGuestProperty,Get-VBoxHost,Get-VBoxSystemProperties,Get-VBoxHostInfo,Get-VBoxSystemPropertiesInfo,Start-VBoxMachine,Stop-VBoxMachine,Suspend-VBoxMachine,Resume-VBoxMachine,Reset-VBoxMachine,Send-VBoxPowerButton,Send-VBoxSleepButton,Save-VBoxMachineState,New-VBoxSnapshot,Remove-VBoxSnapshot,Wait-VBoxOperation
+Export-ModuleMember -Function Connect-VirtualBox,Disconnect-VirtualBox,Get-VBoxVersion,Get-VBoxMachine,New-VBoxMachine,Register-VBoxMachine,Set-VBoxMachine,Remove-VBoxMachine,Get-VBoxStorageController,Get-VBoxMediumAttachment,Get-VBoxMachineSummary,Get-VBoxMachineAcpiStatus,Get-VBoxMachineConfiguration,Get-VBoxMachineExtraData,Get-VBoxMachineGroups,Get-VBoxCurrentSnapshot,Get-VBoxSnapshot,Restore-VBoxSnapshot,Get-VBoxHostUsbDevice,Get-VBoxHostNetworkInterface,Get-VBoxMachineGuestProperty,Get-VBoxMachineSharedFolder,Get-VBoxMachineUsbController,Get-VBoxMachineUsbDeviceFilter,Get-VBoxHostUsbDeviceFilter,Get-VBoxMachineNetworkAdapter,Get-VBoxMachineGuestProperties,Set-VBoxMachineGuestProperty,Remove-VBoxMachineGuestProperty,Get-VBoxHost,Get-VBoxSystemProperties,Get-VBoxHostInfo,Get-VBoxSystemPropertiesInfo,Start-VBoxMachine,Stop-VBoxMachine,Suspend-VBoxMachine,Resume-VBoxMachine,Reset-VBoxMachine,Send-VBoxPowerButton,Send-VBoxSleepButton,Save-VBoxMachineState,New-VBoxSnapshot,Remove-VBoxSnapshot,Wait-VBoxOperation

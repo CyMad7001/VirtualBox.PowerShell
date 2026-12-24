@@ -78,13 +78,13 @@ $machine = New-VBoxMachine -Name 'Build VM' -OSTypeId 'Ubuntu_64' -Group '/Devel
 Register-VBoxMachine -Machine $machine
 ```
 
-`New-VBoxMachine` returns an unregistered machine definition; `Register-VBoxMachine` registers it. The release-specific adapters use the verified 6.1, 7.0, 7.1 and 7.2 `CreateMachine` signatures. Encrypted creation is not exposed yet. Explicit `X86`/`ARM` platform selection is available on 7.1+; the default `Host` choice resolves to the detected host architecture. The 6.1/7.0 APIs reject explicit platform choices. See [Machine creation and registration](docs/Runtime/Machine-Creation.md).
+`New-VBoxMachine` returns an unregistered machine definition, `Register-VBoxMachine` registers it, `Set-VBoxMachine` batches common configuration changes, and `Remove-VBoxMachine` unregisters/deletes configuration with an explicit media-cleanup policy. The create/register/remove path passes the opt-in Windows runtime matrix; the new configuration setter integration test is being validated across the release families.
 
 ## Runtime library
 
 `VirtualBox.Runtime` targets `netstandard2.0` and `net8.0`. The `netstandard2.0` build is suitable for Windows PowerShell 5.1 and older PowerShell 7 hosts; `net8.0` is available for PowerShell 7.4 and later. It provides explicit ownership helpers for BSTRs, VARIANTs, SAFEARRAYs and COM interface pointers, and translates failing HRESULTs into `VirtualBoxComException` with the operation name and original code.
 
-`VirtualBoxConnection` provides version discovery, machine enumeration/lookup, and host/system-property access. `VirtualBoxMachine` exposes common identity/configuration/state properties and the current lifecycle operations: launch, power-down, pause, resume, reset, save-state, take snapshot and delete snapshot. Progress objects own their COM progress reference and retain/release session resources in a defined order. Dispose connection, machine, progress and snapshot-operation objects when finished.
+`VirtualBoxMachine` exposes common identity/configuration/state properties, release-neutral setters for name, description, OS type, groups, CPU count and memory size, and lifecycle operations including launch, power-down, pause, resume, reset, save-state, snapshots and managed unregister/delete-config. Call `SaveSettings()` after batching configuration changes.
 
 ```csharp
 using VirtualBox.Runtime;
