@@ -43,6 +43,8 @@
         'Get-VBoxHostNetworkInterface',
         'Get-VBoxMachineGuestProperty',
         'Get-VBoxMachineSharedFolder',
+        'Add-VBoxMachineSharedFolder',
+        'Remove-VBoxMachineSharedFolder',
         'Get-VBoxMachineUsbController',
         'Get-VBoxMachineUsbDeviceFilter',
         'Get-VBoxHostUsbDeviceFilter',
