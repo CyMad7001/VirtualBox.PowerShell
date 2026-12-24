@@ -60,6 +60,8 @@ $expectedCommands = @(
     'Get-VBoxMachineUsbController',
     'Get-VBoxMachineNetworkAdapter',
     'Set-VBoxMachineNetworkAdapter',
+    'Get-VBoxMachineNetworkAdapterProperty',
+    'Set-VBoxMachineNetworkAdapterProperty',
     'Get-VBoxMachineUsbDeviceFilter',
     'Get-VBoxHostUsbDeviceFilter',
     'Get-VBoxMachineGuestProperties',
@@ -175,9 +177,22 @@ if ($machineNetworkAdapterCommand.Parameters['Slot'].ParameterType -ne [uint32])
 }
 
 $setNetworkAdapterCommand = Get-Command Set-VBoxMachineNetworkAdapter -Module $module.Name
-foreach ($parameterName in @('Machine', 'Slot', 'AdapterType', 'Enabled', 'MACAddress', 'AttachmentType', 'BridgedInterface', 'HostOnlyInterface', 'InternalNetwork', 'NATNetwork', 'GenericDriver', 'CableConnected', 'PromiscuousModePolicy', 'TraceEnabled', 'TraceFile', 'BootPriority', 'BandwidthGroup')) {
+foreach ($parameterName in @('Machine', 'Slot', 'AdapterType', 'Enabled', 'MACAddress', 'AttachmentType', 'BridgedInterface', 'HostOnlyInterface', 'InternalNetwork', 'NATNetwork', 'GenericDriver', 'CableConnected', 'PromiscuousModePolicy', 'TraceEnabled', 'TraceFile', 'BootPriority', 'BandwidthGroup', 'CloudNetwork', 'HostOnlyNetwork', 'LineSpeed', 'Properties')) {
     if (-not $setNetworkAdapterCommand.Parameters.ContainsKey($parameterName)) {
         throw "Set-VBoxMachineNetworkAdapter must expose the '$parameterName' parameter."
+    }
+}
+
+$getAdapterPropertyCommand = Get-Command Get-VBoxMachineNetworkAdapterProperty -Module $module.Name
+foreach ($parameterName in @('Machine', 'Slot', 'Name')) {
+    if (-not $getAdapterPropertyCommand.Parameters.ContainsKey($parameterName)) {
+        throw "Get-VBoxMachineNetworkAdapterProperty must expose the '$parameterName' parameter."
+    }
+}
+$setAdapterPropertyCommand = Get-Command Set-VBoxMachineNetworkAdapterProperty -Module $module.Name
+foreach ($parameterName in @('Machine', 'Slot', 'Name', 'Value')) {
+    if (-not $setAdapterPropertyCommand.Parameters.ContainsKey($parameterName)) {
+        throw "Set-VBoxMachineNetworkAdapterProperty must expose the '$parameterName' parameter."
     }
 }
 

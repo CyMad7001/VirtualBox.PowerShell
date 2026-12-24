@@ -50,6 +50,8 @@
         'Get-VBoxHostUsbDeviceFilter',
         'Get-VBoxMachineNetworkAdapter',
         'Set-VBoxMachineNetworkAdapter',
+        'Get-VBoxMachineNetworkAdapterProperty',
+        'Set-VBoxMachineNetworkAdapterProperty',
         'Get-VBoxMachineGuestProperties',
         'Set-VBoxMachineGuestProperty',
         'Remove-VBoxMachineGuestProperty',

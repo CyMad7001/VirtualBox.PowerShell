@@ -39,4 +39,7 @@ public sealed class VirtualBoxNetworkAdapter
     public string TraceFile { get; }
     public uint BootPriority { get; }
     public string BandwidthGroup { get; }
+    public string CloudNetwork { get; internal set; } = string.Empty;
+    public string? HostOnlyNetwork { get; internal set; }
+    public uint LineSpeed { get; internal set; }
 }

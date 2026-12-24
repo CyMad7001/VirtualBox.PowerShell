@@ -540,6 +540,9 @@ function Get-VBoxMachineNetworkAdapter {
             TraceFile = $adapter.TraceFile
             BootPriority = $adapter.BootPriority
             BandwidthGroup = $adapter.BandwidthGroup
+            CloudNetwork = $adapter.CloudNetwork
+            HostOnlyNetwork = $adapter.HostOnlyNetwork
+            LineSpeed = $adapter.LineSpeed
             Machine = $Machine
         }
     }
@@ -564,7 +567,11 @@ function Set-VBoxMachineNetworkAdapter {
         [Parameter()][Nullable[bool]]$TraceEnabled,
         [Parameter()][AllowEmptyString()][string]$TraceFile,
         [Parameter()][Nullable[uint32]]$BootPriority,
-        [Parameter()][AllowEmptyString()][string]$BandwidthGroup
+        [Parameter()][AllowEmptyString()][string]$BandwidthGroup,
+        [Parameter()][AllowEmptyString()][string]$CloudNetwork,
+        [Parameter()][AllowEmptyString()][string]$HostOnlyNetwork,
+        [Parameter()][Nullable[uint32]]$LineSpeed,
+        [Parameter()][System.Collections.IDictionary]$Properties
     )
     process {
         $configuration = [VirtualBox.Runtime.VirtualBoxNetworkAdapterConfiguration]::new()
@@ -583,6 +590,16 @@ function Set-VBoxMachineNetworkAdapter {
         if ($PSBoundParameters.ContainsKey('TraceFile')) { $configuration.TraceFile = $TraceFile }
         if ($PSBoundParameters.ContainsKey('BootPriority')) { $configuration.BootPriority = $BootPriority }
         if ($PSBoundParameters.ContainsKey('BandwidthGroup')) { $configuration.BandwidthGroup = $BandwidthGroup }
+        if ($PSBoundParameters.ContainsKey('CloudNetwork')) { $configuration.CloudNetwork = $CloudNetwork }
+        if ($PSBoundParameters.ContainsKey('HostOnlyNetwork')) { $configuration.HostOnlyNetwork = $HostOnlyNetwork }
+        if ($PSBoundParameters.ContainsKey('LineSpeed')) { $configuration.LineSpeed = $LineSpeed }
+        if ($PSBoundParameters.ContainsKey('Properties')) {
+            $propertyValues = [System.Collections.Generic.Dictionary[string,string]]::new()
+            foreach ($propertyName in $Properties.Keys) {
+                $propertyValues.Add([string]$propertyName, [string]$Properties[$propertyName])
+            }
+            $configuration.Properties = $propertyValues
+        }
 
         if ($PSCmdlet.ShouldProcess($Machine.Name, "Configure network adapter slot $Slot")) {
             $Machine.SetNetworkAdapterConfiguration($Slot, $configuration)
@@ -964,4 +981,38 @@ function Remove-VBoxMediumAttachment {
 
 Initialize-VirtualBoxModule
 
-Export-ModuleMember -Function Connect-VirtualBox,Disconnect-VirtualBox,Get-VBoxVersion,Get-VBoxMachine,New-VBoxMachine,Open-VBoxMachine,Register-VBoxMachine,Set-VBoxMachine,Remove-VBoxMachine,Get-VBoxStorageController,Add-VBoxStorageController,Remove-VBoxStorageController,Set-VBoxStorageControllerPortCount,Set-VBoxStorageControllerType,Set-VBoxStorageControllerUseHostIOCache,Set-VBoxStorageControllerBootable,Get-VBoxMediumAttachment,Open-VBoxMedium,Close-VBoxMedium,Add-VBoxMediumAttachment,Remove-VBoxMediumAttachment,Get-VBoxMachineSummary,Get-VBoxMachineAcpiStatus,Get-VBoxMachineConfiguration,Get-VBoxMachineExtraData,Set-VBoxMachineExtraData,Get-VBoxMachineGroups,Get-VBoxCurrentSnapshot,Get-VBoxSnapshot,Restore-VBoxSnapshot,Get-VBoxHostUsbDevice,Get-VBoxHostNetworkInterface,Get-VBoxMachineGuestProperty,Get-VBoxMachineSharedFolder,Add-VBoxMachineSharedFolder,Remove-VBoxMachineSharedFolder,Get-VBoxMachineUsbController,Get-VBoxMachineUsbDeviceFilter,Get-VBoxHostUsbDeviceFilter,Get-VBoxMachineNetworkAdapter,Set-VBoxMachineNetworkAdapter,Get-VBoxMachineGuestProperties,Set-VBoxMachineGuestProperty,Remove-VBoxMachineGuestProperty,Get-VBoxHost,Get-VBoxSystemProperties,Get-VBoxHostInfo,Get-VBoxSystemPropertiesInfo,Start-VBoxMachine,Stop-VBoxMachine,Suspend-VBoxMachine,Resume-VBoxMachine,Reset-VBoxMachine,Send-VBoxPowerButton,Send-VBoxSleepButton,Save-VBoxMachineState,New-VBoxSnapshot,Remove-VBoxSnapshot,Wait-VBoxOperation
+
+function Get-VBoxMachineNetworkAdapterProperty {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMachine]$Machine,
+        [Parameter(Mandatory=$true)][uint32]$Slot,
+        [Parameter(Mandatory=$true)][ValidateNotNullOrEmpty()][string]$Name
+    )
+    process {
+        [pscustomobject]@{
+            MachineName = $Machine.Name
+            Slot = $Slot
+            Name = $Name
+            Value = $Machine.GetNetworkAdapterProperty($Slot, $Name)
+        }
+    }
+}
+
+function Set-VBoxMachineNetworkAdapterProperty {
+    [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='Medium')]
+    param(
+        [Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMachine]$Machine,
+        [Parameter(Mandatory=$true)][uint32]$Slot,
+        [Parameter(Mandatory=$true)][ValidateNotNullOrEmpty()][string]$Name,
+        [Parameter(Mandatory=$true)][AllowEmptyString()][string]$Value
+    )
+    process {
+        if ($PSCmdlet.ShouldProcess($Machine.Name, "Set network adapter slot $Slot property '$Name'")) {
+            $Machine.SetNetworkAdapterProperty($Slot, $Name, $Value)
+            Get-VBoxMachineNetworkAdapterProperty -Machine $Machine -Slot $Slot -Name $Name
+        }
+    }
+}
+
+Export-ModuleMember -Function Connect-VirtualBox,Disconnect-VirtualBox,Get-VBoxVersion,Get-VBoxMachine,New-VBoxMachine,Open-VBoxMachine,Register-VBoxMachine,Set-VBoxMachine,Remove-VBoxMachine,Get-VBoxStorageController,Add-VBoxStorageController,Remove-VBoxStorageController,Set-VBoxStorageControllerPortCount,Set-VBoxStorageControllerType,Set-VBoxStorageControllerUseHostIOCache,Set-VBoxStorageControllerBootable,Get-VBoxMediumAttachment,Open-VBoxMedium,Close-VBoxMedium,Add-VBoxMediumAttachment,Remove-VBoxMediumAttachment,Get-VBoxMachineSummary,Get-VBoxMachineAcpiStatus,Get-VBoxMachineConfiguration,Get-VBoxMachineExtraData,Set-VBoxMachineExtraData,Get-VBoxMachineGroups,Get-VBoxCurrentSnapshot,Get-VBoxSnapshot,Restore-VBoxSnapshot,Get-VBoxHostUsbDevice,Get-VBoxHostNetworkInterface,Get-VBoxMachineGuestProperty,Get-VBoxMachineSharedFolder,Add-VBoxMachineSharedFolder,Remove-VBoxMachineSharedFolder,Get-VBoxMachineUsbController,Get-VBoxMachineUsbDeviceFilter,Get-VBoxHostUsbDeviceFilter,Get-VBoxMachineNetworkAdapter,Set-VBoxMachineNetworkAdapter,Get-VBoxMachineNetworkAdapterProperty,Set-VBoxMachineNetworkAdapterProperty,Get-VBoxMachineGuestProperties,Set-VBoxMachineGuestProperty,Remove-VBoxMachineGuestProperty,Get-VBoxHost,Get-VBoxSystemProperties,Get-VBoxHostInfo,Get-VBoxSystemPropertiesInfo,Start-VBoxMachine,Stop-VBoxMachine,Suspend-VBoxMachine,Resume-VBoxMachine,Reset-VBoxMachine,Send-VBoxPowerButton,Send-VBoxSleepButton,Save-VBoxMachineState,New-VBoxSnapshot,Remove-VBoxSnapshot,Wait-VBoxOperation

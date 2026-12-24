@@ -184,7 +184,12 @@ public sealed partial class VirtualBoxMachine : IDisposable
     /// <summary>Gets immutable metadata for all machine-level shared folders.</summary>
     public IReadOnlyList<VirtualBoxSharedFolder> GetSharedFolders() => Adapter.GetSharedFolders();
     public IReadOnlyList<VirtualBoxUsbController> GetUsbControllers() => Adapter.GetUsbControllers();
-    public VirtualBoxNetworkAdapter GetNetworkAdapter(uint slot) => Adapter.GetNetworkAdapter(slot);
+    public VirtualBoxNetworkAdapter GetNetworkAdapter(uint slot)
+    {
+        var adapter = Adapter.GetNetworkAdapter(slot);
+        PopulateExtendedNetworkAdapterProperties(slot, adapter);
+        return adapter;
+    }
     public IReadOnlyList<VirtualBoxUsbDeviceFilter> GetUsbDeviceFilters() => Adapter.GetUsbDeviceFilters();
 
     public bool GuestEnteredAcpiMode => Adapter.GuestEnteredAcpiMode;

@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace VirtualBox.Runtime;
 
 /// <summary>Optional updates for a single VirtualBox network-adapter slot. Null values leave existing settings unchanged.</summary>
@@ -19,6 +21,10 @@ public sealed class VirtualBoxNetworkAdapterConfiguration
     public string? TraceFile { get; set; }
     public uint? BootPriority { get; set; }
     public string? BandwidthGroup { get; set; }
+    public string? CloudNetwork { get; set; }
+    public string? HostOnlyNetwork { get; set; }
+    public uint? LineSpeed { get; set; }
+    public IReadOnlyDictionary<string, string>? Properties { get; set; }
 
     internal bool HasChanges =>
         AdapterType is not null ||
@@ -35,5 +41,9 @@ public sealed class VirtualBoxNetworkAdapterConfiguration
         TraceEnabled.HasValue ||
         TraceFile is not null ||
         BootPriority.HasValue ||
-        BandwidthGroup is not null;
+        BandwidthGroup is not null ||
+        CloudNetwork is not null ||
+        HostOnlyNetwork is not null ||
+        LineSpeed.HasValue ||
+        (Properties is not null && Properties.Count > 0);
 }

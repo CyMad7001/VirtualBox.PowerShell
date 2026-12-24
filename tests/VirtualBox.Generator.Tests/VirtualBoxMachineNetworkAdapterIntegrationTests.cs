@@ -31,9 +31,17 @@ public sealed class VirtualBoxMachineNetworkAdapterIntegrationTests
                 AdapterType = "Am79C973",
                 AttachmentType = "Internal",
                 MACAddress = macAddress,
-                InternalNetwork = "SDKInternal"
+                InternalNetwork = "SDKInternal",
+                CloudNetwork = string.Empty
             });
             machine.SaveSettings();
+            if (apiVersion!.StartsWith("6.1", StringComparison.OrdinalIgnoreCase))
+            {
+                Assert.Throws<NotSupportedException>(() => machine.SetNetworkAdapterConfiguration(0, new VirtualBoxNetworkAdapterConfiguration
+                {
+                    HostOnlyNetwork = string.Empty
+                }));
+            }
 
             connection.RegisterMachine(machine);
             registered = true;
@@ -44,8 +52,16 @@ public sealed class VirtualBoxMachineNetworkAdapterIntegrationTests
                 CableConnected = true,
                 PromiscuousModePolicy = "Deny",
                 TraceEnabled = false,
-                BootPriority = 1
+                BootPriority = 1,
+                LineSpeed = 1000
             });
+            if (!apiVersion!.StartsWith("6.1", StringComparison.OrdinalIgnoreCase))
+            {
+                machine.SetNetworkAdapterConfiguration(0, new VirtualBoxNetworkAdapterConfiguration
+                {
+                    HostOnlyNetwork = string.Empty
+                });
+            }
 
             var adapter = machine.GetNetworkAdapter(0);
             Assert.True(adapter.Enabled);
@@ -53,6 +69,12 @@ public sealed class VirtualBoxMachineNetworkAdapterIntegrationTests
             Assert.Equal("Am79C973", adapter.AdapterType);
             Assert.Equal("Internal", adapter.AttachmentType);
             Assert.Equal("SDKInternal", adapter.InternalNetwork);
+            Assert.Equal(string.Empty, adapter.CloudNetwork);
+            if (apiVersion!.StartsWith("6.1", StringComparison.OrdinalIgnoreCase))
+                Assert.Null(adapter.HostOnlyNetwork);
+            else
+                Assert.Equal(string.Empty, adapter.HostOnlyNetwork);
+            Assert.Equal((uint)1000, adapter.LineSpeed);
             Assert.False(adapter.TraceEnabled);
             Assert.True(adapter.CableConnected);
             Assert.Equal("Deny", adapter.PromiscuousModePolicy);

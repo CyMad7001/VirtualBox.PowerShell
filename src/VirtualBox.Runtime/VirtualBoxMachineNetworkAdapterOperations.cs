@@ -26,6 +26,16 @@ public sealed partial class VirtualBoxMachine
             throw new ArgumentException("An attachment type is required.", nameof(configuration));
         if (configuration.PromiscuousModePolicy is not null && string.IsNullOrWhiteSpace(configuration.PromiscuousModePolicy))
             throw new ArgumentException("A promiscuous-mode policy is required.", nameof(configuration));
+        if (configuration.Properties is not null)
+        {
+            foreach (var property in configuration.Properties)
+            {
+                if (string.IsNullOrWhiteSpace(property.Key))
+                    throw new ArgumentException("Network adapter property names cannot be empty.", nameof(configuration));
+                if (property.Value is null)
+                    throw new ArgumentException($"Network adapter property '{property.Key}' cannot have a null value.", nameof(configuration));
+            }
+        }
 
         if (IsRegistered)
         {
@@ -50,6 +60,164 @@ public sealed partial class VirtualBoxMachine
                 break;
             case VirtualBox.Interop.V7_2_24.IMachine machine72:
                 ApplyNetworkAdapterConfigurationV72(machine72, slot, configuration);
+                break;
+            default:
+                throw new NotSupportedException("The machine COM interface does not match a supported VirtualBox release family.");
+        }
+    }
+
+    /// <summary>Reads one driver-specific network-adapter property.</summary>
+    public string GetNetworkAdapterProperty(uint slot, string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("A property name is required.", nameof(name));
+        var value = string.Empty;
+        switch (Adapter.RawObject)
+        {
+            case VirtualBox.Interop.V6_1_4.IMachine machine61:
+                WithNetworkAdapter(machine61, slot,
+                    (VirtualBox.Interop.V6_1_4.IMachine item, uint adapterSlot, out IntPtr pointer) => item.GetNetworkAdapter(adapterSlot, out pointer),
+                    pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.INetworkAdapter>(pointer),
+                    adapter => value = ReadNetworkAdapterProperty(adapter, name,
+                        (VirtualBox.Interop.V6_1_4.INetworkAdapter item, IntPtr key, out IntPtr result) => item.GetProperty(key, out result)));
+                break;
+            case VirtualBox.Interop.V7_0_6.IMachine machine70:
+                WithNetworkAdapter(machine70, slot,
+                    (VirtualBox.Interop.V7_0_6.IMachine item, uint adapterSlot, out IntPtr pointer) => item.GetNetworkAdapter(adapterSlot, out pointer),
+                    pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.INetworkAdapter>(pointer),
+                    adapter => value = ReadNetworkAdapterProperty(adapter, name,
+                        (VirtualBox.Interop.V7_0_6.INetworkAdapter item, IntPtr key, out IntPtr result) => item.GetProperty(key, out result)));
+                break;
+            case VirtualBox.Interop.V7_1_8.IMachine machine71:
+                WithNetworkAdapter(machine71, slot,
+                    (VirtualBox.Interop.V7_1_8.IMachine item, uint adapterSlot, out IntPtr pointer) => item.GetNetworkAdapter(adapterSlot, out pointer),
+                    pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.INetworkAdapter>(pointer),
+                    adapter => value = ReadNetworkAdapterProperty(adapter, name,
+                        (VirtualBox.Interop.V7_1_8.INetworkAdapter item, IntPtr key, out IntPtr result) => item.GetProperty(key, out result)));
+                break;
+            case VirtualBox.Interop.V7_2_24.IMachine machine72:
+                WithNetworkAdapter(machine72, slot,
+                    (VirtualBox.Interop.V7_2_24.IMachine item, uint adapterSlot, out IntPtr pointer) => item.GetNetworkAdapter(adapterSlot, out pointer),
+                    pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.INetworkAdapter>(pointer),
+                    adapter => value = ReadNetworkAdapterProperty(adapter, name,
+                        (VirtualBox.Interop.V7_2_24.INetworkAdapter item, IntPtr key, out IntPtr result) => item.GetProperty(key, out result)));
+                break;
+            default:
+                throw new NotSupportedException("The machine COM interface does not match a supported VirtualBox release family.");
+        }
+        return value;
+    }
+
+    /// <summary>Sets one driver-specific network-adapter property using the normal machine write-lock path.</summary>
+    public void SetNetworkAdapterProperty(uint slot, string name, string value)
+    {
+        if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("A property name is required.", nameof(name));
+        if (value is null) throw new ArgumentNullException(nameof(value));
+        SetNetworkAdapterConfiguration(slot, new VirtualBoxNetworkAdapterConfiguration
+        {
+            Properties = new System.Collections.Generic.Dictionary<string, string>(StringComparer.Ordinal) { [name] = value }
+        });
+    }
+
+    private delegate int NetworkAdapterPropertyGetter<TAdapter>(TAdapter adapter, IntPtr name, out IntPtr value);
+
+    private static string ReadNetworkAdapterProperty<TAdapter>(
+        TAdapter adapter, string name, NetworkAdapterPropertyGetter<TAdapter> getter)
+    {
+        using var propertyName = BStrHandle.Allocate(name);
+        var result = getter(adapter, propertyName.DangerousGetHandle(), out var valuePointer);
+        using var propertyValue = BStrHandle.FromOwned(valuePointer);
+        HResult.ThrowIfFailed(result, "INetworkAdapter.GetProperty");
+        return propertyValue.ToManagedString() ?? string.Empty;
+    }
+
+    private delegate int NetworkAdapterBstrGetter<TAdapter>(TAdapter adapter, out IntPtr value);
+    private delegate int NetworkAdapterUIntGetter<TAdapter>(TAdapter adapter, out uint value);
+
+    private static string ReadNetworkAdapterBStr<TAdapter>(
+        TAdapter adapter, NetworkAdapterBstrGetter<TAdapter> getter, string operation)
+    {
+        var result = getter(adapter, out var pointer);
+        using var handle = BStrHandle.FromOwned(pointer);
+        HResult.ThrowIfFailed(result, operation);
+        return handle.ToManagedString() ?? string.Empty;
+    }
+
+    private static uint ReadNetworkAdapterUInt<TAdapter>(
+        TAdapter adapter, NetworkAdapterUIntGetter<TAdapter> getter, string operation)
+    {
+        var result = getter(adapter, out var value);
+        HResult.ThrowIfFailed(result, operation);
+        return value;
+    }
+
+    private void PopulateExtendedNetworkAdapterProperties(uint slot, VirtualBoxNetworkAdapter snapshot)
+    {
+        switch (Adapter.RawObject)
+        {
+            case VirtualBox.Interop.V6_1_4.IMachine machine61:
+                WithNetworkAdapter(machine61, slot,
+                    (VirtualBox.Interop.V6_1_4.IMachine item, uint adapterSlot, out IntPtr pointer) => item.GetNetworkAdapter(adapterSlot, out pointer),
+                    pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.INetworkAdapter>(pointer),
+                    adapter =>
+                    {
+                        snapshot.CloudNetwork = ReadNetworkAdapterBStr(adapter,
+                            (VirtualBox.Interop.V6_1_4.INetworkAdapter item, out IntPtr value) => item.CloudNetwork(out value),
+                            "INetworkAdapter.CloudNetwork");
+                        snapshot.LineSpeed = ReadNetworkAdapterUInt(adapter,
+                            (VirtualBox.Interop.V6_1_4.INetworkAdapter item, out uint value) => item.LineSpeed(out value),
+                            "INetworkAdapter.LineSpeed");
+                    });
+                break;
+            case VirtualBox.Interop.V7_0_6.IMachine machine70:
+                WithNetworkAdapter(machine70, slot,
+                    (VirtualBox.Interop.V7_0_6.IMachine item, uint adapterSlot, out IntPtr pointer) => item.GetNetworkAdapter(adapterSlot, out pointer),
+                    pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.INetworkAdapter>(pointer),
+                    adapter =>
+                    {
+                        snapshot.CloudNetwork = ReadNetworkAdapterBStr(adapter,
+                            (VirtualBox.Interop.V7_0_6.INetworkAdapter item, out IntPtr value) => item.CloudNetwork(out value),
+                            "INetworkAdapter.CloudNetwork");
+                        snapshot.HostOnlyNetwork = ReadNetworkAdapterBStr(adapter,
+                            (VirtualBox.Interop.V7_0_6.INetworkAdapter item, out IntPtr value) => item.HostOnlyNetwork(out value),
+                            "INetworkAdapter.HostOnlyNetwork");
+                        snapshot.LineSpeed = ReadNetworkAdapterUInt(adapter,
+                            (VirtualBox.Interop.V7_0_6.INetworkAdapter item, out uint value) => item.LineSpeed(out value),
+                            "INetworkAdapter.LineSpeed");
+                    });
+                break;
+            case VirtualBox.Interop.V7_1_8.IMachine machine71:
+                WithNetworkAdapter(machine71, slot,
+                    (VirtualBox.Interop.V7_1_8.IMachine item, uint adapterSlot, out IntPtr pointer) => item.GetNetworkAdapter(adapterSlot, out pointer),
+                    pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.INetworkAdapter>(pointer),
+                    adapter =>
+                    {
+                        snapshot.CloudNetwork = ReadNetworkAdapterBStr(adapter,
+                            (VirtualBox.Interop.V7_1_8.INetworkAdapter item, out IntPtr value) => item.CloudNetwork(out value),
+                            "INetworkAdapter.CloudNetwork");
+                        snapshot.HostOnlyNetwork = ReadNetworkAdapterBStr(adapter,
+                            (VirtualBox.Interop.V7_1_8.INetworkAdapter item, out IntPtr value) => item.HostOnlyNetwork(out value),
+                            "INetworkAdapter.HostOnlyNetwork");
+                        snapshot.LineSpeed = ReadNetworkAdapterUInt(adapter,
+                            (VirtualBox.Interop.V7_1_8.INetworkAdapter item, out uint value) => item.LineSpeed(out value),
+                            "INetworkAdapter.LineSpeed");
+                    });
+                break;
+            case VirtualBox.Interop.V7_2_24.IMachine machine72:
+                WithNetworkAdapter(machine72, slot,
+                    (VirtualBox.Interop.V7_2_24.IMachine item, uint adapterSlot, out IntPtr pointer) => item.GetNetworkAdapter(adapterSlot, out pointer),
+                    pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.INetworkAdapter>(pointer),
+                    adapter =>
+                    {
+                        snapshot.CloudNetwork = ReadNetworkAdapterBStr(adapter,
+                            (VirtualBox.Interop.V7_2_24.INetworkAdapter item, out IntPtr value) => item.CloudNetwork(out value),
+                            "INetworkAdapter.CloudNetwork");
+                        snapshot.HostOnlyNetwork = ReadNetworkAdapterBStr(adapter,
+                            (VirtualBox.Interop.V7_2_24.INetworkAdapter item, out IntPtr value) => item.HostOnlyNetwork(out value),
+                            "INetworkAdapter.HostOnlyNetwork");
+                        snapshot.LineSpeed = ReadNetworkAdapterUInt(adapter,
+                            (VirtualBox.Interop.V7_2_24.INetworkAdapter item, out uint value) => item.LineSpeed(out value),
+                            "INetworkAdapter.LineSpeed");
+                    });
                 break;
             default:
                 throw new NotSupportedException("The machine COM interface does not match a supported VirtualBox release family.");
@@ -88,7 +256,10 @@ public sealed partial class VirtualBoxMachine
     }
 
     private static void ApplyNetworkAdapterConfigurationV61(
-        VirtualBox.Interop.V6_1_4.IMachine machine, uint slot, VirtualBoxNetworkAdapterConfiguration configuration) =>
+        VirtualBox.Interop.V6_1_4.IMachine machine, uint slot, VirtualBoxNetworkAdapterConfiguration configuration)
+    {
+        if (configuration.HostOnlyNetwork is not null)
+            throw new NotSupportedException("INetworkAdapter.HostOnlyNetwork is not available in VirtualBox 6.1.");
         WithNetworkAdapter(machine, slot,
             (VirtualBox.Interop.V6_1_4.IMachine item, uint adapterSlot, out IntPtr pointer) => item.GetNetworkAdapter(adapterSlot, out pointer),
             pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.INetworkAdapter>(pointer),
@@ -111,7 +282,12 @@ public sealed partial class VirtualBoxMachine
                 (item, value) => item.TraceEnabled(value),
                 (item, value) => item.TraceFile(value),
                 (item, value) => item.BootPriority(value),
-                (item, value) => item.BandwidthGroup(value)));
+                (item, value) => item.BandwidthGroup(value),
+                (item, value) => item.CloudNetwork(value),
+                null,
+                (item, value) => item.LineSpeed(value),
+                (item, key, value) => item.SetProperty(key, value)));
+    }
     private static void ApplyNetworkAdapterConfigurationV70(
         VirtualBox.Interop.V7_0_6.IMachine machine, uint slot, VirtualBoxNetworkAdapterConfiguration configuration) =>
         WithNetworkAdapter(machine, slot,
@@ -136,7 +312,11 @@ public sealed partial class VirtualBoxMachine
                 (item, value) => item.TraceEnabled(value),
                 (item, value) => item.TraceFile(value),
                 (item, value) => item.BootPriority(value),
-                (item, value) => item.BandwidthGroup(value)));
+                (item, value) => item.BandwidthGroup(value),
+                (item, value) => item.CloudNetwork(value),
+                (item, value) => item.HostOnlyNetwork(value),
+                (item, value) => item.LineSpeed(value),
+                (item, key, value) => item.SetProperty(key, value)));
     private static void ApplyNetworkAdapterConfigurationV71(
         VirtualBox.Interop.V7_1_8.IMachine machine, uint slot, VirtualBoxNetworkAdapterConfiguration configuration) =>
         WithNetworkAdapter(machine, slot,
@@ -161,7 +341,11 @@ public sealed partial class VirtualBoxMachine
                 (item, value) => item.TraceEnabled(value),
                 (item, value) => item.TraceFile(value),
                 (item, value) => item.BootPriority(value),
-                (item, value) => item.BandwidthGroup(value)));
+                (item, value) => item.BandwidthGroup(value),
+                (item, value) => item.CloudNetwork(value),
+                (item, value) => item.HostOnlyNetwork(value),
+                (item, value) => item.LineSpeed(value),
+                (item, key, value) => item.SetProperty(key, value)));
     private static void ApplyNetworkAdapterConfigurationV72(
         VirtualBox.Interop.V7_2_24.IMachine machine, uint slot, VirtualBoxNetworkAdapterConfiguration configuration) =>
         WithNetworkAdapter(machine, slot,
@@ -186,7 +370,11 @@ public sealed partial class VirtualBoxMachine
                 (item, value) => item.TraceEnabled(value),
                 (item, value) => item.TraceFile(value),
                 (item, value) => item.BootPriority(value),
-                (item, value) => item.BandwidthGroup(value)));
+                (item, value) => item.BandwidthGroup(value),
+                (item, value) => item.CloudNetwork(value),
+                (item, value) => item.HostOnlyNetwork(value),
+                (item, value) => item.LineSpeed(value),
+                (item, key, value) => item.SetProperty(key, value)));
 
     private static void ApplyNetworkAdapterConfiguration<TAdapter, TAdapterType, TAttachmentType, TPromiscuousPolicy>(
         TAdapter adapter,
@@ -208,7 +396,11 @@ public sealed partial class VirtualBoxMachine
         Func<TAdapter, int, int> setTraceEnabled,
         Func<TAdapter, IntPtr, int> setTraceFile,
         Func<TAdapter, uint, int> setBootPriority,
-        Func<TAdapter, IntPtr, int> setBandwidthGroup)
+        Func<TAdapter, IntPtr, int> setBandwidthGroup,
+        Func<TAdapter, IntPtr, int> setCloudNetwork,
+        Func<TAdapter, IntPtr, int>? setHostOnlyNetwork,
+        Func<TAdapter, uint, int> setLineSpeed,
+        Func<TAdapter, IntPtr, IntPtr, int> setProperty)
     {
         if (configuration.AdapterType is not null)
             HResult.ThrowIfFailed(setAdapterType(adapter, parseAdapterType(configuration.AdapterType)), "INetworkAdapter.AdapterType");
@@ -238,6 +430,25 @@ public sealed partial class VirtualBoxMachine
             SetBStr(adapter, configuration.BandwidthGroup, setBandwidthGroup, "INetworkAdapter.BandwidthGroup");
         if (configuration.BootPriority.HasValue)
             HResult.ThrowIfFailed(setBootPriority(adapter, configuration.BootPriority.Value), "INetworkAdapter.BootPriority");
+        if (configuration.CloudNetwork is not null)
+            SetBStr(adapter, configuration.CloudNetwork, setCloudNetwork, "INetworkAdapter.CloudNetwork");
+        if (configuration.HostOnlyNetwork is not null)
+        {
+            if (setHostOnlyNetwork is null)
+                throw new NotSupportedException("INetworkAdapter.HostOnlyNetwork is not available in VirtualBox 6.1.");
+            SetBStr(adapter, configuration.HostOnlyNetwork, setHostOnlyNetwork, "INetworkAdapter.HostOnlyNetwork");
+        }
+        if (configuration.LineSpeed.HasValue)
+            HResult.ThrowIfFailed(setLineSpeed(adapter, configuration.LineSpeed.Value), "INetworkAdapter.LineSpeed");
+        if (configuration.Properties is not null)
+        {
+            foreach (var property in configuration.Properties)
+            {
+                using var name = BStrHandle.Allocate(property.Key);
+                using var value = BStrHandle.Allocate(property.Value);
+                HResult.ThrowIfFailed(setProperty(adapter, name.DangerousGetHandle(), value.DangerousGetHandle()), "INetworkAdapter.SetProperty");
+            }
+        }
         if (configuration.Enabled.HasValue)
             HResult.ThrowIfFailed(setEnabled(adapter, configuration.Enabled.Value ? 1 : 0), "INetworkAdapter.Enabled");
     }
