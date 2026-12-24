@@ -16,3 +16,8 @@ The implementation uses generated release-specific `IVirtualBox` declarations. V
 The settings-file path may be omitted to let VirtualBox choose its default location. Group paths and create flags are passed through unchanged. Groups are marshalled as an owned one-dimensional `SAFEARRAY(BSTR)`; strings use scoped BSTR handles; returned machine pointers are converted through the COM object marshaller; registration acquires and releases a temporary typed interface pointer around the call.
 
 PowerShell provides `New-VBoxMachine` and `Register-VBoxMachine`. Both support `-WhatIf`/`-Confirm`; creation returns the unregistered machine object, and registration returns the same object after success.
+
+
+## Runtime verification
+
+The opt-in Windows integration test exercises the full create/register/find lifecycle against an installed VirtualBox runtime. It uses the generated release-specific `IMachine.Unregister` and `DeleteConfig` calls to remove the disposable test machine and wait for cleanup progress. This end-to-end path has passed against VirtualBox 7.2.24; the same workflow is being run against the 6.1, 7.0 and 7.1 runtime families before the slice is considered release-matrix verified.
