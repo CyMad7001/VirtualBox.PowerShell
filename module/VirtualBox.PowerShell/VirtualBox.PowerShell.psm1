@@ -80,6 +80,41 @@ function Get-VBoxMachine {
     $machines
 }
 
+function New-VBoxMachine {
+    [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='High')]
+    param(
+        [Parameter(Mandatory=$true)][ValidateNotNullOrEmpty()][string]$Name,
+        [Parameter(Mandatory=$true)][ValidateNotNullOrEmpty()][string]$OSTypeId,
+        [string]$SettingsFile,
+        [string[]]$Group = @(),
+        [string]$Flags = '',
+        [ValidateSet('None','X86','ARM')][string]$PlatformArchitecture = 'None',
+        [VirtualBox.Runtime.VirtualBoxConnection]$Connection
+    )
+    if ($null -eq $Connection) { $Connection = Get-DefaultVirtualBoxConnection }
+    if ($PSCmdlet.ShouldProcess($Name, 'Create unregistered virtual machine')) {
+        $options = [VirtualBox.Runtime.VirtualBoxMachineCreateOptions]::new(
+            $Name, $OSTypeId, $SettingsFile, $Group, $Flags,
+            [VirtualBox.Runtime.VirtualBoxPlatformArchitecture]$PlatformArchitecture)
+        $Connection.CreateMachine($options)
+    }
+}
+
+function Register-VBoxMachine {
+    [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='High')]
+    param(
+        [Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMachine]$Machine,
+        [VirtualBox.Runtime.VirtualBoxConnection]$Connection
+    )
+    process {
+        if ($null -eq $Connection) { $Connection = Get-DefaultVirtualBoxConnection }
+        if ($PSCmdlet.ShouldProcess($Machine.Name, 'Register virtual machine')) {
+            $Connection.RegisterMachine($Machine)
+            $Machine
+        }
+    }
+}
+
 function Get-VBoxStorageController {
     [CmdletBinding()]
     param([Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMachine]$Machine)
@@ -619,4 +654,4 @@ function Get-VBoxMachineSummary {
 
 Initialize-VirtualBoxModule
 
-Export-ModuleMember -Function Connect-VirtualBox,Disconnect-VirtualBox,Get-VBoxVersion,Get-VBoxMachine,Get-VBoxStorageController,Get-VBoxMediumAttachment,Get-VBoxMachineSummary,Get-VBoxMachineAcpiStatus,Get-VBoxMachineConfiguration,Get-VBoxMachineExtraData,Get-VBoxMachineGroups,Get-VBoxCurrentSnapshot,Get-VBoxSnapshot,Restore-VBoxSnapshot,Get-VBoxHostUsbDevice,Get-VBoxHostNetworkInterface,Get-VBoxMachineGuestProperty,Get-VBoxMachineSharedFolder,Get-VBoxMachineUsbController,Get-VBoxMachineUsbDeviceFilter,Get-VBoxHostUsbDeviceFilter,Get-VBoxMachineNetworkAdapter,Get-VBoxMachineGuestProperties,Set-VBoxMachineGuestProperty,Remove-VBoxMachineGuestProperty,Get-VBoxHost,Get-VBoxSystemProperties,Get-VBoxHostInfo,Get-VBoxSystemPropertiesInfo,Start-VBoxMachine,Stop-VBoxMachine,Suspend-VBoxMachine,Resume-VBoxMachine,Reset-VBoxMachine,Send-VBoxPowerButton,Send-VBoxSleepButton,Save-VBoxMachineState,New-VBoxSnapshot,Remove-VBoxSnapshot,Wait-VBoxOperation
+Export-ModuleMember -Function Connect-VirtualBox,Disconnect-VirtualBox,Get-VBoxVersion,Get-VBoxMachine,New-VBoxMachine,Register-VBoxMachine,Get-VBoxStorageController,Get-VBoxMediumAttachment,Get-VBoxMachineSummary,Get-VBoxMachineAcpiStatus,Get-VBoxMachineConfiguration,Get-VBoxMachineExtraData,Get-VBoxMachineGroups,Get-VBoxCurrentSnapshot,Get-VBoxSnapshot,Restore-VBoxSnapshot,Get-VBoxHostUsbDevice,Get-VBoxHostNetworkInterface,Get-VBoxMachineGuestProperty,Get-VBoxMachineSharedFolder,Get-VBoxMachineUsbController,Get-VBoxMachineUsbDeviceFilter,Get-VBoxHostUsbDeviceFilter,Get-VBoxMachineNetworkAdapter,Get-VBoxMachineGuestProperties,Set-VBoxMachineGuestProperty,Remove-VBoxMachineGuestProperty,Get-VBoxHost,Get-VBoxSystemProperties,Get-VBoxHostInfo,Get-VBoxSystemPropertiesInfo,Start-VBoxMachine,Stop-VBoxMachine,Suspend-VBoxMachine,Resume-VBoxMachine,Reset-VBoxMachine,Send-VBoxPowerButton,Send-VBoxSleepButton,Save-VBoxMachineState,New-VBoxSnapshot,Remove-VBoxSnapshot,Wait-VBoxOperation

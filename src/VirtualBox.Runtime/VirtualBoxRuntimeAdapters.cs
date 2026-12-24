@@ -16,6 +16,8 @@ internal interface IVirtualBoxRuntimeAdapter : IDisposable
     string HomeFolder { get; }
     IReadOnlyList<VirtualBoxMachine> GetMachines();
     VirtualBoxMachine FindMachine(string nameOrId);
+    VirtualBoxMachine CreateMachine(VirtualBoxMachineCreateOptions options);
+    void RegisterMachine(VirtualBoxMachine machine);
     VirtualBoxHost GetHost();
     IReadOnlyList<VirtualBoxHostNetworkInterface> GetHostNetworkInterfaces();
     IReadOnlyList<VirtualBoxHostUsbDevice> GetHostUsbDevices();
@@ -89,6 +91,8 @@ internal sealed class VirtualBoxRuntimeAdapter<TVirtualBox, TMachine> : IVirtual
     private readonly Func<TVirtualBox, object> _getHostObject;
     private readonly Func<TVirtualBox, object> _getSystemPropertiesObject;
     private readonly Func<TMachine, IVirtualBoxMachineAdapter> _createMachineAdapter;
+    private readonly Func<TVirtualBox, VirtualBoxMachineCreateOptions, TMachine> _createMachine;
+    private readonly Action<TVirtualBox, object> _registerMachine;
 
     internal VirtualBoxRuntimeAdapter(
         VirtualBoxComSession session,
@@ -103,7 +107,9 @@ internal sealed class VirtualBoxRuntimeAdapter<TVirtualBox, TMachine> : IVirtual
         Func<TVirtualBox, VirtualBoxSystemProperties> getSystemProperties,
         Func<TVirtualBox, object> getHostObject,
         Func<TVirtualBox, object> getSystemPropertiesObject,
-        Func<TMachine, IVirtualBoxMachineAdapter> createMachineAdapter)
+        Func<TMachine, IVirtualBoxMachineAdapter> createMachineAdapter,
+        Func<TVirtualBox, VirtualBoxMachineCreateOptions, TMachine> createMachine,
+        Action<TVirtualBox, object> registerMachine)
     {
         _session = session ?? throw new ArgumentNullException(nameof(session));
         _getVersion = getVersion ?? throw new ArgumentNullException(nameof(getVersion));
@@ -118,6 +124,8 @@ internal sealed class VirtualBoxRuntimeAdapter<TVirtualBox, TMachine> : IVirtual
         _getHostObject = getHostObject ?? throw new ArgumentNullException(nameof(getHostObject));
         _getSystemPropertiesObject = getSystemPropertiesObject ?? throw new ArgumentNullException(nameof(getSystemPropertiesObject));
         _createMachineAdapter = createMachineAdapter ?? throw new ArgumentNullException(nameof(createMachineAdapter));
+        _createMachine = createMachine ?? throw new ArgumentNullException(nameof(createMachine));
+        _registerMachine = registerMachine ?? throw new ArgumentNullException(nameof(registerMachine));
     }
 
     private TVirtualBox Raw => (TVirtualBox)_session.Raw;
@@ -135,6 +143,20 @@ internal sealed class VirtualBoxRuntimeAdapter<TVirtualBox, TMachine> : IVirtual
             throw new ArgumentException("A machine name or identifier is required.", nameof(nameOrId));
 
         return new VirtualBoxMachine(_createMachineAdapter(_findMachine(Raw, nameOrId)));
+    }
+
+    public VirtualBoxMachine CreateMachine(VirtualBoxMachineCreateOptions options)
+    {
+        if (options is null) throw new ArgumentNullException(nameof(options));
+        var machine = _createMachine(Raw, options);
+        try { return new VirtualBoxMachine(_createMachineAdapter(machine)); }
+        catch { ComObjectMarshaller.Release(machine); throw; }
+    }
+
+    public void RegisterMachine(VirtualBoxMachine machine)
+    {
+        if (machine is null) throw new ArgumentNullException(nameof(machine));
+        _registerMachine(Raw, machine.RawObject);
     }
 
     public VirtualBoxHost GetHost() => _getHost(Raw);
@@ -1091,7 +1113,9 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V6_1_4.ISystemProperties value, out IntPtr result) => value.DefaultHardDiskFormat(out result)),
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IHost>(pointer)),
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.ISystemProperties>(pointer)),
-            CreateMachineV61);
+            CreateMachineV61,
+            CreateMachineObjectV61,
+            RegisterMachineObjectV61);
 
     private static IVirtualBoxRuntimeAdapter CreateV70(VirtualBoxComSession session) =>
         new VirtualBoxRuntimeAdapter<VirtualBox.Interop.V7_0_6.IVirtualBox, VirtualBox.Interop.V7_0_6.IMachine>(
@@ -1185,7 +1209,9 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_0_6.ISystemProperties value, out IntPtr result) => value.DefaultHardDiskFormat(out result)),
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IHost>(pointer)),
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.ISystemProperties>(pointer)),
-            CreateMachineV70);
+            CreateMachineV70,
+            CreateMachineObjectV70,
+            RegisterMachineObjectV70);
 
     private static IVirtualBoxRuntimeAdapter CreateV71(VirtualBoxComSession session) =>
         new VirtualBoxRuntimeAdapter<VirtualBox.Interop.V7_1_8.IVirtualBox, VirtualBox.Interop.V7_1_8.IMachine>(
@@ -1279,7 +1305,9 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_1_8.ISystemProperties value, out IntPtr result) => value.DefaultHardDiskFormat(out result)),
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IHost>(pointer)),
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.ISystemProperties>(pointer)),
-            CreateMachineV71);
+            CreateMachineV71,
+            CreateMachineObjectV71,
+            RegisterMachineObjectV71);
 
     private static IVirtualBoxRuntimeAdapter CreateV72(VirtualBoxComSession session) =>
         new VirtualBoxRuntimeAdapter<VirtualBox.Interop.V7_2_24.IVirtualBox, VirtualBox.Interop.V7_2_24.IMachine>(
@@ -1373,7 +1401,109 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_2_24.ISystemProperties value, out IntPtr result) => value.DefaultHardDiskFormat(out result)),
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IHost>(pointer)),
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.ISystemProperties>(pointer)),
-            CreateMachineV72);
+            CreateMachineV72,
+            CreateMachineObjectV72,
+            RegisterMachineObjectV72);
+
+    private static TMachine CompleteMachineCreation<TMachine>(int result, IntPtr machinePointer, string operation)
+        where TMachine : class
+    {
+        if (result < 0)
+        {
+            if (machinePointer != IntPtr.Zero) Marshal.Release(machinePointer);
+            HResult.ThrowIfFailed(result, operation);
+        }
+        return ComObjectMarshaller.FromIUnknown<TMachine>(machinePointer);
+    }
+
+    private static VirtualBox.Interop.V6_1_4.IMachine CreateMachineObjectV61(VirtualBox.Interop.V6_1_4.IVirtualBox virtualBox, VirtualBoxMachineCreateOptions options)
+    {
+        if (options.PlatformArchitecture != VirtualBoxPlatformArchitecture.None) throw new NotSupportedException("VirtualBox 6.1 does not expose the CreateMachine platform-architecture parameter.");
+        using var settingsFile = BStrHandle.Allocate(options.SettingsFile ?? string.Empty);
+        using var name = BStrHandle.Allocate(options.Name);
+        using var groups = ComSafeArrayMarshaller.CreateBstrArray(options.Groups);
+        using var osTypeId = BStrHandle.Allocate(options.OSTypeId);
+        using var flags = BStrHandle.Allocate(options.Flags);
+        var result = virtualBox.CreateMachine(settingsFile.DangerousGetHandle(), name.DangerousGetHandle(), groups.DangerousGetHandle(), osTypeId.DangerousGetHandle(), flags.DangerousGetHandle(), out var pointer);
+        return CompleteMachineCreation<VirtualBox.Interop.V6_1_4.IMachine>(result, pointer, "IVirtualBox.CreateMachine (6.1)");
+    }
+
+    private static void RegisterMachineObjectV61(VirtualBox.Interop.V6_1_4.IVirtualBox virtualBox, object machine)
+    {
+        if (machine is not VirtualBox.Interop.V6_1_4.IMachine typed) throw new ArgumentException("The machine was not created by a VirtualBox 6.1 connection.", nameof(machine));
+        var pointer = ComObjectMarshaller.GetInterfacePointer<VirtualBox.Interop.V6_1_4.IMachine>(typed);
+        try { HResult.ThrowIfFailed(virtualBox.RegisterMachine(pointer), "IVirtualBox.RegisterMachine (6.1)"); }
+        finally { Marshal.Release(pointer); }
+    }
+
+    private static VirtualBox.Interop.V7_0_6.IMachine CreateMachineObjectV70(VirtualBox.Interop.V7_0_6.IVirtualBox virtualBox, VirtualBoxMachineCreateOptions options)
+    {
+        if (options.PlatformArchitecture != VirtualBoxPlatformArchitecture.None) throw new NotSupportedException("VirtualBox 7.0 does not expose the CreateMachine platform-architecture parameter.");
+        using var settingsFile = BStrHandle.Allocate(options.SettingsFile ?? string.Empty);
+        using var name = BStrHandle.Allocate(options.Name);
+        using var groups = ComSafeArrayMarshaller.CreateBstrArray(options.Groups);
+        using var osTypeId = BStrHandle.Allocate(options.OSTypeId);
+        using var flags = BStrHandle.Allocate(options.Flags);
+        using var cipher = BStrHandle.Allocate(string.Empty);
+        using var passwordId = BStrHandle.Allocate(string.Empty);
+        using var password = BStrHandle.Allocate(string.Empty);
+        var result = virtualBox.CreateMachine(settingsFile.DangerousGetHandle(), name.DangerousGetHandle(), groups.DangerousGetHandle(), osTypeId.DangerousGetHandle(), flags.DangerousGetHandle(), cipher.DangerousGetHandle(), passwordId.DangerousGetHandle(), password.DangerousGetHandle(), out var pointer);
+        return CompleteMachineCreation<VirtualBox.Interop.V7_0_6.IMachine>(result, pointer, "IVirtualBox.CreateMachine (7.0)");
+    }
+
+    private static void RegisterMachineObjectV70(VirtualBox.Interop.V7_0_6.IVirtualBox virtualBox, object machine)
+    {
+        if (machine is not VirtualBox.Interop.V7_0_6.IMachine typed) throw new ArgumentException("The machine was not created by a VirtualBox 7.0 connection.", nameof(machine));
+        var pointer = ComObjectMarshaller.GetInterfacePointer<VirtualBox.Interop.V7_0_6.IMachine>(typed);
+        try { HResult.ThrowIfFailed(virtualBox.RegisterMachine(pointer), "IVirtualBox.RegisterMachine (7.0)"); }
+        finally { Marshal.Release(pointer); }
+    }
+
+    private static VirtualBox.Interop.V7_1_8.IMachine CreateMachineObjectV71(VirtualBox.Interop.V7_1_8.IVirtualBox virtualBox, VirtualBoxMachineCreateOptions options)
+    {
+        using var settingsFile = BStrHandle.Allocate(options.SettingsFile ?? string.Empty);
+        using var name = BStrHandle.Allocate(options.Name);
+        using var groups = ComSafeArrayMarshaller.CreateBstrArray(options.Groups);
+        using var osTypeId = BStrHandle.Allocate(options.OSTypeId);
+        using var flags = BStrHandle.Allocate(options.Flags);
+        using var cipher = BStrHandle.Allocate(string.Empty);
+        using var passwordId = BStrHandle.Allocate(string.Empty);
+        using var password = BStrHandle.Allocate(string.Empty);
+        var platform = (VirtualBox.Interop.V7_1_8.PlatformArchitecture)(int)options.PlatformArchitecture;
+        var result = virtualBox.CreateMachine(settingsFile.DangerousGetHandle(), name.DangerousGetHandle(), platform, groups.DangerousGetHandle(), osTypeId.DangerousGetHandle(), flags.DangerousGetHandle(), cipher.DangerousGetHandle(), passwordId.DangerousGetHandle(), password.DangerousGetHandle(), out var pointer);
+        return CompleteMachineCreation<VirtualBox.Interop.V7_1_8.IMachine>(result, pointer, "IVirtualBox.CreateMachine (7.1)");
+    }
+
+    private static void RegisterMachineObjectV71(VirtualBox.Interop.V7_1_8.IVirtualBox virtualBox, object machine)
+    {
+        if (machine is not VirtualBox.Interop.V7_1_8.IMachine typed) throw new ArgumentException("The machine was not created by a VirtualBox 7.1 connection.", nameof(machine));
+        var pointer = ComObjectMarshaller.GetInterfacePointer<VirtualBox.Interop.V7_1_8.IMachine>(typed);
+        try { HResult.ThrowIfFailed(virtualBox.RegisterMachine(pointer), "IVirtualBox.RegisterMachine (7.1)"); }
+        finally { Marshal.Release(pointer); }
+    }
+
+    private static VirtualBox.Interop.V7_2_24.IMachine CreateMachineObjectV72(VirtualBox.Interop.V7_2_24.IVirtualBox virtualBox, VirtualBoxMachineCreateOptions options)
+    {
+        using var settingsFile = BStrHandle.Allocate(options.SettingsFile ?? string.Empty);
+        using var name = BStrHandle.Allocate(options.Name);
+        using var groups = ComSafeArrayMarshaller.CreateBstrArray(options.Groups);
+        using var osTypeId = BStrHandle.Allocate(options.OSTypeId);
+        using var flags = BStrHandle.Allocate(options.Flags);
+        using var cipher = BStrHandle.Allocate(string.Empty);
+        using var passwordId = BStrHandle.Allocate(string.Empty);
+        using var password = BStrHandle.Allocate(string.Empty);
+        var platform = (VirtualBox.Interop.V7_2_24.PlatformArchitecture)(int)options.PlatformArchitecture;
+        var result = virtualBox.CreateMachine(settingsFile.DangerousGetHandle(), name.DangerousGetHandle(), platform, groups.DangerousGetHandle(), osTypeId.DangerousGetHandle(), flags.DangerousGetHandle(), cipher.DangerousGetHandle(), passwordId.DangerousGetHandle(), password.DangerousGetHandle(), out var pointer);
+        return CompleteMachineCreation<VirtualBox.Interop.V7_2_24.IMachine>(result, pointer, "IVirtualBox.CreateMachine (7.2)");
+    }
+
+    private static void RegisterMachineObjectV72(VirtualBox.Interop.V7_2_24.IVirtualBox virtualBox, object machine)
+    {
+        if (machine is not VirtualBox.Interop.V7_2_24.IMachine typed) throw new ArgumentException("The machine was not created by a VirtualBox 7.2 connection.", nameof(machine));
+        var pointer = ComObjectMarshaller.GetInterfacePointer<VirtualBox.Interop.V7_2_24.IMachine>(typed);
+        try { HResult.ThrowIfFailed(virtualBox.RegisterMachine(pointer), "IVirtualBox.RegisterMachine (7.2)"); }
+        finally { Marshal.Release(pointer); }
+    }
 
     private static IVirtualBoxMachineAdapter CreateMachineV61(VirtualBox.Interop.V6_1_4.IMachine machine)
     {

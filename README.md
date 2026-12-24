@@ -69,6 +69,17 @@ The generator requires a compatible reconciliation report and complete vtable la
 The runtime adapter factory selects the matching COM interface family for VirtualBox 6.1, 7.0, 7.1 or 7.2; it does not cast one release's interface pointer to another release's IID/vtable. The Windows real-runtime workflow validates against pinned installations of VirtualBox 6.1.50, 7.0.20, 7.1.8 and 7.2.24. The current version-neutral runtime surface includes connection and machine discovery, host and system-property inspection, machine configuration/state, launch, power-down, pause, resume, reset, guest ACPI power/sleep button events and guest ACPI/power-button status queries, VM session/process diagnostics, save-state, snapshots and progress/session lifetime handling. This is not yet a complete managed projection of every Main API member.
 
 
+## Create and register a virtual machine
+
+Machine definition creation and registration are separate operations. The managed API and PowerShell module expose both steps:
+
+```powershell
+$machine = New-VBoxMachine -Name 'Build VM' -OSTypeId 'Ubuntu_64' -Group '/Development'
+Register-VBoxMachine -Machine $machine
+```
+
+`New-VBoxMachine` returns an unregistered machine definition; `Register-VBoxMachine` registers it. The release-specific adapters use the verified 6.1, 7.0, 7.1 and 7.2 `CreateMachine` signatures. Encrypted creation is not exposed yet. `PlatformArchitecture` is available only on 7.1+; selecting it on 6.1/7.0 is rejected. See [Machine creation and registration](docs/Runtime/Machine-Creation.md).
+
 ## Runtime library
 
 `VirtualBox.Runtime` targets `netstandard2.0` and `net8.0`. The `netstandard2.0` build is suitable for Windows PowerShell 5.1 and older PowerShell 7 hosts; `net8.0` is available for PowerShell 7.4 and later. It provides explicit ownership helpers for BSTRs, VARIANTs, SAFEARRAYs and COM interface pointers, and translates failing HRESULTs into `VirtualBoxComException` with the operation name and original code.

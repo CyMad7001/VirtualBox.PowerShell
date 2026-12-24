@@ -63,6 +63,12 @@ public sealed class VirtualBoxConnection : IDisposable
 
     public VirtualBoxMachine FindMachine(string nameOrId) => Adapter.FindMachine(nameOrId);
 
+    /// <summary>Creates a machine definition. The returned machine is not registered until RegisterMachine is called.</summary>
+    public VirtualBoxMachine CreateMachine(VirtualBoxMachineCreateOptions options) => Adapter.CreateMachine(options);
+
+    /// <summary>Registers a machine previously created or opened by this release-matched connection.</summary>
+    public void RegisterMachine(VirtualBoxMachine machine) => Adapter.RegisterMachine(machine);
+
     public string HomeFolder => Adapter.HomeFolder;
 
     /// <summary>Gets the host as the 7.2 interface. Use GetHostObject for other releases.</summary>

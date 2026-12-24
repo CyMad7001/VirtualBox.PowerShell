@@ -65,7 +65,7 @@ Disconnect-VirtualBox $connection
 - `Get-VBoxVersion`, `Get-VBoxMachine` (supports `-Name`, exact UUID `-Id`, `-State`, and `-OSTypeId` filters), `Get-VBoxMachineSummary`, `Get-VBoxMachineConfiguration`, `Get-VBoxMachineExtraData`, `Get-VBoxMachineGroups`
 - `Get-VBoxHost`, `Get-VBoxSystemProperties`
 - `Get-VBoxHostInfo`, `Get-VBoxSystemPropertiesInfo` (release-neutral managed snapshots; the original commands continue to return COM object leases)
-- `Start-VBoxMachine`, `Stop-VBoxMachine`, `Suspend-VBoxMachine`, `Resume-VBoxMachine`, `Reset-VBoxMachine`, `Send-VBoxPowerButton`, `Send-VBoxSleepButton`
+- `New-VBoxMachine`, `Register-VBoxMachine`, `Start-VBoxMachine`, `Stop-VBoxMachine`, `Suspend-VBoxMachine`, `Resume-VBoxMachine`, `Reset-VBoxMachine`, `Send-VBoxPowerButton`, `Send-VBoxSleepButton`
 - `Save-VBoxMachineState`, `New-VBoxSnapshot`, `Remove-VBoxSnapshot`, `Wait-VBoxOperation`
 
 
@@ -135,3 +135,15 @@ The managed API intentionally exposes these operations as read-only. Writing ext
 ```powershell
 Get-VBoxMachine | Get-VBoxMachineGroups
 ```
+
+
+## Create and register machines
+
+Creation produces an unregistered definition. Registration is an explicit second step:
+
+```powershell
+$machine = New-VBoxMachine -Name 'Build VM' -OSTypeId 'Ubuntu_64' -Group '/Development'
+Register-VBoxMachine -Machine $machine
+```
+
+Both commands support `-WhatIf` and `-Confirm`. `New-VBoxMachine` accepts `-SettingsFile`, `-Group`, `-Flags` and `-PlatformArchitecture` (`None`, `X86` or `ARM`). Platform architecture is supported by the VirtualBox 7.1/7.2 API families; 6.1/7.0 reject non-default values. Encrypted machine creation is not yet exposed. Dispose the returned machine object when finished.
