@@ -59,6 +59,7 @@ $expectedCommands = @(
     'Remove-VBoxMachineSharedFolder',
     'Get-VBoxMachineUsbController',
     'Get-VBoxMachineNetworkAdapter',
+    'Set-VBoxMachineNetworkAdapter',
     'Get-VBoxMachineUsbDeviceFilter',
     'Get-VBoxHostUsbDeviceFilter',
     'Get-VBoxMachineGuestProperties',

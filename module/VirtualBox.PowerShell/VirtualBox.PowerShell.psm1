@@ -544,6 +544,34 @@ function Get-VBoxMachineNetworkAdapter {
         }
     }
 }
+ 
+function Set-VBoxMachineNetworkAdapter {
+    [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='Medium')]
+    param(
+        [Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMachine]$Machine,
+        [Parameter(Mandatory=$true)][uint32]$Slot,
+        [Parameter()][Nullable[bool]]$Enabled,
+        [Parameter()][AllowEmptyString()][string]$MACAddress,
+        [Parameter()][ValidateNotNullOrEmpty()][string]$AttachmentType,
+        [Parameter()][Nullable[bool]]$CableConnected,
+        [Parameter()][ValidateSet('Deny','AllowNetwork','AllowAll')][string]$PromiscuousModePolicy,
+        [Parameter()][Nullable[uint32]]$BootPriority
+    )
+    process {
+        $configuration = [VirtualBox.Runtime.VirtualBoxNetworkAdapterConfiguration]::new()
+        if ($PSBoundParameters.ContainsKey('Enabled')) { $configuration.Enabled = $Enabled }
+        if ($PSBoundParameters.ContainsKey('MACAddress')) { $configuration.MACAddress = $MACAddress }
+        if ($PSBoundParameters.ContainsKey('AttachmentType')) { $configuration.AttachmentType = $AttachmentType }
+        if ($PSBoundParameters.ContainsKey('CableConnected')) { $configuration.CableConnected = $CableConnected }
+        if ($PSBoundParameters.ContainsKey('PromiscuousModePolicy')) { $configuration.PromiscuousModePolicy = $PromiscuousModePolicy }
+        if ($PSBoundParameters.ContainsKey('BootPriority')) { $configuration.BootPriority = $BootPriority }
+
+        if ($PSCmdlet.ShouldProcess($Machine.Name, "Configure network adapter slot $Slot")) {
+            $Machine.SetNetworkAdapterConfiguration($Slot, $configuration)
+            Get-VBoxMachineNetworkAdapter -Machine $Machine -Slot $Slot
+        }
+    }
+}
 
 function Get-VBoxMachineUsbController {
     [CmdletBinding()]
@@ -918,4 +946,4 @@ function Remove-VBoxMediumAttachment {
 
 Initialize-VirtualBoxModule
 
-Export-ModuleMember -Function Connect-VirtualBox,Disconnect-VirtualBox,Get-VBoxVersion,Get-VBoxMachine,New-VBoxMachine,Open-VBoxMachine,Register-VBoxMachine,Set-VBoxMachine,Remove-VBoxMachine,Get-VBoxStorageController,Add-VBoxStorageController,Remove-VBoxStorageController,Set-VBoxStorageControllerPortCount,Set-VBoxStorageControllerType,Set-VBoxStorageControllerUseHostIOCache,Set-VBoxStorageControllerBootable,Get-VBoxMediumAttachment,Open-VBoxMedium,Close-VBoxMedium,Add-VBoxMediumAttachment,Remove-VBoxMediumAttachment,Get-VBoxMachineSummary,Get-VBoxMachineAcpiStatus,Get-VBoxMachineConfiguration,Get-VBoxMachineExtraData,Set-VBoxMachineExtraData,Get-VBoxMachineGroups,Get-VBoxCurrentSnapshot,Get-VBoxSnapshot,Restore-VBoxSnapshot,Get-VBoxHostUsbDevice,Get-VBoxHostNetworkInterface,Get-VBoxMachineGuestProperty,Get-VBoxMachineSharedFolder,Add-VBoxMachineSharedFolder,Remove-VBoxMachineSharedFolder,Get-VBoxMachineUsbController,Get-VBoxMachineUsbDeviceFilter,Get-VBoxHostUsbDeviceFilter,Get-VBoxMachineNetworkAdapter,Get-VBoxMachineGuestProperties,Set-VBoxMachineGuestProperty,Remove-VBoxMachineGuestProperty,Get-VBoxHost,Get-VBoxSystemProperties,Get-VBoxHostInfo,Get-VBoxSystemPropertiesInfo,Start-VBoxMachine,Stop-VBoxMachine,Suspend-VBoxMachine,Resume-VBoxMachine,Reset-VBoxMachine,Send-VBoxPowerButton,Send-VBoxSleepButton,Save-VBoxMachineState,New-VBoxSnapshot,Remove-VBoxSnapshot,Wait-VBoxOperation
+Export-ModuleMember -Function Connect-VirtualBox,Disconnect-VirtualBox,Get-VBoxVersion,Get-VBoxMachine,New-VBoxMachine,Open-VBoxMachine,Register-VBoxMachine,Set-VBoxMachine,Remove-VBoxMachine,Get-VBoxStorageController,Add-VBoxStorageController,Remove-VBoxStorageController,Set-VBoxStorageControllerPortCount,Set-VBoxStorageControllerType,Set-VBoxStorageControllerUseHostIOCache,Set-VBoxStorageControllerBootable,Get-VBoxMediumAttachment,Open-VBoxMedium,Close-VBoxMedium,Add-VBoxMediumAttachment,Remove-VBoxMediumAttachment,Get-VBoxMachineSummary,Get-VBoxMachineAcpiStatus,Get-VBoxMachineConfiguration,Get-VBoxMachineExtraData,Set-VBoxMachineExtraData,Get-VBoxMachineGroups,Get-VBoxCurrentSnapshot,Get-VBoxSnapshot,Restore-VBoxSnapshot,Get-VBoxHostUsbDevice,Get-VBoxHostNetworkInterface,Get-VBoxMachineGuestProperty,Get-VBoxMachineSharedFolder,Add-VBoxMachineSharedFolder,Remove-VBoxMachineSharedFolder,Get-VBoxMachineUsbController,Get-VBoxMachineUsbDeviceFilter,Get-VBoxHostUsbDeviceFilter,Get-VBoxMachineNetworkAdapter,Set-VBoxMachineNetworkAdapter,Get-VBoxMachineGuestProperties,Set-VBoxMachineGuestProperty,Remove-VBoxMachineGuestProperty,Get-VBoxHost,Get-VBoxSystemProperties,Get-VBoxHostInfo,Get-VBoxSystemPropertiesInfo,Start-VBoxMachine,Stop-VBoxMachine,Suspend-VBoxMachine,Resume-VBoxMachine,Reset-VBoxMachine,Send-VBoxPowerButton,Send-VBoxSleepButton,Save-VBoxMachineState,New-VBoxSnapshot,Remove-VBoxSnapshot,Wait-VBoxOperation

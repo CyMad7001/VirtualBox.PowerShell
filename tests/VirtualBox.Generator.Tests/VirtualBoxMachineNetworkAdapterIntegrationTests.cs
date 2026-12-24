@@ -1,0 +1,68 @@
+using System;
+using System.IO;
+using VirtualBox.Runtime;
+using Xunit;
+
+namespace VirtualBox.Generator.Tests;
+
+public sealed class VirtualBoxMachineNetworkAdapterIntegrationTests
+{
+    [RealVirtualBoxIntegrationFact]
+    public void ConfiguresNetworkAdapterBeforeAndAfterMachineRegistration()
+    {
+        var apiVersion = Environment.GetEnvironmentVariable("VBOX_INTEGRATION_API_VERSION");
+        Assert.False(string.IsNullOrWhiteSpace(apiVersion));
+
+        var id = Guid.NewGuid().ToString("N");
+        var machineName = "VirtualBox.PowerShell.NetworkAdapter." + id;
+        var baseFolder = Path.Combine(Path.GetTempPath(), machineName + ".base");
+        var settingsFile = Path.Combine(baseFolder, machineName, machineName + ".vbox");
+        Directory.CreateDirectory(baseFolder);
+
+        using var connection = VirtualBoxConnection.Connect(apiVersion!);
+        using var machine = connection.CreateMachine(new VirtualBoxMachineCreateOptions(machineName, "Other_64", settingsFile));
+        var registered = false;
+        var macAddress = "080027" + id.Substring(0, 6).ToUpperInvariant();
+
+        try
+        {
+            machine.SetNetworkAdapterConfiguration(0, new VirtualBoxNetworkAdapterConfiguration
+            {
+                AttachmentType = "NAT",
+                MACAddress = macAddress
+            });
+            machine.SaveSettings();
+
+            connection.RegisterMachine(machine);
+            registered = true;
+
+            machine.SetNetworkAdapterConfiguration(0, new VirtualBoxNetworkAdapterConfiguration
+            {
+                Enabled = true,
+                CableConnected = true,
+                PromiscuousModePolicy = "Deny",
+                BootPriority = 1
+            });
+
+            var adapter = machine.GetNetworkAdapter(0);
+            Assert.True(adapter.Enabled);
+            Assert.True(string.Equals(macAddress, adapter.MACAddress, StringComparison.OrdinalIgnoreCase));
+            Assert.Equal("NAT", adapter.AttachmentType);
+            Assert.True(adapter.CableConnected);
+            Assert.Equal("Deny", adapter.PromiscuousModePolicy);
+            Assert.Equal((uint)1, adapter.BootPriority);
+        }
+        finally
+        {
+            if (registered)
+            {
+                using var cleanup = machine.UnregisterAndDeleteConfig(VirtualBoxMachineCleanupMode.Full);
+                cleanup.WaitForCompletion(120_000);
+                Assert.True(cleanup.IsCompleted, "Network-adapter integration VM cleanup should complete.");
+                Assert.False(File.Exists(settingsFile), "Network-adapter integration VM settings file should be deleted.");
+            }
+            if (Directory.Exists(baseFolder) && !File.Exists(settingsFile))
+                Directory.Delete(baseFolder, recursive: true);
+        }
+    }
+}

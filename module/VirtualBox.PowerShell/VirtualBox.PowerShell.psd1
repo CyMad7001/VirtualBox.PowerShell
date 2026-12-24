@@ -49,6 +49,7 @@
         'Get-VBoxMachineUsbDeviceFilter',
         'Get-VBoxHostUsbDeviceFilter',
         'Get-VBoxMachineNetworkAdapter',
+        'Set-VBoxMachineNetworkAdapter',
         'Get-VBoxMachineGuestProperties',
         'Set-VBoxMachineGuestProperty',
         'Remove-VBoxMachineGuestProperty',
