@@ -26,3 +26,15 @@ Example:
     machine.DetachDevice("SATA Controller", port: 0, device: 0);
 
 The runtime integration suite creates a disposable VDI with VBoxManage, opens it through the managed API, attaches and verifies the medium, detaches it, closes it, and removes the temporary machine/media. This path is exercised against VirtualBox 6.1.4, 7.0.6, 7.1.8 and 7.2.24.
+
+
+## PowerShell commands
+
+The PowerShell module provides matching commands. Opened media are disposable; close them only after detaching from all machines.
+
+    $medium = Open-VBoxMedium -Location 'D:\\VirtualMachines\\Data.vdi' -AccessMode ReadWrite
+    $machine | Add-VBoxMediumAttachment -ControllerName 'SATA Controller' -Port 0 -Device 0 -DeviceType HardDisk -Medium $medium
+    $machine | Remove-VBoxMediumAttachment -ControllerName 'SATA Controller' -Port 0 -Device 0
+    $medium | Close-VBoxMedium
+
+Mutating commands support WhatIf/Confirm. Get-VBoxMediumAttachment reads the current attachment inventory.

@@ -824,6 +824,66 @@ function Set-VBoxStorageControllerBootable {
     }
 }
 
+function Open-VBoxMedium {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory=$true)][ValidateNotNullOrEmpty()][string]$Location,
+        [ValidateSet('HardDisk','DVD','Floppy')][string]$DeviceType = 'HardDisk',
+        [ValidateSet('ReadOnly','ReadWrite')][string]$AccessMode = 'ReadWrite',
+        [switch]$ForceNewUuid,
+        [VirtualBox.Runtime.VirtualBoxConnection]$Connection
+    )
+    if ($null -eq $Connection) { $Connection = Get-DefaultVirtualBoxConnection }
+    $deviceTypeValue = [Enum]::Parse([VirtualBox.Runtime.VirtualBoxDeviceType], $DeviceType, $true)
+    $accessModeValue = [Enum]::Parse([VirtualBox.Runtime.VirtualBoxAccessMode], $AccessMode, $true)
+    $Connection.OpenMedium($Location, $deviceTypeValue, $accessModeValue, $ForceNewUuid.IsPresent)
+}
+
+function Close-VBoxMedium {
+    [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='Medium')]
+    param([Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMedium]$Medium)
+    process {
+        if ($PSCmdlet.ShouldProcess($Medium.Location, 'Close and release VirtualBox medium')) {
+            $Medium.Dispose()
+        }
+    }
+}
+
+function Add-VBoxMediumAttachment {
+    [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='Medium')]
+    param(
+        [Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMachine]$Machine,
+        [Parameter(Mandatory=$true)][ValidateNotNullOrEmpty()][string]$ControllerName,
+        [Parameter(Mandatory=$true)][ValidateRange(0,2147483647)][int]$Port,
+        [Parameter(Mandatory=$true)][ValidateRange(0,2147483647)][int]$Device,
+        [ValidateSet('Floppy','DVD','HardDisk','Network','USB','SharedFolder','Graphics3D')][string]$DeviceType = 'HardDisk',
+        [VirtualBox.Runtime.VirtualBoxMedium]$Medium
+    )
+    process {
+        if ($PSCmdlet.ShouldProcess($Machine.Name, "Attach $DeviceType device to '$ControllerName' port $Port device $Device")) {
+            $deviceTypeValue = [Enum]::Parse([VirtualBox.Runtime.VirtualBoxDeviceType], $DeviceType, $true)
+            $Machine.AttachDevice($ControllerName, $Port, $Device, $deviceTypeValue, $Medium)
+            $Machine
+        }
+    }
+}
+
+function Remove-VBoxMediumAttachment {
+    [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='Medium')]
+    param(
+        [Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMachine]$Machine,
+        [Parameter(Mandatory=$true)][ValidateNotNullOrEmpty()][string]$ControllerName,
+        [Parameter(Mandatory=$true)][ValidateRange(0,2147483647)][int]$Port,
+        [Parameter(Mandatory=$true)][ValidateRange(0,2147483647)][int]$Device
+    )
+    process {
+        if ($PSCmdlet.ShouldProcess($Machine.Name, "Detach device from '$ControllerName' port $Port device $Device")) {
+            $Machine.DetachDevice($ControllerName, $Port, $Device)
+            $Machine
+        }
+    }
+}
+
 Initialize-VirtualBoxModule
 
-Export-ModuleMember -Function Connect-VirtualBox,Disconnect-VirtualBox,Get-VBoxVersion,Get-VBoxMachine,New-VBoxMachine,Open-VBoxMachine,Register-VBoxMachine,Set-VBoxMachine,Remove-VBoxMachine,Get-VBoxStorageController,Add-VBoxStorageController,Remove-VBoxStorageController,Set-VBoxStorageControllerPortCount,Set-VBoxStorageControllerType,Set-VBoxStorageControllerUseHostIOCache,Set-VBoxStorageControllerBootable,Get-VBoxMediumAttachment,Get-VBoxMachineSummary,Get-VBoxMachineAcpiStatus,Get-VBoxMachineConfiguration,Get-VBoxMachineExtraData,Set-VBoxMachineExtraData,Get-VBoxMachineGroups,Get-VBoxCurrentSnapshot,Get-VBoxSnapshot,Restore-VBoxSnapshot,Get-VBoxHostUsbDevice,Get-VBoxHostNetworkInterface,Get-VBoxMachineGuestProperty,Get-VBoxMachineSharedFolder,Get-VBoxMachineUsbController,Get-VBoxMachineUsbDeviceFilter,Get-VBoxHostUsbDeviceFilter,Get-VBoxMachineNetworkAdapter,Get-VBoxMachineGuestProperties,Set-VBoxMachineGuestProperty,Remove-VBoxMachineGuestProperty,Get-VBoxHost,Get-VBoxSystemProperties,Get-VBoxHostInfo,Get-VBoxSystemPropertiesInfo,Start-VBoxMachine,Stop-VBoxMachine,Suspend-VBoxMachine,Resume-VBoxMachine,Reset-VBoxMachine,Send-VBoxPowerButton,Send-VBoxSleepButton,Save-VBoxMachineState,New-VBoxSnapshot,Remove-VBoxSnapshot,Wait-VBoxOperation
+Export-ModuleMember -Function Connect-VirtualBox,Disconnect-VirtualBox,Get-VBoxVersion,Get-VBoxMachine,New-VBoxMachine,Open-VBoxMachine,Register-VBoxMachine,Set-VBoxMachine,Remove-VBoxMachine,Get-VBoxStorageController,Add-VBoxStorageController,Remove-VBoxStorageController,Set-VBoxStorageControllerPortCount,Set-VBoxStorageControllerType,Set-VBoxStorageControllerUseHostIOCache,Set-VBoxStorageControllerBootable,Get-VBoxMediumAttachment,Open-VBoxMedium,Close-VBoxMedium,Add-VBoxMediumAttachment,Remove-VBoxMediumAttachment,Get-VBoxMachineSummary,Get-VBoxMachineAcpiStatus,Get-VBoxMachineConfiguration,Get-VBoxMachineExtraData,Set-VBoxMachineExtraData,Get-VBoxMachineGroups,Get-VBoxCurrentSnapshot,Get-VBoxSnapshot,Restore-VBoxSnapshot,Get-VBoxHostUsbDevice,Get-VBoxHostNetworkInterface,Get-VBoxMachineGuestProperty,Get-VBoxMachineSharedFolder,Get-VBoxMachineUsbController,Get-VBoxMachineUsbDeviceFilter,Get-VBoxHostUsbDeviceFilter,Get-VBoxMachineNetworkAdapter,Get-VBoxMachineGuestProperties,Set-VBoxMachineGuestProperty,Remove-VBoxMachineGuestProperty,Get-VBoxHost,Get-VBoxSystemProperties,Get-VBoxHostInfo,Get-VBoxSystemPropertiesInfo,Start-VBoxMachine,Stop-VBoxMachine,Suspend-VBoxMachine,Resume-VBoxMachine,Reset-VBoxMachine,Send-VBoxPowerButton,Send-VBoxSleepButton,Save-VBoxMachineState,New-VBoxSnapshot,Remove-VBoxSnapshot,Wait-VBoxOperation
