@@ -1015,4 +1015,160 @@ function Set-VBoxMachineNetworkAdapterProperty {
     }
 }
 
-Export-ModuleMember -Function Connect-VirtualBox,Disconnect-VirtualBox,Get-VBoxVersion,Get-VBoxMachine,New-VBoxMachine,Open-VBoxMachine,Register-VBoxMachine,Set-VBoxMachine,Remove-VBoxMachine,Get-VBoxStorageController,Add-VBoxStorageController,Remove-VBoxStorageController,Set-VBoxStorageControllerPortCount,Set-VBoxStorageControllerType,Set-VBoxStorageControllerUseHostIOCache,Set-VBoxStorageControllerBootable,Get-VBoxMediumAttachment,Open-VBoxMedium,Close-VBoxMedium,Add-VBoxMediumAttachment,Remove-VBoxMediumAttachment,Get-VBoxMachineSummary,Get-VBoxMachineAcpiStatus,Get-VBoxMachineConfiguration,Get-VBoxMachineExtraData,Set-VBoxMachineExtraData,Get-VBoxMachineGroups,Get-VBoxCurrentSnapshot,Get-VBoxSnapshot,Restore-VBoxSnapshot,Get-VBoxHostUsbDevice,Get-VBoxHostNetworkInterface,Get-VBoxMachineGuestProperty,Get-VBoxMachineSharedFolder,Add-VBoxMachineSharedFolder,Remove-VBoxMachineSharedFolder,Get-VBoxMachineUsbController,Get-VBoxMachineUsbDeviceFilter,Get-VBoxHostUsbDeviceFilter,Get-VBoxMachineNetworkAdapter,Set-VBoxMachineNetworkAdapter,Get-VBoxMachineNetworkAdapterProperty,Set-VBoxMachineNetworkAdapterProperty,Get-VBoxMachineGuestProperties,Set-VBoxMachineGuestProperty,Remove-VBoxMachineGuestProperty,Get-VBoxHost,Get-VBoxSystemProperties,Get-VBoxHostInfo,Get-VBoxSystemPropertiesInfo,Start-VBoxMachine,Stop-VBoxMachine,Suspend-VBoxMachine,Resume-VBoxMachine,Reset-VBoxMachine,Send-VBoxPowerButton,Send-VBoxSleepButton,Save-VBoxMachineState,New-VBoxSnapshot,Remove-VBoxSnapshot,Wait-VBoxOperation
+
+function ConvertTo-VBoxNatEngineConfiguration {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory=$true)][System.Collections.IDictionary]$Configuration
+    )
+
+    $converted = [VirtualBox.Runtime.VirtualBoxNatEngineConfiguration]::new()
+    foreach ($entry in $Configuration.GetEnumerator()) {
+        $name = [string]$entry.Key
+        if ($name -eq 'NetworkSettings') {
+            if ($entry.Value -is [VirtualBox.Runtime.VirtualBoxNatNetworkSettings]) {
+                $converted.NetworkSettings = $entry.Value
+                continue
+            }
+            if ($entry.Value -isnot [System.Collections.IDictionary]) {
+                throw "NetworkSettings must be a VirtualBoxNatNetworkSettings instance or a hashtable."
+            }
+
+            $settings = [VirtualBox.Runtime.VirtualBoxNatNetworkSettings]::new()
+            foreach ($setting in $entry.Value.GetEnumerator()) {
+                $property = $settings.GetType().GetProperty([string]$setting.Key)
+                if ($null -eq $property) {
+                    throw "Unknown NAT network setting '$($setting.Key)'."
+                }
+                $property.SetValue($settings, [uint32]$setting.Value, $null)
+            }
+            $converted.NetworkSettings = $settings
+            continue
+        }
+
+        $property = $converted.GetType().GetProperty($name)
+        if ($null -eq $property) {
+            throw "Unknown NAT engine configuration property '$name'."
+        }
+
+        $value = $entry.Value
+        if ($null -ne $value) {
+            $targetType = [Nullable]::GetUnderlyingType($property.PropertyType)
+            if ($null -eq $targetType) { $targetType = $property.PropertyType }
+
+            switch ($targetType.FullName) {
+                'VirtualBox.Runtime.VirtualBoxNatAliasMode' {
+                    if ($value -is [string]) {
+                        $value = [Enum]::Parse([VirtualBox.Runtime.VirtualBoxNatAliasMode], $value, $true)
+                    }
+                    else {
+                        $value = [VirtualBox.Runtime.VirtualBoxNatAliasMode][uint32]$value
+                    }
+                }
+                'System.UInt32' { $value = [uint32]$value }
+                'System.Boolean' { $value = [bool]$value }
+                'System.String' { $value = [string]$value }
+                default { throw "Unsupported value type for NAT engine property '$name'." }
+            }
+        }
+        $property.SetValue($converted, $value, $null)
+    }
+
+    return $converted
+}
+
+function Get-VBoxMachineNetworkAdapterNatEngine {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMachine]$Machine,
+        [Parameter(Mandatory=$true)][uint32]$Slot
+    )
+    process {
+        $natEngine = $Machine.GetNetworkAdapterNatEngine($Slot)
+        [pscustomobject]@{
+            MachineName = $Machine.Name
+            Slot = $Slot
+            Network = $natEngine.Network
+            HostIP = $natEngine.HostIP
+            TFTPPrefix = $natEngine.TFTPPrefix
+            TFTPBootFile = $natEngine.TFTPBootFile
+            TFTPNextServer = $natEngine.TFTPNextServer
+            AliasMode = $natEngine.AliasMode
+            DNSPassDomain = $natEngine.DNSPassDomain
+            DNSProxy = $natEngine.DNSProxy
+            DNSUseHostResolver = $natEngine.DNSUseHostResolver
+            Redirects = $natEngine.Redirects
+            NetworkSettings = $natEngine.NetworkSettings
+            LocalhostReachable = $natEngine.LocalhostReachable
+            ForwardBroadcast = $natEngine.ForwardBroadcast
+            EnableTFTP = $natEngine.EnableTFTP
+            NatMRU = $natEngine.NatMRU
+            IPv6Enabled = $natEngine.IPv6Enabled
+            IPv6Prefix = $natEngine.IPv6Prefix
+            Machine = $Machine
+        }
+    }
+}
+
+function Set-VBoxMachineNetworkAdapterNatEngine {
+    [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='Medium')]
+    param(
+        [Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMachine]$Machine,
+        [Parameter(Mandatory=$true)][uint32]$Slot,
+        [Parameter(Mandatory=$true)][System.Collections.IDictionary]$Configuration
+    )
+    process {
+        $converted = ConvertTo-VBoxNatEngineConfiguration -Configuration $Configuration
+        if ($PSCmdlet.ShouldProcess($Machine.Name, "Set NAT engine settings for network adapter slot $Slot")) {
+            $Machine.SetNetworkAdapterNatEngineConfiguration($Slot, $converted)
+            $Machine.SaveSettings()
+            Get-VBoxMachineNetworkAdapterNatEngine -Machine $Machine -Slot $Slot
+        }
+    }
+}
+
+function Add-VBoxMachineNetworkAdapterNatRedirect {
+    [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='Medium')]
+    param(
+        [Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMachine]$Machine,
+        [Parameter(Mandatory=$true)][uint32]$Slot,
+        [Parameter()][AllowEmptyString()][string]$Name = '',
+        [Parameter(Mandatory=$true)][ValidateSet('UDP','TCP')][string]$Protocol,
+        [Parameter()][AllowEmptyString()][string]$HostIP = '',
+        [Parameter(Mandatory=$true)][uint16]$HostPort,
+        [Parameter()][AllowEmptyString()][string]$GuestIP = '',
+        [Parameter(Mandatory=$true)][uint16]$GuestPort
+    )
+    process {
+        $natProtocol = if ($Protocol -eq 'UDP') {
+            [VirtualBox.Runtime.VirtualBoxNatProtocol]::Udp
+        }
+        else {
+            [VirtualBox.Runtime.VirtualBoxNatProtocol]::Tcp
+        }
+        $redirect = [VirtualBox.Runtime.VirtualBoxNatRedirect]::new($Name, $natProtocol, $HostIP, $HostPort, $GuestIP, $GuestPort)
+        if ($PSCmdlet.ShouldProcess($Machine.Name, "Add NAT redirect '$Name' to network adapter slot $Slot")) {
+            $Machine.AddNetworkAdapterNatRedirect($Slot, $redirect)
+            $Machine.SaveSettings()
+            Get-VBoxMachineNetworkAdapterNatEngine -Machine $Machine -Slot $Slot
+        }
+    }
+}
+
+function Remove-VBoxMachineNetworkAdapterNatRedirect {
+    [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='Medium')]
+    param(
+        [Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMachine]$Machine,
+        [Parameter(Mandatory=$true)][uint32]$Slot,
+        [Parameter(Mandatory=$true)][ValidateNotNullOrEmpty()][string]$Name
+    )
+    process {
+        if ($PSCmdlet.ShouldProcess($Machine.Name, "Remove NAT redirect '$Name' from network adapter slot $Slot")) {
+            $Machine.RemoveNetworkAdapterNatRedirect($Slot, $Name)
+            $Machine.SaveSettings()
+            Get-VBoxMachineNetworkAdapterNatEngine -Machine $Machine -Slot $Slot
+        }
+    }
+}
+
+Export-ModuleMember -Function Connect-VirtualBox,Disconnect-VirtualBox,Get-VBoxVersion,Get-VBoxMachine,New-VBoxMachine,Open-VBoxMachine,Register-VBoxMachine,Set-VBoxMachine,Remove-VBoxMachine,Get-VBoxStorageController,Add-VBoxStorageController,Remove-VBoxStorageController,Set-VBoxStorageControllerPortCount,Set-VBoxStorageControllerType,Set-VBoxStorageControllerUseHostIOCache,Set-VBoxStorageControllerBootable,Get-VBoxMediumAttachment,Open-VBoxMedium,Close-VBoxMedium,Add-VBoxMediumAttachment,Remove-VBoxMediumAttachment,Get-VBoxMachineSummary,Get-VBoxMachineAcpiStatus,Get-VBoxMachineConfiguration,Get-VBoxMachineExtraData,Set-VBoxMachineExtraData,Get-VBoxMachineGroups,Get-VBoxCurrentSnapshot,Get-VBoxSnapshot,Restore-VBoxSnapshot,Get-VBoxHostUsbDevice,Get-VBoxHostNetworkInterface,Get-VBoxMachineGuestProperty,Get-VBoxMachineSharedFolder,Add-VBoxMachineSharedFolder,Remove-VBoxMachineSharedFolder,Get-VBoxMachineUsbController,Get-VBoxMachineUsbDeviceFilter,Get-VBoxHostUsbDeviceFilter,Get-VBoxMachineNetworkAdapter,Set-VBoxMachineNetworkAdapter,Get-VBoxMachineNetworkAdapterProperty,Set-VBoxMachineNetworkAdapterProperty,Get-VBoxMachineNetworkAdapterNatEngine,Set-VBoxMachineNetworkAdapterNatEngine,Add-VBoxMachineNetworkAdapterNatRedirect,Remove-VBoxMachineNetworkAdapterNatRedirect,Get-VBoxMachineGuestProperties,Set-VBoxMachineGuestProperty,Remove-VBoxMachineGuestProperty,Get-VBoxHost,Get-VBoxSystemProperties,Get-VBoxHostInfo,Get-VBoxSystemPropertiesInfo,Start-VBoxMachine,Stop-VBoxMachine,Suspend-VBoxMachine,Resume-VBoxMachine,Reset-VBoxMachine,Send-VBoxPowerButton,Send-VBoxSleepButton,Save-VBoxMachineState,New-VBoxSnapshot,Remove-VBoxSnapshot,Wait-VBoxOperation

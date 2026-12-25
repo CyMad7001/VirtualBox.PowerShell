@@ -24,3 +24,30 @@ PowerShell driver-specific properties:
     Set-VBoxMachineNetworkAdapterProperty -Machine $machine -Slot 0 -Name 'TFTP' -Value '192.0.2.10'
 
 Set-VBoxMachineNetworkAdapter also accepts a -Properties hashtable for batching multiple driver-specific values in the same write-locked update.
+
+
+## NAT engine configuration and port forwarding
+
+The NAT engine is exposed per network-adapter slot:
+
+- GetNetworkAdapterNatEngine(slot) returns the current NAT engine snapshot, including its network, host binding, TFTP settings, DNS behavior, alias flags, network-buffer settings and raw redirect entries.
+- SetNetworkAdapterNatEngineConfiguration(slot, configuration) applies a partial update. Null configuration members are left unchanged.
+- AddNetworkAdapterNatRedirect(slot, redirect) and RemoveNetworkAdapterNatRedirect(slot, name) manage named TCP/UDP forwarding rules.
+
+The redirect array is the raw string representation supplied by XIDL (name, protocol id, host IP, host port, guest IP, guest port). Prefer the structured redirect methods when changing rules. An empty redirect name asks VirtualBox to generate one; use a non-empty name when you intend to remove the rule later.
+
+NAT engine members are release-aware. LocalhostReachable is present from 7.0, ForwardBroadcast from 7.1, and EnableTFTP, NatMRU, IPv6Enabled and IPv6Prefix from 7.2. The snapshot uses nullable values for members absent from the active release or reported as E_NOTIMPL by the COM server. Explicit writes to an unimplemented member throw NotSupportedException; unrelated HRESULT failures are preserved.
+
+For registered machines, NAT changes use the machine's exclusive write-lock path. Call SaveSettings after updates to persist them. Port forwarding is configured while the VM is powered off; the guest IP and ports must be appropriate for the VM's NAT network.
+
+PowerShell:
+
+    $machine | Get-VBoxMachineNetworkAdapterNatEngine -Slot 0
+    $machine | Set-VBoxMachineNetworkAdapterNatEngine -Slot 0 -Configuration @{
+        DNSProxy = $true
+        NetworkSettings = @{ Mtu = 1500; SocketSend = 65536; SocketReceive = 65536; TcpWindowSend = 65536; TcpWindowReceive = 65536 }
+    }
+    $machine | Add-VBoxMachineNetworkAdapterNatRedirect -Slot 0 -Name ssh -Protocol TCP -HostIP 127.0.0.1 -HostPort 2222 -GuestIP 10.0.2.15 -GuestPort 22
+    $machine | Remove-VBoxMachineNetworkAdapterNatRedirect -Slot 0 -Name ssh
+
+The mutating PowerShell commands support -WhatIf and -Confirm.

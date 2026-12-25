@@ -62,6 +62,10 @@ $expectedCommands = @(
     'Set-VBoxMachineNetworkAdapter',
     'Get-VBoxMachineNetworkAdapterProperty',
     'Set-VBoxMachineNetworkAdapterProperty',
+    'Get-VBoxMachineNetworkAdapterNatEngine',
+    'Set-VBoxMachineNetworkAdapterNatEngine',
+    'Add-VBoxMachineNetworkAdapterNatRedirect',
+    'Remove-VBoxMachineNetworkAdapterNatRedirect',
     'Get-VBoxMachineUsbDeviceFilter',
     'Get-VBoxHostUsbDeviceFilter',
     'Get-VBoxMachineGuestProperties',
@@ -252,9 +256,41 @@ if ($groupsCommand.Parameters['Machine'].ParameterType -ne $machineType) {
     throw 'Get-VBoxMachineGroups Machine parameter must be a VirtualBoxMachine.'
 }
 
+$natEngineGetCommand = Get-Command Get-VBoxMachineNetworkAdapterNatEngine -Module $module.Name
+if (-not $natEngineGetCommand.Parameters.ContainsKey('Slot')) {
+    throw 'Get-VBoxMachineNetworkAdapterNatEngine must expose the Slot parameter.'
+}
+
+$natEngineSetCommand = Get-Command Set-VBoxMachineNetworkAdapterNatEngine -Module $module.Name
+if (-not $natEngineSetCommand.Parameters.ContainsKey('Configuration')) {
+    throw 'Set-VBoxMachineNetworkAdapterNatEngine must expose the Configuration parameter.'
+}
+if (-not $natEngineSetCommand.Parameters.ContainsKey('WhatIf')) {
+    throw 'Set-VBoxMachineNetworkAdapterNatEngine must support -WhatIf.'
+}
+
+$natRedirectAddCommand = Get-Command Add-VBoxMachineNetworkAdapterNatRedirect -Module $module.Name
+foreach ($parameterName in @('Protocol', 'HostPort', 'GuestPort')) {
+    if (-not $natRedirectAddCommand.Parameters.ContainsKey($parameterName)) {
+        throw "Add-VBoxMachineNetworkAdapterNatRedirect must expose the $parameterName parameter."
+    }
+}
+if (-not $natRedirectAddCommand.Parameters.ContainsKey('WhatIf')) {
+    throw 'Add-VBoxMachineNetworkAdapterNatRedirect must support -WhatIf.'
+}
+
+$natRedirectRemoveCommand = Get-Command Remove-VBoxMachineNetworkAdapterNatRedirect -Module $module.Name
+if (-not $natRedirectRemoveCommand.Parameters.ContainsKey('Name')) {
+    throw 'Remove-VBoxMachineNetworkAdapterNatRedirect must expose the Name parameter.'
+}
+if (-not $natRedirectRemoveCommand.Parameters.ContainsKey('WhatIf')) {
+    throw 'Remove-VBoxMachineNetworkAdapterNatRedirect must support -WhatIf.'
+}
+
 $loadedNames = @([AppDomain]::CurrentDomain.GetAssemblies() | ForEach-Object { $_.GetName().Name })
 foreach ($assemblyName in @('VirtualBox.Interop', 'VirtualBox.Runtime')) {
     if ($assemblyName -notin $loadedNames) { throw "Module did not load required assembly '$assemblyName'." }
 }
 Remove-Module -Name $module.Name -Force
 Write-Host "PowerShell module import/export smoke test passed ($($expectedCommands.Count) commands)."
+
