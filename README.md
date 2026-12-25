@@ -48,7 +48,6 @@ dotnet run --project src/VirtualBox.Generator -- catalog `
 
 The generated catalog deterministically inventories interfaces, attributes, methods, parameters, enums and their values, structures and fields, typedef aliases, and constants. It retains XIDL metadata as typed key/value entries and carries descriptions through to the generated records. Generated source includes its own framework imports and does not depend on the consumer project's implicit-using setting. It is deliberately **not** a callable COM interface declaration. Callable interop generation remains gated on complete XIDL semantic resolution and verified COM ABI metadata: IIDs, inheritance, vtable order, invocation kind, parameter direction, HRESULT/retval semantics, pointer depth, SAFEARRAY types and marshaling attributes.
 
-
 ## Generate callable COM interop
 
 After producing a compatible reconciliation report, generate a version-specific low-level COM interface surface:
@@ -68,6 +67,20 @@ The generator requires a compatible reconciliation report and complete vtable la
 
 The runtime adapter factory selects the matching COM interface family for VirtualBox 6.1, 7.0, 7.1 or 7.2; it does not cast one release's interface pointer to another release's IID/vtable. The Windows real-runtime workflow validates against pinned installations of VirtualBox 6.1.50, 7.0.20, 7.1.8 and 7.2.24. The current version-neutral runtime surface includes connection and machine discovery, host and system-property inspection, machine configuration/state, launch, power-down, pause, resume, reset, guest ACPI power/sleep button events and guest ACPI/power-button status queries, VM session/process diagnostics, save-state, snapshots and progress/session lifetime handling. This is not yet a complete managed projection of every Main API member.
 
+### Accessing the full release-specific COM surface
+
+The managed runtime currently offers a convenient version-neutral subset. Advanced callers can reach additional interfaces implemented by the connected VirtualBox root object without waiting for a dedicated wrapper to be added. Use `GetRootInterface<TInterface>()` with an interface generated in the selected release namespace:
+
+```csharp
+using VirtualBox.Runtime;
+using VirtualBox.Interop.V7_2_24;
+
+using var connection = VirtualBoxConnection.Connect("7.2.24");
+using var virtualBox = connection.GetRootInterface<IVirtualBox>();
+Console.WriteLine(virtualBox.Value.Version);
+```
+
+The method performs an explicit COM `QueryInterface` using the generated interface GUID and returns a disposable lease over the typed runtime-callable wrapper. Dispose the lease when finished. For interfaces obtained from other Main API objects (for example, a machine, host or medium), use `ComInterfaceReference.FromObject(value).QueryInterface<TInterface>()`; do not cast interface pointers between VirtualBox release namespaces.
 
 ## Create and register a virtual machine
 
@@ -82,55 +95,4 @@ Register-VBoxMachine -Machine $machine
 
 ## Runtime library
 
-`VirtualBox.Runtime` targets `netstandard2.0` and `net8.0`. The `netstandard2.0` build is suitable for Windows PowerShell 5.1 and older PowerShell 7 hosts; `net8.0` is available for PowerShell 7.4 and later. It provides explicit ownership helpers for BSTRs, VARIANTs, SAFEARRAYs and COM interface pointers, and translates failing HRESULTs into `VirtualBoxComException` with the operation name and original code.
-
-`VirtualBoxMachine` exposes common identity/configuration/state properties, release-neutral setters for name, description, OS type, groups, CPU count and memory size, and lifecycle operations including launch, power-down, pause, resume, reset, save-state, snapshots and managed unregister/delete-config. Call `SaveSettings()` after batching configuration changes.
-
-```csharp
-using VirtualBox.Runtime;
-
-using var virtualBox = VirtualBoxConnection.Connect();
-Console.WriteLine($"VirtualBox {virtualBox.Version}");
-
-foreach (var machine in virtualBox.GetMachines())
-{
-    using (machine)
-        Console.WriteLine($"{machine.Name}: {machine.State}");
-}
-
-using var target = virtualBox.FindMachine("my-vm");
-using (var start = target.Launch("headless"))
-    start.WaitForCompletion();
-```
-
-The runtime uses separate strongly typed adapters for the generated `VirtualBox.Interop.V6_1_4`, `V7_0_6`, `V7_1_8` and `V7_2_24` interface sets, while keeping the public machine/connection contracts version-neutral. Raw COM access remains available through the wrapper raw-object members for advanced scenarios. SAFEARRAY helpers currently support one-dimensional BSTR and interface arrays; other array shapes and element types remain explicit low-level work. The generated API catalog describes the wider Main API, but catalog entries are not automatically callable managed wrappers.
-
-## PowerShell module
-
-The module packages the `netstandard2.0` runtime and interop assemblies for Windows PowerShell 5.1 and PowerShell 7. See the [module guide](module/VirtualBox.PowerShell/README.md) for installation, supported commands and usage examples.
-
-## Build and test
-
-```powershell
-dotnet build VirtualBox.PowerShell.sln --configuration Release
-dotnet test VirtualBox.PowerShell.sln --configuration Release --no-build
-```
-
-CI builds and tests on Windows and Linux. Windows CI reconciles the official COM type-library corpus and runs real VM lifecycle integration against pinned VirtualBox 6.1.50, 7.0.20, 7.1.8 and 7.2.24 installations. Runtime activation and end-to-end automation require a registered VirtualBox installation.
-
-## Architecture and licensing
-
-See [Discovery architecture](docs/Architecture/Discovery.md), [Runtime adapters](docs/Architecture/Runtime-Adapters.md) and [Versioning](docs/Architecture/Versioning.md). The MIT license applies to original project code only; it does not relicense Oracle's upstream source, XIDL, XSLT or generated artifacts. Review upstream licensing before redistributing derived outputs.
-
-## Reconcile XIDL and COM interface metadata
-
-After producing the XIDL manifest and the schema 1.4 COM type-library inventory, run the cross-source identity and vtable checks:
-
-```powershell
-dotnet run --project src/VirtualBox.Generator -- reconcile `
-  --xidl artifacts\xidl-manifest.json `
-  --com artifacts\com-typelib.json `
-  --output artifacts\reconciliation.json
-```
-
-The report compares XIDL UUIDs with COM IIDs, verifies declared base-interface relationships (including dual-interface vtable views), resolves inherited vtable slots from type-library offsets, matches methods and property accessors, and checks HRESULT/retval projection, parameter directions/types, pointer depth, SAFEARRAY markers and optional flags. Exit code `0` means the checked interfaces/layouts/members are compatible; `2` means reconciliation found errors. The `reconcile` command validates the XIDL and type-library evidence; a compatible report is a prerequisite for callable interop generation. See [COM method ABI reconciliation](docs/Architecture/COM-Method-ABI-Reconciliation.md) for the checks and remaining limitations.
+`VirtualBox.Runtime` targets `netstandard2.0` and `net8.0`. The `netstandard2.0` build is suitable for Windows PowerShell 5.1 and older PowerShell 7 hosts; `net8.0` is available for PowerShell 7.4 and later. It provides explicit ownership helpers for BSTRs, VARIANTs, SAFEARRAYs and COM interface pointers, and translates failing HRESULTs into `VirtualBoxComException` with the operation context.

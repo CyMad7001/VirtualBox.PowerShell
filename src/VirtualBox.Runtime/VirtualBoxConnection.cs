@@ -30,6 +30,22 @@ public sealed class VirtualBoxConnection : IDisposable
     /// <summary>Gets the release-specific raw VirtualBox COM interface.</summary>
     public object RawObject => Adapter.RawObject;
 
+    /// <summary>
+    /// Queries the connected VirtualBox root object for a generated, release-matched
+    /// COM interface and returns an independently owned runtime-callable wrapper.
+    /// The caller must dispose the returned lease. The interface must be implemented
+    /// by the root object; use <see cref="ComInterfaceReference"/> to query interfaces
+    /// on other COM objects returned by the Main API.
+    /// </summary>
+    /// <typeparam name="TInterface">A generated COM interface with an explicit Guid attribute.</typeparam>
+    public ComObjectLease<TInterface> GetRootInterface<TInterface>() where TInterface : class
+    {
+        using var rootReference = ComInterfaceReference.FromObject(Adapter.RawObject);
+        using var interfaceReference = rootReference.QueryInterface<TInterface>();
+        var wrapper = interfaceReference.GetRuntimeCallableWrapper<TInterface>();
+        return new ComObjectLease<TInterface>(wrapper);
+    }
+
     public static VirtualBoxConnection Connect() => Connect("7.2.24");
 
     /// <summary>
@@ -239,6 +255,6 @@ public sealed class VirtualBoxConnection : IDisposable
         adapter?.Dispose();
     }
 
-    private IVirtualBoxRuntimeAdapter Adapter => Volatile.Read(ref _adapter)
-        ?? throw new ObjectDisposedException(nameof(VirtualBoxConnection));
+    private IVirtualBoxRuntimeAdapter Adapter =>
+        Volatile.Read(ref _adapter) ?? throw new ObjectDisposedException(nameof(VirtualBoxConnection));
 }

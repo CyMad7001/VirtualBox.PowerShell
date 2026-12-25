@@ -1,3 +1,5 @@
+using System;
+using System.Reflection;
 using VirtualBox.Runtime;
 using Xunit;
 
@@ -18,5 +20,19 @@ public sealed class VirtualBoxConnectionTests
 
         Assert.Equal(expectedNamespace, profile.InteropNamespace);
         Assert.True(VirtualBoxRuntimeAdapterFactory.Supports(profile));
+    }
+
+    [Fact]
+    public void GetRootInterface_ExposesGenericDisposableTypedLease()
+    {
+        var method = typeof(VirtualBoxConnection).GetMethod(
+            nameof(VirtualBoxConnection.GetRootInterface),
+            BindingFlags.Instance | BindingFlags.Public);
+
+        Assert.NotNull(method);
+        Assert.True(method.IsGenericMethodDefinition);
+        Assert.Equal(typeof(ComObjectLease<>), method.ReturnType.GetGenericTypeDefinition());
+        Assert.Equal(typeof(class), method.GetGenericArguments()[0].GenericParameterAttributes &
+            System.Reflection.GenericParameterAttributes.ReferenceTypeConstraint);
     }
 }
