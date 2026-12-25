@@ -34,14 +34,13 @@ public sealed class ComInterfaceReference : IDisposable
         ThrowIfDisposed();
         var interfaceId = GetInterfaceId<T>();
         var pointer = IntPtr.Zero;
-        var addedRef = false;
+        EnsureWindows();
+        using var lease = new SafeHandleLease(_handle);
 
         try
         {
-            EnsureWindows();
-            _handle.DangerousAddRef(ref addedRef);
             var result = Marshal.QueryInterface(
-                _handle.DangerousGetHandle(), ref interfaceId, out pointer);
+                lease.DangerousGetHandle(), ref interfaceId, out pointer);
             HResult.ThrowIfFailed(result, $"QueryInterface({typeof(T).FullName})");
 
             if (pointer == IntPtr.Zero)
@@ -55,7 +54,6 @@ public sealed class ComInterfaceReference : IDisposable
         finally
         {
             if (pointer != IntPtr.Zero) Marshal.Release(pointer);
-            if (addedRef) _handle.DangerousRelease();
         }
     }
 
@@ -73,19 +71,11 @@ public sealed class ComInterfaceReference : IDisposable
     private IntPtr DetachOwnedReference()
     {
         ThrowIfDisposed();
-        var addedRef = false;
-        try
-        {
-            _handle.DangerousAddRef(ref addedRef);
-            // Transfer a new reference; the SafeHandle retains and later releases its own.
-            var pointer = _handle.DangerousGetHandle();
-            Marshal.AddRef(pointer);
-            return pointer;
-        }
-        finally
-        {
-            if (addedRef) _handle.DangerousRelease();
-        }
+        using var lease = new SafeHandleLease(_handle);
+        // Transfer a new reference; the SafeHandle retains and later releases its own.
+        var pointer = lease.DangerousGetHandle();
+        Marshal.AddRef(pointer);
+        return pointer;
     }
 
     internal static Guid GetInterfaceId<T>() where T : class
