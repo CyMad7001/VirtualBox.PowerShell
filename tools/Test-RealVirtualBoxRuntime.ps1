@@ -187,6 +187,29 @@ try {
             $vmExecutionSkipReason = "VBoxManage headless preflight confirmed unavailable host/nested virtualization: $preflightOutput"
             Write-Warning "Skipping only VM execution checks: $vmExecutionSkipReason"
         }
+        elseif ($preflightOutput -match '(?i)VERR_NEM_VM_CREATE_FAILED') {
+            $vmLogPath = Join-Path $machineFolder 'Logs\VBox.log'
+            $vmLogContent = if (Test-Path -LiteralPath $vmLogPath) {
+                Get-Content -LiteralPath $vmLogPath -Raw -ErrorAction Stop
+            }
+            else {
+                ''
+            }
+
+            if ($vmLogContent -match '(?im)^\s*.*CPUM:\s*No hardware-virtualization capability detected\s*$') {
+                $vmExecutionSkipReason = "VBoxManage reported VERR_NEM_VM_CREATE_FAILED and VBox.log explicitly reported no hardware-virtualization capability ($vmLogPath)."
+                Write-Warning "Skipping only VM execution checks: $vmExecutionSkipReason"
+            }
+            else {
+                $vmLogTail = if ([string]::IsNullOrWhiteSpace($vmLogContent)) {
+                    'VBox.log was not available.'
+                }
+                else {
+                    ($vmLogContent -split '\r?\n' | Select-Object -Last 30) -join [Environment]::NewLine
+                }
+                throw ("VBoxManage headless VM execution preflight failed with VERR_NEM_VM_CREATE_FAILED, but VBox.log did not confirm unavailable hardware virtualization. This remains a test failure: $preflightOutput" + [Environment]::NewLine + "VM log: $vmLogPath" + [Environment]::NewLine + $vmLogTail)
+            }
+        }
         else {
             throw "VBoxManage headless VM execution preflight failed for an unclassified reason; this remains a test failure: $preflightOutput"
         }
