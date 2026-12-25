@@ -51,6 +51,29 @@ public sealed class ComInterfaceReferenceTests
         ComObjectMarshaller.Release(wrapper);
     }
 
+    [Fact]
+    public void LeaseQueryInterfaceReturnsAnIndependentlyOwnedWrapper()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+
+        var instance = new TestComObject("lease-query-interface");
+        using var source = new ComObjectLease<ITestComObject>(instance);
+        using var queried = source.QueryInterface<ITestComObject>();
+
+        source.Dispose();
+
+        Assert.Equal("lease-query-interface", queried.Value.Value);
+    }
+
+    [Fact]
+    public void LeaseQueryInterfaceRejectsDisposedLease()
+    {
+        var source = new ComObjectLease<object>(new object());
+        source.Dispose();
+
+        Assert.Throws<ObjectDisposedException>(() => source.QueryInterface<ITestComObject>());
+    }
+
     [ComVisible(true)]
     [Guid("7D5E6B42-4B6A-4E5D-8F7C-2A4E6D8B1F20")]
     [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
