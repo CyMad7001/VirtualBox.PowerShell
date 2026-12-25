@@ -32,7 +32,9 @@ public sealed class VirtualBoxConnectionTests
         Assert.NotNull(method);
         Assert.True(method.IsGenericMethodDefinition);
         Assert.Equal(typeof(ComObjectLease<>), method.ReturnType.GetGenericTypeDefinition());
-        Assert.Equal(typeof(class), method.GetGenericArguments()[0].GenericParameterAttributes &
-            System.Reflection.GenericParameterAttributes.ReferenceTypeConstraint);
+        Assert.Equal(
+            GenericParameterAttributes.ReferenceTypeConstraint,
+            method.GetGenericArguments()[0].GenericParameterAttributes &
+                GenericParameterAttributes.ReferenceTypeConstraint);
     }
 }
