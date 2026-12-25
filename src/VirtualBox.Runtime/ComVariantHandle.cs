@@ -28,9 +28,9 @@ public sealed class ComVariantHandle : SafeHandleZeroOrMinusOneIsInvalid
 
     public object? ToManagedObject()
     {
-        if (IsInvalid) return null;
         EnsureWindows();
-        return Marshal.GetObjectForNativeVariant(handle);
+        using var lease = new SafeHandleLease(this);
+        return lease.IsInvalid ? null : Marshal.GetObjectForNativeVariant(lease.DangerousGetHandle());
     }
 
     protected override bool ReleaseHandle()

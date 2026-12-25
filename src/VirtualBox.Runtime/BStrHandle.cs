@@ -17,7 +17,11 @@ public sealed class BStrHandle : SafeHandleZeroOrMinusOneIsInvalid
 
     public static BStrHandle FromOwned(IntPtr value) => new(value);
 
-    public string ToManagedString() => IsInvalid ? string.Empty : Marshal.PtrToStringBSTR(handle) ?? string.Empty;
+    public string ToManagedString()
+    {
+        using var lease = new SafeHandleLease(this);
+        return lease.IsInvalid ? string.Empty : Marshal.PtrToStringBSTR(lease.DangerousGetHandle()) ?? string.Empty;
+    }
 
     protected override bool ReleaseHandle()
     {

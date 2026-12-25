@@ -127,7 +127,8 @@ public static class ComSafeArrayMarshaller
     {
         if (safeArray is null) throw new ArgumentNullException(nameof(safeArray));
         EnsureWindows();
-        if (safeArray.IsInvalid) return Array.Empty<string>();
+        using var lease = new SafeHandleLease(safeArray);
+        if (lease.IsInvalid) return Array.Empty<string>();
         ValidateType(safeArray, VarEnum.VT_BSTR);
         var (lower, count) = GetBounds(safeArray);
         var result = new List<string>(count);
@@ -161,7 +162,8 @@ public static class ComSafeArrayMarshaller
     {
         if (safeArray is null) throw new ArgumentNullException(nameof(safeArray));
         EnsureWindows();
-        if (safeArray.IsInvalid) return Array.Empty<long>();
+        using var lease = new SafeHandleLease(safeArray);
+        if (lease.IsInvalid) return Array.Empty<long>();
         ValidateType(safeArray, VarEnum.VT_I8);
         var (lower, count) = GetBounds(safeArray);
         var result = new List<long>(count);
@@ -189,7 +191,8 @@ public static class ComSafeArrayMarshaller
     {
         if (safeArray is null) throw new ArgumentNullException(nameof(safeArray));
         EnsureWindows();
-        if (safeArray.IsInvalid) return Array.Empty<T>();
+        using var lease = new SafeHandleLease(safeArray);
+        if (lease.IsInvalid) return Array.Empty<T>();
         var variantType = GetVariantType(safeArray);
         if (variantType != (ushort)VarEnum.VT_UNKNOWN && variantType != (ushort)VarEnum.VT_DISPATCH)
             throw new InvalidOperationException($"Expected SAFEARRAY(VT_UNKNOWN/VT_DISPATCH), found VARTYPE 0x{variantType:X4}.");
