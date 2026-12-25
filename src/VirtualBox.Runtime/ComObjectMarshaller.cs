@@ -19,26 +19,40 @@ public static class ComObjectMarshaller
         return Marshal.GetComInterfaceForObject(instance, typeof(T));
     }
 
-    public static T FromIUnknown<T>(IntPtr unknown) where T : class
+    /// <summary>
+    /// Converts an owned COM interface reference into a managed object and releases
+    /// the supplied native reference exactly once, including when conversion fails.
+    /// The caller must transfer ownership of one reference to this method.
+    /// </summary>
+    public static T FromOwnedIUnknown<T>(IntPtr ownedUnknown) where T : class
     {
-        if (unknown == IntPtr.Zero) throw new ArgumentException("The COM interface pointer is null.", nameof(unknown));
+        if (ownedUnknown == IntPtr.Zero)
+            throw new ArgumentException("The COM interface pointer is null.", nameof(ownedUnknown));
         EnsureWindows();
+
         object? instance = null;
-        try
+        using (var pointer = ComInterfacePointerHandle.Adopt(ownedUnknown))
         {
-            instance = Marshal.GetObjectForIUnknown(unknown);
-            return instance as T ?? throw new InvalidCastException($"The COM object does not support '{typeof(T).FullName}'.");
-        }
-        catch
-        {
-            if (instance is not null && Marshal.IsComObject(instance)) Marshal.ReleaseComObject(instance);
-            throw;
-        }
-        finally
-        {
-            Marshal.Release(unknown);
+            try
+            {
+                instance = Marshal.GetObjectForIUnknown(pointer.DangerousGetHandle());
+                return instance as T ?? throw new InvalidCastException(
+                    $"The COM object does not support '{typeof(T).FullName}'.");
+            }
+            catch
+            {
+                if (instance is not null && Marshal.IsComObject(instance))
+                    Marshal.ReleaseComObject(instance);
+                throw;
+            }
         }
     }
+
+    /// <summary>
+    /// Converts a COM interface pointer while consuming the caller's owned reference.
+    /// Prefer <see cref="FromOwnedIUnknown{T}"/> when ownership transfer should be explicit.
+    /// </summary>
+    public static T FromIUnknown<T>(IntPtr unknown) where T : class => FromOwnedIUnknown<T>(unknown);
 
     public static void Release(object? instance)
     {
