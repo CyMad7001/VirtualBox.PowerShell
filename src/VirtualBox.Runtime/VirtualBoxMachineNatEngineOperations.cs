@@ -200,7 +200,7 @@ public sealed partial class VirtualBoxMachine
     }
 
     private static VirtualBoxNatEngine ReadNatEngineV61(VirtualBox.Interop.V6_1_4.INATEngine engine) =>
-        ReadNatEngine(engine,
+        ReadNatEngine<VirtualBox.Interop.V6_1_4.INATEngine>(engine,
             (VirtualBox.Interop.V6_1_4.INATEngine item, out IntPtr pointer) => item.Network(out pointer),
             (VirtualBox.Interop.V6_1_4.INATEngine item, out IntPtr pointer) => item.HostIP(out pointer),
             (VirtualBox.Interop.V6_1_4.INATEngine item, out IntPtr pointer) => item.TFTPPrefix(out pointer),
@@ -215,7 +215,7 @@ public sealed partial class VirtualBoxMachine
             null, null, null, null, null, null);
 
     private static VirtualBoxNatEngine ReadNatEngineV70(VirtualBox.Interop.V7_0_6.INATEngine engine) =>
-        ReadNatEngine(engine,
+        ReadNatEngine<VirtualBox.Interop.V7_0_6.INATEngine>(engine,
             (VirtualBox.Interop.V6_1_4.INATEngine item, out IntPtr pointer) => item.Network(out pointer),
             (VirtualBox.Interop.V6_1_4.INATEngine item, out IntPtr pointer) => item.HostIP(out pointer),
             (VirtualBox.Interop.V6_1_4.INATEngine item, out IntPtr pointer) => item.TFTPPrefix(out pointer),
@@ -230,7 +230,7 @@ public sealed partial class VirtualBoxMachine
             (VirtualBox.Interop.V6_1_4.INATEngine item, out int value) => item.LocalhostReachable(out value), null, null, null, null, null);
 
     private static VirtualBoxNatEngine ReadNatEngineV71(VirtualBox.Interop.V7_1_8.INATEngine engine) =>
-        ReadNatEngine(engine,
+        ReadNatEngine<VirtualBox.Interop.V7_1_8.INATEngine>(engine,
             (VirtualBox.Interop.V6_1_4.INATEngine item, out IntPtr pointer) => item.Network(out pointer),
             (VirtualBox.Interop.V6_1_4.INATEngine item, out IntPtr pointer) => item.HostIP(out pointer),
             (VirtualBox.Interop.V6_1_4.INATEngine item, out IntPtr pointer) => item.TFTPPrefix(out pointer),
@@ -247,7 +247,7 @@ public sealed partial class VirtualBoxMachine
             null, null, null, null);
 
     private static VirtualBoxNatEngine ReadNatEngineV72(VirtualBox.Interop.V7_2_24.INATEngine engine) =>
-        ReadNatEngine(engine,
+        ReadNatEngine<VirtualBox.Interop.V7_2_24.INATEngine>(engine,
             (VirtualBox.Interop.V6_1_4.INATEngine item, out IntPtr pointer) => item.Network(out pointer),
             (VirtualBox.Interop.V6_1_4.INATEngine item, out IntPtr pointer) => item.HostIP(out pointer),
             (VirtualBox.Interop.V6_1_4.INATEngine item, out IntPtr pointer) => item.TFTPPrefix(out pointer),
