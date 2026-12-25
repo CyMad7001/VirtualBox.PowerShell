@@ -8,6 +8,23 @@ namespace VirtualBox.Generator.Tests;
 public sealed class ComInterfaceReferenceTests
 {
     [Fact]
+    public void FromObjectRejectsNull()
+    {
+        Assert.Throws<ArgumentNullException>(() => ComObjectLease<ITestComObject>.FromObject(null!));
+    }
+
+    [Fact]
+    public void FromObjectReturnsAnIndependentlyOwnedTypedLease()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+
+        var instance = new TestComObject("factory-query-interface");
+        using var typed = ComObjectLease<ITestComObject>.FromObject(instance);
+
+        Assert.Equal("factory-query-interface", typed.Value.Value);
+    }
+
+    [Fact]
     public void QueryInterfaceRequiresAnInterfaceType()
     {
         var exception = Assert.Throws<ArgumentException>(

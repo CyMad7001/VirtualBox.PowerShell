@@ -14,6 +14,22 @@ public sealed class ComObjectLease<T> : IDisposable where T : class
 
     public ComObjectLease(T value) => _value = value ?? throw new ArgumentNullException(nameof(value));
 
+    /// <summary>
+    /// Queries a COM object for the interface represented by <typeparamref name="T"/>
+    /// and returns an independently owned lease over its runtime-callable wrapper.
+    /// </summary>
+    /// <param name="instance">A COM object implementing the requested interface.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="instance"/> is null.</exception>
+    /// <exception cref="PlatformNotSupportedException">The current platform does not support COM.</exception>
+    /// <exception cref="VirtualBoxComException">The COM object does not support the requested interface.</exception>
+    public static ComObjectLease<T> FromObject(object instance)
+    {
+        if (instance is null) throw new ArgumentNullException(nameof(instance));
+
+        using var reference = ComInterfaceReference.FromObject(instance);
+        return new ComObjectLease<T>(reference.GetRuntimeCallableWrapper<T>());
+    }
+
     public T Value
     {
         get
