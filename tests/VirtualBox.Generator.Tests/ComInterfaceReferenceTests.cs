@@ -12,7 +12,6 @@ public sealed class ComInterfaceReferenceTests
     {
         var exception = Assert.Throws<ArgumentException>(
             () => ComInterfaceReference.GetInterfaceId<TestComObject>());
-
         Assert.Contains("must be an interface", exception.Message, StringComparison.Ordinal);
     }
 
@@ -21,7 +20,6 @@ public sealed class ComInterfaceReferenceTests
     {
         var exception = Assert.Throws<ArgumentException>(
             () => ComInterfaceReference.GetInterfaceId<IInterfaceWithoutGuid>());
-
         Assert.Contains("GuidAttribute", exception.Message, StringComparison.Ordinal);
     }
 
@@ -63,6 +61,8 @@ public sealed class ComInterfaceReferenceTests
 
     public interface IInterfaceWithoutGuid { }
 
+    [ComVisible(true)]
+    [ClassInterface(ClassInterfaceType.None)]
     public sealed class TestComObject : ITestComObject
     {
         public TestComObject(string value) => Value = value;
