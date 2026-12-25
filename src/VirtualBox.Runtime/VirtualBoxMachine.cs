@@ -217,22 +217,22 @@ public sealed partial class VirtualBoxMachine : IDisposable
     {
         if (!IsRegistered)
         {
-            switch (Adapter.RawObject)
+            switch (InteropNamespace)
             {
-                case VirtualBox.Interop.V6_1_4.IMachine machine61:
-                    HResult.ThrowIfFailed(machine61.SaveSettings(), "IMachine.SaveSettings (6.1)");
+                case "VirtualBox.Interop.V6_1_4":
+                    HResult.ThrowIfFailed(((VirtualBox.Interop.V6_1_4.IMachine)Adapter.RawObject).SaveSettings(), "IMachine.SaveSettings (6.1)");
                     break;
-                case VirtualBox.Interop.V7_0_6.IMachine machine70:
-                    HResult.ThrowIfFailed(machine70.SaveSettings(), "IMachine.SaveSettings (7.0)");
+                case "VirtualBox.Interop.V7_0_6":
+                    HResult.ThrowIfFailed(((VirtualBox.Interop.V7_0_6.IMachine)Adapter.RawObject).SaveSettings(), "IMachine.SaveSettings (7.0)");
                     break;
-                case VirtualBox.Interop.V7_1_8.IMachine machine71:
-                    HResult.ThrowIfFailed(machine71.SaveSettings(), "IMachine.SaveSettings (7.1)");
+                case "VirtualBox.Interop.V7_1_8":
+                    HResult.ThrowIfFailed(((VirtualBox.Interop.V7_1_8.IMachine)Adapter.RawObject).SaveSettings(), "IMachine.SaveSettings (7.1)");
                     break;
-                case VirtualBox.Interop.V7_2_24.IMachine machine72:
-                    HResult.ThrowIfFailed(machine72.SaveSettings(), "IMachine.SaveSettings (7.2)");
+                case "VirtualBox.Interop.V7_2_24":
+                    HResult.ThrowIfFailed(((VirtualBox.Interop.V7_2_24.IMachine)Adapter.RawObject).SaveSettings(), "IMachine.SaveSettings (7.2)");
                     break;
                 default:
-                    throw new NotSupportedException("The machine COM interface does not match a supported VirtualBox release family.");
+                    throw new NotSupportedException("The machine adapter does not identify a supported VirtualBox release family.");
             }
             return;
         }
@@ -274,22 +274,33 @@ public sealed partial class VirtualBoxMachine : IDisposable
         Action<VirtualBox.Interop.V7_1_8.IMachine> operation71,
         Action<VirtualBox.Interop.V7_2_24.IMachine> operation72)
     {
-        switch (Adapter.RawObject)
+        switch (InteropNamespace)
         {
-            case VirtualBox.Interop.V6_1_4.IMachine machine61:
-                VirtualBoxMachineWriteLock.ExecuteV61(machine61, operation61);
+            case "VirtualBox.Interop.V6_1_4":
+                VirtualBoxMachineWriteLock.ExecuteV61((VirtualBox.Interop.V6_1_4.IMachine)Adapter.RawObject, operation61);
                 break;
-            case VirtualBox.Interop.V7_0_6.IMachine machine70:
-                VirtualBoxMachineWriteLock.ExecuteV70(machine70, operation70);
+            case "VirtualBox.Interop.V7_0_6":
+                VirtualBoxMachineWriteLock.ExecuteV70((VirtualBox.Interop.V7_0_6.IMachine)Adapter.RawObject, operation70);
                 break;
-            case VirtualBox.Interop.V7_1_8.IMachine machine71:
-                VirtualBoxMachineWriteLock.ExecuteV71(machine71, operation71);
+            case "VirtualBox.Interop.V7_1_8":
+                VirtualBoxMachineWriteLock.ExecuteV71((VirtualBox.Interop.V7_1_8.IMachine)Adapter.RawObject, operation71);
                 break;
-            case VirtualBox.Interop.V7_2_24.IMachine machine72:
-                VirtualBoxMachineWriteLock.ExecuteV72(machine72, operation72);
+            case "VirtualBox.Interop.V7_2_24":
+                VirtualBoxMachineWriteLock.ExecuteV72((VirtualBox.Interop.V7_2_24.IMachine)Adapter.RawObject, operation72);
                 break;
             default:
-                throw new NotSupportedException("The machine COM interface does not match a supported VirtualBox release family.");
+                throw new NotSupportedException("The machine adapter does not identify a supported VirtualBox release family.");
+        }
+    }
+
+    private string InteropNamespace
+    {
+        get
+        {
+            var genericArguments = Adapter.GetType().GetGenericArguments();
+            if (genericArguments.Length != 1)
+                throw new NotSupportedException("The machine adapter does not expose a release-specific interop type.");
+            return genericArguments[0].Namespace ?? string.Empty;
         }
     }
 

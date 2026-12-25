@@ -21,38 +21,38 @@ public sealed partial class VirtualBoxMachine
     /// <summary>Reads the NAT engine associated with a network adapter.</summary>
     public VirtualBoxNatEngine GetNetworkAdapterNatEngine(uint slot)
     {
-        switch (Adapter.RawObject)
+        switch (InteropNamespace)
         {
-            case VirtualBox.Interop.V6_1_4.IMachine machine61:
-                return GetNatEngine(machine61, slot,
+            case "VirtualBox.Interop.V6_1_4":
+                return GetNatEngine((VirtualBox.Interop.V6_1_4.IMachine)Adapter.RawObject, slot,
                     (VirtualBox.Interop.V6_1_4.IMachine item, uint adapterSlot, out IntPtr pointer) => item.GetNetworkAdapter(adapterSlot, out pointer),
                     pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.INetworkAdapter>(pointer),
                     (VirtualBox.Interop.V6_1_4.INetworkAdapter adapter, out IntPtr pointer) => adapter.NATEngine(out pointer),
                     pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.INATEngine>(pointer),
                     ReadNatEngineV61);
-            case VirtualBox.Interop.V7_0_6.IMachine machine70:
-                return GetNatEngine(machine70, slot,
+            case "VirtualBox.Interop.V7_0_6":
+                return GetNatEngine((VirtualBox.Interop.V7_0_6.IMachine)Adapter.RawObject, slot,
                     (VirtualBox.Interop.V7_0_6.IMachine item, uint adapterSlot, out IntPtr pointer) => item.GetNetworkAdapter(adapterSlot, out pointer),
                     pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.INetworkAdapter>(pointer),
                     (VirtualBox.Interop.V7_0_6.INetworkAdapter adapter, out IntPtr pointer) => adapter.NATEngine(out pointer),
                     pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.INATEngine>(pointer),
                     ReadNatEngineV70);
-            case VirtualBox.Interop.V7_1_8.IMachine machine71:
-                return GetNatEngine(machine71, slot,
+            case "VirtualBox.Interop.V7_1_8":
+                return GetNatEngine((VirtualBox.Interop.V7_1_8.IMachine)Adapter.RawObject, slot,
                     (VirtualBox.Interop.V7_1_8.IMachine item, uint adapterSlot, out IntPtr pointer) => item.GetNetworkAdapter(adapterSlot, out pointer),
                     pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.INetworkAdapter>(pointer),
                     (VirtualBox.Interop.V7_1_8.INetworkAdapter adapter, out IntPtr pointer) => adapter.NATEngine(out pointer),
                     pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.INATEngine>(pointer),
                     ReadNatEngineV71);
-            case VirtualBox.Interop.V7_2_24.IMachine machine72:
-                return GetNatEngine(machine72, slot,
+            case "VirtualBox.Interop.V7_2_24":
+                return GetNatEngine((VirtualBox.Interop.V7_2_24.IMachine)Adapter.RawObject, slot,
                     (VirtualBox.Interop.V7_2_24.IMachine item, uint adapterSlot, out IntPtr pointer) => item.GetNetworkAdapter(adapterSlot, out pointer),
                     pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.INetworkAdapter>(pointer),
                     (VirtualBox.Interop.V7_2_24.INetworkAdapter adapter, out IntPtr pointer) => adapter.NATEngine(out pointer),
                     pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.INATEngine>(pointer),
                     ReadNatEngineV72);
             default:
-                throw new NotSupportedException("The machine COM interface does not match a supported VirtualBox release family.");
+                throw new NotSupportedException("The machine adapter does not identify a supported VirtualBox release family.");
         }
     }
 
@@ -72,22 +72,13 @@ public sealed partial class VirtualBoxMachine
             return;
         }
 
-        switch (Adapter.RawObject)
+        switch (InteropNamespace)
         {
-            case VirtualBox.Interop.V6_1_4.IMachine machine61:
-                ApplyNatEngineConfigurationV61(machine61, slot, configuration);
-                break;
-            case VirtualBox.Interop.V7_0_6.IMachine machine70:
-                ApplyNatEngineConfigurationV70(machine70, slot, configuration);
-                break;
-            case VirtualBox.Interop.V7_1_8.IMachine machine71:
-                ApplyNatEngineConfigurationV71(machine71, slot, configuration);
-                break;
-            case VirtualBox.Interop.V7_2_24.IMachine machine72:
-                ApplyNatEngineConfigurationV72(machine72, slot, configuration);
-                break;
-            default:
-                throw new NotSupportedException("The machine COM interface does not match a supported VirtualBox release family.");
+            case "VirtualBox.Interop.V6_1_4": ApplyNatEngineConfigurationV61((VirtualBox.Interop.V6_1_4.IMachine)Adapter.RawObject, slot, configuration); break;
+            case "VirtualBox.Interop.V7_0_6": ApplyNatEngineConfigurationV70((VirtualBox.Interop.V7_0_6.IMachine)Adapter.RawObject, slot, configuration); break;
+            case "VirtualBox.Interop.V7_1_8": ApplyNatEngineConfigurationV71((VirtualBox.Interop.V7_1_8.IMachine)Adapter.RawObject, slot, configuration); break;
+            case "VirtualBox.Interop.V7_2_24": ApplyNatEngineConfigurationV72((VirtualBox.Interop.V7_2_24.IMachine)Adapter.RawObject, slot, configuration); break;
+            default: throw new NotSupportedException("The machine adapter does not identify a supported VirtualBox release family.");
         }
     }
 
@@ -105,13 +96,13 @@ public sealed partial class VirtualBoxMachine
             return;
         }
 
-        switch (Adapter.RawObject)
+        switch (InteropNamespace)
         {
-            case VirtualBox.Interop.V6_1_4.IMachine machine61: AddNatRedirectV61(machine61, slot, redirect); break;
-            case VirtualBox.Interop.V7_0_6.IMachine machine70: AddNatRedirectV70(machine70, slot, redirect); break;
-            case VirtualBox.Interop.V7_1_8.IMachine machine71: AddNatRedirectV71(machine71, slot, redirect); break;
-            case VirtualBox.Interop.V7_2_24.IMachine machine72: AddNatRedirectV72(machine72, slot, redirect); break;
-            default: throw new NotSupportedException("The machine COM interface does not match a supported VirtualBox release family.");
+            case "VirtualBox.Interop.V6_1_4": AddNatRedirectV61((VirtualBox.Interop.V6_1_4.IMachine)Adapter.RawObject, slot, redirect); break;
+            case "VirtualBox.Interop.V7_0_6": AddNatRedirectV70((VirtualBox.Interop.V7_0_6.IMachine)Adapter.RawObject, slot, redirect); break;
+            case "VirtualBox.Interop.V7_1_8": AddNatRedirectV71((VirtualBox.Interop.V7_1_8.IMachine)Adapter.RawObject, slot, redirect); break;
+            case "VirtualBox.Interop.V7_2_24": AddNatRedirectV72((VirtualBox.Interop.V7_2_24.IMachine)Adapter.RawObject, slot, redirect); break;
+            default: throw new NotSupportedException("The machine adapter does not identify a supported VirtualBox release family.");
         }
     }
 
@@ -129,13 +120,13 @@ public sealed partial class VirtualBoxMachine
             return;
         }
 
-        switch (Adapter.RawObject)
+        switch (InteropNamespace)
         {
-            case VirtualBox.Interop.V6_1_4.IMachine machine61: RemoveNatRedirectV61(machine61, slot, name); break;
-            case VirtualBox.Interop.V7_0_6.IMachine machine70: RemoveNatRedirectV70(machine70, slot, name); break;
-            case VirtualBox.Interop.V7_1_8.IMachine machine71: RemoveNatRedirectV71(machine71, slot, name); break;
-            case VirtualBox.Interop.V7_2_24.IMachine machine72: RemoveNatRedirectV72(machine72, slot, name); break;
-            default: throw new NotSupportedException("The machine COM interface does not match a supported VirtualBox release family.");
+            case "VirtualBox.Interop.V6_1_4": RemoveNatRedirectV61((VirtualBox.Interop.V6_1_4.IMachine)Adapter.RawObject, slot, name); break;
+            case "VirtualBox.Interop.V7_0_6": RemoveNatRedirectV70((VirtualBox.Interop.V7_0_6.IMachine)Adapter.RawObject, slot, name); break;
+            case "VirtualBox.Interop.V7_1_8": RemoveNatRedirectV71((VirtualBox.Interop.V7_1_8.IMachine)Adapter.RawObject, slot, name); break;
+            case "VirtualBox.Interop.V7_2_24": RemoveNatRedirectV72((VirtualBox.Interop.V7_2_24.IMachine)Adapter.RawObject, slot, name); break;
+            default: throw new NotSupportedException("The machine adapter does not identify a supported VirtualBox release family.");
         }
     }
 
