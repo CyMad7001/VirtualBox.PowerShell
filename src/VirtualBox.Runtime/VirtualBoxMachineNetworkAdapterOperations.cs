@@ -133,6 +133,21 @@ public sealed partial class VirtualBoxMachine
     private delegate int NetworkAdapterBstrGetter<TAdapter>(TAdapter adapter, out IntPtr value);
     private delegate int NetworkAdapterUIntGetter<TAdapter>(TAdapter adapter, out uint value);
 
+    private static string? ReadOptionalNetworkAdapterBStr<TAdapter>(
+        TAdapter adapter, NetworkAdapterBstrGetter<TAdapter> getter, string operation)
+    {
+        try
+        {
+            return ReadNetworkAdapterBStr(adapter, getter, operation);
+        }
+        catch (VirtualBoxComException exception) when (exception.ErrorCode == unchecked((int)0x80004001))
+        {
+            // The API contract exposes this property, but some VirtualBox builds
+            // return E_NOTIMPL. Preserve the rest of the adapter snapshot.
+            return null;
+        }
+    }
+
     private static string ReadNetworkAdapterBStr<TAdapter>(
         TAdapter adapter, NetworkAdapterBstrGetter<TAdapter> getter, string operation)
     {
@@ -177,7 +192,7 @@ public sealed partial class VirtualBoxMachine
                         snapshot.CloudNetwork = ReadNetworkAdapterBStr(adapter,
                             (VirtualBox.Interop.V7_0_6.INetworkAdapter item, out IntPtr value) => item.CloudNetwork(out value),
                             "INetworkAdapter.CloudNetwork");
-                        snapshot.HostOnlyNetwork = ReadNetworkAdapterBStr(adapter,
+                        snapshot.HostOnlyNetwork = ReadOptionalNetworkAdapterBStr(adapter,
                             (VirtualBox.Interop.V7_0_6.INetworkAdapter item, out IntPtr value) => item.HostOnlyNetwork(out value),
                             "INetworkAdapter.HostOnlyNetwork");
                         snapshot.LineSpeed = ReadNetworkAdapterUInt(adapter,
@@ -194,7 +209,7 @@ public sealed partial class VirtualBoxMachine
                         snapshot.CloudNetwork = ReadNetworkAdapterBStr(adapter,
                             (VirtualBox.Interop.V7_1_8.INetworkAdapter item, out IntPtr value) => item.CloudNetwork(out value),
                             "INetworkAdapter.CloudNetwork");
-                        snapshot.HostOnlyNetwork = ReadNetworkAdapterBStr(adapter,
+                        snapshot.HostOnlyNetwork = ReadOptionalNetworkAdapterBStr(adapter,
                             (VirtualBox.Interop.V7_1_8.INetworkAdapter item, out IntPtr value) => item.HostOnlyNetwork(out value),
                             "INetworkAdapter.HostOnlyNetwork");
                         snapshot.LineSpeed = ReadNetworkAdapterUInt(adapter,
@@ -211,7 +226,7 @@ public sealed partial class VirtualBoxMachine
                         snapshot.CloudNetwork = ReadNetworkAdapterBStr(adapter,
                             (VirtualBox.Interop.V7_2_24.INetworkAdapter item, out IntPtr value) => item.CloudNetwork(out value),
                             "INetworkAdapter.CloudNetwork");
-                        snapshot.HostOnlyNetwork = ReadNetworkAdapterBStr(adapter,
+                        snapshot.HostOnlyNetwork = ReadOptionalNetworkAdapterBStr(adapter,
                             (VirtualBox.Interop.V7_2_24.INetworkAdapter item, out IntPtr value) => item.HostOnlyNetwork(out value),
                             "INetworkAdapter.HostOnlyNetwork");
                         snapshot.LineSpeed = ReadNetworkAdapterUInt(adapter,
@@ -436,7 +451,16 @@ public sealed partial class VirtualBoxMachine
         {
             if (setHostOnlyNetwork is null)
                 throw new NotSupportedException("INetworkAdapter.HostOnlyNetwork is not available in VirtualBox 6.1.");
-            SetBStr(adapter, configuration.HostOnlyNetwork, setHostOnlyNetwork, "INetworkAdapter.HostOnlyNetwork");
+            try
+            {
+                SetBStr(adapter, configuration.HostOnlyNetwork, setHostOnlyNetwork, "INetworkAdapter.HostOnlyNetwork");
+            }
+            catch (VirtualBoxComException exception) when (exception.ErrorCode == unchecked((int)0x80004001))
+            {
+                throw new NotSupportedException(
+                    "The active VirtualBox COM server exposes INetworkAdapter.HostOnlyNetwork but does not implement it.",
+                    exception);
+            }
         }
         if (configuration.LineSpeed.HasValue)
             HResult.ThrowIfFailed(setLineSpeed(adapter, configuration.LineSpeed.Value), "INetworkAdapter.LineSpeed");

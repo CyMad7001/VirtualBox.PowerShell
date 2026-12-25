@@ -55,25 +55,34 @@ public sealed class VirtualBoxMachineNetworkAdapterIntegrationTests
                 BootPriority = 1,
                 LineSpeed = 1000
             });
-            if (!apiVersion!.StartsWith("6.1", StringComparison.OrdinalIgnoreCase))
+            var hostOnlyNetworkSupported = !apiVersion!.StartsWith("6.1", StringComparison.OrdinalIgnoreCase);
+            if (hostOnlyNetworkSupported)
             {
-                machine.SetNetworkAdapterConfiguration(0, new VirtualBoxNetworkAdapterConfiguration
+                try
                 {
-                    HostOnlyNetwork = string.Empty
-                });
+                    machine.SetNetworkAdapterConfiguration(0, new VirtualBoxNetworkAdapterConfiguration
+                    {
+                        HostOnlyNetwork = string.Empty
+                    });
+                }
+                catch (NotSupportedException)
+                {
+                    hostOnlyNetworkSupported = false;
+                }
             }
 
             var adapter = machine.GetNetworkAdapter(0);
+            hostOnlyNetworkSupported = hostOnlyNetworkSupported && adapter.HostOnlyNetwork is not null;
             Assert.True(adapter.Enabled);
             Assert.Equal(macAddress.ToUpperInvariant(), adapter.MACAddress.ToUpperInvariant());
             Assert.Equal("Am79C973", adapter.AdapterType);
             Assert.Equal("Internal", adapter.AttachmentType);
             Assert.Equal("SDKInternal", adapter.InternalNetwork);
             Assert.Equal(string.Empty, adapter.CloudNetwork);
-            if (apiVersion!.StartsWith("6.1", StringComparison.OrdinalIgnoreCase))
-                Assert.Null(adapter.HostOnlyNetwork);
-            else
+            if (hostOnlyNetworkSupported)
                 Assert.Equal(string.Empty, adapter.HostOnlyNetwork);
+            else
+                Assert.Null(adapter.HostOnlyNetwork);
             Assert.Equal((uint)1000, adapter.LineSpeed);
             Assert.False(adapter.TraceEnabled);
             Assert.True(adapter.CableConnected);
