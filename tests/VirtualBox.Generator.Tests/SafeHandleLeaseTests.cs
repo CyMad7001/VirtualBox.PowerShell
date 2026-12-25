@@ -18,7 +18,8 @@ public sealed class SafeHandleLeaseTests
 
         handle.Dispose();
 
-        Assert.True(handle.IsClosed);
+        // SafeHandle remains open while the DangerousAddRef lease is outstanding.
+        Assert.False(handle.IsClosed);
         Assert.Empty(released);
         Assert.Equal(pointer, lease.DangerousGetHandle());
 
@@ -26,6 +27,7 @@ public sealed class SafeHandleLeaseTests
         lease.Dispose();
 
         Assert.Equal(new[] { pointer }, released);
+        Assert.True(handle.IsClosed);
         Assert.Throws<ObjectDisposedException>(() => lease.DangerousGetHandle());
     }
 
