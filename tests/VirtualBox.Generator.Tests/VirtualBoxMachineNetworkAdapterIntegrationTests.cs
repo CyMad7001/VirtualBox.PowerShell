@@ -90,13 +90,13 @@ public sealed class VirtualBoxMachineNetworkAdapterIntegrationTests
             Assert.Equal((uint)1, adapter.BootPriority);
 
             if (apiVersion!.StartsWith("6.1", StringComparison.OrdinalIgnoreCase))
-                AssertTypedNetworkAdapter<VirtualBox.Interop.V6_1_4.INetworkAdapter>(machine);
+                AssertTypedNetworkAdapter<VirtualBox.Interop.V6_1_4.INetworkAdapter>(machine, value => ReadEnabled(value, "6.1"));
             else if (apiVersion!.StartsWith("7.0", StringComparison.OrdinalIgnoreCase))
-                AssertTypedNetworkAdapter<VirtualBox.Interop.V7_0_6.INetworkAdapter>(machine);
+                AssertTypedNetworkAdapter<VirtualBox.Interop.V7_0_6.INetworkAdapter>(machine, value => ReadEnabled(value, "7.0"));
             else if (apiVersion!.StartsWith("7.1", StringComparison.OrdinalIgnoreCase))
-                AssertTypedNetworkAdapter<VirtualBox.Interop.V7_1_8.INetworkAdapter>(machine);
+                AssertTypedNetworkAdapter<VirtualBox.Interop.V7_1_8.INetworkAdapter>(machine, value => ReadEnabled(value, "7.1"));
             else if (apiVersion!.StartsWith("7.2", StringComparison.OrdinalIgnoreCase))
-                AssertTypedNetworkAdapter<VirtualBox.Interop.V7_2_24.INetworkAdapter>(machine);
+                AssertTypedNetworkAdapter<VirtualBox.Interop.V7_2_24.INetworkAdapter>(machine, value => ReadEnabled(value, "7.2"));
         }
         finally
         {
@@ -112,12 +112,38 @@ public sealed class VirtualBoxMachineNetworkAdapterIntegrationTests
         }
     }
 
-    private static void AssertTypedNetworkAdapter<TInterface>(VirtualBoxMachine machine)
+    private static void AssertTypedNetworkAdapter<TInterface>(VirtualBoxMachine machine, Func<TInterface, int> readEnabled)
         where TInterface : class
     {
         using var lease = machine.GetNetworkAdapterInterface<TInterface>(0);
-        var result = lease.Value.Enabled(out var enabled);
-        Assert.True(result >= 0, "INetworkAdapter.Enabled failed: 0x" + result.ToString("X8"));
-        Assert.Equal(1, enabled);
+        Assert.Equal(1, readEnabled(lease.Value));
+    }
+
+    private static int ReadEnabled(VirtualBox.Interop.V6_1_4.INetworkAdapter adapter, string release)
+    {
+        var result = adapter.Enabled(out var enabled);
+        Assert.True(result >= 0, "INetworkAdapter.Enabled (" + release + ") failed: 0x" + result.ToString("X8"));
+        return enabled;
+    }
+
+    private static int ReadEnabled(VirtualBox.Interop.V7_0_6.INetworkAdapter adapter, string release)
+    {
+        var result = adapter.Enabled(out var enabled);
+        Assert.True(result >= 0, "INetworkAdapter.Enabled (" + release + ") failed: 0x" + result.ToString("X8"));
+        return enabled;
+    }
+
+    private static int ReadEnabled(VirtualBox.Interop.V7_1_8.INetworkAdapter adapter, string release)
+    {
+        var result = adapter.Enabled(out var enabled);
+        Assert.True(result >= 0, "INetworkAdapter.Enabled (" + release + ") failed: 0x" + result.ToString("X8"));
+        return enabled;
+    }
+
+    private static int ReadEnabled(VirtualBox.Interop.V7_2_24.INetworkAdapter adapter, string release)
+    {
+        var result = adapter.Enabled(out var enabled);
+        Assert.True(result >= 0, "INetworkAdapter.Enabled (" + release + ") failed: 0x" + result.ToString("X8"));
+        return enabled;
     }
 }
