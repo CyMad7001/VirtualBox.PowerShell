@@ -122,6 +122,9 @@ function Get-VBoxComInterface {
             if ($ObjectKind -ne 'Root') {
                 throw '-ObjectKind can only be used when -InputObject is a VirtualBoxConnection.'
             }
+        }
+
+        if ($null -eq $methodName) {
             $fromObject = $closedLeaseType.GetMethod('FromObject', [System.Reflection.BindingFlags]::Public -bor [System.Reflection.BindingFlags]::Static)
             try {
                 $lease = $fromObject.Invoke($null, [object[]]@($InputObject))
@@ -130,22 +133,21 @@ function Get-VBoxComInterface {
                 if ($null -ne $_.Exception.InnerException) { throw $_.Exception.InnerException }
                 throw
             }
-            return
-        }
-
-        $method = $InputObject.GetType().GetMethods([System.Reflection.BindingFlags]::Public -bor [System.Reflection.BindingFlags]::Instance) |
-            Where-Object { $_.Name -eq $methodName -and $_.IsGenericMethodDefinition -and $_.GetParameters().Length -eq 0 } |
-            Select-Object -First 1
-        if ($null -eq $method) {
-            throw "Input object does not expose the required typed interface operation '$methodName'."
-        }
-        $typedMethod = $method.MakeGenericMethod(@($interfaceType))
-        try {
-            $lease = $typedMethod.Invoke($InputObject, [object[]]@())
-            Write-Output -NoEnumerate $lease
-        } catch [System.Reflection.TargetInvocationException] {
-            if ($null -ne $_.Exception.InnerException) { throw $_.Exception.InnerException }
-            throw
+        } else {
+            $method = $InputObject.GetType().GetMethods([System.Reflection.BindingFlags]::Public -bor [System.Reflection.BindingFlags]::Instance) |
+                Where-Object { $_.Name -eq $methodName -and $_.IsGenericMethodDefinition -and $_.GetParameters().Length -eq 0 } |
+                Select-Object -First 1
+            if ($null -eq $method) {
+                throw "Input object does not expose the required typed interface operation '$methodName'."
+            }
+            $typedMethod = $method.MakeGenericMethod(@($interfaceType))
+            try {
+                $lease = $typedMethod.Invoke($InputObject, [object[]]@())
+                Write-Output -NoEnumerate $lease
+            } catch [System.Reflection.TargetInvocationException] {
+                if ($null -ne $_.Exception.InnerException) { throw $_.Exception.InnerException }
+                throw
+            }
         }
     }
 }

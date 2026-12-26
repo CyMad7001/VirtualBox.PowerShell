@@ -105,6 +105,14 @@ if ($interfaceCommand.Parameters['Connection'].ParameterType -ne [VirtualBox.Run
     throw 'Get-VBoxComInterface Connection parameter must be a VirtualBoxConnection.'
 }
 
+$inputObjectParameter = $interfaceCommand.Parameters['InputObject']
+$acceptsPipelineInput = @($inputObjectParameter.Attributes | Where-Object {
+    $_ -is [System.Management.Automation.ParameterAttribute] -and $_.ValueFromPipeline
+}).Count -gt 0
+if (-not $acceptsPipelineInput) {
+    throw 'Get-VBoxComInterface InputObject must accept pipeline input.'
+}
+
 $connectCommand = Get-Command Connect-VirtualBox -Module $module.Name
 if (-not $connectCommand.Parameters.ContainsKey('ApiVersion')) {
     throw 'Connect-VirtualBox must expose the ApiVersion parameter.'
