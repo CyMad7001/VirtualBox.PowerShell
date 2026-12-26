@@ -22,6 +22,23 @@ public sealed class VirtualBoxConnectionTests
         Assert.True(VirtualBoxRuntimeAdapterFactory.Supports(profile));
     }
 
+    [Theory]
+    [InlineData(nameof(VirtualBoxConnection.GetRootInterface))]
+    [InlineData(nameof(VirtualBoxConnection.GetHostInterface))]
+    [InlineData(nameof(VirtualBoxConnection.GetSystemPropertiesInterface))]
+    public void TypedInterfaceAccessorsExposeGenericDisposableLeases(string methodName)
+    {
+        var method = typeof(VirtualBoxConnection).GetMethod(methodName, BindingFlags.Instance | BindingFlags.Public);
+
+        Assert.NotNull(method);
+        Assert.True(method.IsGenericMethodDefinition);
+        Assert.Equal(typeof(ComObjectLease<>), method.ReturnType.GetGenericTypeDefinition());
+        Assert.Equal(
+            GenericParameterAttributes.ReferenceTypeConstraint,
+            method.GetGenericArguments()[0].GenericParameterAttributes &
+                GenericParameterAttributes.ReferenceTypeConstraint);
+    }
+
     [Fact]
     public void GetRootInterface_ExposesGenericDisposableTypedLease()
     {

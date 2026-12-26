@@ -3,12 +3,14 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Security;
 using System.Threading;
+using System.Threading;
 using VirtualBox.Interop.V7_2_24;
 
 namespace VirtualBox.Runtime;
 
 public sealed class VirtualBoxConnection : IDisposable
 {
+    private readonly object _lifetimeSync = new object();
     private IVirtualBoxRuntimeAdapter? _adapter;
 
     private VirtualBoxConnection(IVirtualBoxRuntimeAdapter adapter, string version)
@@ -40,10 +42,14 @@ public sealed class VirtualBoxConnection : IDisposable
     /// <typeparam name="TInterface">A generated COM interface with an explicit Guid attribute.</typeparam>
     public ComObjectLease<TInterface> GetRootInterface<TInterface>() where TInterface : class
     {
-        using var rootReference = ComInterfaceReference.FromObject(Adapter.RawObject);
-        using var interfaceReference = rootReference.QueryInterface<TInterface>();
-        var wrapper = interfaceReference.GetRuntimeCallableWrapper<TInterface>();
-        return new ComObjectLease<TInterface>(wrapper);
+        lock (_lifetimeSync)
+        {
+            var adapter = _adapter ?? throw new ObjectDisposedException(nameof(VirtualBoxConnection));
+            using var rootReference = ComInterfaceReference.FromObject(adapter.RawObject);
+            using var interfaceReference = rootReference.QueryInterface<TInterface>();
+            var wrapper = interfaceReference.GetRuntimeCallableWrapper<TInterface>();
+            return new ComObjectLease<TInterface>(wrapper);
+        }
     }
 
     public static VirtualBoxConnection Connect() => Connect("7.2.24");
@@ -223,6 +229,19 @@ public sealed class VirtualBoxConnection : IDisposable
 
     public ComObjectLease<object> GetHostObject() => new ComObjectLease<object>(Adapter.GetHostObject());
 
+    /// <summary>Queries the host COM object for a generated interface from the selected VirtualBox release.</summary>
+    /// <typeparam name="TInterface">A generated COM interface with an explicit Guid attribute.</typeparam>
+    /// <remarks>The returned interface lease owns an independent COM reference and must be disposed.</remarks>
+    public ComObjectLease<TInterface> GetHostInterface<TInterface>() where TInterface : class
+    {
+        lock (_lifetimeSync)
+        {
+            var adapter = _adapter ?? throw new ObjectDisposedException(nameof(VirtualBoxConnection));
+            using var host = new ComObjectLease<object>(adapter.GetHostObject());
+            return host.QueryInterface<TInterface>();
+        }
+    }
+
     /// <summary>Gets a release-neutral snapshot of host hardware and operating-system information.</summary>
     public VirtualBoxHost GetHostInfo() => Adapter.GetHost();
 
@@ -246,12 +265,31 @@ public sealed class VirtualBoxConnection : IDisposable
     public ComObjectLease<object> GetSystemPropertiesObject() =>
         new ComObjectLease<object>(Adapter.GetSystemPropertiesObject());
 
+    /// <summary>Queries the system-properties COM object for a generated interface from the selected VirtualBox release.</summary>
+    /// <typeparam name="TInterface">A generated COM interface with an explicit Guid attribute.</typeparam>
+    /// <remarks>The returned interface lease owns an independent COM reference and must be disposed.</remarks>
+    public ComObjectLease<TInterface> GetSystemPropertiesInterface<TInterface>() where TInterface : class
+    {
+        lock (_lifetimeSync)
+        {
+            var adapter = _adapter ?? throw new ObjectDisposedException(nameof(VirtualBoxConnection));
+            using var properties = new ComObjectLease<object>(adapter.GetSystemPropertiesObject());
+            return properties.QueryInterface<TInterface>();
+        }
+    }
+
     /// <summary>Gets a release-neutral snapshot of guest limits and VirtualBox defaults.</summary>
     public VirtualBoxSystemProperties GetSystemPropertiesInfo() => Adapter.GetSystemProperties();
 
     public void Dispose()
     {
-        var adapter = Interlocked.Exchange(ref _adapter, null);
+        IVirtualBoxRuntimeAdapter? adapter;
+        lock (_lifetimeSync)
+        {
+            adapter = _adapter;
+            _adapter = null;
+        }
+
         adapter?.Dispose();
     }
 
