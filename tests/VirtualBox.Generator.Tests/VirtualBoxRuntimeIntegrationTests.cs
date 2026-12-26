@@ -314,6 +314,25 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         }
         Assert.Equal("Running", machine.State.ToString());
 
+        // Exercise Reset before creating a live snapshot. VirtualBox 7.2 can
+        // tear down the headless RPC channel when console commands immediately
+        // follow a live snapshot, which would conflate snapshot frontend behavior
+        // with the independent IConsole.Reset contract.
+        var resetDiagnostics = GetMachineSessionDiagnostics(machine, apiVersion!);
+        Console.WriteLine($"[RuntimeIntegration] Reset starting; state={machine.State}; {resetDiagnostics}");
+        try
+        {
+            machine.Reset();
+        }
+        catch (Exception exception)
+        {
+            throw new InvalidOperationException(
+                $"IConsole.Reset failed while the VM was in state {machine.State}. Initial session diagnostics: {resetDiagnostics}",
+                exception);
+        }
+        Console.WriteLine($"[RuntimeIntegration] Reset completed; state={machine.State}; {GetMachineSessionDiagnostics(machine, apiVersion!)}");
+        Assert.Equal("Running", machine.State.ToString());
+
         string liveSnapshotId;
         using (var liveSnapshot = machine.TakeSnapshot(
             "Runtime live integration snapshot",
@@ -323,9 +342,6 @@ public sealed class VirtualBoxRuntimeIntegrationTests
             liveSnapshot.Progress.WaitForCompletion(120_000);
             liveSnapshotId = liveSnapshot.SnapshotId;
         }
-
-        machine.Reset();
-        Assert.Equal("Running", machine.State.ToString());
 
         using (var powerDown = machine.PowerDown())
             powerDown.WaitForCompletion(120_000);
