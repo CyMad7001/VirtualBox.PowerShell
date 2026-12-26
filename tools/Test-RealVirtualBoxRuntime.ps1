@@ -344,6 +344,54 @@ try {
                 if ($null -ne $storageControllerLeaseByName) { $storageControllerLeaseByName.Dispose() }
             }
 
+            $usbControllerName = 'SDK USB Controller ' + [Guid]::NewGuid().ToString('N')
+            $usbControllerLease = $null
+            $usbControllerAdded = $false
+            try {
+                $usbControllerLease = Add-VBoxMachineUsbController -Machine $moduleMachine `
+                    -Name $usbControllerName -Type ([VirtualBox.Runtime.VirtualBoxUsbControllerType]::XHCI) `
+                    -Connection $moduleConnection -Confirm:$false
+                $usbControllerAdded = $true
+                if ((Get-VBoxMachineUsbControllerCount -Machine $moduleMachine -Type ([VirtualBox.Runtime.VirtualBoxUsbControllerType]::XHCI)) -ne 1) {
+                    throw 'Get-VBoxMachineUsbControllerCount did not report the newly added XHCI controller.'
+                }
+                if (-not [System.Runtime.InteropServices.Marshal]::IsComObject($usbControllerLease.Value)) {
+                    throw 'Add-VBoxMachineUsbController did not return an IUSBController COM lease.'
+                }
+                $usbControllerLease.Dispose()
+                $usbControllerLease = $null
+
+                $usbControllerSnapshot = @(Get-VBoxMachineUsbController -Machine $moduleMachine |
+                    Where-Object { $_.Name -eq $usbControllerName })
+                if ($usbControllerSnapshot.Count -ne 1 -or $usbControllerSnapshot[0].Type -ne 'XHCI') {
+                    throw 'Get-VBoxMachineUsbController did not return the added XHCI controller snapshot.'
+                }
+
+                $usbControllerLease = Get-VBoxMachineUsbControllerInterface -Machine $moduleMachine `
+                    -Name $usbControllerName -Connection $moduleConnection
+                if (-not [System.Runtime.InteropServices.Marshal]::IsComObject($usbControllerLease.Value)) {
+                    throw 'Get-VBoxMachineUsbControllerInterface did not return an IUSBController COM lease.'
+                }
+                $usbControllerLease.Dispose()
+                $usbControllerLease = $null
+
+                Remove-VBoxMachineUsbController -Machine $moduleMachine -Name $usbControllerName -Confirm:$false
+                $usbControllerAdded = $false
+                if (@(Get-VBoxMachineUsbController -Machine $moduleMachine | Where-Object { $_.Name -eq $usbControllerName }).Count -ne 0) {
+                    throw 'Remove-VBoxMachineUsbController did not remove the named controller.'
+                }
+                if ((Get-VBoxMachineUsbControllerCount -Machine $moduleMachine -Type ([VirtualBox.Runtime.VirtualBoxUsbControllerType]::XHCI)) -ne 0) {
+                    throw 'Get-VBoxMachineUsbControllerCount did not report zero XHCI controllers after removal.'
+                }
+                Write-Host 'PASS: USB controller add, snapshot, typed COM lookup and removal completed.'
+            }
+            finally {
+                if ($null -ne $usbControllerLease) { $usbControllerLease.Dispose() }
+                if ($usbControllerAdded) {
+                    Remove-VBoxMachineUsbController -Machine $moduleMachine -Name $usbControllerName -Confirm:$false
+                }
+            }
+
             $moduleMedium = $null
             $mediumInterfaceLease = $null
             try {

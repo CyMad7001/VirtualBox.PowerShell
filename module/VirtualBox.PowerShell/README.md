@@ -184,6 +184,55 @@ System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(controllerHresult);
 Console.WriteLine(portCount);
 ```
 
+## USB controllers
+
+`Get-VBoxMachineUsbController` returns release-neutral USB controller snapshots. Use the add and interface commands when direct COM access is required; all returned leases must be disposed:
+
+```powershell
+$name = 'USB Controller 1'
+$controllerLease = Add-VBoxMachineUsbController -Machine $machine -Name $name `
+    -Type ([VirtualBox.Runtime.VirtualBoxUsbControllerType]::XHCI) -Connection $connection
+try {
+    [Runtime.InteropServices.Marshal]::IsComObject($controllerLease.Value)
+} finally {
+    $controllerLease.Dispose()
+}
+
+$controllerLease = Get-VBoxMachineUsbControllerInterface -Machine $machine `
+    -Name $name -Connection $connection
+try {
+    [Runtime.InteropServices.Marshal]::IsComObject($controllerLease.Value)
+} finally {
+    $controllerLease.Dispose()
+}
+
+Get-VBoxMachineUsbControllerCount -Machine $machine -Type ([VirtualBox.Runtime.VirtualBoxUsbControllerType]::XHCI)
+Remove-VBoxMachineUsbController -Machine $machine -Name $name
+```
+
+The C# runtime exposes the same release-aware operations:
+
+```csharp
+const string name = "USB Controller 1";
+using (var added = machine.AddUsbControllerInterface<
+    VirtualBox.Interop.V7_2_24.IUSBController>(name, VirtualBox.Runtime.VirtualBoxUsbControllerType.XHCI))
+{
+    var hresult = added.Value.Type(out var type);
+    System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(hresult);
+}
+
+using (var queried = machine.GetUsbControllerInterface<
+    VirtualBox.Interop.V7_2_24.IUSBController>(name))
+{
+    var hresult = queried.Value.Type(out var type);
+    System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(hresult);
+}
+
+var controllerCount = machine.GetUsbControllerCountByType(VirtualBox.Runtime.VirtualBoxUsbControllerType.XHCI);
+Console.WriteLine(controllerCount);
+machine.RemoveUsbController(name);
+```
+
 ## Converting owned COM interface pointers
 
 Generated interop methods expose interface out-parameters as `IntPtr` so native reference ownership stays explicit. `ConvertTo-VBoxComInterface` consumes exactly one owned interface reference and returns a disposable, release-specific lease. For example, this obtains an owned `IMachine` pointer from a COM object and transfers it to the converter:

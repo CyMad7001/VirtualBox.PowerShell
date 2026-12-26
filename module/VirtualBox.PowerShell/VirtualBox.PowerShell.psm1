@@ -928,6 +928,127 @@ function Get-VBoxMachineUsbController {
     }
 }
 
+function Add-VBoxMachineUsbController {
+    <#
+    .SYNOPSIS
+    Adds a USB controller and returns a disposable, release-matched IUSBController lease.
+    .DESCRIPTION
+    Registered machines are write-locked and saved automatically. Dispose the returned lease. For unregistered machines, save settings before registration.
+    #>
+    [CmdletBinding(SupportsShouldProcess=$true, ConfirmImpact='Medium')]
+    param(
+        [Parameter(Mandatory=$true)]
+        [VirtualBox.Runtime.VirtualBoxMachine]$Machine,
+        [Parameter(Mandatory=$true)]
+        [ValidateNotNullOrEmpty()]
+        [string]$Name,
+        [Parameter(Mandatory=$true)]
+        [VirtualBox.Runtime.VirtualBoxUsbControllerType]$Type,
+        [Parameter(Mandatory=$true)]
+        [VirtualBox.Runtime.VirtualBoxConnection]$Connection
+    )
+
+    $profile = [VirtualBox.Runtime.VirtualBoxReleaseProfile]::Resolve($Connection.Version)
+    $interopAssembly = [AppDomain]::CurrentDomain.GetAssemblies() |
+        Where-Object { $_.GetName().Name -eq 'VirtualBox.Interop' } |
+        Select-Object -First 1
+    if ($null -eq $interopAssembly) { throw 'VirtualBox.Interop is not loaded.' }
+    $interfaceTypeName = $profile.InteropNamespace + '.IUSBController'
+    $interfaceType = $interopAssembly.GetType($interfaceTypeName, $false, $false)
+    if ($null -eq $interfaceType -or -not $interfaceType.IsInterface -or -not $interfaceType.IsImport -or
+        $interfaceType.GetCustomAttributes([System.Runtime.InteropServices.GuidAttribute], $false).Count -ne 1) {
+        throw "The selected release does not expose a generated IUSBController COM interface ('$interfaceTypeName')."
+    }
+
+    $accessor = [VirtualBox.Runtime.VirtualBoxMachine].GetMethods([System.Reflection.BindingFlags]::Public -bor [System.Reflection.BindingFlags]::Instance) |
+        Where-Object { $_.Name -eq 'AddUsbControllerInterface' -and $_.IsGenericMethodDefinition -and $_.GetParameters().Length -eq 2 } |
+        Select-Object -First 1
+    if ($null -eq $accessor) { throw 'The runtime does not expose the typed USB controller add operation.' }
+    $typedAccessor = $accessor.MakeGenericMethod(@($interfaceType))
+    if ($PSCmdlet.ShouldProcess($Machine.Name, "Add USB controller '$Name' ($Type)")) {
+        try { $lease = $typedAccessor.Invoke($Machine, [object[]]@($Name, $Type)) }
+        catch [System.Reflection.TargetInvocationException] {
+            if ($null -ne $_.Exception.InnerException) { throw $_.Exception.InnerException }
+            throw
+        }
+        Write-Output -NoEnumerate $lease
+    }
+}
+
+function Get-VBoxMachineUsbControllerInterface {
+    <#
+    .SYNOPSIS
+    Gets a disposable, release-matched IUSBController COM interface lease by controller name.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory=$true)]
+        [VirtualBox.Runtime.VirtualBoxMachine]$Machine,
+        [Parameter(Mandatory=$true)]
+        [ValidateNotNullOrEmpty()]
+        [string]$Name,
+        [Parameter(Mandatory=$true)]
+        [VirtualBox.Runtime.VirtualBoxConnection]$Connection
+    )
+
+    $profile = [VirtualBox.Runtime.VirtualBoxReleaseProfile]::Resolve($Connection.Version)
+    $interopAssembly = [AppDomain]::CurrentDomain.GetAssemblies() |
+        Where-Object { $_.GetName().Name -eq 'VirtualBox.Interop' } |
+        Select-Object -First 1
+    if ($null -eq $interopAssembly) { throw 'VirtualBox.Interop is not loaded.' }
+    $interfaceTypeName = $profile.InteropNamespace + '.IUSBController'
+    $interfaceType = $interopAssembly.GetType($interfaceTypeName, $false, $false)
+    if ($null -eq $interfaceType -or -not $interfaceType.IsInterface -or -not $interfaceType.IsImport -or
+        $interfaceType.GetCustomAttributes([System.Runtime.InteropServices.GuidAttribute], $false).Count -ne 1) {
+        throw "The selected release does not expose a generated IUSBController COM interface ('$interfaceTypeName')."
+    }
+
+    $accessor = [VirtualBox.Runtime.VirtualBoxMachine].GetMethods([System.Reflection.BindingFlags]::Public -bor [System.Reflection.BindingFlags]::Instance) |
+        Where-Object { $_.Name -eq 'GetUsbControllerInterface' -and $_.IsGenericMethodDefinition -and $_.GetParameters().Length -eq 1 } |
+        Select-Object -First 1
+    if ($null -eq $accessor) { throw 'The runtime does not expose the typed USB controller lookup operation.' }
+    $typedAccessor = $accessor.MakeGenericMethod(@($interfaceType))
+    try { $lease = $typedAccessor.Invoke($Machine, [object[]]@($Name)) }
+    catch [System.Reflection.TargetInvocationException] {
+        if ($null -ne $_.Exception.InnerException) { throw $_.Exception.InnerException }
+        throw
+    }
+    Write-Output -NoEnumerate $lease
+}
+
+function Get-VBoxMachineUsbControllerCount {
+    <#
+    .SYNOPSIS
+    Gets the number of USB controllers of a specified type on a machine.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory=$true)]
+        [VirtualBox.Runtime.VirtualBoxMachine]$Machine,
+        [Parameter(Mandatory=$true)]
+        [VirtualBox.Runtime.VirtualBoxUsbControllerType]$Type
+    )
+    $Machine.GetUsbControllerCountByType($Type)
+}
+
+function Remove-VBoxMachineUsbController {
+    <#
+    .SYNOPSIS
+    Removes a USB controller by name.
+    #>
+    [CmdletBinding(SupportsShouldProcess=$true, ConfirmImpact='Medium')]
+    param(
+        [Parameter(Mandatory=$true)]
+        [VirtualBox.Runtime.VirtualBoxMachine]$Machine,
+        [Parameter(Mandatory=$true)]
+        [ValidateNotNullOrEmpty()]
+        [string]$Name
+    )
+    if ($PSCmdlet.ShouldProcess($Machine.Name, "Remove USB controller '$Name'")) {
+        $Machine.RemoveUsbController($Name)
+    }
+}
+
 function Get-VBoxMachineSharedFolder {
     [CmdletBinding()]
     param([Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMachine]$Machine)
@@ -1475,4 +1596,4 @@ function Remove-VBoxMachineNetworkAdapterNatRedirect {
     }
 }
 
-Export-ModuleMember -Function Connect-VirtualBox,Disconnect-VirtualBox,Get-VBoxVersion,Get-VBoxComInterface,Get-VBoxNetworkAdapter,Get-VBoxNetworkAdapterInterface,Get-VBoxMachine,New-VBoxMachine,Open-VBoxMachine,Register-VBoxMachine,Set-VBoxMachine,Remove-VBoxMachine,Get-VBoxStorageController,Get-VBoxStorageControllerInterface,Add-VBoxStorageController,Remove-VBoxStorageController,Set-VBoxStorageControllerPortCount,Set-VBoxStorageControllerType,Set-VBoxStorageControllerUseHostIOCache,Set-VBoxStorageControllerBootable,Get-VBoxMediumAttachment,Open-VBoxMedium,Get-VBoxMedium,ConvertTo-VBoxComInterface,Close-VBoxMedium,Add-VBoxMediumAttachment,Remove-VBoxMediumAttachment,Get-VBoxMachineSummary,Get-VBoxMachineAcpiStatus,Get-VBoxMachineConfiguration,Get-VBoxMachineExtraData,Set-VBoxMachineExtraData,Get-VBoxMachineGroups,Get-VBoxCurrentSnapshot,Get-VBoxSnapshot,Restore-VBoxSnapshot,Get-VBoxHostUsbDevice,Get-VBoxHostNetworkInterface,Get-VBoxMachineGuestProperty,Get-VBoxMachineSharedFolder,Add-VBoxMachineSharedFolder,Remove-VBoxMachineSharedFolder,Get-VBoxMachineUsbController,Get-VBoxMachineUsbDeviceFilter,Get-VBoxHostUsbDeviceFilter,Get-VBoxMachineNetworkAdapter,Set-VBoxMachineNetworkAdapter,Get-VBoxMachineNetworkAdapterProperty,Set-VBoxMachineNetworkAdapterProperty,Get-VBoxMachineNetworkAdapterNatEngine,Set-VBoxMachineNetworkAdapterNatEngine,Add-VBoxMachineNetworkAdapterNatRedirect,Remove-VBoxMachineNetworkAdapterNatRedirect,Get-VBoxMachineGuestProperties,Set-VBoxMachineGuestProperty,Remove-VBoxMachineGuestProperty,Get-VBoxHost,Get-VBoxSystemProperties,Get-VBoxHostInfo,Get-VBoxSystemPropertiesInfo,Start-VBoxMachine,Stop-VBoxMachine,Suspend-VBoxMachine,Resume-VBoxMachine,Reset-VBoxMachine,Send-VBoxPowerButton,Send-VBoxSleepButton,Save-VBoxMachineState,New-VBoxSnapshot,Remove-VBoxSnapshot,Wait-VBoxOperation
+Export-ModuleMember -Function Connect-VirtualBox,Disconnect-VirtualBox,Get-VBoxVersion,Get-VBoxComInterface,Get-VBoxNetworkAdapter,Get-VBoxNetworkAdapterInterface,Get-VBoxMachine,New-VBoxMachine,Open-VBoxMachine,Register-VBoxMachine,Set-VBoxMachine,Remove-VBoxMachine,Get-VBoxStorageController,Get-VBoxStorageControllerInterface,Add-VBoxStorageController,Remove-VBoxStorageController,Set-VBoxStorageControllerPortCount,Set-VBoxStorageControllerType,Set-VBoxStorageControllerUseHostIOCache,Set-VBoxStorageControllerBootable,Get-VBoxMediumAttachment,Open-VBoxMedium,Get-VBoxMedium,ConvertTo-VBoxComInterface,Close-VBoxMedium,Add-VBoxMediumAttachment,Remove-VBoxMediumAttachment,Get-VBoxMachineSummary,Get-VBoxMachineAcpiStatus,Get-VBoxMachineConfiguration,Get-VBoxMachineExtraData,Set-VBoxMachineExtraData,Get-VBoxMachineGroups,Get-VBoxCurrentSnapshot,Get-VBoxSnapshot,Restore-VBoxSnapshot,Get-VBoxHostUsbDevice,Get-VBoxHostNetworkInterface,Get-VBoxMachineGuestProperty,Get-VBoxMachineSharedFolder,Add-VBoxMachineSharedFolder,Remove-VBoxMachineSharedFolder,Get-VBoxMachineUsbController,Add-VBoxMachineUsbController,Get-VBoxMachineUsbControllerInterface,Get-VBoxMachineUsbControllerCount,Remove-VBoxMachineUsbController,Get-VBoxMachineUsbDeviceFilter,Get-VBoxHostUsbDeviceFilter,Get-VBoxMachineNetworkAdapter,Set-VBoxMachineNetworkAdapter,Get-VBoxMachineNetworkAdapterProperty,Set-VBoxMachineNetworkAdapterProperty,Get-VBoxMachineNetworkAdapterNatEngine,Set-VBoxMachineNetworkAdapterNatEngine,Add-VBoxMachineNetworkAdapterNatRedirect,Remove-VBoxMachineNetworkAdapterNatRedirect,Get-VBoxMachineGuestProperties,Set-VBoxMachineGuestProperty,Remove-VBoxMachineGuestProperty,Get-VBoxHost,Get-VBoxSystemProperties,Get-VBoxHostInfo,Get-VBoxSystemPropertiesInfo,Start-VBoxMachine,Stop-VBoxMachine,Suspend-VBoxMachine,Resume-VBoxMachine,Reset-VBoxMachine,Send-VBoxPowerButton,Send-VBoxSleepButton,Save-VBoxMachineState,New-VBoxSnapshot,Remove-VBoxSnapshot,Wait-VBoxOperation

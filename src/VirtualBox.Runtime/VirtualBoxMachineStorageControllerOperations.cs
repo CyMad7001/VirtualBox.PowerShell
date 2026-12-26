@@ -12,7 +12,7 @@ public sealed partial class VirtualBoxMachine
         if (!Enum.IsDefined(typeof(VirtualBoxStorageBus), bus))
             throw new ArgumentOutOfRangeException(nameof(bus), bus, "Unknown VirtualBox storage bus.");
 
-        ExecuteStorageOperation(
+        ExecuteMachineWriteOperation(
             mutable => VirtualBoxMachineStorageOperations.AddController(mutable, name, (VirtualBox.Interop.V6_1_4.StorageBus)(int)bus,
                 (VirtualBox.Interop.V6_1_4.IMachine item, IntPtr namePointer, VirtualBox.Interop.V6_1_4.StorageBus busValue, out IntPtr controllerPointer) =>
                     item.AddStorageController(namePointer, busValue, out controllerPointer),
@@ -36,7 +36,7 @@ public sealed partial class VirtualBoxMachine
     public void RemoveStorageController(string name)
     {
         ValidateStorageControllerName(name);
-        ExecuteStorageOperation(
+        ExecuteMachineWriteOperation(
             mutable => VirtualBoxMachineStorageOperations.RemoveController(mutable, name, (item, pointer) => item.RemoveStorageController(pointer), "IMachine.RemoveStorageController (6.1)"),
             mutable => VirtualBoxMachineStorageOperations.RemoveController(mutable, name, (item, pointer) => item.RemoveStorageController(pointer), "IMachine.RemoveStorageController (7.0)"),
             mutable => VirtualBoxMachineStorageOperations.RemoveController(mutable, name, (item, pointer) => item.RemoveStorageController(pointer), "IMachine.RemoveStorageController (7.1)"),
@@ -50,7 +50,7 @@ public sealed partial class VirtualBoxMachine
         if (portCount == 0)
             throw new ArgumentOutOfRangeException(nameof(portCount), "Storage controller port count must be at least one.");
 
-        ExecuteStorageOperation(
+        ExecuteMachineWriteOperation(
             mutable => VirtualBoxMachineStorageOperations.SetControllerProperty(mutable, name, portCount,
                 (VirtualBox.Interop.V6_1_4.IMachine item, IntPtr pointer, out IntPtr controller) => item.GetStorageControllerByName(pointer, out controller),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IStorageController>(pointer),
@@ -76,7 +76,7 @@ public sealed partial class VirtualBoxMachine
         if (!Enum.IsDefined(typeof(VirtualBoxStorageControllerType), controllerType))
             throw new ArgumentOutOfRangeException(nameof(controllerType), controllerType, "Unknown VirtualBox storage controller type.");
 
-        ExecuteStorageOperation(
+        ExecuteMachineWriteOperation(
             mutable => VirtualBoxMachineStorageOperations.SetControllerProperty(mutable, name, (VirtualBox.Interop.V6_1_4.StorageControllerType)(int)controllerType,
                 (VirtualBox.Interop.V6_1_4.IMachine item, IntPtr pointer, out IntPtr controller) => item.GetStorageControllerByName(pointer, out controller),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IStorageController>(pointer),
@@ -99,7 +99,7 @@ public sealed partial class VirtualBoxMachine
     public void SetStorageControllerUseHostIOCache(string name, bool enabled)
     {
         ValidateStorageControllerName(name);
-        ExecuteStorageOperation(
+        ExecuteMachineWriteOperation(
             mutable => VirtualBoxMachineStorageOperations.SetControllerProperty(mutable, name, enabled ? 1 : 0,
                 (VirtualBox.Interop.V6_1_4.IMachine item, IntPtr pointer, out IntPtr controller) => item.GetStorageControllerByName(pointer, out controller),
                 pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IStorageController>(pointer),
@@ -122,14 +122,14 @@ public sealed partial class VirtualBoxMachine
     public void SetStorageControllerBootable(string name, bool bootable)
     {
         ValidateStorageControllerName(name);
-        ExecuteStorageOperation(
+        ExecuteMachineWriteOperation(
             mutable => VirtualBoxMachineStorageOperations.SetControllerBootable(mutable, name, bootable, (item, pointer, value) => item.SetStorageControllerBootable(pointer, value), "IMachine.SetStorageControllerBootable (6.1)"),
             mutable => VirtualBoxMachineStorageOperations.SetControllerBootable(mutable, name, bootable, (item, pointer, value) => item.SetStorageControllerBootable(pointer, value), "IMachine.SetStorageControllerBootable (7.0)"),
             mutable => VirtualBoxMachineStorageOperations.SetControllerBootable(mutable, name, bootable, (item, pointer, value) => item.SetStorageControllerBootable(pointer, value), "IMachine.SetStorageControllerBootable (7.1)"),
             mutable => VirtualBoxMachineStorageOperations.SetControllerBootable(mutable, name, bootable, (item, pointer, value) => item.SetStorageControllerBootable(pointer, value), "IMachine.SetStorageControllerBootable (7.2)"));
     }
 
-    private void ExecuteStorageOperation(
+    private void ExecuteMachineWriteOperation(
         Action<VirtualBox.Interop.V6_1_4.IMachine> operation61,
         Action<VirtualBox.Interop.V7_0_6.IMachine> operation70,
         Action<VirtualBox.Interop.V7_1_8.IMachine> operation71,

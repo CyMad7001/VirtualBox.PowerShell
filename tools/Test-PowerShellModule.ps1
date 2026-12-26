@@ -64,6 +64,10 @@ $expectedCommands = @(
     'Add-VBoxMachineSharedFolder',
     'Remove-VBoxMachineSharedFolder',
     'Get-VBoxMachineUsbController',
+    'Add-VBoxMachineUsbController',
+    'Get-VBoxMachineUsbControllerInterface',
+    'Get-VBoxMachineUsbControllerCount',
+    'Remove-VBoxMachineUsbController',
     'Get-VBoxMachineNetworkAdapter',
     'Set-VBoxMachineNetworkAdapter',
     'Get-VBoxMachineNetworkAdapterProperty',
@@ -337,8 +341,46 @@ if (@($storageControllerInterfaceCommand.ParameterSets.Name) -notcontains 'ByNam
     throw 'Get-VBoxStorageControllerInterface must expose ByName and ByInstance parameter sets.'
 }
 
+$addUsbControllerCommand = Get-Command Add-VBoxMachineUsbController -Module $module.Name
+foreach ($parameterName in @('Machine', 'Name', 'Type', 'Connection')) {
+    if (-not $addUsbControllerCommand.Parameters.ContainsKey($parameterName)) { throw "Add-VBoxMachineUsbController must expose '$parameterName'." }
+}
+if ($addUsbControllerCommand.Parameters['Machine'].ParameterType -ne [VirtualBox.Runtime.VirtualBoxMachine] -or
+    $addUsbControllerCommand.Parameters['Name'].ParameterType -ne [string] -or
+    $addUsbControllerCommand.Parameters['Type'].ParameterType -ne [VirtualBox.Runtime.VirtualBoxUsbControllerType] -or
+    $addUsbControllerCommand.Parameters['Connection'].ParameterType -ne [VirtualBox.Runtime.VirtualBoxConnection]) {
+    throw 'Add-VBoxMachineUsbController parameter types are incorrect.'
+}
+if (-not $addUsbControllerCommand.Parameters.ContainsKey('WhatIf')) { throw 'Add-VBoxMachineUsbController must support -WhatIf.' }
 
-foreach ($methodName in @('GetConfigurationInfo', 'GetExtraData', 'GetExtraDataKeys', 'GetGroups', 'GetCurrentSnapshotInfo', 'FindSnapshotInfo', 'RestoreSnapshot', 'GetGuestProperty', 'GetGuestProperties', 'GetSharedFolders', 'GetUsbControllers', 'GetNetworkAdapter', 'GetUsbDeviceFilters', 'SetGuestProperty', 'DeleteGuestProperty')) {
+$getUsbControllerInterfaceCommand = Get-Command Get-VBoxMachineUsbControllerInterface -Module $module.Name
+foreach ($parameterName in @('Machine', 'Name', 'Connection')) {
+    if (-not $getUsbControllerInterfaceCommand.Parameters.ContainsKey($parameterName)) { throw "Get-VBoxMachineUsbControllerInterface must expose '$parameterName'." }
+}
+if ($getUsbControllerInterfaceCommand.Parameters['Machine'].ParameterType -ne [VirtualBox.Runtime.VirtualBoxMachine] -or
+    $getUsbControllerInterfaceCommand.Parameters['Name'].ParameterType -ne [string] -or
+    $getUsbControllerInterfaceCommand.Parameters['Connection'].ParameterType -ne [VirtualBox.Runtime.VirtualBoxConnection]) {
+    throw 'Get-VBoxMachineUsbControllerInterface parameter types are incorrect.'
+}
+
+$usbControllerCountCommand = Get-Command Get-VBoxMachineUsbControllerCount -Module $module.Name
+if ($usbControllerCountCommand.Parameters['Machine'].ParameterType -ne [VirtualBox.Runtime.VirtualBoxMachine] -or
+    $usbControllerCountCommand.Parameters['Type'].ParameterType -ne [VirtualBox.Runtime.VirtualBoxUsbControllerType]) {
+    throw 'Get-VBoxMachineUsbControllerCount parameter types are incorrect.'
+}
+
+$removeUsbControllerCommand = Get-Command Remove-VBoxMachineUsbController -Module $module.Name
+foreach ($parameterName in @('Machine', 'Name')) {
+    if (-not $removeUsbControllerCommand.Parameters.ContainsKey($parameterName)) { throw "Remove-VBoxMachineUsbController must expose '$parameterName'." }
+}
+if ($removeUsbControllerCommand.Parameters['Machine'].ParameterType -ne [VirtualBox.Runtime.VirtualBoxMachine] -or
+    $removeUsbControllerCommand.Parameters['Name'].ParameterType -ne [string]) {
+    throw 'Remove-VBoxMachineUsbController parameter types are incorrect.'
+}
+if (-not $removeUsbControllerCommand.Parameters.ContainsKey('WhatIf')) { throw 'Remove-VBoxMachineUsbController must support -WhatIf.' }
+
+
+foreach ($methodName in @('GetConfigurationInfo', 'GetExtraData', 'GetExtraDataKeys', 'GetGroups', 'GetCurrentSnapshotInfo', 'FindSnapshotInfo', 'RestoreSnapshot', 'GetGuestProperty', 'GetGuestProperties', 'GetSharedFolders', 'GetUsbControllers', 'GetUsbControllerInterface', 'AddUsbControllerInterface', 'RemoveUsbController', 'GetUsbControllerCountByType', 'GetNetworkAdapter', 'GetUsbDeviceFilters', 'SetGuestProperty', 'DeleteGuestProperty')) {
     if ($null -eq $machineType.GetMethod($methodName)) {
         throw "VirtualBoxMachine must expose the '$methodName' managed method."
     }
