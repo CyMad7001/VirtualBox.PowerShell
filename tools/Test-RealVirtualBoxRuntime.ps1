@@ -320,6 +320,83 @@ try {
             if ($null -ne $createdMedium) { $createdMedium.Dispose() }
         }
 
+        # Exercise a destructive merge using only disposable media created by this test.
+        # The child is created as a differencing image of the base, then merged back.
+        $mergeBaseMedium = $null
+        $mergeChildMedium = $null
+        $mergeBasePath = Join-Path $env:TEMP ('VirtualBox.PowerShell.MergeBase.' + [Guid]::NewGuid().ToString('N') + '.vdi')
+        $mergeChildPath = Join-Path $env:TEMP ('VirtualBox.PowerShell.MergeChild.' + [Guid]::NewGuid().ToString('N') + '.vdi')
+        $mergeBaseProgress = $null
+        $mergeDiffProgress = $null
+        $mergeProgress = $null
+        try {
+            $mergeBaseMedium = New-VBoxMedium -Format 'VDI' -Location $mergeBasePath `
+                -AccessMode ReadWrite -DeviceType HardDisk -Connection $moduleConnection -Confirm:$false
+            $mergeBaseProgress = $mergeBaseMedium.CreateBaseStorage([long](16MB), @('Standard'))
+            $mergeBaseProgress.WaitForCompletion(-1)
+            $mergeBaseProgress.Dispose()
+            $mergeBaseProgress = $null
+
+            $mergeChildMedium = New-VBoxMedium -Format 'VDI' -Location $mergeChildPath `
+                -AccessMode ReadWrite -DeviceType HardDisk -Connection $moduleConnection -Confirm:$false
+            $mergeDiffProgress = $mergeBaseMedium.CreateDiffStorage($mergeChildMedium, @('Standard'))
+            $mergeDiffProgress.WaitForCompletion(-1)
+            $mergeDiffProgress.Dispose()
+            $mergeDiffProgress = $null
+
+            if (-not (Test-Path -LiteralPath $mergeBasePath -PathType Leaf) -or
+                -not (Test-Path -LiteralPath $mergeChildPath -PathType Leaf)) {
+                throw 'CreateDiffStorage did not create both disposable VDI backing files.'
+            }
+
+            $mergeProgress = $mergeChildMedium.MergeTo($mergeBaseMedium)
+            $mergeProgress.WaitForCompletion(-1)
+            $mergeProgress.Dispose()
+            $mergeProgress = $null
+
+            $sourceInvalidated = $false
+            try {
+                $null = $mergeChildMedium.Id
+            }
+            catch [System.ObjectDisposedException] {
+                $sourceInvalidated = $true
+            }
+            if (-not $sourceInvalidated) {
+                throw 'MergeTo completed but the source medium wrapper remained usable.'
+            }
+            if (-not (Test-Path -LiteralPath $mergeBasePath -PathType Leaf)) {
+                throw 'MergeTo completed but the target base medium backing file is missing.'
+            }
+            if (Test-Path -LiteralPath $mergeChildPath) {
+                throw 'MergeTo completed but the source differencing backing file still exists.'
+            }
+            $null = $mergeBaseMedium.RefreshState()
+            Write-Host 'PASS: CreateDiffStorage and MergeTo completed; the source wrapper was invalidated and the target base remained available.'
+        }
+        finally {
+            foreach ($pendingProgress in @($mergeProgress, $mergeDiffProgress, $mergeBaseProgress)) {
+                if ($null -ne $pendingProgress) {
+                    try { $pendingProgress.Dispose() } catch { Write-Warning "Could not dispose merge test progress: $($_.Exception.Message)" }
+                }
+            }
+            if ($null -ne $mergeChildMedium -and (Test-Path -LiteralPath $mergeChildPath)) {
+                try {
+                    $cleanupChildProgress = $mergeChildMedium.DeleteStorage()
+                    try { $cleanupChildProgress.WaitForCompletion(-1) } finally { $cleanupChildProgress.Dispose() }
+                }
+                catch { Write-Warning "Could not remove disposable merge child medium: $($_.Exception.Message)" }
+            }
+            if ($null -ne $mergeBaseMedium -and (Test-Path -LiteralPath $mergeBasePath)) {
+                try {
+                    $cleanupBaseProgress = $mergeBaseMedium.DeleteStorage()
+                    try { $cleanupBaseProgress.WaitForCompletion(-1) } finally { $cleanupBaseProgress.Dispose() }
+                }
+                catch { Write-Warning "Could not remove disposable merge base medium: $($_.Exception.Message)" }
+            }
+            if ($null -ne $mergeChildMedium) { $mergeChildMedium.Dispose() }
+            if ($null -ne $mergeBaseMedium) { $mergeBaseMedium.Dispose() }
+        }
+
         # Exercise the release-aware generic interface bridge against the live COM server.
         # Each result owns an independent COM reference and must be disposed explicitly.
         foreach ($interfaceCase in @(
