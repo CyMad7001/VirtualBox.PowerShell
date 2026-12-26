@@ -10,6 +10,14 @@ public sealed class VirtualBoxMediumStorageTests
     private static VirtualBoxMedium CreateUninitializedMedium() =>
         (VirtualBoxMedium)RuntimeHelpers.GetUninitializedObject(typeof(VirtualBoxMedium));
 
+    [Fact]
+    public void CreateBaseStorageAcceptsPowerShellFriendlyStringArrayVariants()
+    {
+        var method = typeof(VirtualBoxMedium).GetMethod(nameof(VirtualBoxMedium.CreateBaseStorage));
+        Assert.NotNull(method);
+        Assert.Equal(typeof(string[]), method!.GetParameters()[1].ParameterType);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]

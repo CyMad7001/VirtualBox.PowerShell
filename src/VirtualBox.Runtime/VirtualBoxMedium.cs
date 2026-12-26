@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Threading;
 
@@ -115,7 +114,7 @@ public sealed class VirtualBoxMedium : IDisposable
     /// <param name="logicalSize">The virtual capacity, in bytes.</param>
     /// <param name="variants">Format-specific medium variant names. An empty list requests the format default.</param>
     /// <returns>The asynchronous storage-creation operation.</returns>
-    public VirtualBoxProgress CreateBaseStorage(long logicalSize, IEnumerable<string>? variants = null)
+    public VirtualBoxProgress CreateBaseStorage(long logicalSize, string[]? variants = null)
     {
         if (logicalSize <= 0)
             throw new ArgumentOutOfRangeException(nameof(logicalSize), logicalSize, "Logical size must be greater than zero.");
