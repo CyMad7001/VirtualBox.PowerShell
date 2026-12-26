@@ -361,7 +361,7 @@ try {
             try {
                 $mergeProgress = $mergeBaseMedium.MergeTo($mergeChildMedium)
                 Write-Host "Merge progress type: $($mergeProgress.GetType().FullName)"
-                $mergeProgress.WaitForCompletion(-1)
+                $mergeProgress.WaitForCompletion(120_000)
                 $mergeProgress.Dispose()
                 $mergeProgress = $null
             }
