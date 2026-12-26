@@ -349,29 +349,38 @@ try {
                 throw 'CreateDiffStorage did not create both disposable VDI backing files.'
             }
 
-            $mergeProgress = $mergeChildMedium.MergeTo($mergeBaseMedium)
+            Write-Host "Merge wrapper types: source=$($mergeBaseMedium.GetType().FullName); target=$($mergeChildMedium.GetType().FullName)"
+            $mergeProgress = $mergeBaseMedium.MergeTo($mergeChildMedium)
+            Write-Host "Merge progress type: $($mergeProgress.GetType().FullName)"
             $mergeProgress.WaitForCompletion(-1)
             $mergeProgress.Dispose()
             $mergeProgress = $null
 
+            $baseBackingExists = Test-Path -LiteralPath $mergeBasePath -PathType Leaf
+            $childBackingExists = Test-Path -LiteralPath $mergeChildPath -PathType Leaf
+            Write-Host "Merge backing files after completion: source-base=$baseBackingExists; target-child=$childBackingExists"
             $sourceInvalidated = $false
             try {
-                $null = $mergeChildMedium.Id
+                $null = $mergeBaseMedium.Id
             }
             catch [System.ObjectDisposedException] {
                 $sourceInvalidated = $true
             }
             if (-not $sourceInvalidated) {
-                throw 'MergeTo completed but the source medium wrapper remained usable.'
+                throw 'MergeTo completed but the source base-medium wrapper remained usable.'
             }
-            if (-not (Test-Path -LiteralPath $mergeBasePath -PathType Leaf)) {
-                throw 'MergeTo completed but the target base medium backing file is missing.'
+            if ($baseBackingExists) {
+                throw 'MergeTo completed but the source base-medium backing file still exists.'
             }
-            if (Test-Path -LiteralPath $mergeChildPath) {
-                throw 'MergeTo completed but the source differencing backing file still exists.'
+            if (-not $childBackingExists) {
+                throw 'MergeTo completed but the target differencing medium backing file is missing.'
             }
-            $null = $mergeBaseMedium.RefreshState()
-            Write-Host 'PASS: CreateDiffStorage and MergeTo completed; the source wrapper was invalidated and the target base remained available.'
+            $targetMediumId = $mergeChildMedium.Id
+            if ([string]::IsNullOrWhiteSpace($targetMediumId)) {
+                throw 'MergeTo completed but the target medium no longer exposes its identifier.'
+            }
+            $null = $mergeChildMedium.RefreshState()
+            Write-Host 'PASS: CreateDiffStorage and forward MergeTo completed; the source wrapper was invalidated and the target child became the resulting base medium.'
         }
         finally {
             foreach ($pendingProgress in @($mergeProgress, $mergeDiffProgress, $mergeBaseProgress)) {
