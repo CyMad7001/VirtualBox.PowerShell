@@ -164,7 +164,7 @@ $newMediumStorageBinding = @((Get-Command New-VBoxMediumStorage -Module $module.
 if ($null -eq $newMediumStorageBinding -or -not $newMediumStorageBinding.SupportsShouldProcess) {
     throw 'New-VBoxMediumStorage must support ShouldProcess.'
 }
-$whatIfMedium = [System.Runtime.CompilerServices.RuntimeHelpers]::GetUninitializedObject([VirtualBox.Runtime.VirtualBoxMedium])
+$whatIfMedium = [System.Runtime.Serialization.FormatterServices]::GetUninitializedObject([VirtualBox.Runtime.VirtualBoxMedium])
 $whatIfStorageResult = New-VBoxMediumStorage -Medium $whatIfMedium -LogicalSize 1MB -WhatIf
 if ($null -ne $whatIfStorageResult) {
     throw 'New-VBoxMediumStorage -WhatIf must not invoke storage allocation or return a progress operation.'
