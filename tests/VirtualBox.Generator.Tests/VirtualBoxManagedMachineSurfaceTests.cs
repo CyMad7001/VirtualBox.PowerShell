@@ -16,6 +16,10 @@ public sealed class VirtualBoxManagedMachineSurfaceTests
         Assert.Contains("CPUExecutionCap", properties);
         var methods = typeof(VirtualBoxMachine).GetMethods().Select(method => method.Name).ToArray();
         Assert.Contains("GetConfigurationInfo", methods);
+        var getInterface = typeof(VirtualBoxMachine).GetMethod(nameof(VirtualBoxMachine.GetInterface))!;
+        Assert.True(getInterface.IsGenericMethodDefinition);
+        Assert.Equal(typeof(ComObjectLease<>), getInterface.ReturnType.GetGenericTypeDefinition());
+        Assert.True((getInterface.GetGenericArguments()[0].GenericParameterAttributes & System.Reflection.GenericParameterAttributes.ReferenceTypeConstraint) != 0);
         Assert.Contains("GetExtraData", methods);
         Assert.Contains("GetExtraDataKeys", methods);
         Assert.Contains("GetGroups", methods);

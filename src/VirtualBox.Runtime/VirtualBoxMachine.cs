@@ -7,6 +7,7 @@ namespace VirtualBox.Runtime;
 
 public sealed partial class VirtualBoxMachine : IDisposable
 {
+    private readonly object _lifetimeSync = new object();
     private IVirtualBoxMachineAdapter? _adapter;
     private int _isRegistered;
 
@@ -23,6 +24,22 @@ public sealed partial class VirtualBoxMachine : IDisposable
 
     /// <summary>Gets the release-specific raw machine COM interface.</summary>
     public object RawObject => Adapter.RawObject;
+
+    /// <summary>
+    /// Queries this machine for a generated, release-matched COM interface and returns
+    /// an independently owned lease. This exposes the complete Main API surface without
+    /// requiring a release-neutral wrapper for every VirtualBox interface.
+    /// </summary>
+    /// <typeparam name="TInterface">A generated COM interface with an explicit Guid attribute.</typeparam>
+    /// <remarks>The returned lease must be disposed. The interface must be implemented by this machine.</remarks>
+    public ComObjectLease<TInterface> GetInterface<TInterface>() where TInterface : class
+    {
+        lock (_lifetimeSync)
+        {
+            var adapter = _adapter ?? throw new ObjectDisposedException(nameof(VirtualBoxMachine));
+            return ComObjectLease<TInterface>.FromObject(adapter.RawObject);
+        }
+    }
 
     public string Name => Adapter.Name;
     public string Id => Adapter.Id;
@@ -264,7 +281,13 @@ public sealed partial class VirtualBoxMachine : IDisposable
 
     public void Dispose()
     {
-        var adapter = Interlocked.Exchange(ref _adapter, null);
+        IVirtualBoxMachineAdapter? adapter;
+        lock (_lifetimeSync)
+        {
+            adapter = _adapter;
+            _adapter = null;
+        }
+
         adapter?.Dispose();
     }
 
