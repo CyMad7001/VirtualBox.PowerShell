@@ -38,3 +38,19 @@ public enum VirtualBoxMediumState
     Creating = 5,
     Deleting = 6
 }
+
+
+/// <summary>Image-creation flags accepted by IMedium storage creation operations.</summary>
+public enum VirtualBoxMediumVariant : int
+{
+    Standard = 0,
+    VmdkSplit2G = 0x01,
+    VmdkRawDisk = 0x02,
+    VmdkStreamOptimized = 0x04,
+    VmdkESX = 0x08,
+    VdiZeroExpand = 0x100,
+    Fixed = 0x10000,
+    Diff = 0x20000,
+    Formatted = 0x20000000,
+    NoCreateDir = 0x40000000
+}

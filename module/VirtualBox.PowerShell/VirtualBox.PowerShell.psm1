@@ -875,7 +875,7 @@ function Get-VBoxMachineNetworkAdapter {
         }
     }
 }
- 
+
 function Set-VBoxMachineNetworkAdapter {
     [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='Medium')]
     param(
@@ -1637,16 +1637,36 @@ function Remove-VBoxMachineNetworkAdapterNatRedirect {
     }
 }
 
+function Get-VBoxMediumShouldProcessTarget {
+    param([Parameter(Mandatory=$true)][VirtualBox.Runtime.VirtualBoxMedium]$Medium, [switch]$WhatIf)
+    if ($WhatIf) { return $Medium.GetType().Name }
+    return $Medium.Location
+}
+
 function New-VBoxMediumStorage {
     [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='High')]
     param(
         [Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMedium]$Medium,
         [Parameter(Mandatory=$true)][ValidateRange(1,[long]::MaxValue)][long]$LogicalSize,
-        [Parameter()][string[]]$Variants = @()
+        [Parameter()][ValidateSet('Standard','VmdkSplit2G','VmdkRawDisk','VmdkStreamOptimized','VmdkESX','VdiZeroExpand','Fixed','Diff','Formatted','NoCreateDir')][string[]]$Variants = @('Standard')
     )
     process {
-        if ($PSCmdlet.ShouldProcess($Medium.GetType().Name, "Create $LogicalSize bytes of backing storage")) {
+        if ($PSCmdlet.ShouldProcess((Get-VBoxMediumShouldProcessTarget -Medium $Medium -WhatIf:$WhatIfPreference), "Create $LogicalSize bytes of backing storage")) {
             $Medium.CreateBaseStorage($LogicalSize, $Variants)
+        }
+    }
+}
+
+function New-VBoxDifferencingMediumStorage {
+    [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='High')]
+    param(
+        [Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMedium]$Medium,
+        [Parameter(Mandatory=$true)][VirtualBox.Runtime.VirtualBoxMedium]$TargetMedium,
+        [Parameter()][ValidateSet('Standard','VmdkSplit2G','VmdkRawDisk','VmdkStreamOptimized','VmdkESX','VdiZeroExpand','Fixed','Diff','Formatted','NoCreateDir')][string[]]$Variants = @('Standard')
+    )
+    process {
+        if ($PSCmdlet.ShouldProcess((Get-VBoxMediumShouldProcessTarget -Medium $TargetMedium -WhatIf:$WhatIfPreference), "Create differencing storage based on $((Get-VBoxMediumShouldProcessTarget -Medium $Medium -WhatIf:$WhatIfPreference))")) {
+            $Medium.CreateDiffStorage($TargetMedium, $Variants)
         }
     }
 }
@@ -1655,7 +1675,7 @@ function Remove-VBoxMediumStorage {
     [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='High')]
     param([Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMedium]$Medium)
     process {
-        if ($PSCmdlet.ShouldProcess($Medium.Location, 'Delete VirtualBox medium backing storage')) {
+        if ($PSCmdlet.ShouldProcess((Get-VBoxMediumShouldProcessTarget -Medium $Medium -WhatIf:$WhatIfPreference), 'Delete VirtualBox medium backing storage')) {
             $Medium.DeleteStorage()
         }
     }
@@ -1668,7 +1688,7 @@ function Resize-VBoxMedium {
         [Parameter(Mandatory=$true)][ValidateRange(1,[long]::MaxValue)][long]$LogicalSize
     )
     process {
-        if ($PSCmdlet.ShouldProcess($Medium.Location, "Resize medium to $LogicalSize bytes")) {
+        if ($PSCmdlet.ShouldProcess((Get-VBoxMediumShouldProcessTarget -Medium $Medium -WhatIf:$WhatIfPreference), "Resize medium to $LogicalSize bytes")) {
             $Medium.Resize($LogicalSize)
         }
     }
@@ -1678,7 +1698,7 @@ function Compact-VBoxMedium {
     [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='High')]
     param([Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxMedium]$Medium)
     process {
-        if ($PSCmdlet.ShouldProcess($Medium.Location, 'Compact VirtualBox medium backing storage')) {
+        if ($PSCmdlet.ShouldProcess((Get-VBoxMediumShouldProcessTarget -Medium $Medium -WhatIf:$WhatIfPreference), 'Compact VirtualBox medium backing storage')) {
             $Medium.Compact()
         }
     }
@@ -1691,10 +1711,10 @@ function Move-VBoxMedium {
         [Parameter(Mandatory=$true)][ValidateNotNullOrEmpty()][string]$Location
     )
     process {
-        if ($PSCmdlet.ShouldProcess($Medium.Location, "Move VirtualBox medium to '$Location'")) {
+        if ($PSCmdlet.ShouldProcess((Get-VBoxMediumShouldProcessTarget -Medium $Medium), "Move VirtualBox medium to '$Location'")) {
             $Medium.MoveTo($Location)
         }
     }
 }
 
-Export-ModuleMember -Function Connect-VirtualBox,Disconnect-VirtualBox,Get-VBoxVersion,Get-VBoxComInterface,Get-VBoxNetworkAdapter,Get-VBoxNetworkAdapterInterface,Get-VBoxMachine,New-VBoxMachine,Open-VBoxMachine,Register-VBoxMachine,Set-VBoxMachine,Remove-VBoxMachine,Get-VBoxStorageController,Get-VBoxStorageControllerInterface,Add-VBoxStorageController,Remove-VBoxStorageController,Set-VBoxStorageControllerPortCount,Set-VBoxStorageControllerType,Set-VBoxStorageControllerUseHostIOCache,Set-VBoxStorageControllerBootable,Get-VBoxMediumAttachment,Open-VBoxMedium,New-VBoxMedium,Get-VBoxMedium,Get-VBoxRegisteredMedium,ConvertTo-VBoxComInterface,Close-VBoxMedium,Add-VBoxMediumAttachment,Remove-VBoxMediumAttachment,Get-VBoxMachineSummary,Get-VBoxMachineAcpiStatus,Get-VBoxMachineConfiguration,Get-VBoxMachineExtraData,Set-VBoxMachineExtraData,Get-VBoxMachineGroups,Get-VBoxCurrentSnapshot,Get-VBoxSnapshot,Restore-VBoxSnapshot,Get-VBoxHostUsbDevice,Get-VBoxHostNetworkInterface,Get-VBoxMachineGuestProperty,Get-VBoxMachineSharedFolder,Add-VBoxMachineSharedFolder,Remove-VBoxMachineSharedFolder,Get-VBoxMachineUsbController,Add-VBoxMachineUsbController,Get-VBoxMachineUsbControllerInterface,Get-VBoxMachineUsbControllerCount,Remove-VBoxMachineUsbController,Get-VBoxMachineUsbDeviceFilter,Get-VBoxHostUsbDeviceFilter,Get-VBoxMachineNetworkAdapter,Set-VBoxMachineNetworkAdapter,Get-VBoxMachineNetworkAdapterProperty,Set-VBoxMachineNetworkAdapterProperty,Get-VBoxMachineNetworkAdapterNatEngine,Set-VBoxMachineNetworkAdapterNatEngine,Add-VBoxMachineNetworkAdapterNatRedirect,Remove-VBoxMachineNetworkAdapterNatRedirect,Get-VBoxMachineGuestProperties,Set-VBoxMachineGuestProperty,Remove-VBoxMachineGuestProperty,Get-VBoxHost,Get-VBoxSystemProperties,Get-VBoxHostInfo,Get-VBoxSystemPropertiesInfo,Start-VBoxMachine,Stop-VBoxMachine,Suspend-VBoxMachine,Resume-VBoxMachine,Reset-VBoxMachine,Send-VBoxPowerButton,Send-VBoxSleepButton,Save-VBoxMachineState,New-VBoxSnapshot,Remove-VBoxSnapshot,Wait-VBoxOperation,New-VBoxMediumStorage,Remove-VBoxMediumStorage,Resize-VBoxMedium,Compact-VBoxMedium,Move-VBoxMedium
+Export-ModuleMember -Function Connect-VirtualBox,Disconnect-VirtualBox,Get-VBoxVersion,Get-VBoxComInterface,Get-VBoxNetworkAdapter,Get-VBoxNetworkAdapterInterface,Get-VBoxMachine,New-VBoxMachine,Open-VBoxMachine,Register-VBoxMachine,Set-VBoxMachine,Remove-VBoxMachine,Get-VBoxStorageController,Get-VBoxStorageControllerInterface,Add-VBoxStorageController,Remove-VBoxStorageController,Set-VBoxStorageControllerPortCount,Set-VBoxStorageControllerType,Set-VBoxStorageControllerUseHostIOCache,Set-VBoxStorageControllerBootable,Get-VBoxMediumAttachment,Open-VBoxMedium,New-VBoxMedium,Get-VBoxMedium,Get-VBoxRegisteredMedium,ConvertTo-VBoxComInterface,Close-VBoxMedium,Add-VBoxMediumAttachment,Remove-VBoxMediumAttachment,Get-VBoxMachineSummary,Get-VBoxMachineAcpiStatus,Get-VBoxMachineConfiguration,Get-VBoxMachineExtraData,Set-VBoxMachineExtraData,Get-VBoxMachineGroups,Get-VBoxCurrentSnapshot,Get-VBoxSnapshot,Restore-VBoxSnapshot,Get-VBoxHostUsbDevice,Get-VBoxHostNetworkInterface,Get-VBoxMachineGuestProperty,Get-VBoxMachineSharedFolder,Add-VBoxMachineSharedFolder,Remove-VBoxMachineSharedFolder,Get-VBoxMachineUsbController,Add-VBoxMachineUsbController,Get-VBoxMachineUsbControllerInterface,Get-VBoxMachineUsbControllerCount,Remove-VBoxMachineUsbController,Get-VBoxMachineUsbDeviceFilter,Get-VBoxHostUsbDeviceFilter,Get-VBoxMachineNetworkAdapter,Set-VBoxMachineNetworkAdapter,Get-VBoxMachineNetworkAdapterProperty,Set-VBoxMachineNetworkAdapterProperty,Get-VBoxMachineNetworkAdapterNatEngine,Set-VBoxMachineNetworkAdapterNatEngine,Add-VBoxMachineNetworkAdapterNatRedirect,Remove-VBoxMachineNetworkAdapterNatRedirect,Get-VBoxMachineGuestProperties,Set-VBoxMachineGuestProperty,Remove-VBoxMachineGuestProperty,Get-VBoxHost,Get-VBoxSystemProperties,Get-VBoxHostInfo,Get-VBoxSystemPropertiesInfo,Start-VBoxMachine,Stop-VBoxMachine,Suspend-VBoxMachine,Resume-VBoxMachine,Reset-VBoxMachine,Send-VBoxPowerButton,Send-VBoxSleepButton,Save-VBoxMachineState,New-VBoxSnapshot,Remove-VBoxSnapshot,Wait-VBoxOperation,New-VBoxMediumStorage,New-VBoxDifferencingMediumStorage,Remove-VBoxMediumStorage,Resize-VBoxMedium,Compact-VBoxMedium,Move-VBoxMedium

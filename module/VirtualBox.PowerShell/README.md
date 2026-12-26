@@ -67,7 +67,7 @@ Disconnect-VirtualBox $connection
 - `Get-VBoxHostInfo`, `Get-VBoxSystemPropertiesInfo` (release-neutral managed snapshots; the original commands continue to return COM object leases)
 - `New-VBoxMachine`, `Register-VBoxMachine`, `Start-VBoxMachine`, `Stop-VBoxMachine`, `Suspend-VBoxMachine`, `Resume-VBoxMachine`, `Reset-VBoxMachine`, `Send-VBoxPowerButton`, `Send-VBoxSleepButton`
 - `Save-VBoxMachineState`, `New-VBoxSnapshot`, `Remove-VBoxSnapshot`, `Wait-VBoxOperation`
-- `Open-VBoxMedium`, `New-VBoxMedium`, `New-VBoxMediumStorage`, `Remove-VBoxMediumStorage`, `Resize-VBoxMedium`, `Compact-VBoxMedium`, `Move-VBoxMedium`, `Get-VBoxMedium`, `Get-VBoxRegisteredMedium`, `Close-VBoxMedium`, `Add-VBoxMediumAttachment`, `Remove-VBoxMediumAttachment`
+- `Open-VBoxMedium`, `New-VBoxMedium`, `New-VBoxMediumStorage`, `New-VBoxDifferencingMediumStorage`, `Remove-VBoxMediumStorage`, `Resize-VBoxMedium`, `Compact-VBoxMedium`, `Move-VBoxMedium`, `Get-VBoxMedium`, `Get-VBoxRegisteredMedium`, `Close-VBoxMedium`, `Add-VBoxMediumAttachment`, `Remove-VBoxMediumAttachment`
 
 
 ## Storage inventory
@@ -101,27 +101,31 @@ finally {
 
 Disposing the returned handle closes the medium definition. Do not confuse `New-VBoxMedium` with creating a disk file: no storage is allocated by this command.
 
-For a hard disk, `New-VBoxMediumStorage` allocates backing storage and returns a disposable `VirtualBoxProgress`. It accepts `-LogicalSize` in bytes, optional format-specific `-Variants`, and supports `-WhatIf`/`-Confirm`. Keep the medium open until the operation completes:
+For a hard disk, `New-VBoxMediumStorage` allocates backing storage and returns a disposable `VirtualBoxProgress`. It accepts `-LogicalSize` in bytes and `-Variants` as `MediumVariant` names (`Standard` is the default). Variant values are passed to COM as a typed enum SAFEARRAY, not strings. The command supports `-WhatIf`/`-Confirm`:
 
 ```powershell
-$operation = New-VBoxMediumStorage -Medium $medium -LogicalSize 16GB -Variants Standard
-$operation | Wait-VBoxOperation
-```
-
-The equivalent `VirtualBoxMedium.CreateBaseStorage()` method remains available to .NET callers. The other storage commands return disposable `VirtualBoxProgress` objects:
-
-```powershell
-$create = $medium.CreateBaseStorage(16MB, @('Standard'))
+$create = New-VBoxMediumStorage -Medium $medium -LogicalSize 16GB -Variants Standard
 try { $create.WaitForCompletion() } finally { $create.Dispose() }
 
-$resize = $medium.Resize(32MB)
+$resize = Resize-VBoxMedium -Medium $medium -LogicalSize 32GB
 try { $resize.WaitForCompletion() } finally { $resize.Dispose() }
 
-$delete = $medium.DeleteStorage()
-try { $delete.WaitForCompletion() } finally { $delete.Dispose() }
+$compact = Compact-VBoxMedium -Medium $medium
+try { $compact.WaitForCompletion() } finally { $compact.Dispose() }
+
+$move = Move-VBoxMedium -Medium $medium -Location 'D:\VirtualMachines\Data-moved.vdi'
+try { $move.WaitForCompletion() } finally { $move.Dispose() }
 ```
 
-The medium definition remains open after `DeleteStorage`; dispose `$medium` when you have finished with it. `Compact()` and `MoveTo($destination)` are also exposed for formats and states that support those operations.
+`New-VBoxDifferencingMediumStorage` creates an empty differencing image based on a parent medium. Its target must be a distinct, newly created medium that has no backing storage yet. Keep both parent and target medium handles open until the returned progress operation completes:
+
+```powershell
+$child = New-VBoxMedium -Format VDI -Location 'D:\VirtualMachines\Data-child.vdi'
+$diff = New-VBoxDifferencingMediumStorage -Medium $medium -TargetMedium $child -Variants Standard
+try { $diff.WaitForCompletion() } finally { $diff.Dispose() }
+```
+
+`Remove-VBoxMediumStorage` deletes a medium's backing storage and returns progress; remove child media before their parent. The medium definition remains open after storage deletion; dispose each `VirtualBoxMedium` handle when finished. The equivalent `CreateBaseStorage`, `CreateDiffStorage`, `Resize`, `Compact`, `MoveTo` and `DeleteStorage` methods remain available to .NET callers.
 
 Use `Get-VBoxRegisteredMedium` to inspect the host's registered media independently of machine attachments. `-DeviceType HardDisk` (or `DVD`/`Floppy`) lists a collection; `-Id` resolves a specific UUID. These are borrowed handles: dispose each returned object when finished. Disposing them releases the COM reference but does not close or unregister the registered medium.
 

@@ -28,6 +28,44 @@ public sealed class VirtualBoxMediumStorageTests
     }
 
     [Theory]
+    [InlineData("UnknownVariant")]
+    [InlineData("Fixed,Diff")]
+    public void CreateBaseStorageRejectsUnsupportedVariantNames(string variant)
+    {
+        var medium = CreateUninitializedMedium();
+        Assert.Throws<ArgumentException>(() => medium.CreateBaseStorage(1024, new[] { variant }));
+    }
+
+    [Fact]
+    public void CreateBaseStorageWithVariantsRejectsUndefinedEnumValues()
+    {
+        var medium = CreateUninitializedMedium();
+        Assert.Throws<ArgumentOutOfRangeException>(() => medium.CreateBaseStorageWithVariants(1024, new[] { (VirtualBoxMediumVariant)12345 }));
+    }
+
+    [Fact]
+    public void CreateDiffStorageRejectsNullTarget()
+    {
+        var medium = CreateUninitializedMedium();
+        Assert.Throws<ArgumentNullException>(() => medium.CreateDiffStorage(null!));
+    }
+
+    [Fact]
+    public void CreateDiffStorageRejectsTheSameMediumAsTarget()
+    {
+        var medium = CreateUninitializedMedium();
+        Assert.Throws<ArgumentException>(() => medium.CreateDiffStorage(medium));
+    }
+
+    [Fact]
+    public void CreateDiffStorageRejectsUnsupportedVariantNamesBeforeComInvocation()
+    {
+        var medium = CreateUninitializedMedium();
+        var target = CreateUninitializedMedium();
+        Assert.Throws<ArgumentException>(() => medium.CreateDiffStorage(target, new[] { "UnknownVariant" }));
+    }
+
+    [Theory]
     [InlineData(0)]
     [InlineData(-1)]
     public void ResizeRejectsNonPositiveLogicalSize(long logicalSize)

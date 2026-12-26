@@ -501,4 +501,58 @@ public sealed class VirtualBoxRuntimeIntegrationTests
     }
 
 
+    [RealVirtualBoxIntegrationFact]
+    public void CreatesAndDeletesBaseAndDifferencingStorageWithEnumSafeArrays()
+    {
+        var apiVersion = Environment.GetEnvironmentVariable("VBOX_INTEGRATION_API_VERSION");
+        Assert.False(string.IsNullOrWhiteSpace(apiVersion));
+        using var connection = VirtualBoxConnection.Connect(apiVersion!);
+        var suffix = Guid.NewGuid().ToString("N");
+        var parentLocation = Path.Combine(Path.GetTempPath(), $"VBoxMediumParent-{suffix}.vdi");
+        var targetLocation = Path.Combine(Path.GetTempPath(), $"VBoxMediumDiff-{suffix}.vdi");
+        VirtualBoxMedium? parent = null;
+        VirtualBoxMedium? target = null;
+        try
+        {
+            parent = connection.CreateMedium("VDI", parentLocation, VirtualBoxAccessMode.ReadWrite, VirtualBoxDeviceType.HardDisk);
+            using (var createBase = parent.CreateBaseStorage(8L * 1024 * 1024, new[] { "Standard" }))
+                createBase.WaitForCompletion(120_000);
+            Assert.Equal(VirtualBoxMediumState.Created, parent.RefreshState());
+
+            target = connection.CreateMedium("VDI", targetLocation, VirtualBoxAccessMode.ReadWrite, VirtualBoxDeviceType.HardDisk);
+            using (var createDiff = parent.CreateDiffStorage(target, new[] { "Standard" }))
+                createDiff.WaitForCompletion(120_000);
+            Assert.Equal(VirtualBoxMediumState.Created, target.RefreshState());
+            Assert.Equal(VirtualBoxMediumState.Created, parent.RefreshState());
+
+            using (var deleteDiff = target.DeleteStorage())
+                deleteDiff.WaitForCompletion(120_000);
+            Assert.Equal(VirtualBoxMediumState.NotCreated, target.RefreshState());
+            using (var deleteBase = parent.DeleteStorage())
+                deleteBase.WaitForCompletion(120_000);
+            Assert.Equal(VirtualBoxMediumState.NotCreated, parent.RefreshState());
+        }
+        finally
+        {
+            try { CleanupMediumStorage(target); }
+            finally { CleanupMediumStorage(parent); }
+            if (File.Exists(targetLocation)) File.Delete(targetLocation);
+            if (File.Exists(parentLocation)) File.Delete(parentLocation);
+        }
+    }
+
+    private static void CleanupMediumStorage(VirtualBoxMedium? medium)
+    {
+        if (medium is null) return;
+        try
+        {
+            if (medium.RefreshState() == VirtualBoxMediumState.Created)
+            {
+                using var cleanup = medium.DeleteStorage();
+                cleanup.WaitForCompletion(120_000);
+            }
+        }
+        finally { medium.Dispose(); }
+    }
+
 }

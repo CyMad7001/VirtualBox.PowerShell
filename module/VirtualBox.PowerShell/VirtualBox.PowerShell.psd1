@@ -90,7 +90,8 @@
         'Compact-VBoxMedium',
         'Resize-VBoxMedium',
         'Remove-VBoxMediumStorage',
-        'New-VBoxMediumStorage'
+        'New-VBoxMediumStorage',
+        'New-VBoxDifferencingMediumStorage'
     )
     CmdletsToExport = @()
     VariablesToExport = @()

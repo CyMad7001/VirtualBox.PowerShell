@@ -112,14 +112,21 @@ public sealed class VirtualBoxMedium : IDisposable
 
     /// <summary>Creates the backing storage for this medium.</summary>
     /// <param name="logicalSize">The virtual capacity, in bytes.</param>
-    /// <param name="variants">Format-specific medium variant names. An empty list requests the format default.</param>
+    /// <param name="variants">VirtualBox MediumVariant enum names. An empty list selects Standard.</param>
     /// <returns>The asynchronous storage-creation operation.</returns>
     public VirtualBoxProgress CreateBaseStorage(long logicalSize, string[]? variants = null)
     {
         if (logicalSize <= 0)
             throw new ArgumentOutOfRangeException(nameof(logicalSize), logicalSize, "Logical size must be greater than zero.");
+        return CreateBaseStorageWithVariants(logicalSize, ParseMediumVariantNames(variants));
+    }
 
-        using var variantArray = ComSafeArrayMarshaller.CreateBstrArray(variants ?? Array.Empty<string>());
+    /// <summary>Creates backing storage using strongly typed VirtualBox medium variants.</summary>
+    public VirtualBoxProgress CreateBaseStorageWithVariants(long logicalSize, VirtualBoxMediumVariant[]? variants = null)
+    {
+        if (logicalSize <= 0)
+            throw new ArgumentOutOfRangeException(nameof(logicalSize), logicalSize, "Logical size must be greater than zero.");
+        using var variantArray = ComSafeArrayMarshaller.CreateInt32Array(ToMediumVariantValues(variants));
         var variantPointer = variantArray.DangerousGetHandle();
         return InvokeProgress(
             (VirtualBox.Interop.V6_1_4.IMedium medium, out IntPtr progress) => medium.CreateBaseStorage(logicalSize, variantPointer, out progress),
@@ -127,6 +134,57 @@ public sealed class VirtualBoxMedium : IDisposable
             (VirtualBox.Interop.V7_1_8.IMedium medium, out IntPtr progress) => medium.CreateBaseStorage(logicalSize, variantPointer, out progress),
             (VirtualBox.Interop.V7_2_24.IMedium medium, out IntPtr progress) => medium.CreateBaseStorage(logicalSize, variantPointer, out progress),
             "IMedium.CreateBaseStorage");
+    }
+
+    /// <summary>Creates an empty differencing storage unit based on this medium.</summary>
+    /// <param name="target">A distinct, newly created medium in the NotCreated state.</param>
+    /// <param name="variants">VirtualBox MediumVariant enum names. An empty list selects Standard.</param>
+    /// <returns>The asynchronous differencing-storage operation.</returns>
+    /// <remarks>Keep both medium handles alive until the returned progress operation completes.</remarks>
+    public VirtualBoxProgress CreateDiffStorage(VirtualBoxMedium target, string[]? variants = null)
+    {
+        if (target is null) throw new ArgumentNullException(nameof(target));
+        return CreateDiffStorageWithVariants(target, ParseMediumVariantNames(variants));
+    }
+
+    /// <summary>Creates an empty differencing storage unit using strongly typed medium variants.</summary>
+    public VirtualBoxProgress CreateDiffStorageWithVariants(VirtualBoxMedium target, VirtualBoxMediumVariant[]? variants = null)
+    {
+        if (target is null) throw new ArgumentNullException(nameof(target));
+        if (ReferenceEquals(this, target))
+            throw new ArgumentException("The differencing target must be a distinct medium.", nameof(target));
+        using var variantArray = ComSafeArrayMarshaller.CreateInt32Array(ToMediumVariantValues(variants));
+        var variantPointer = variantArray.DangerousGetHandle();
+        return InvokeProgress(
+            (VirtualBox.Interop.V6_1_4.IMedium medium, out IntPtr progress) =>
+            {
+                using var targetLease = target.GetInterface<VirtualBox.Interop.V6_1_4.IMedium>();
+                var targetPointer = ComObjectMarshaller.GetInterfacePointer(targetLease.Value);
+                try { return medium.CreateDiffStorage(targetPointer, variantPointer, out progress); }
+                finally { Marshal.Release(targetPointer); }
+            },
+            (VirtualBox.Interop.V7_0_6.IMedium medium, out IntPtr progress) =>
+            {
+                using var targetLease = target.GetInterface<VirtualBox.Interop.V7_0_6.IMedium>();
+                var targetPointer = ComObjectMarshaller.GetInterfacePointer(targetLease.Value);
+                try { return medium.CreateDiffStorage(targetPointer, variantPointer, out progress); }
+                finally { Marshal.Release(targetPointer); }
+            },
+            (VirtualBox.Interop.V7_1_8.IMedium medium, out IntPtr progress) =>
+            {
+                using var targetLease = target.GetInterface<VirtualBox.Interop.V7_1_8.IMedium>();
+                var targetPointer = ComObjectMarshaller.GetInterfacePointer(targetLease.Value);
+                try { return medium.CreateDiffStorage(targetPointer, variantPointer, out progress); }
+                finally { Marshal.Release(targetPointer); }
+            },
+            (VirtualBox.Interop.V7_2_24.IMedium medium, out IntPtr progress) =>
+            {
+                using var targetLease = target.GetInterface<VirtualBox.Interop.V7_2_24.IMedium>();
+                var targetPointer = ComObjectMarshaller.GetInterfacePointer(targetLease.Value);
+                try { return medium.CreateDiffStorage(targetPointer, variantPointer, out progress); }
+                finally { Marshal.Release(targetPointer); }
+            },
+            "IMedium.CreateDiffStorage");
     }
 
     /// <summary>Deletes the backing storage for this medium.</summary>
@@ -313,4 +371,39 @@ public sealed class VirtualBoxMedium : IDisposable
         HResult.ThrowIfFailed(getter(medium, out var value), operation);
         return value != 0;
     }
+    private static VirtualBoxMediumVariant[] ParseMediumVariantNames(string[]? variants)
+    {
+        if (variants is null || variants.Length == 0)
+            return new[] { VirtualBoxMediumVariant.Standard };
+        var parsed = new VirtualBoxMediumVariant[variants.Length];
+        for (var index = 0; index < variants.Length; index++)
+        {
+            var name = variants[index];
+            if (string.IsNullOrWhiteSpace(name) ||
+                !Enum.TryParse(name.Trim(), true, out VirtualBoxMediumVariant value) ||
+                !Enum.IsDefined(typeof(VirtualBoxMediumVariant), value))
+            {
+                throw new ArgumentException(
+                    $"Unsupported VirtualBox medium variant '{name}'. Supported values: {string.Join(", ", Enum.GetNames(typeof(VirtualBoxMediumVariant)))}.",
+                    nameof(variants));
+            }
+            parsed[index] = value;
+        }
+        return parsed;
+    }
+
+    private static int[] ToMediumVariantValues(VirtualBoxMediumVariant[]? variants)
+    {
+        if (variants is null || variants.Length == 0)
+            return new[] { (int)VirtualBoxMediumVariant.Standard };
+        var values = new int[variants.Length];
+        for (var index = 0; index < variants.Length; index++)
+        {
+            if (!Enum.IsDefined(typeof(VirtualBoxMediumVariant), variants[index]))
+                throw new ArgumentOutOfRangeException(nameof(variants), variants[index], "The medium variant is not defined by the VirtualBox Main API.");
+            values[index] = (int)variants[index];
+        }
+        return values;
+    }
+
 }

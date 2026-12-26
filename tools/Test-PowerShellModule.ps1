@@ -99,6 +99,7 @@ $expectedCommands = @(
     'Remove-VBoxSnapshot',
     'Wait-VBoxOperation',
     'New-VBoxMediumStorage',
+    'New-VBoxDifferencingMediumStorage',
     'Remove-VBoxMediumStorage',
     'Resize-VBoxMedium',
     'Compact-VBoxMedium',
@@ -139,7 +140,7 @@ if ($null -ne $whatIfResult) {
     throw 'New-VBoxMedium -WhatIf must not create or return a medium.'
 }
 
-foreach ($commandName in @('New-VBoxMediumStorage','Remove-VBoxMediumStorage','Resize-VBoxMedium','Compact-VBoxMedium','Move-VBoxMedium')) {
+foreach ($commandName in @('New-VBoxMediumStorage','New-VBoxDifferencingMediumStorage','Remove-VBoxMediumStorage','Resize-VBoxMedium','Compact-VBoxMedium','Move-VBoxMedium')) {
     $command = Get-Command $commandName -Module $module.Name
     if (-not $command.Parameters.ContainsKey('Medium') -or $command.Parameters['Medium'].ParameterType -ne [VirtualBox.Runtime.VirtualBoxMedium]) {
         throw "$commandName must accept a VirtualBoxMedium parameter."
@@ -168,6 +169,21 @@ $whatIfMedium = [System.Runtime.Serialization.FormatterServices]::GetUninitializ
 $whatIfStorageResult = New-VBoxMediumStorage -Medium $whatIfMedium -LogicalSize 1MB -WhatIf
 if ($null -ne $whatIfStorageResult) {
     throw 'New-VBoxMediumStorage -WhatIf must not invoke storage allocation or return a progress operation.'
+}
+$differencingStorageCommand = Get-Command New-VBoxDifferencingMediumStorage -Module $module.Name
+if ($differencingStorageCommand.Parameters['TargetMedium'].ParameterType -ne [VirtualBox.Runtime.VirtualBoxMedium]) {
+    throw 'New-VBoxDifferencingMediumStorage must expose a VirtualBoxMedium TargetMedium parameter.'
+}
+$whatIfDiffResult = New-VBoxDifferencingMediumStorage -Medium $whatIfMedium -TargetMedium $whatIfMedium -WhatIf
+if ($null -ne $whatIfDiffResult) {
+    throw 'New-VBoxDifferencingMediumStorage -WhatIf must not invoke COM or return a progress operation.'
+}
+$whatIfDeleteResult = Remove-VBoxMediumStorage -Medium $whatIfMedium -WhatIf
+$whatIfResizeResult = Resize-VBoxMedium -Medium $whatIfMedium -LogicalSize 1MB -WhatIf
+$whatIfCompactResult = Compact-VBoxMedium -Medium $whatIfMedium -WhatIf
+$whatIfMoveResult = Move-VBoxMedium -Medium $whatIfMedium -Location 'C:\VBoxMedium.WhatIf.vdi' -WhatIf
+if ($null -ne $whatIfDeleteResult -or $null -ne $whatIfResizeResult -or $null -ne $whatIfCompactResult -or $null -ne $whatIfMoveResult) {
+    throw 'Medium storage operation -WhatIf must not invoke COM or return a progress operation.'
 }
 
 $networkAdapterSnapshotCommand = Get-Command Get-VBoxNetworkAdapter -Module $module.Name

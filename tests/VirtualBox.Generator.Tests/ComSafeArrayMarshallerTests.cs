@@ -8,6 +8,15 @@ namespace VirtualBox.Generator.Tests;
 public sealed class ComSafeArrayMarshallerTests
 {
     [Fact]
+    public void Int32ArrayRoundTripsEnumValues()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var source = new[] { 0, 1, 0x100, 0x10000, 0x40000000 };
+        using var safeArray = ComSafeArrayMarshaller.CreateInt32Array(source);
+        Assert.Equal(source, ComSafeArrayMarshaller.ReadInt32Array(safeArray));
+    }
+
+    [Fact]
     public void Int64ArrayRoundTripsLargeValues()
     {
         if (!OperatingSystem.IsWindows()) return;

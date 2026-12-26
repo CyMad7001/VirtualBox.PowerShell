@@ -37,6 +37,41 @@ public static class ComSafeArrayMarshaller
         }
     }
 
+    /// <summary>Creates an owned SAFEARRAY(VT_I4), used for COM enum arrays.</summary>
+    public static ComSafeArrayHandle CreateInt32Array(IEnumerable<int> values)
+    {
+        if (values is null) throw new ArgumentNullException(nameof(values));
+        EnsureWindows();
+        var items = values.ToArray();
+        var pointer = OleAutomation.SafeArrayCreateVector((ushort)VarEnum.VT_I4, 0, checked((uint)items.Length));
+        if (pointer == IntPtr.Zero) throw new OutOfMemoryException("SafeArrayCreateVector(VT_I4) returned null.");
+        var handle = ComSafeArrayHandle.FromOwned(pointer);
+        IntPtr indexPointer = IntPtr.Zero;
+        IntPtr valuePointer = IntPtr.Zero;
+        try
+        {
+            indexPointer = Marshal.AllocHGlobal(sizeof(int));
+            valuePointer = Marshal.AllocHGlobal(sizeof(int));
+            for (var index = 0; index < items.Length; index++)
+            {
+                Marshal.WriteInt32(indexPointer, index);
+                Marshal.WriteInt32(valuePointer, items[index]);
+                HResult.ThrowIfFailed(OleAutomation.SafeArrayPutElement(pointer, indexPointer, valuePointer), "SafeArrayPutElement(VT_I4)");
+            }
+            return handle;
+        }
+        catch
+        {
+            handle.Dispose();
+            throw;
+        }
+        finally
+        {
+            if (valuePointer != IntPtr.Zero) Marshal.FreeHGlobal(valuePointer);
+            if (indexPointer != IntPtr.Zero) Marshal.FreeHGlobal(indexPointer);
+        }
+    }
+
     public static ComSafeArrayHandle CreateInt64Array(IEnumerable<long> values)
     {
         if (values is null) throw new ArgumentNullException(nameof(values));
@@ -155,6 +190,37 @@ public static class ComSafeArrayMarshaller
             }
         }
         finally { Marshal.FreeHGlobal(indexPointer); }
+        return result;
+    }
+
+    public static IReadOnlyList<int> ReadInt32Array(ComSafeArrayHandle safeArray)
+    {
+        if (safeArray is null) throw new ArgumentNullException(nameof(safeArray));
+        EnsureWindows();
+        using var lease = new SafeHandleLease(safeArray);
+        if (lease.IsInvalid) return Array.Empty<int>();
+        ValidateType(safeArray, VarEnum.VT_I4);
+        var (lower, count) = GetBounds(safeArray);
+        var result = new List<int>(count);
+        IntPtr indexPointer = IntPtr.Zero;
+        IntPtr valuePointer = IntPtr.Zero;
+        try
+        {
+            indexPointer = Marshal.AllocHGlobal(sizeof(int));
+            valuePointer = Marshal.AllocHGlobal(sizeof(int));
+            for (var offset = 0; offset < count; offset++)
+            {
+                Marshal.WriteInt32(indexPointer, lower + offset);
+                Marshal.WriteInt32(valuePointer, 0);
+                HResult.ThrowIfFailed(OleAutomation.SafeArrayGetElement(safeArray.DangerousGetHandle(), indexPointer, valuePointer), "SafeArrayGetElement(VT_I4)");
+                result.Add(Marshal.ReadInt32(valuePointer));
+            }
+        }
+        finally
+        {
+            if (valuePointer != IntPtr.Zero) Marshal.FreeHGlobal(valuePointer);
+            if (indexPointer != IntPtr.Zero) Marshal.FreeHGlobal(indexPointer);
+        }
         return result;
     }
 
