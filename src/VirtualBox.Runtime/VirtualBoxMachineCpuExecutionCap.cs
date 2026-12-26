@@ -21,19 +21,21 @@ public sealed partial class VirtualBoxMachine
             return;
         }
 
-        switch (Adapter.RawObject)
+        var machineDispatch = GetDispatchContext(Adapter);
+
+        switch (machineDispatch.InteropNamespace)
         {
-            case VirtualBox.Interop.V6_1_4.IMachine machine61:
-                MachineRuntimeOperations.SetUIntProperty(cpuExecutionCap, value => machine61.CPUExecutionCap(value), "IMachine.CPUExecutionCap (6.1)");
+            case "VirtualBox.Interop.V6_1_4":
+                MachineRuntimeOperations.SetUIntProperty(cpuExecutionCap, value => ((VirtualBox.Interop.V6_1_4.IMachine)machineDispatch.RawObject).CPUExecutionCap(value), "IMachine.CPUExecutionCap (6.1)");
                 break;
-            case VirtualBox.Interop.V7_0_6.IMachine machine70:
-                MachineRuntimeOperations.SetUIntProperty(cpuExecutionCap, value => machine70.CPUExecutionCap(value), "IMachine.CPUExecutionCap (7.0)");
+            case "VirtualBox.Interop.V7_0_6":
+                MachineRuntimeOperations.SetUIntProperty(cpuExecutionCap, value => ((VirtualBox.Interop.V7_0_6.IMachine)machineDispatch.RawObject).CPUExecutionCap(value), "IMachine.CPUExecutionCap (7.0)");
                 break;
-            case VirtualBox.Interop.V7_1_8.IMachine machine71:
-                MachineRuntimeOperations.SetUIntProperty(cpuExecutionCap, value => machine71.CPUExecutionCap(value), "IMachine.CPUExecutionCap (7.1)");
+            case "VirtualBox.Interop.V7_1_8":
+                MachineRuntimeOperations.SetUIntProperty(cpuExecutionCap, value => ((VirtualBox.Interop.V7_1_8.IMachine)machineDispatch.RawObject).CPUExecutionCap(value), "IMachine.CPUExecutionCap (7.1)");
                 break;
-            case VirtualBox.Interop.V7_2_24.IMachine machine72:
-                MachineRuntimeOperations.SetUIntProperty(cpuExecutionCap, value => machine72.CPUExecutionCap(value), "IMachine.CPUExecutionCap (7.2)");
+            case "VirtualBox.Interop.V7_2_24":
+                MachineRuntimeOperations.SetUIntProperty(cpuExecutionCap, value => ((VirtualBox.Interop.V7_2_24.IMachine)machineDispatch.RawObject).CPUExecutionCap(value), "IMachine.CPUExecutionCap (7.2)");
                 break;
             default:
                 throw new NotSupportedException("The machine COM interface does not match a supported VirtualBox release family.");

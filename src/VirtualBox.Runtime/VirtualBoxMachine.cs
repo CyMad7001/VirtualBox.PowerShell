@@ -37,7 +37,10 @@ public sealed partial class VirtualBoxMachine : IDisposable
         lock (_lifetimeSync)
         {
             var adapter = _adapter ?? throw new ObjectDisposedException(nameof(VirtualBoxMachine));
-            return ComObjectLease<TInterface>.FromObject(adapter.RawObject);
+            var dispatch = GetDispatchContext(adapter);
+            if (!string.Equals(typeof(TInterface).Namespace, dispatch.InteropNamespace, StringComparison.Ordinal))
+                throw new ArgumentException("Use an interface from the same VirtualBox release namespace as this machine.", nameof(TInterface));
+            return ComObjectLease<TInterface>.FromObject(dispatch.RawObject);
         }
     }
 
@@ -212,36 +215,37 @@ public sealed partial class VirtualBoxMachine : IDisposable
         lock (_lifetimeSync)
         {
             var adapter = _adapter ?? throw new ObjectDisposedException(nameof(VirtualBoxMachine));
+            var dispatch = GetDispatchContext(adapter);
             using var controllerNameHandle = BStrHandle.Allocate(controllerName);
             var controllerNamePointer = controllerNameHandle.DangerousGetHandle();
             object mediumObject;
 
-            switch (InteropNamespace)
+            switch (dispatch.InteropNamespace)
             {
                 case "VirtualBox.Interop.V6_1_4":
                 {
-                    var machine = (VirtualBox.Interop.V6_1_4.IMachine)adapter.RawObject;
+                    var machine = (VirtualBox.Interop.V6_1_4.IMachine)dispatch.RawObject;
                     var result = machine.GetMedium(controllerNamePointer, controllerPort, device, out var pointer);
                     mediumObject = GetMediumFromPointer<VirtualBox.Interop.V6_1_4.IMedium>(result, pointer, "IMachine.GetMedium (6.1)");
                     break;
                 }
                 case "VirtualBox.Interop.V7_0_6":
                 {
-                    var machine = (VirtualBox.Interop.V7_0_6.IMachine)adapter.RawObject;
+                    var machine = (VirtualBox.Interop.V7_0_6.IMachine)dispatch.RawObject;
                     var result = machine.GetMedium(controllerNamePointer, controllerPort, device, out var pointer);
                     mediumObject = GetMediumFromPointer<VirtualBox.Interop.V7_0_6.IMedium>(result, pointer, "IMachine.GetMedium (7.0)");
                     break;
                 }
                 case "VirtualBox.Interop.V7_1_8":
                 {
-                    var machine = (VirtualBox.Interop.V7_1_8.IMachine)adapter.RawObject;
+                    var machine = (VirtualBox.Interop.V7_1_8.IMachine)dispatch.RawObject;
                     var result = machine.GetMedium(controllerNamePointer, controllerPort, device, out var pointer);
                     mediumObject = GetMediumFromPointer<VirtualBox.Interop.V7_1_8.IMedium>(result, pointer, "IMachine.GetMedium (7.1)");
                     break;
                 }
                 case "VirtualBox.Interop.V7_2_24":
                 {
-                    var machine = (VirtualBox.Interop.V7_2_24.IMachine)adapter.RawObject;
+                    var machine = (VirtualBox.Interop.V7_2_24.IMachine)dispatch.RawObject;
                     var result = machine.GetMedium(controllerNamePointer, controllerPort, device, out var pointer);
                     mediumObject = GetMediumFromPointer<VirtualBox.Interop.V7_2_24.IMedium>(result, pointer, "IMachine.GetMedium (7.2)");
                     break;
@@ -250,7 +254,7 @@ public sealed partial class VirtualBoxMachine : IDisposable
                     throw new NotSupportedException("The machine adapter does not identify a supported VirtualBox release family.");
             }
 
-            try { return new VirtualBoxMedium(mediumObject, InteropNamespace, closeOnDispose: false); }
+            try { return new VirtualBoxMedium(mediumObject, dispatch.InteropNamespace, closeOnDispose: false); }
             catch { ComObjectMarshaller.Release(mediumObject); throw; }
         }
     }
@@ -528,15 +532,18 @@ public sealed partial class VirtualBoxMachine : IDisposable
         return ComObjectMarshaller.FromIUnknown<TInterface>(pointer);
     }
 
-    private string InteropNamespace
+    private string InteropNamespace => GetDispatchContext(Adapter).InteropNamespace;
+
+    private static (object RawObject, string InteropNamespace) GetDispatchContext(IVirtualBoxMachineAdapter adapter)
     {
-        get
-        {
-            var genericArguments = Adapter.GetType().GetGenericArguments();
-            if (genericArguments.Length != 1)
-                throw new NotSupportedException("The machine adapter does not expose a release-specific interop type.");
-            return genericArguments[0].Namespace ?? string.Empty;
-        }
+        if (adapter is null) throw new ArgumentNullException(nameof(adapter));
+        var genericArguments = adapter.GetType().GetGenericArguments();
+        if (genericArguments.Length != 1)
+            throw new NotSupportedException("The machine adapter does not expose a release-specific interop type.");
+        var interopNamespace = genericArguments[0].Namespace;
+        if (string.IsNullOrWhiteSpace(interopNamespace))
+            throw new NotSupportedException("The machine adapter's interop type does not declare a release namespace.");
+        return (adapter.RawObject, interopNamespace);
     }
 
     private IVirtualBoxMachineAdapter Adapter => Volatile.Read(ref _adapter)

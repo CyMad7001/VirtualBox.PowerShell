@@ -23,7 +23,7 @@ public sealed class VirtualBoxManagedStorageSurfaceTests
         var borrowedHandleConstructor = typeof(VirtualBoxMedium).GetConstructor(
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic,
             binder: null,
-            types: new[] { typeof(object), typeof(bool) },
+            types: new[] { typeof(object), typeof(string), typeof(bool) },
             modifiers: null);
         Assert.NotNull(borrowedHandleConstructor);
     }

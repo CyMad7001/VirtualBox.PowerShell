@@ -460,20 +460,22 @@ public sealed class VirtualBoxMedium : IDisposable
 
         try
         {
-            switch (medium)
+            switch (_interopNamespace)
             {
-                case VirtualBox.Interop.V6_1_4.IMedium medium61:
-                    HResult.ThrowIfFailed(medium61.Close(), "IMedium.Close (6.1)");
+                case "VirtualBox.Interop.V6_1_4":
+                    HResult.ThrowIfFailed(((VirtualBox.Interop.V6_1_4.IMedium)medium).Close(), "IMedium.Close (6.1)");
                     break;
-                case VirtualBox.Interop.V7_0_6.IMedium medium70:
-                    HResult.ThrowIfFailed(medium70.Close(), "IMedium.Close (7.0)");
+                case "VirtualBox.Interop.V7_0_6":
+                    HResult.ThrowIfFailed(((VirtualBox.Interop.V7_0_6.IMedium)medium).Close(), "IMedium.Close (7.0)");
                     break;
-                case VirtualBox.Interop.V7_1_8.IMedium medium71:
-                    HResult.ThrowIfFailed(medium71.Close(), "IMedium.Close (7.1)");
+                case "VirtualBox.Interop.V7_1_8":
+                    HResult.ThrowIfFailed(((VirtualBox.Interop.V7_1_8.IMedium)medium).Close(), "IMedium.Close (7.1)");
                     break;
-                case VirtualBox.Interop.V7_2_24.IMedium medium72:
-                    HResult.ThrowIfFailed(medium72.Close(), "IMedium.Close (7.2)");
+                case "VirtualBox.Interop.V7_2_24":
+                    HResult.ThrowIfFailed(((VirtualBox.Interop.V7_2_24.IMedium)medium).Close(), "IMedium.Close (7.2)");
                     break;
+                default:
+                    throw new NotSupportedException($"No medium-close adapter is registered for '{_interopNamespace}'.");
             }
         }
         finally

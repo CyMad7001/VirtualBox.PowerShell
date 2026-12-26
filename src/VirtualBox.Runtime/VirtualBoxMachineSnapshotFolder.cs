@@ -21,19 +21,21 @@ public sealed partial class VirtualBoxMachine
             return;
         }
 
-        switch (Adapter.RawObject)
+        var machineDispatch = GetDispatchContext(Adapter);
+
+        switch (machineDispatch.InteropNamespace)
         {
-            case VirtualBox.Interop.V6_1_4.IMachine machine61:
-                MachineRuntimeOperations.SetBstrProperty(snapshotFolder, pointer => machine61.SnapshotFolder(pointer), "IMachine.SnapshotFolder (6.1)");
+            case "VirtualBox.Interop.V6_1_4":
+                MachineRuntimeOperations.SetBstrProperty(snapshotFolder, pointer => ((VirtualBox.Interop.V6_1_4.IMachine)machineDispatch.RawObject).SnapshotFolder(pointer), "IMachine.SnapshotFolder (6.1)");
                 break;
-            case VirtualBox.Interop.V7_0_6.IMachine machine70:
-                MachineRuntimeOperations.SetBstrProperty(snapshotFolder, pointer => machine70.SnapshotFolder(pointer), "IMachine.SnapshotFolder (7.0)");
+            case "VirtualBox.Interop.V7_0_6":
+                MachineRuntimeOperations.SetBstrProperty(snapshotFolder, pointer => ((VirtualBox.Interop.V7_0_6.IMachine)machineDispatch.RawObject).SnapshotFolder(pointer), "IMachine.SnapshotFolder (7.0)");
                 break;
-            case VirtualBox.Interop.V7_1_8.IMachine machine71:
-                MachineRuntimeOperations.SetBstrProperty(snapshotFolder, pointer => machine71.SnapshotFolder(pointer), "IMachine.SnapshotFolder (7.1)");
+            case "VirtualBox.Interop.V7_1_8":
+                MachineRuntimeOperations.SetBstrProperty(snapshotFolder, pointer => ((VirtualBox.Interop.V7_1_8.IMachine)machineDispatch.RawObject).SnapshotFolder(pointer), "IMachine.SnapshotFolder (7.1)");
                 break;
-            case VirtualBox.Interop.V7_2_24.IMachine machine72:
-                MachineRuntimeOperations.SetBstrProperty(snapshotFolder, pointer => machine72.SnapshotFolder(pointer), "IMachine.SnapshotFolder (7.2)");
+            case "VirtualBox.Interop.V7_2_24":
+                MachineRuntimeOperations.SetBstrProperty(snapshotFolder, pointer => ((VirtualBox.Interop.V7_2_24.IMachine)machineDispatch.RawObject).SnapshotFolder(pointer), "IMachine.SnapshotFolder (7.2)");
                 break;
             default:
                 throw new NotSupportedException("The machine COM interface does not match a supported VirtualBox release family.");

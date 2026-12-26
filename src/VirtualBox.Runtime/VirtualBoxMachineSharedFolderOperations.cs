@@ -23,19 +23,21 @@ public sealed partial class VirtualBoxMachine
             return;
         }
 
-        switch (Adapter.RawObject)
+        var machineDispatch = GetDispatchContext(Adapter);
+
+        switch (machineDispatch.InteropNamespace)
         {
-            case VirtualBox.Interop.V6_1_4.IMachine machine61:
-                Create(machine61, name, hostPath, writable, autoMount, autoMountPoint, (item, n, path, write, mount, point) => item.CreateSharedFolder(n, path, write, mount, point), "IMachine.CreateSharedFolder (6.1)");
+            case "VirtualBox.Interop.V6_1_4":
+                Create(((VirtualBox.Interop.V6_1_4.IMachine)machineDispatch.RawObject), name, hostPath, writable, autoMount, autoMountPoint, (item, n, path, write, mount, point) => item.CreateSharedFolder(n, path, write, mount, point), "IMachine.CreateSharedFolder (6.1)");
                 break;
-            case VirtualBox.Interop.V7_0_6.IMachine machine70:
-                Create(machine70, name, hostPath, writable, autoMount, autoMountPoint, (item, n, path, write, mount, point) => item.CreateSharedFolder(n, path, write, mount, point), "IMachine.CreateSharedFolder (7.0)");
+            case "VirtualBox.Interop.V7_0_6":
+                Create(((VirtualBox.Interop.V7_0_6.IMachine)machineDispatch.RawObject), name, hostPath, writable, autoMount, autoMountPoint, (item, n, path, write, mount, point) => item.CreateSharedFolder(n, path, write, mount, point), "IMachine.CreateSharedFolder (7.0)");
                 break;
-            case VirtualBox.Interop.V7_1_8.IMachine machine71:
-                Create(machine71, name, hostPath, writable, autoMount, autoMountPoint, (item, n, path, write, mount, point) => item.CreateSharedFolder(n, path, write, mount, point), "IMachine.CreateSharedFolder (7.1)");
+            case "VirtualBox.Interop.V7_1_8":
+                Create(((VirtualBox.Interop.V7_1_8.IMachine)machineDispatch.RawObject), name, hostPath, writable, autoMount, autoMountPoint, (item, n, path, write, mount, point) => item.CreateSharedFolder(n, path, write, mount, point), "IMachine.CreateSharedFolder (7.1)");
                 break;
-            case VirtualBox.Interop.V7_2_24.IMachine machine72:
-                Create(machine72, name, hostPath, writable, autoMount, autoMountPoint, (item, n, path, write, mount, point) => item.CreateSharedFolder(n, path, write, mount, point), "IMachine.CreateSharedFolder (7.2)");
+            case "VirtualBox.Interop.V7_2_24":
+                Create(((VirtualBox.Interop.V7_2_24.IMachine)machineDispatch.RawObject), name, hostPath, writable, autoMount, autoMountPoint, (item, n, path, write, mount, point) => item.CreateSharedFolder(n, path, write, mount, point), "IMachine.CreateSharedFolder (7.2)");
                 break;
             default:
                 throw new NotSupportedException("The machine COM interface does not match a supported VirtualBox release family.");
@@ -57,19 +59,21 @@ public sealed partial class VirtualBoxMachine
             return;
         }
 
-        switch (Adapter.RawObject)
+        var machineDispatch = GetDispatchContext(Adapter);
+
+        switch (machineDispatch.InteropNamespace)
         {
-            case VirtualBox.Interop.V6_1_4.IMachine machine61:
-                Remove(machine61, name, (item, n) => item.RemoveSharedFolder(n), "IMachine.RemoveSharedFolder (6.1)");
+            case "VirtualBox.Interop.V6_1_4":
+                Remove(((VirtualBox.Interop.V6_1_4.IMachine)machineDispatch.RawObject), name, (item, n) => item.RemoveSharedFolder(n), "IMachine.RemoveSharedFolder (6.1)");
                 break;
-            case VirtualBox.Interop.V7_0_6.IMachine machine70:
-                Remove(machine70, name, (item, n) => item.RemoveSharedFolder(n), "IMachine.RemoveSharedFolder (7.0)");
+            case "VirtualBox.Interop.V7_0_6":
+                Remove(((VirtualBox.Interop.V7_0_6.IMachine)machineDispatch.RawObject), name, (item, n) => item.RemoveSharedFolder(n), "IMachine.RemoveSharedFolder (7.0)");
                 break;
-            case VirtualBox.Interop.V7_1_8.IMachine machine71:
-                Remove(machine71, name, (item, n) => item.RemoveSharedFolder(n), "IMachine.RemoveSharedFolder (7.1)");
+            case "VirtualBox.Interop.V7_1_8":
+                Remove(((VirtualBox.Interop.V7_1_8.IMachine)machineDispatch.RawObject), name, (item, n) => item.RemoveSharedFolder(n), "IMachine.RemoveSharedFolder (7.1)");
                 break;
-            case VirtualBox.Interop.V7_2_24.IMachine machine72:
-                Remove(machine72, name, (item, n) => item.RemoveSharedFolder(n), "IMachine.RemoveSharedFolder (7.2)");
+            case "VirtualBox.Interop.V7_2_24":
+                Remove(((VirtualBox.Interop.V7_2_24.IMachine)machineDispatch.RawObject), name, (item, n) => item.RemoveSharedFolder(n), "IMachine.RemoveSharedFolder (7.2)");
                 break;
             default:
                 throw new NotSupportedException("The machine COM interface does not match a supported VirtualBox release family.");

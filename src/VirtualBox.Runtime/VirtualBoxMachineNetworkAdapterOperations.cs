@@ -47,19 +47,21 @@ public sealed partial class VirtualBoxMachine
             return;
         }
 
-        switch (Adapter.RawObject)
+        var machineDispatch = GetDispatchContext(Adapter);
+
+        switch (machineDispatch.InteropNamespace)
         {
-            case VirtualBox.Interop.V6_1_4.IMachine machine61:
-                ApplyNetworkAdapterConfigurationV61(machine61, slot, configuration);
+            case "VirtualBox.Interop.V6_1_4":
+                ApplyNetworkAdapterConfigurationV61(((VirtualBox.Interop.V6_1_4.IMachine)machineDispatch.RawObject), slot, configuration);
                 break;
-            case VirtualBox.Interop.V7_0_6.IMachine machine70:
-                ApplyNetworkAdapterConfigurationV70(machine70, slot, configuration);
+            case "VirtualBox.Interop.V7_0_6":
+                ApplyNetworkAdapterConfigurationV70(((VirtualBox.Interop.V7_0_6.IMachine)machineDispatch.RawObject), slot, configuration);
                 break;
-            case VirtualBox.Interop.V7_1_8.IMachine machine71:
-                ApplyNetworkAdapterConfigurationV71(machine71, slot, configuration);
+            case "VirtualBox.Interop.V7_1_8":
+                ApplyNetworkAdapterConfigurationV71(((VirtualBox.Interop.V7_1_8.IMachine)machineDispatch.RawObject), slot, configuration);
                 break;
-            case VirtualBox.Interop.V7_2_24.IMachine machine72:
-                ApplyNetworkAdapterConfigurationV72(machine72, slot, configuration);
+            case "VirtualBox.Interop.V7_2_24":
+                ApplyNetworkAdapterConfigurationV72(((VirtualBox.Interop.V7_2_24.IMachine)machineDispatch.RawObject), slot, configuration);
                 break;
             default:
                 throw new NotSupportedException("The machine COM interface does not match a supported VirtualBox release family.");
@@ -71,31 +73,32 @@ public sealed partial class VirtualBoxMachine
     {
         if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("A property name is required.", nameof(name));
         var value = string.Empty;
-        switch (Adapter.RawObject)
+        var machineDispatch = GetDispatchContext(Adapter);
+        switch (machineDispatch.InteropNamespace)
         {
-            case VirtualBox.Interop.V6_1_4.IMachine machine61:
-                WithNetworkAdapter(machine61, slot,
+            case "VirtualBox.Interop.V6_1_4":
+                WithNetworkAdapter(((VirtualBox.Interop.V6_1_4.IMachine)machineDispatch.RawObject), slot,
                     (VirtualBox.Interop.V6_1_4.IMachine item, uint adapterSlot, out IntPtr pointer) => item.GetNetworkAdapter(adapterSlot, out pointer),
                     pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.INetworkAdapter>(pointer),
                     adapter => value = ReadNetworkAdapterProperty(adapter, name,
                         (VirtualBox.Interop.V6_1_4.INetworkAdapter item, IntPtr key, out IntPtr result) => item.GetProperty(key, out result)));
                 break;
-            case VirtualBox.Interop.V7_0_6.IMachine machine70:
-                WithNetworkAdapter(machine70, slot,
+            case "VirtualBox.Interop.V7_0_6":
+                WithNetworkAdapter(((VirtualBox.Interop.V7_0_6.IMachine)machineDispatch.RawObject), slot,
                     (VirtualBox.Interop.V7_0_6.IMachine item, uint adapterSlot, out IntPtr pointer) => item.GetNetworkAdapter(adapterSlot, out pointer),
                     pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.INetworkAdapter>(pointer),
                     adapter => value = ReadNetworkAdapterProperty(adapter, name,
                         (VirtualBox.Interop.V7_0_6.INetworkAdapter item, IntPtr key, out IntPtr result) => item.GetProperty(key, out result)));
                 break;
-            case VirtualBox.Interop.V7_1_8.IMachine machine71:
-                WithNetworkAdapter(machine71, slot,
+            case "VirtualBox.Interop.V7_1_8":
+                WithNetworkAdapter(((VirtualBox.Interop.V7_1_8.IMachine)machineDispatch.RawObject), slot,
                     (VirtualBox.Interop.V7_1_8.IMachine item, uint adapterSlot, out IntPtr pointer) => item.GetNetworkAdapter(adapterSlot, out pointer),
                     pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.INetworkAdapter>(pointer),
                     adapter => value = ReadNetworkAdapterProperty(adapter, name,
                         (VirtualBox.Interop.V7_1_8.INetworkAdapter item, IntPtr key, out IntPtr result) => item.GetProperty(key, out result)));
                 break;
-            case VirtualBox.Interop.V7_2_24.IMachine machine72:
-                WithNetworkAdapter(machine72, slot,
+            case "VirtualBox.Interop.V7_2_24":
+                WithNetworkAdapter(((VirtualBox.Interop.V7_2_24.IMachine)machineDispatch.RawObject), slot,
                     (VirtualBox.Interop.V7_2_24.IMachine item, uint adapterSlot, out IntPtr pointer) => item.GetNetworkAdapter(adapterSlot, out pointer),
                     pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.INetworkAdapter>(pointer),
                     adapter => value = ReadNetworkAdapterProperty(adapter, name,
@@ -167,10 +170,11 @@ public sealed partial class VirtualBoxMachine
 
     private void PopulateExtendedNetworkAdapterProperties(uint slot, VirtualBoxNetworkAdapter snapshot)
     {
-        switch (Adapter.RawObject)
+        var machineDispatch = GetDispatchContext(Adapter);
+        switch (machineDispatch.InteropNamespace)
         {
-            case VirtualBox.Interop.V6_1_4.IMachine machine61:
-                WithNetworkAdapter(machine61, slot,
+            case "VirtualBox.Interop.V6_1_4":
+                WithNetworkAdapter(((VirtualBox.Interop.V6_1_4.IMachine)machineDispatch.RawObject), slot,
                     (VirtualBox.Interop.V6_1_4.IMachine item, uint adapterSlot, out IntPtr pointer) => item.GetNetworkAdapter(adapterSlot, out pointer),
                     pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.INetworkAdapter>(pointer),
                     adapter =>
@@ -183,8 +187,8 @@ public sealed partial class VirtualBoxMachine
                             "INetworkAdapter.LineSpeed");
                     });
                 break;
-            case VirtualBox.Interop.V7_0_6.IMachine machine70:
-                WithNetworkAdapter(machine70, slot,
+            case "VirtualBox.Interop.V7_0_6":
+                WithNetworkAdapter(((VirtualBox.Interop.V7_0_6.IMachine)machineDispatch.RawObject), slot,
                     (VirtualBox.Interop.V7_0_6.IMachine item, uint adapterSlot, out IntPtr pointer) => item.GetNetworkAdapter(adapterSlot, out pointer),
                     pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.INetworkAdapter>(pointer),
                     adapter =>
@@ -200,8 +204,8 @@ public sealed partial class VirtualBoxMachine
                             "INetworkAdapter.LineSpeed");
                     });
                 break;
-            case VirtualBox.Interop.V7_1_8.IMachine machine71:
-                WithNetworkAdapter(machine71, slot,
+            case "VirtualBox.Interop.V7_1_8":
+                WithNetworkAdapter(((VirtualBox.Interop.V7_1_8.IMachine)machineDispatch.RawObject), slot,
                     (VirtualBox.Interop.V7_1_8.IMachine item, uint adapterSlot, out IntPtr pointer) => item.GetNetworkAdapter(adapterSlot, out pointer),
                     pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.INetworkAdapter>(pointer),
                     adapter =>
@@ -217,8 +221,8 @@ public sealed partial class VirtualBoxMachine
                             "INetworkAdapter.LineSpeed");
                     });
                 break;
-            case VirtualBox.Interop.V7_2_24.IMachine machine72:
-                WithNetworkAdapter(machine72, slot,
+            case "VirtualBox.Interop.V7_2_24":
+                WithNetworkAdapter(((VirtualBox.Interop.V7_2_24.IMachine)machineDispatch.RawObject), slot,
                     (VirtualBox.Interop.V7_2_24.IMachine item, uint adapterSlot, out IntPtr pointer) => item.GetNetworkAdapter(adapterSlot, out pointer),
                     pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.INetworkAdapter>(pointer),
                     adapter =>

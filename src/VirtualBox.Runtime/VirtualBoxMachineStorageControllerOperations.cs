@@ -141,12 +141,14 @@ public sealed partial class VirtualBoxMachine
             return;
         }
 
-        switch (Adapter.RawObject)
+        var machineDispatch = GetDispatchContext(Adapter);
+
+        switch (machineDispatch.InteropNamespace)
         {
-            case VirtualBox.Interop.V6_1_4.IMachine machine61: operation61(machine61); break;
-            case VirtualBox.Interop.V7_0_6.IMachine machine70: operation70(machine70); break;
-            case VirtualBox.Interop.V7_1_8.IMachine machine71: operation71(machine71); break;
-            case VirtualBox.Interop.V7_2_24.IMachine machine72: operation72(machine72); break;
+            case "VirtualBox.Interop.V6_1_4": operation61(((VirtualBox.Interop.V6_1_4.IMachine)machineDispatch.RawObject)); break;
+            case "VirtualBox.Interop.V7_0_6": operation70(((VirtualBox.Interop.V7_0_6.IMachine)machineDispatch.RawObject)); break;
+            case "VirtualBox.Interop.V7_1_8": operation71(((VirtualBox.Interop.V7_1_8.IMachine)machineDispatch.RawObject)); break;
+            case "VirtualBox.Interop.V7_2_24": operation72(((VirtualBox.Interop.V7_2_24.IMachine)machineDispatch.RawObject)); break;
             default: throw new NotSupportedException("The machine COM interface does not match a supported VirtualBox release family.");
         }
     }

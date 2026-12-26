@@ -24,19 +24,21 @@ public sealed partial class VirtualBoxMachine
             return;
         }
 
-        switch (Adapter.RawObject)
+        var machineDispatch = GetDispatchContext(Adapter);
+
+        switch (machineDispatch.InteropNamespace)
         {
-            case VirtualBox.Interop.V6_1_4.IMachine machine61:
-                InvokeSetExtraData(machine61, (item, k, v) => item.SetExtraData(k, v), key, value, "IMachine.SetExtraData (6.1)");
+            case "VirtualBox.Interop.V6_1_4":
+                InvokeSetExtraData(((VirtualBox.Interop.V6_1_4.IMachine)machineDispatch.RawObject), (item, k, v) => item.SetExtraData(k, v), key, value, "IMachine.SetExtraData (6.1)");
                 break;
-            case VirtualBox.Interop.V7_0_6.IMachine machine70:
-                InvokeSetExtraData(machine70, (item, k, v) => item.SetExtraData(k, v), key, value, "IMachine.SetExtraData (7.0)");
+            case "VirtualBox.Interop.V7_0_6":
+                InvokeSetExtraData(((VirtualBox.Interop.V7_0_6.IMachine)machineDispatch.RawObject), (item, k, v) => item.SetExtraData(k, v), key, value, "IMachine.SetExtraData (7.0)");
                 break;
-            case VirtualBox.Interop.V7_1_8.IMachine machine71:
-                InvokeSetExtraData(machine71, (item, k, v) => item.SetExtraData(k, v), key, value, "IMachine.SetExtraData (7.1)");
+            case "VirtualBox.Interop.V7_1_8":
+                InvokeSetExtraData(((VirtualBox.Interop.V7_1_8.IMachine)machineDispatch.RawObject), (item, k, v) => item.SetExtraData(k, v), key, value, "IMachine.SetExtraData (7.1)");
                 break;
-            case VirtualBox.Interop.V7_2_24.IMachine machine72:
-                InvokeSetExtraData(machine72, (item, k, v) => item.SetExtraData(k, v), key, value, "IMachine.SetExtraData (7.2)");
+            case "VirtualBox.Interop.V7_2_24":
+                InvokeSetExtraData(((VirtualBox.Interop.V7_2_24.IMachine)machineDispatch.RawObject), (item, k, v) => item.SetExtraData(k, v), key, value, "IMachine.SetExtraData (7.2)");
                 break;
             default:
                 throw new NotSupportedException("The machine COM interface does not match a supported VirtualBox release family.");

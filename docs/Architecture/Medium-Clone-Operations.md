@@ -7,3 +7,6 @@ The variant argument is marshalled as `SAFEARRAY(VT_I4)` using the generated `Me
 Clone operations are asynchronous. Keep the source, target and optional parent medium handles open until the progress operation completes, and explicitly call `WaitForCompletion()` before disposing the progress handle. The current progress wrapper only waits automatically for operations associated with a session; medium clone operations have no session dependency.
 
 `IMedium.MergeTo` is intentionally not included in this slice: it deletes and uninitializes the source and intermediate media, so it requires separate wrapper invalidation and destructive PowerShell confirmation semantics.
+
+
+The same release-profile rule applies to machine partial operations and connection-level root access. See [Release-profile COM dispatch](Release-Profile-Dispatch.md) for the repository-wide invariant.
