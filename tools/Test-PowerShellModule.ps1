@@ -43,6 +43,7 @@ $expectedCommands = @(
     'Set-VBoxStorageControllerBootable',
     'Get-VBoxMediumAttachment',
     'Open-VBoxMedium',
+    'New-VBoxMedium',
     'Get-VBoxMedium',
     'ConvertTo-VBoxComInterface',
     'Close-VBoxMedium',
@@ -100,6 +101,23 @@ $expectedCommands = @(
 $actualCommands = @(Get-Command -Module $module.Name -CommandType Function | Select-Object -ExpandProperty Name)
 $missing = @($expectedCommands | Where-Object { $_ -notin $actualCommands })
 if ($missing.Count -gt 0) { throw "Module is missing expected exported functions: $($missing -join ', ')" }
+$newMediumCommand = Get-Command New-VBoxMedium -Module $module.Name
+foreach ($parameterName in @('Format','Location','DeviceType','AccessMode','Connection')) {
+    if (-not $newMediumCommand.Parameters.ContainsKey($parameterName)) {
+        throw "New-VBoxMedium must expose the '$parameterName' parameter."
+    }
+}
+if ($newMediumCommand.Parameters['Connection'].ParameterType -ne [VirtualBox.Runtime.VirtualBoxConnection]) {
+    throw 'New-VBoxMedium Connection parameter must be a VirtualBoxConnection.'
+}
+$formatParameterAttributes = @($newMediumCommand.Parameters['Format'].Attributes | Where-Object { $_ -is [System.Management.Automation.ParameterAttribute] })
+if ($formatParameterAttributes.Count -eq 0 -or -not $formatParameterAttributes[0].Mandatory) {
+    throw 'New-VBoxMedium Format parameter must be mandatory.'
+}
+$cmdletBindingAttribute = @($newMediumCommand.ScriptBlock.Attributes | Where-Object { $_ -is [System.Management.Automation.CmdletBindingAttribute] }) | Select-Object -First 1
+if ($null -eq $cmdletBindingAttribute -or -not $cmdletBindingAttribute.SupportsShouldProcess) {
+    throw 'New-VBoxMedium must support ShouldProcess for WhatIf/Confirm safety.'
+}
 
 $networkAdapterSnapshotCommand = Get-Command Get-VBoxNetworkAdapter -Module $module.Name
 foreach ($parameterName in @('Machine', 'Slot')) {

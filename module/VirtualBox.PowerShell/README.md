@@ -67,6 +67,7 @@ Disconnect-VirtualBox $connection
 - `Get-VBoxHostInfo`, `Get-VBoxSystemPropertiesInfo` (release-neutral managed snapshots; the original commands continue to return COM object leases)
 - `New-VBoxMachine`, `Register-VBoxMachine`, `Start-VBoxMachine`, `Stop-VBoxMachine`, `Suspend-VBoxMachine`, `Resume-VBoxMachine`, `Reset-VBoxMachine`, `Send-VBoxPowerButton`, `Send-VBoxSleepButton`
 - `Save-VBoxMachineState`, `New-VBoxSnapshot`, `Remove-VBoxSnapshot`, `Wait-VBoxOperation`
+- `Open-VBoxMedium`, `New-VBoxMedium`, `Get-VBoxMedium`, `Close-VBoxMedium`, `Add-VBoxMediumAttachment`, `Remove-VBoxMediumAttachment`
 
 
 ## Storage inventory
@@ -80,6 +81,25 @@ $machine | Get-VBoxMediumAttachment | Format-Table Controller, Port, Device, Dev
 ```
 
 Controller snapshots include bus, controller type, port limits, instance, host I/O cache and bootable flags. Attachment snapshots include device coordinates and, when a medium is present, its identifier, location, name, format, state and type. Empty drive slots have null medium metadata.
+
+## Create media definitions
+
+`New-VBoxMedium` creates a medium definition with the connected VirtualBox installation's `CreateMedium` API. It returns an owned `VirtualBoxMedium` handle and supports `-WhatIf`/`-Confirm`. Creating the definition does not allocate backing storage; disk creation and cloning are separate medium operations. The selected format must be installed and supported by the VirtualBox host.
+
+```powershell
+$medium = New-VBoxMedium -Format VDI `
+    -Location 'D:\VirtualMachines\Data.vdi' `
+    -DeviceType HardDisk -AccessMode ReadWrite `
+    -Connection $connection
+try {
+    $medium | Format-List Id, Name, Format, Location, DeviceType
+}
+finally {
+    $medium.Dispose()
+}
+```
+
+Disposing the returned handle closes the medium definition. Do not confuse `New-VBoxMedium` with creating a disk file: no storage is allocated by this command.
 
 ## Release-neutral host information
 
