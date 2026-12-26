@@ -240,6 +240,27 @@ try {
         }
         Write-Host "PASS: Connect-VirtualBox -ApiVersion selected VirtualBox $moduleReportedVersion."
 
+        # Create a medium definition without allocating backing storage. This exercises
+        # IVirtualBox.CreateMedium through the selected release's generated COM ABI.
+        $createdMedium = $null
+        $createdMediumPath = Join-Path $env:TEMP ('VirtualBox.PowerShell.CreateMedium.' + [Guid]::NewGuid().ToString('N') + '.vdi')
+        try {
+            $createdMedium = $moduleConnection.CreateMedium(
+                'VDI',
+                $createdMediumPath,
+                [VirtualBox.Runtime.VirtualBoxAccessMode]::ReadWrite,
+                [VirtualBox.Runtime.VirtualBoxDeviceType]::HardDisk)
+            if ([string]::IsNullOrWhiteSpace($createdMedium.Id) -or
+                $createdMedium.Location -ne $createdMediumPath -or
+                $createdMedium.DeviceType -ne [VirtualBox.Runtime.VirtualBoxDeviceType]::HardDisk) {
+                throw 'CreateMedium returned metadata that does not match the requested medium definition.'
+            }
+            Write-Host 'PASS: VirtualBoxConnection.CreateMedium created and returned a release-matched IMedium definition.'
+        }
+        finally {
+            if ($null -ne $createdMedium) { $createdMedium.Dispose() }
+        }
+
         # Exercise the release-aware generic interface bridge against the live COM server.
         # Each result owns an independent COM reference and must be disposed explicitly.
         foreach ($interfaceCase in @(
