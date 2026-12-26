@@ -271,6 +271,52 @@ try {
                 throw 'Get-VBoxComInterface returned a non-COM value for IMachine.'
             }
             Write-Host 'PASS: Get-VBoxComInterface queried IMachine from a managed machine handle.'
+
+            $moduleMedium = $null
+            $mediumInterfaceLease = $null
+            try {
+                $moduleMedium = Open-VBoxMedium -Location $diskPath -DeviceType HardDisk `
+                    -AccessMode ReadOnly -Connection $moduleConnection
+                $mediumInterfaceLease = Get-VBoxComInterface -InputObject $moduleMedium `
+                    -InterfaceName 'IMedium' -Connection $moduleConnection
+                if (-not [System.Runtime.InteropServices.Marshal]::IsComObject($mediumInterfaceLease.Value)) {
+                    throw 'Get-VBoxComInterface returned a non-COM value for IMedium.'
+                }
+                Write-Host 'PASS: Get-VBoxComInterface queried IMedium from an opened medium handle.'
+            }
+            finally {
+                if ($null -ne $mediumInterfaceLease) { $mediumInterfaceLease.Dispose() }
+                if ($null -ne $moduleMedium) { $moduleMedium.Dispose() }
+            }
+
+            $snapshotOperation = $null
+            $snapshotProgressLease = $null
+            try {
+                $snapshotName = 'ComInterfaceProbe-' + [Guid]::NewGuid().ToString('N')
+                $snapshotOperation = New-VBoxSnapshot -Machine $moduleMachine -Name $snapshotName `
+                    -Description 'Temporary COM interface integration probe' -Confirm:$false
+                try {
+                    $snapshotProgressLease = Get-VBoxComInterface -InputObject $snapshotOperation.Progress `
+                        -InterfaceName 'IProgress' -Connection $moduleConnection
+                    if (-not [System.Runtime.InteropServices.Marshal]::IsComObject($snapshotProgressLease.Value)) {
+                        throw 'Get-VBoxComInterface returned a non-COM value for IProgress.'
+                    }
+                    Write-Host 'PASS: Get-VBoxComInterface queried IProgress from a snapshot operation.'
+                }
+                finally {
+                    if ($null -ne $snapshotProgressLease) { $snapshotProgressLease.Dispose() }
+                }
+            }
+            finally {
+                if ($null -ne $snapshotOperation) {
+                    $snapshotResult = Wait-VBoxOperation -Operation $snapshotOperation -TimeoutMilliseconds 120000
+                    if (-not [string]::IsNullOrWhiteSpace($snapshotResult.SnapshotId)) {
+                        $deleteOperation = Remove-VBoxSnapshot -Machine $moduleMachine `
+                            -SnapshotId $snapshotResult.SnapshotId -Confirm:$false
+                        Wait-VBoxOperation -Operation $deleteOperation -TimeoutMilliseconds 120000 | Out-Null
+                    }
+                }
+            }
         }
         finally {
             if ($null -ne $machineInterfaceLease) { $machineInterfaceLease.Dispose() }
