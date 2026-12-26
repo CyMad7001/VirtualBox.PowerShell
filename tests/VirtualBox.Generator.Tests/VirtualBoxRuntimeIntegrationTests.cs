@@ -519,6 +519,22 @@ public sealed class VirtualBoxRuntimeIntegrationTests
                 createBase.WaitForCompletion(120_000);
             Assert.Equal(VirtualBoxMediumState.Created, parent.RefreshState());
 
+            var readLock = parent.LockRead();
+            try
+            {
+                Assert.Equal(VirtualBoxMediumState.LockedRead, parent.RefreshState());
+                Assert.Throws<InvalidOperationException>(() => parent!.Dispose());
+            }
+            finally
+            {
+                readLock.Dispose();
+            }
+            Assert.Equal(VirtualBoxMediumState.Created, parent.RefreshState());
+
+            using (var writeLock = parent.LockWrite())
+                Assert.Equal(VirtualBoxMediumState.LockedWrite, parent.RefreshState());
+            Assert.Equal(VirtualBoxMediumState.Created, parent.RefreshState());
+
             target = connection.CreateMedium("VDI", targetLocation, VirtualBoxAccessMode.ReadWrite, VirtualBoxDeviceType.HardDisk);
             using (var createDiff = parent.CreateDiffStorage(target, new[] { "Standard" }))
                 createDiff.WaitForCompletion(120_000);

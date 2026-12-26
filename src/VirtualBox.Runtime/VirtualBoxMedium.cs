@@ -11,6 +11,7 @@ public sealed class VirtualBoxMedium : IDisposable
     private readonly object _lifetimeSync = new object();
     private readonly bool _closeOnDispose;
     private object? _rawObject;
+    private int _activeLocks;
 
     internal VirtualBoxMedium(object rawObject, bool closeOnDispose = true)
     {
@@ -109,6 +110,62 @@ public sealed class VirtualBoxMedium : IDisposable
         medium => (VirtualBoxMediumState)ReadEnum(medium, (VirtualBox.Interop.V7_0_6.IMedium item, out VirtualBox.Interop.V7_0_6.MediumState value) => item.RefreshState(out value), "IMedium.RefreshState (7.0)"),
         medium => (VirtualBoxMediumState)ReadEnum(medium, (VirtualBox.Interop.V7_1_8.IMedium item, out VirtualBox.Interop.V7_1_8.MediumState value) => item.RefreshState(out value), "IMedium.RefreshState (7.1)"),
         medium => (VirtualBoxMediumState)ReadEnum(medium, (VirtualBox.Interop.V7_2_24.IMedium item, out VirtualBox.Interop.V7_2_24.MediumState value) => item.RefreshState(out value), "IMedium.RefreshState (7.2)"));
+
+    /// <summary>Acquires a shared read lock for this medium.</summary>
+    /// <returns>A disposable lock handle. Dispose it to abandon the IToken and release the lock.</returns>
+    public VirtualBoxMediumLock LockRead() => WithMedium(
+        medium => AcquireMediumLock(
+            medium,
+            (VirtualBox.Interop.V6_1_4.IMedium item, out IntPtr token) => item.LockRead(out token),
+            (VirtualBox.Interop.V6_1_4.IToken token) => token.Abandon(),
+            VirtualBoxMediumLockMode.Read,
+            "IMedium.LockRead (6.1)"),
+        medium => AcquireMediumLock(
+            medium,
+            (VirtualBox.Interop.V7_0_6.IMedium item, out IntPtr token) => item.LockRead(out token),
+            (VirtualBox.Interop.V7_0_6.IToken token) => token.Abandon(),
+            VirtualBoxMediumLockMode.Read,
+            "IMedium.LockRead (7.0)"),
+        medium => AcquireMediumLock(
+            medium,
+            (VirtualBox.Interop.V7_1_8.IMedium item, out IntPtr token) => item.LockRead(out token),
+            (VirtualBox.Interop.V7_1_8.IToken token) => token.Abandon(),
+            VirtualBoxMediumLockMode.Read,
+            "IMedium.LockRead (7.1)"),
+        medium => AcquireMediumLock(
+            medium,
+            (VirtualBox.Interop.V7_2_24.IMedium item, out IntPtr token) => item.LockRead(out token),
+            (VirtualBox.Interop.V7_2_24.IToken token) => token.Abandon(),
+            VirtualBoxMediumLockMode.Read,
+            "IMedium.LockRead (7.2)"));
+
+    /// <summary>Acquires an exclusive write lock for this medium.</summary>
+    /// <returns>A disposable lock handle. Dispose it to abandon the IToken and release the lock.</returns>
+    public VirtualBoxMediumLock LockWrite() => WithMedium(
+        medium => AcquireMediumLock(
+            medium,
+            (VirtualBox.Interop.V6_1_4.IMedium item, out IntPtr token) => item.LockWrite(out token),
+            (VirtualBox.Interop.V6_1_4.IToken token) => token.Abandon(),
+            VirtualBoxMediumLockMode.Write,
+            "IMedium.LockWrite (6.1)"),
+        medium => AcquireMediumLock(
+            medium,
+            (VirtualBox.Interop.V7_0_6.IMedium item, out IntPtr token) => item.LockWrite(out token),
+            (VirtualBox.Interop.V7_0_6.IToken token) => token.Abandon(),
+            VirtualBoxMediumLockMode.Write,
+            "IMedium.LockWrite (7.0)"),
+        medium => AcquireMediumLock(
+            medium,
+            (VirtualBox.Interop.V7_1_8.IMedium item, out IntPtr token) => item.LockWrite(out token),
+            (VirtualBox.Interop.V7_1_8.IToken token) => token.Abandon(),
+            VirtualBoxMediumLockMode.Write,
+            "IMedium.LockWrite (7.1)"),
+        medium => AcquireMediumLock(
+            medium,
+            (VirtualBox.Interop.V7_2_24.IMedium item, out IntPtr token) => item.LockWrite(out token),
+            (VirtualBox.Interop.V7_2_24.IToken token) => token.Abandon(),
+            VirtualBoxMediumLockMode.Write,
+            "IMedium.LockWrite (7.2)"));
 
     /// <summary>Creates the backing storage for this medium.</summary>
     /// <param name="logicalSize">The virtual capacity, in bytes.</param>
@@ -239,11 +296,15 @@ public sealed class VirtualBoxMedium : IDisposable
             "IMedium.MoveTo");
     }
 
+    /// <summary>Releases this medium wrapper and closes the underlying medium when this wrapper owns it.</summary>
+    /// <remarks>Throws <see cref="InvalidOperationException"/> while lock handles acquired through this wrapper remain active.</remarks>
     public void Dispose()
     {
         object? medium;
         lock (_lifetimeSync)
         {
+            if (_activeLocks > 0)
+                throw new InvalidOperationException($"Cannot dispose this medium while {_activeLocks} lock handle(s) remain active. Dispose the lock handles first.");
             medium = _rawObject;
             _rawObject = null;
         }
@@ -282,6 +343,7 @@ public sealed class VirtualBoxMedium : IDisposable
     }
 
     private delegate int MediumProgressOperation<TMedium>(TMedium medium, out IntPtr progressPointer);
+    private delegate int MediumLockOperation<TMedium>(TMedium medium, out IntPtr tokenPointer);
 
     private VirtualBoxProgress InvokeProgress(
         MediumProgressOperation<VirtualBox.Interop.V6_1_4.IMedium> operation61,
@@ -317,20 +379,72 @@ public sealed class VirtualBoxMedium : IDisposable
         return new VirtualBoxProgress(progress);
     }
 
+    // Serialize every wrapper operation with Dispose so Close cannot race an in-flight COM call.
     private T WithMedium<T>(
         Func<VirtualBox.Interop.V6_1_4.IMedium, T> operation61,
         Func<VirtualBox.Interop.V7_0_6.IMedium, T> operation70,
         Func<VirtualBox.Interop.V7_1_8.IMedium, T> operation71,
         Func<VirtualBox.Interop.V7_2_24.IMedium, T> operation72)
     {
-        return RawObject switch
+        lock (_lifetimeSync)
         {
-            VirtualBox.Interop.V6_1_4.IMedium medium61 => operation61(medium61),
-            VirtualBox.Interop.V7_0_6.IMedium medium70 => operation70(medium70),
-            VirtualBox.Interop.V7_1_8.IMedium medium71 => operation71(medium71),
-            VirtualBox.Interop.V7_2_24.IMedium medium72 => operation72(medium72),
-            _ => throw new NotSupportedException("The medium COM interface does not match a supported VirtualBox release family.")
-        };
+            var medium = _rawObject ?? throw new ObjectDisposedException(nameof(VirtualBoxMedium));
+            return medium switch
+            {
+                VirtualBox.Interop.V6_1_4.IMedium medium61 => operation61(medium61),
+                VirtualBox.Interop.V7_0_6.IMedium medium70 => operation70(medium70),
+                VirtualBox.Interop.V7_1_8.IMedium medium71 => operation71(medium71),
+                VirtualBox.Interop.V7_2_24.IMedium medium72 => operation72(medium72),
+                _ => throw new NotSupportedException("The medium COM interface does not match a supported VirtualBox release family.")
+            };
+        }
+    }
+
+    private VirtualBoxMediumLock AcquireMediumLock<TMedium, TToken>(
+        TMedium medium,
+        MediumLockOperation<TMedium> operation,
+        Func<TToken, int> abandon,
+        VirtualBoxMediumLockMode mode,
+        string operationName)
+        where TMedium : class
+        where TToken : class
+    {
+        var result = operation(medium, out var tokenPointer);
+        if (result < 0)
+        {
+            if (tokenPointer != IntPtr.Zero) Marshal.Release(tokenPointer);
+            HResult.ThrowIfFailed(result, operationName);
+        }
+
+        if (tokenPointer == IntPtr.Zero)
+            throw new InvalidOperationException(operationName + " succeeded without returning an IToken interface.");
+
+        var tokenLease = ComObjectLease<TToken>.FromOwnedIUnknown(tokenPointer);
+        try
+        {
+            var mediumLock = new VirtualBoxMediumLock(
+                tokenLease,
+                () => HResult.ThrowIfFailed(abandon(tokenLease.Value), "IToken.Abandon"),
+                ReleaseActiveLock,
+                mode);
+            _activeLocks++;
+            return mediumLock;
+        }
+        catch
+        {
+            tokenLease.Dispose();
+            throw;
+        }
+    }
+
+    private void ReleaseActiveLock()
+    {
+        lock (_lifetimeSync)
+        {
+            if (_activeLocks <= 0)
+                throw new InvalidOperationException("The medium lock count is already zero.");
+            _activeLocks--;
+        }
     }
 
     private delegate int GetBstr<TMedium>(TMedium medium, out IntPtr value);

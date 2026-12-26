@@ -100,6 +100,9 @@ $expectedCommands = @(
     'Wait-VBoxOperation',
     'New-VBoxMediumStorage',
     'New-VBoxDifferencingMediumStorage',
+    'Lock-VBoxMediumRead',
+    'Lock-VBoxMediumWrite',
+    'Unlock-VBoxMedium',
     'Remove-VBoxMediumStorage',
     'Resize-VBoxMedium',
     'Compact-VBoxMedium',
@@ -140,7 +143,7 @@ if ($null -ne $whatIfResult) {
     throw 'New-VBoxMedium -WhatIf must not create or return a medium.'
 }
 
-foreach ($commandName in @('New-VBoxMediumStorage','New-VBoxDifferencingMediumStorage','Remove-VBoxMediumStorage','Resize-VBoxMedium','Compact-VBoxMedium','Move-VBoxMedium')) {
+foreach ($commandName in @('New-VBoxMediumStorage','New-VBoxDifferencingMediumStorage','Lock-VBoxMediumRead','Lock-VBoxMediumWrite','Remove-VBoxMediumStorage','Resize-VBoxMedium','Compact-VBoxMedium','Move-VBoxMedium')) {
     $command = Get-Command $commandName -Module $module.Name
     if (-not $command.Parameters.ContainsKey('Medium') -or $command.Parameters['Medium'].ParameterType -ne [VirtualBox.Runtime.VirtualBoxMedium]) {
         throw "$commandName must accept a VirtualBoxMedium parameter."
@@ -184,6 +187,21 @@ $whatIfCompactResult = Compact-VBoxMedium -Medium $whatIfMedium -WhatIf
 $whatIfMoveResult = Move-VBoxMedium -Medium $whatIfMedium -Location 'C:\VBoxMedium.WhatIf.vdi' -WhatIf
 if ($null -ne $whatIfDeleteResult -or $null -ne $whatIfResizeResult -or $null -ne $whatIfCompactResult -or $null -ne $whatIfMoveResult) {
     throw 'Medium storage operation -WhatIf must not invoke COM or return a progress operation.'
+}
+$unlockMediumCommand = Get-Command Unlock-VBoxMedium -Module $module.Name
+if ($unlockMediumCommand.Parameters['Lock'].ParameterType -ne [VirtualBox.Runtime.VirtualBoxMediumLock]) {
+    throw 'Unlock-VBoxMedium must expose a VirtualBoxMediumLock parameter.'
+}
+$unlockBindingAttribute = @($unlockMediumCommand.ScriptBlock.Attributes | Where-Object { $_ -is [System.Management.Automation.CmdletBindingAttribute] }) | Select-Object -First 1
+if ($null -eq $unlockBindingAttribute -or -not $unlockBindingAttribute.SupportsShouldProcess) {
+    throw 'Unlock-VBoxMedium must support WhatIf/Confirm through ShouldProcess.'
+}
+$whatIfReadLock = Lock-VBoxMediumRead -Medium $whatIfMedium -WhatIf
+$whatIfWriteLock = Lock-VBoxMediumWrite -Medium $whatIfMedium -WhatIf
+$whatIfLock = [System.Runtime.Serialization.FormatterServices]::GetUninitializedObject([VirtualBox.Runtime.VirtualBoxMediumLock])
+$whatIfUnlock = Unlock-VBoxMedium -Lock $whatIfLock -WhatIf
+if ($null -ne $whatIfReadLock -or $null -ne $whatIfWriteLock -or $null -ne $whatIfUnlock) {
+    throw 'Medium lock commands -WhatIf must not acquire, abandon or return a lock token.'
 }
 
 $networkAdapterSnapshotCommand = Get-Command Get-VBoxNetworkAdapter -Module $module.Name

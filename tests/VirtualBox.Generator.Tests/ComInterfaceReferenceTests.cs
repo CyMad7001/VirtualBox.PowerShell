@@ -26,10 +26,15 @@ public sealed class ComInterfaceReferenceTests
 
         var instance = new TestComObject("typed-interface-pointer");
         var pointer = ComObjectMarshaller.GetInterfacePointer(instance, typeof(ITestComObject));
-        using var typed = new ComObjectLease<ITestComObject>(
-            ComObjectMarshaller.FromOwnedIUnknown<ITestComObject>(pointer));
+        using var typed = ComObjectLease<ITestComObject>.FromOwnedIUnknown(pointer);
 
         Assert.Equal("typed-interface-pointer", typed.Value.Value);
+    }
+
+    [Fact]
+    public void FromOwnedIUnknownRejectsNullBeforePlatformCheck()
+    {
+        Assert.Throws<ArgumentException>(() => ComObjectLease<ITestComObject>.FromOwnedIUnknown(IntPtr.Zero));
     }
 
     [Fact]

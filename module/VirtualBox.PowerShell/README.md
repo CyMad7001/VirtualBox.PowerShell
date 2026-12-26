@@ -67,7 +67,7 @@ Disconnect-VirtualBox $connection
 - `Get-VBoxHostInfo`, `Get-VBoxSystemPropertiesInfo` (release-neutral managed snapshots; the original commands continue to return COM object leases)
 - `New-VBoxMachine`, `Register-VBoxMachine`, `Start-VBoxMachine`, `Stop-VBoxMachine`, `Suspend-VBoxMachine`, `Resume-VBoxMachine`, `Reset-VBoxMachine`, `Send-VBoxPowerButton`, `Send-VBoxSleepButton`
 - `Save-VBoxMachineState`, `New-VBoxSnapshot`, `Remove-VBoxSnapshot`, `Wait-VBoxOperation`
-- `Open-VBoxMedium`, `New-VBoxMedium`, `New-VBoxMediumStorage`, `New-VBoxDifferencingMediumStorage`, `Remove-VBoxMediumStorage`, `Resize-VBoxMedium`, `Compact-VBoxMedium`, `Move-VBoxMedium`, `Get-VBoxMedium`, `Get-VBoxRegisteredMedium`, `Close-VBoxMedium`, `Add-VBoxMediumAttachment`, `Remove-VBoxMediumAttachment`
+- `Open-VBoxMedium`, `New-VBoxMedium`, `New-VBoxMediumStorage`, `New-VBoxDifferencingMediumStorage`, `Lock-VBoxMediumRead`, `Lock-VBoxMediumWrite`, `Unlock-VBoxMedium`, `Remove-VBoxMediumStorage`, `Resize-VBoxMedium`, `Compact-VBoxMedium`, `Move-VBoxMedium`, `Get-VBoxMedium`, `Get-VBoxRegisteredMedium`, `Close-VBoxMedium`, `Add-VBoxMediumAttachment`, `Remove-VBoxMediumAttachment`
 
 
 ## Storage inventory
@@ -306,6 +306,30 @@ try {
 ```
 
 Only pass a non-zero owned interface pointer returned by a generated COM method or `ComObjectMarshaller.GetInterfacePointer`. Do not pass borrowed pointers or call `Marshal.Release` after conversion. On Windows, the command releases the pointer if validation fails before marshalling begins.
+
+## Medium read and write locks
+
+`Lock-VBoxMediumRead` and `Lock-VBoxMediumWrite` return a disposable `VirtualBoxMediumLock` for the `IToken` returned by the VirtualBox Main API. Read locks are shared; write locks are exclusive. Dispose the handle with `Unlock-VBoxMedium` (or call its `.Dispose()` method) when the protected operation is complete:
+
+```powershell
+$readLock = Lock-VBoxMediumRead -Medium $medium
+try {
+    # Inspect the medium while the read lock is held.
+}
+finally {
+    Unlock-VBoxMedium -Lock $readLock
+}
+
+$writeLock = Lock-VBoxMediumWrite -Medium $medium
+try {
+    # Perform the operation that requires exclusive access.
+}
+finally {
+    Unlock-VBoxMedium -Lock $writeLock
+}
+```
+
+A medium cannot be disposed while one or more lock handles remain active; `VirtualBoxMedium.Dispose()` throws until those handles are released. The lock handle calls `IToken.Abandon()` and releases its owned COM reference. If a handle is abandoned without explicit disposal, its finalizer releases the token reference as a last resort.
 
 ## Finding an attached medium
 

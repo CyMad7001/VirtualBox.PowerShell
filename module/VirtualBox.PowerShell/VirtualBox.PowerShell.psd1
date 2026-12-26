@@ -91,7 +91,10 @@
         'Resize-VBoxMedium',
         'Remove-VBoxMediumStorage',
         'New-VBoxMediumStorage',
-        'New-VBoxDifferencingMediumStorage'
+        'New-VBoxDifferencingMediumStorage',
+        'Lock-VBoxMediumRead',
+        'Lock-VBoxMediumWrite',
+        'Unlock-VBoxMedium'
     )
     CmdletsToExport = @()
     VariablesToExport = @()

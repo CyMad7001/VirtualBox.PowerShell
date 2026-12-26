@@ -11,6 +11,13 @@ public sealed class VirtualBoxMediumStorageTests
         (VirtualBoxMedium)RuntimeHelpers.GetUninitializedObject(typeof(VirtualBoxMedium));
 
     [Fact]
+    public void LockReadAndLockWriteReturnDisposableMediumLockHandles()
+    {
+        Assert.Equal(typeof(VirtualBoxMediumLock), typeof(VirtualBoxMedium).GetMethod(nameof(VirtualBoxMedium.LockRead))!.ReturnType);
+        Assert.Equal(typeof(VirtualBoxMediumLock), typeof(VirtualBoxMedium).GetMethod(nameof(VirtualBoxMedium.LockWrite))!.ReturnType);
+    }
+
+    [Fact]
     public void CreateBaseStorageAcceptsPowerShellFriendlyStringArrayVariants()
     {
         var method = typeof(VirtualBoxMedium).GetMethod(nameof(VirtualBoxMedium.CreateBaseStorage));

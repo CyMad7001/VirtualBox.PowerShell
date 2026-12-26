@@ -30,6 +30,20 @@ public sealed class ComObjectLease<T> : IDisposable where T : class
         return new ComObjectLease<T>(reference.GetRuntimeCallableWrapper<T>());
     }
 
+    /// <summary>
+    /// Adopts one owned COM interface reference and returns a disposable lease over its runtime-callable wrapper.
+    /// The supplied pointer is consumed, including when wrapper conversion fails.
+    /// </summary>
+    /// <param name="ownedIUnknown">An owned IUnknown-compatible interface pointer implementing <typeparamref name="T"/>.</param>
+    /// <returns>A disposable lease that owns the converted runtime-callable wrapper.</returns>
+    /// <exception cref="ArgumentException">The pointer is zero.</exception>
+    public static ComObjectLease<T> FromOwnedIUnknown(IntPtr ownedIUnknown)
+    {
+        if (ownedIUnknown == IntPtr.Zero)
+            throw new ArgumentException("An owned COM interface pointer is required.", nameof(ownedIUnknown));
+        return new ComObjectLease<T>(ComObjectMarshaller.FromOwnedIUnknown<T>(ownedIUnknown));
+    }
+
     public T Value
     {
         get

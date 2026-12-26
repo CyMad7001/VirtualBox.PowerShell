@@ -54,3 +54,10 @@ public enum VirtualBoxMediumVariant : int
     Formatted = 0x20000000,
     NoCreateDir = 0x40000000
 }
+
+/// <summary>The access mode represented by an active VirtualBox medium lock token.</summary>
+public enum VirtualBoxMediumLockMode
+{
+    Read = 0,
+    Write = 1
+}
