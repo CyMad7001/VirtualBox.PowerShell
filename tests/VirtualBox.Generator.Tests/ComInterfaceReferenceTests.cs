@@ -8,6 +8,31 @@ namespace VirtualBox.Generator.Tests;
 public sealed class ComInterfaceReferenceTests
 {
     [Fact]
+    public void GetInterfacePointerRejectsNullInstance()
+    {
+        Assert.Throws<ArgumentNullException>(() => ComObjectMarshaller.GetInterfacePointer(null!, typeof(ITestComObject)));
+    }
+
+    [Fact]
+    public void GetInterfacePointerRequiresAnInterfaceType()
+    {
+        Assert.Throws<ArgumentException>(() => ComObjectMarshaller.GetInterfacePointer(new object(), typeof(object)));
+    }
+
+    [Fact]
+    public void GetInterfacePointerReturnsAnOwnedTypedReference()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+
+        var instance = new TestComObject("typed-interface-pointer");
+        var pointer = ComObjectMarshaller.GetInterfacePointer(instance, typeof(ITestComObject));
+        using var typed = new ComObjectLease<ITestComObject>(
+            ComObjectMarshaller.FromOwnedIUnknown<ITestComObject>(pointer));
+
+        Assert.Equal("typed-interface-pointer", typed.Value.Value);
+    }
+
+    [Fact]
     public void FromObjectRejectsNull()
     {
         Assert.Throws<ArgumentNullException>(() => ComObjectLease<ITestComObject>.FromObject(null!));

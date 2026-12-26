@@ -33,7 +33,9 @@ public sealed class VirtualBoxProgress : IDisposable
         lock (_lifetimeSync)
         {
             var progress = _progress ?? throw new ObjectDisposedException(nameof(VirtualBoxProgress));
-            return ComObjectLease<TInterface>.FromObject(progress);
+            var pointer = ComObjectMarshaller.GetInterfacePointer(progress, typeof(TInterface));
+            var typedInterface = ComObjectMarshaller.FromOwnedIUnknown<TInterface>(pointer);
+            return new ComObjectLease<TInterface>(typedInterface);
         }
     }
 

@@ -12,11 +12,19 @@ public static class ComObjectMarshaller
         return Marshal.GetIUnknownForObject(instance);
     }
 
-    public static IntPtr GetInterfacePointer<T>(T instance) where T : class
+    public static IntPtr GetInterfacePointer<T>(T instance) where T : class =>
+        GetInterfacePointer(instance, typeof(T));
+
+    /// <summary>Obtains an owned pointer to a specific COM interface implemented by an object.</summary>
+    public static IntPtr GetInterfacePointer(object instance, Type interfaceType)
     {
         if (instance is null) throw new ArgumentNullException(nameof(instance));
+        if (interfaceType is null) throw new ArgumentNullException(nameof(interfaceType));
+        if (!interfaceType.IsInterface)
+            throw new ArgumentException("The requested COM type must be an interface.", nameof(interfaceType));
+
         EnsureWindows();
-        return Marshal.GetComInterfaceForObject(instance, typeof(T));
+        return Marshal.GetComInterfaceForObject(instance, interfaceType);
     }
 
     /// <summary>
