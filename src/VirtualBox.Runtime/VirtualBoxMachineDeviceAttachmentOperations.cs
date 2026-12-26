@@ -20,7 +20,7 @@ public sealed partial class VirtualBoxMachine
         if (!Enum.IsDefined(typeof(VirtualBoxDeviceType), deviceType) || deviceType == VirtualBoxDeviceType.Null)
             throw new ArgumentOutOfRangeException(nameof(deviceType), deviceType, "Unknown VirtualBox device type.");
 
-        ExecuteStorageOperation(
+        ExecuteMachineWriteOperation(
             machine => AttachDeviceV61(machine, controllerName, port, device, deviceType, medium),
             machine => AttachDeviceV70(machine, controllerName, port, device, deviceType, medium),
             machine => AttachDeviceV71(machine, controllerName, port, device, deviceType, medium),
@@ -34,7 +34,7 @@ public sealed partial class VirtualBoxMachine
         if (port < 0) throw new ArgumentOutOfRangeException(nameof(port));
         if (device < 0) throw new ArgumentOutOfRangeException(nameof(device));
 
-        ExecuteStorageOperation(
+        ExecuteMachineWriteOperation(
             machine => DetachDeviceV61(machine, controllerName, port, device),
             machine => DetachDeviceV70(machine, controllerName, port, device),
             machine => DetachDeviceV71(machine, controllerName, port, device),
