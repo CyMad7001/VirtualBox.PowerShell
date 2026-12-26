@@ -85,7 +85,12 @@
         'Save-VBoxMachineState',
         'New-VBoxSnapshot',
         'Remove-VBoxSnapshot',
-        'Wait-VBoxOperation'
+        'Wait-VBoxOperation',
+        'Move-VBoxMedium',
+        'Compact-VBoxMedium',
+        'Resize-VBoxMedium',
+        'Remove-VBoxMediumStorage',
+        'New-VBoxMediumStorage'
     )
     CmdletsToExport = @()
     VariablesToExport = @()

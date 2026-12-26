@@ -97,7 +97,12 @@ $expectedCommands = @(
     'Save-VBoxMachineState',
     'New-VBoxSnapshot',
     'Remove-VBoxSnapshot',
-    'Wait-VBoxOperation'
+    'Wait-VBoxOperation',
+    'New-VBoxMediumStorage',
+    'Remove-VBoxMediumStorage',
+    'Resize-VBoxMedium',
+    'Compact-VBoxMedium',
+    'Move-VBoxMedium'
 )
 $actualCommands = @(Get-Command -Module $module.Name -CommandType Function | Select-Object -ExpandProperty Name)
 $missing = @($expectedCommands | Where-Object { $_ -notin $actualCommands })
@@ -132,6 +137,28 @@ $whatIfLocation = Join-Path ([System.IO.Path]::GetTempPath()) ('New-VBoxMedium.W
 $whatIfResult = New-VBoxMedium -Format VDI -Location $whatIfLocation -WhatIf
 if ($null -ne $whatIfResult) {
     throw 'New-VBoxMedium -WhatIf must not create or return a medium.'
+}
+
+foreach ($commandName in @('New-VBoxMediumStorage','Remove-VBoxMediumStorage','Resize-VBoxMedium','Compact-VBoxMedium','Move-VBoxMedium')) {
+    $command = Get-Command $commandName -Module $module.Name
+    if (-not $command.Parameters.ContainsKey('Medium') -or $command.Parameters['Medium'].ParameterType -ne [VirtualBox.Runtime.VirtualBoxMedium]) {
+        throw "$commandName must accept a VirtualBoxMedium parameter."
+    }
+    if (-not $command.Parameters.ContainsKey('WhatIf') -or -not $command.Parameters.ContainsKey('Confirm')) {
+        throw "$commandName must support WhatIf and Confirm through ShouldProcess."
+    }
+}
+$createStorageCommand = Get-Command New-VBoxMediumStorage -Module $module.Name
+if ($createStorageCommand.Parameters['LogicalSize'].ParameterType -ne [long] -or -not $createStorageCommand.Parameters['Variants']) {
+    throw 'New-VBoxMediumStorage must expose a 64-bit LogicalSize and optional Variants array.'
+}
+$resizeMediumCommand = Get-Command Resize-VBoxMedium -Module $module.Name
+if ($resizeMediumCommand.Parameters['LogicalSize'].ParameterType -ne [long]) {
+    throw 'Resize-VBoxMedium must expose a 64-bit LogicalSize parameter.'
+}
+$moveMediumCommand = Get-Command Move-VBoxMedium -Module $module.Name
+if ($moveMediumCommand.Parameters['Location'].ParameterType -ne [string]) {
+    throw 'Move-VBoxMedium must expose a string Location parameter.'
 }
 
 $networkAdapterSnapshotCommand = Get-Command Get-VBoxNetworkAdapter -Module $module.Name
