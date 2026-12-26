@@ -43,6 +43,16 @@ public sealed class VirtualBoxMedium : IDisposable
     /// <summary>Gets whether this medium handle has released its underlying COM reference.</summary>
     public bool IsDisposed => Volatile.Read(ref _rawObject) is null;
 
+    /// <summary>Gets whether the current VirtualBox release profile safely supports IMedium.MergeTo.</summary>
+    /// <remarks>The 6.1 profile is disabled because the tested 6.1.50 runtime crashes VBoxSVC's createMerge worker.</remarks>
+    public bool SupportsMergeTo => _interopNamespace switch
+    {
+        "VirtualBox.Interop.V7_0_6" => true,
+        "VirtualBox.Interop.V7_1_8" => true,
+        "VirtualBox.Interop.V7_2_24" => true,
+        _ => false
+    };
+
     /// <summary>
     /// Queries this medium for a generated, release-matched COM interface and returns
     /// an independently owned interface lease.
@@ -259,13 +269,21 @@ public sealed class VirtualBoxMedium : IDisposable
     /// intermediate differencing media. This wrapper is invalidated only after the progress
     /// operation reports success. Disposing the returned progress handle waits for completion.
     /// Keep the target open until the operation completes, and dispose any other wrappers for
-    /// media in the affected differencing chain.
+    /// media in the affected differencing chain. The operation is disabled for the 6.1 profile
+    /// because VirtualBox 6.1.50 crashes VBoxSVC's createMerge worker when it is invoked.
+    /// Check <see cref="SupportsMergeTo"/> before calling this method.
     /// </remarks>
     public VirtualBoxProgress MergeTo(VirtualBoxMedium target)
     {
         if (target is null) throw new ArgumentNullException(nameof(target));
         if (ReferenceEquals(this, target))
             throw new ArgumentException("The merge target must be a distinct medium.", nameof(target));
+        if (!string.Equals(_interopNamespace, target._interopNamespace, StringComparison.Ordinal))
+            throw new ArgumentException("Use source and target media from the same VirtualBox release profile.", nameof(target));
+        _ = RawObject;
+        _ = target.RawObject;
+        if (!SupportsMergeTo)
+            throw new NotSupportedException("IMedium.MergeTo is disabled for the VirtualBox 6.1 release profile because the tested 6.1.50 VBoxSVC createMerge worker crashes. Use VirtualBox 7.0 or later for this operation.");
 
         return WithMediumAndRelated(
             target, null,

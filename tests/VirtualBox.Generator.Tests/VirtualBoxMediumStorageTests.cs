@@ -11,6 +11,16 @@ public sealed class VirtualBoxMediumStorageTests
     private static VirtualBoxMedium CreateUninitializedMedium() =>
         (VirtualBoxMedium)RuntimeHelpers.GetUninitializedObject(typeof(VirtualBoxMedium));
 
+    private static VirtualBoxMedium CreateUninitializedMedium(string interopNamespace)
+    {
+        var medium = CreateUninitializedMedium();
+        typeof(VirtualBoxMedium).GetField("_interopNamespace", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(medium, interopNamespace);
+        typeof(VirtualBoxMedium).GetField("_rawObject", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(medium, new object());
+        return medium;
+    }
+
     [Fact]
     public void IsDisposedReflectsWhetherTheRawComReferenceHasBeenReleased()
     {
@@ -39,6 +49,27 @@ public sealed class VirtualBoxMediumStorageTests
     {
         Assert.Equal(typeof(VirtualBoxMediumLock), typeof(VirtualBoxMedium).GetMethod(nameof(VirtualBoxMedium.LockRead))!.ReturnType);
         Assert.Equal(typeof(VirtualBoxMediumLock), typeof(VirtualBoxMedium).GetMethod(nameof(VirtualBoxMedium.LockWrite))!.ReturnType);
+    }
+
+    [Theory]
+    [InlineData("VirtualBox.Interop.V6_1_4", false)]
+    [InlineData("VirtualBox.Interop.V7_0_6", true)]
+    [InlineData("VirtualBox.Interop.V7_1_8", true)]
+    [InlineData("VirtualBox.Interop.V7_2_24", true)]
+    public void SupportsMergeToIsReleaseAware(string interopNamespace, bool expected)
+    {
+        var medium = CreateUninitializedMedium(interopNamespace);
+        Assert.Equal(expected, medium.SupportsMergeTo);
+    }
+
+    [Fact]
+    public void MergeToRejectsTheVirtualBox61ProfileBeforeComInvocation()
+    {
+        var source = CreateUninitializedMedium("VirtualBox.Interop.V6_1_4");
+        var target = CreateUninitializedMedium("VirtualBox.Interop.V6_1_4");
+
+        var exception = Assert.Throws<NotSupportedException>(() => source.MergeTo(target));
+        Assert.Contains("6.1.50", exception.Message);
     }
 
     [Fact]
