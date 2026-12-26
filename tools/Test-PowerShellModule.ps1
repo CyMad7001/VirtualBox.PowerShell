@@ -100,6 +100,9 @@ $expectedCommands = @(
     'Wait-VBoxOperation',
     'New-VBoxMediumStorage',
     'New-VBoxDifferencingMediumStorage',
+    'Copy-VBoxMedium',
+    'Copy-VBoxMediumBase',
+    'Resize-VBoxMediumClone',
     'Lock-VBoxMediumRead',
     'Lock-VBoxMediumWrite',
     'Unlock-VBoxMedium',
@@ -143,7 +146,7 @@ if ($null -ne $whatIfResult) {
     throw 'New-VBoxMedium -WhatIf must not create or return a medium.'
 }
 
-foreach ($commandName in @('New-VBoxMediumStorage','New-VBoxDifferencingMediumStorage','Lock-VBoxMediumRead','Lock-VBoxMediumWrite','Remove-VBoxMediumStorage','Resize-VBoxMedium','Compact-VBoxMedium','Move-VBoxMedium')) {
+foreach ($commandName in @('New-VBoxMediumStorage','New-VBoxDifferencingMediumStorage','Copy-VBoxMedium','Copy-VBoxMediumBase','Resize-VBoxMediumClone','Lock-VBoxMediumRead','Lock-VBoxMediumWrite','Remove-VBoxMediumStorage','Resize-VBoxMedium','Compact-VBoxMedium','Move-VBoxMedium')) {
     $command = Get-Command $commandName -Module $module.Name
     if (-not $command.Parameters.ContainsKey('Medium') -or $command.Parameters['Medium'].ParameterType -ne [VirtualBox.Runtime.VirtualBoxMedium]) {
         throw "$commandName must accept a VirtualBoxMedium parameter."
@@ -188,6 +191,21 @@ $whatIfMoveResult = Move-VBoxMedium -Medium $whatIfMedium -Location 'C:\VBoxMedi
 if ($null -ne $whatIfDeleteResult -or $null -ne $whatIfResizeResult -or $null -ne $whatIfCompactResult -or $null -ne $whatIfMoveResult) {
     throw 'Medium storage operation -WhatIf must not invoke COM or return a progress operation.'
 }
+$copyMediumCommand = Get-Command Copy-VBoxMedium -Module $module.Name
+$copyMediumBaseCommand = Get-Command Copy-VBoxMediumBase -Module $module.Name
+$resizeMediumCloneCommand = Get-Command Resize-VBoxMediumClone -Module $module.Name
+foreach ($cloneCommand in @($copyMediumCommand, $copyMediumBaseCommand, $resizeMediumCloneCommand)) {
+    if ($cloneCommand.Parameters['Target'].ParameterType -ne [VirtualBox.Runtime.VirtualBoxMedium]) {
+        throw "$($cloneCommand.Name) must expose a VirtualBoxMedium Target parameter."
+    }
+}
+if ($copyMediumCommand.Parameters['Parent'].ParameterType -ne [VirtualBox.Runtime.VirtualBoxMedium] -or
+    $resizeMediumCloneCommand.Parameters['Parent'].ParameterType -ne [VirtualBox.Runtime.VirtualBoxMedium]) {
+    throw 'Copy-VBoxMedium and Resize-VBoxMediumClone must expose an optional VirtualBoxMedium Parent parameter.'
+}
+if ($resizeMediumCloneCommand.Parameters['LogicalSize'].ParameterType -ne [long]) {
+    throw 'Resize-VBoxMediumClone must expose a 64-bit LogicalSize parameter.'
+}
 $unlockMediumCommand = Get-Command Unlock-VBoxMedium -Module $module.Name
 if ($unlockMediumCommand.Parameters['Lock'].ParameterType -ne [VirtualBox.Runtime.VirtualBoxMediumLock]) {
     throw 'Unlock-VBoxMedium must expose a VirtualBoxMediumLock parameter.'
@@ -196,10 +214,16 @@ $unlockBindingAttribute = @($unlockMediumCommand.ScriptBlock.Attributes | Where-
 if ($null -eq $unlockBindingAttribute -or -not $unlockBindingAttribute.SupportsShouldProcess) {
     throw 'Unlock-VBoxMedium must support WhatIf/Confirm through ShouldProcess.'
 }
+$whatIfCopy = Copy-VBoxMedium -Medium $whatIfMedium -Target $whatIfMedium -WhatIf
+$whatIfCopyBase = Copy-VBoxMediumBase -Medium $whatIfMedium -Target $whatIfMedium -WhatIf
+$whatIfResizeClone = Resize-VBoxMediumClone -Medium $whatIfMedium -Target $whatIfMedium -LogicalSize 16777216 -WhatIf
 $whatIfReadLock = Lock-VBoxMediumRead -Medium $whatIfMedium -WhatIf
 $whatIfWriteLock = Lock-VBoxMediumWrite -Medium $whatIfMedium -WhatIf
 $whatIfLock = [System.Runtime.Serialization.FormatterServices]::GetUninitializedObject([VirtualBox.Runtime.VirtualBoxMediumLock])
 $whatIfUnlock = Unlock-VBoxMedium -Lock $whatIfLock -WhatIf
+if ($null -ne $whatIfCopy -or $null -ne $whatIfCopyBase -or $null -ne $whatIfResizeClone) {
+    throw 'Medium clone commands -WhatIf must not invoke COM or return progress operations.'
+}
 if ($null -ne $whatIfReadLock -or $null -ne $whatIfWriteLock -or $null -ne $whatIfUnlock) {
     throw 'Medium lock commands -WhatIf must not acquire, abandon or return a lock token.'
 }

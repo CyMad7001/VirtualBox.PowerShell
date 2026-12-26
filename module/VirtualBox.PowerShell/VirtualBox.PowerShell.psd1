@@ -92,6 +92,9 @@
         'Remove-VBoxMediumStorage',
         'New-VBoxMediumStorage',
         'New-VBoxDifferencingMediumStorage',
+        'Copy-VBoxMedium',
+        'Copy-VBoxMediumBase',
+        'Resize-VBoxMediumClone',
         'Lock-VBoxMediumRead',
         'Lock-VBoxMediumWrite',
         'Unlock-VBoxMedium'

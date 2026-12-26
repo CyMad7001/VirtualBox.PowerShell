@@ -18,6 +18,82 @@ public sealed class VirtualBoxMediumStorageTests
     }
 
     [Fact]
+    public void CloneToRejectsNullTarget()
+    {
+        var medium = CreateUninitializedMedium();
+        Assert.Throws<ArgumentNullException>(() => medium.CloneTo(null!));
+    }
+
+    [Fact]
+    public void CloneToRejectsTheSameMediumAsTarget()
+    {
+        var medium = CreateUninitializedMedium();
+        Assert.Throws<ArgumentException>(() => medium.CloneTo(medium));
+    }
+
+    [Fact]
+    public void CloneToRejectsTheTargetAsItsParent()
+    {
+        var medium = CreateUninitializedMedium();
+        var target = CreateUninitializedMedium();
+        Assert.Throws<ArgumentException>(() => medium.CloneTo(target, parent: target));
+    }
+
+    [Fact]
+    public void CloneToRejectsUnsupportedVariantNamesBeforeComInvocation()
+    {
+        var medium = CreateUninitializedMedium();
+        var target = CreateUninitializedMedium();
+        Assert.Throws<ArgumentException>(() => medium.CloneTo(target, new[] { "UnknownVariant" }));
+    }
+
+    [Fact]
+    public void CloneToBaseRejectsNullTarget()
+    {
+        var medium = CreateUninitializedMedium();
+        Assert.Throws<ArgumentNullException>(() => medium.CloneToBase(null!));
+    }
+
+    [Fact]
+    public void CloneToBaseRejectsTheSameMediumAsTarget()
+    {
+        var medium = CreateUninitializedMedium();
+        Assert.Throws<ArgumentException>(() => medium.CloneToBase(medium));
+    }
+
+    [Fact]
+    public void CloneToBaseWithVariantsRejectsUndefinedEnumValues()
+    {
+        var medium = CreateUninitializedMedium();
+        var target = CreateUninitializedMedium();
+        Assert.Throws<ArgumentOutOfRangeException>(() => medium.CloneToBaseWithVariants(target, new[] { (VirtualBoxMediumVariant)12345 }));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void ResizeAndCloneToRejectsNonPositiveLogicalSize(long logicalSize)
+    {
+        var medium = CreateUninitializedMedium();
+        var target = CreateUninitializedMedium();
+        Assert.Throws<ArgumentOutOfRangeException>(() => medium.ResizeAndCloneTo(target, logicalSize));
+    }
+
+    [Fact]
+    public void ResizeAndCloneToRejectsTheSameMediumAsTarget()
+    {
+        var medium = CreateUninitializedMedium();
+        Assert.Throws<ArgumentException>(() => medium.ResizeAndCloneTo(medium, 1024));
+    }
+
+    [Fact]
+    public void ResizeAndCloneToRejectsNullTarget()
+    {
+        var medium = CreateUninitializedMedium();
+        Assert.Throws<ArgumentNullException>(() => medium.ResizeAndCloneTo(null!, 1024));
+    }
+
+    [Fact]
     public void CreateBaseStorageAcceptsPowerShellFriendlyStringArrayVariants()
     {
         var method = typeof(VirtualBoxMedium).GetMethod(nameof(VirtualBoxMedium.CreateBaseStorage));

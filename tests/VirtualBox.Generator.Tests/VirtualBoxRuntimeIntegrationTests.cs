@@ -502,7 +502,7 @@ public sealed class VirtualBoxRuntimeIntegrationTests
 
 
     [RealVirtualBoxIntegrationFact]
-    public void CreatesAndDeletesBaseAndDifferencingStorageWithEnumSafeArrays()
+    public void CreatesDeletesAndClonesBaseAndDifferencingStorageWithEnumSafeArrays()
     {
         var apiVersion = Environment.GetEnvironmentVariable("VBOX_INTEGRATION_API_VERSION");
         Assert.False(string.IsNullOrWhiteSpace(apiVersion));
@@ -510,8 +510,14 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         var suffix = Guid.NewGuid().ToString("N");
         var parentLocation = Path.Combine(Path.GetTempPath(), $"VBoxMediumParent-{suffix}.vdi");
         var targetLocation = Path.Combine(Path.GetTempPath(), $"VBoxMediumDiff-{suffix}.vdi");
+        var cloneBaseLocation = Path.Combine(Path.GetTempPath(), $"VBoxMediumCloneBase-{suffix}.vdi");
+        var cloneDiffLocation = Path.Combine(Path.GetTempPath(), $"VBoxMediumCloneDiff-{suffix}.vdi");
+        var resizeCloneLocation = Path.Combine(Path.GetTempPath(), $"VBoxMediumResizeClone-{suffix}.vdi");
         VirtualBoxMedium? parent = null;
         VirtualBoxMedium? target = null;
+        VirtualBoxMedium? cloneBaseTarget = null;
+        VirtualBoxMedium? cloneDiffTarget = null;
+        VirtualBoxMedium? resizeCloneTarget = null;
         try
         {
             parent = connection.CreateMedium("VDI", parentLocation, VirtualBoxAccessMode.ReadWrite, VirtualBoxDeviceType.HardDisk);
@@ -541,6 +547,42 @@ public sealed class VirtualBoxRuntimeIntegrationTests
             Assert.Equal(VirtualBoxMediumState.Created, target.RefreshState());
             Assert.Equal(VirtualBoxMediumState.Created, parent.RefreshState());
 
+            cloneBaseTarget = connection.CreateMedium("VDI", cloneBaseLocation, VirtualBoxAccessMode.ReadWrite, VirtualBoxDeviceType.HardDisk);
+            using (var cloneBase = parent.CloneToBase(cloneBaseTarget, new[] { "Standard" }))
+                cloneBase.WaitForCompletion(120_000);
+            Assert.Equal(VirtualBoxMediumState.Created, cloneBaseTarget.RefreshState());
+
+            cloneDiffTarget = connection.CreateMedium("VDI", cloneDiffLocation, VirtualBoxAccessMode.ReadWrite, VirtualBoxDeviceType.HardDisk);
+            using (var cloneDiff = target.CloneTo(cloneDiffTarget, new[] { "Standard" }, parent))
+                cloneDiff.WaitForCompletion(120_000);
+            Assert.Equal(VirtualBoxMediumState.Created, cloneDiffTarget.RefreshState());
+
+            resizeCloneTarget = connection.CreateMedium("VDI", resizeCloneLocation, VirtualBoxAccessMode.ReadWrite, VirtualBoxDeviceType.HardDisk);
+            if (apiVersion!.StartsWith("6.1", StringComparison.OrdinalIgnoreCase))
+            {
+                Assert.Throws<NotSupportedException>(() => parent!.ResizeAndCloneTo(resizeCloneTarget!, 16L * 1024 * 1024));
+                Assert.Equal(VirtualBoxMediumState.NotCreated, resizeCloneTarget.RefreshState());
+            }
+            else
+            {
+                using (var resizeClone = parent.ResizeAndCloneTo(resizeCloneTarget, 16L * 1024 * 1024, new[] { "Standard" }))
+                    resizeClone.WaitForCompletion(120_000);
+                Assert.Equal(VirtualBoxMediumState.Created, resizeCloneTarget.RefreshState());
+            }
+
+            using (var deleteCloneDiff = cloneDiffTarget.DeleteStorage())
+                deleteCloneDiff.WaitForCompletion(120_000);
+            Assert.Equal(VirtualBoxMediumState.NotCreated, cloneDiffTarget.RefreshState());
+            using (var deleteCloneBase = cloneBaseTarget.DeleteStorage())
+                deleteCloneBase.WaitForCompletion(120_000);
+            Assert.Equal(VirtualBoxMediumState.NotCreated, cloneBaseTarget.RefreshState());
+            if (resizeCloneTarget.RefreshState() == VirtualBoxMediumState.Created)
+            {
+                using var deleteResizeClone = resizeCloneTarget.DeleteStorage();
+                deleteResizeClone.WaitForCompletion(120_000);
+                Assert.Equal(VirtualBoxMediumState.NotCreated, resizeCloneTarget.RefreshState());
+            }
+
             using (var deleteDiff = target.DeleteStorage())
                 deleteDiff.WaitForCompletion(120_000);
             Assert.Equal(VirtualBoxMediumState.NotCreated, target.RefreshState());
@@ -550,10 +592,22 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         }
         finally
         {
-            try { CleanupMediumStorage(target); }
-            finally { CleanupMediumStorage(parent); }
-            if (File.Exists(targetLocation)) File.Delete(targetLocation);
-            if (File.Exists(parentLocation)) File.Delete(parentLocation);
+            try { CleanupMediumStorage(resizeCloneTarget); }
+            finally
+            {
+                try { CleanupMediumStorage(cloneDiffTarget); }
+                finally
+                {
+                    try { CleanupMediumStorage(cloneBaseTarget); }
+                    finally
+                    {
+                        try { CleanupMediumStorage(target); }
+                        finally { CleanupMediumStorage(parent); }
+                    }
+                }
+            }
+            foreach (var location in new[] { resizeCloneLocation, cloneDiffLocation, cloneBaseLocation, targetLocation, parentLocation })
+                if (File.Exists(location)) File.Delete(location);
         }
     }
 

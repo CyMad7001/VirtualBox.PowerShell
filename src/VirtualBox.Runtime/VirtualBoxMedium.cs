@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 
@@ -8,7 +9,9 @@ namespace VirtualBox.Runtime;
 /// <remarks>Owned handles close the medium on disposal; borrowed attachment handles only release their COM reference.</remarks>
 public sealed class VirtualBoxMedium : IDisposable
 {
+    private static long _nextLifetimeId;
     private readonly object _lifetimeSync = new object();
+    private readonly long _lifetimeId = Interlocked.Increment(ref _nextLifetimeId);
     private readonly bool _closeOnDispose;
     private object? _rawObject;
     private int _activeLocks;
@@ -209,43 +212,168 @@ public sealed class VirtualBoxMedium : IDisposable
     {
         if (target is null) throw new ArgumentNullException(nameof(target));
         if (ReferenceEquals(this, target))
-            throw new ArgumentException("The differencing target must be a distinct medium.", nameof(target));
+            throw new ArgumentException("A medium cannot be its own differencing target.", nameof(target));
+
         using var variantArray = ComSafeArrayMarshaller.CreateInt32Array(ToMediumVariantValues(variants));
         var variantPointer = variantArray.DangerousGetHandle();
-        return InvokeProgress(
-            (VirtualBox.Interop.V6_1_4.IMedium medium, out IntPtr progress) =>
-            {
-                using var targetLease = target.GetInterface<VirtualBox.Interop.V6_1_4.IMedium>();
-                var targetPointer = ComObjectMarshaller.GetInterfacePointer(targetLease.Value);
-                try { return medium.CreateDiffStorage(targetPointer, variantPointer, out progress); }
-                finally { Marshal.Release(targetPointer); }
-            },
-            (VirtualBox.Interop.V7_0_6.IMedium medium, out IntPtr progress) =>
-            {
-                using var targetLease = target.GetInterface<VirtualBox.Interop.V7_0_6.IMedium>();
-                var targetPointer = ComObjectMarshaller.GetInterfacePointer(targetLease.Value);
-                try { return medium.CreateDiffStorage(targetPointer, variantPointer, out progress); }
-                finally { Marshal.Release(targetPointer); }
-            },
-            (VirtualBox.Interop.V7_1_8.IMedium medium, out IntPtr progress) =>
-            {
-                using var targetLease = target.GetInterface<VirtualBox.Interop.V7_1_8.IMedium>();
-                var targetPointer = ComObjectMarshaller.GetInterfacePointer(targetLease.Value);
-                try { return medium.CreateDiffStorage(targetPointer, variantPointer, out progress); }
-                finally { Marshal.Release(targetPointer); }
-            },
-            (VirtualBox.Interop.V7_2_24.IMedium medium, out IntPtr progress) =>
-            {
-                using var targetLease = target.GetInterface<VirtualBox.Interop.V7_2_24.IMedium>();
-                var targetPointer = ComObjectMarshaller.GetInterfacePointer(targetLease.Value);
-                try { return medium.CreateDiffStorage(targetPointer, variantPointer, out progress); }
-                finally { Marshal.Release(targetPointer); }
-            },
-            "IMedium.CreateDiffStorage");
+        return WithMediumAndRelated(
+            target, null,
+            (source, targetMedium, _) => WrapProgress(source, (VirtualBox.Interop.V6_1_4.IMedium item, out IntPtr progress) => InvokeClone(
+                item, targetMedium, null, variantPointer,
+                (VirtualBox.Interop.V6_1_4.IMedium medium, IntPtr targetPointer, IntPtr variantsPointer, IntPtr parentPointer, out IntPtr cloneProgress) => medium.CreateDiffStorage(targetPointer, variantsPointer, out cloneProgress),
+                out progress), "IMedium.CreateDiffStorage (6.1)"),
+            (source, targetMedium, _) => WrapProgress(source, (VirtualBox.Interop.V7_0_6.IMedium item, out IntPtr progress) => InvokeClone(
+                item, targetMedium, null, variantPointer,
+                (VirtualBox.Interop.V7_0_6.IMedium medium, IntPtr targetPointer, IntPtr variantsPointer, IntPtr parentPointer, out IntPtr cloneProgress) => medium.CreateDiffStorage(targetPointer, variantsPointer, out cloneProgress),
+                out progress), "IMedium.CreateDiffStorage (7.0)"),
+            (source, targetMedium, _) => WrapProgress(source, (VirtualBox.Interop.V7_1_8.IMedium item, out IntPtr progress) => InvokeClone(
+                item, targetMedium, null, variantPointer,
+                (VirtualBox.Interop.V7_1_8.IMedium medium, IntPtr targetPointer, IntPtr variantsPointer, IntPtr parentPointer, out IntPtr cloneProgress) => medium.CreateDiffStorage(targetPointer, variantsPointer, out cloneProgress),
+                out progress), "IMedium.CreateDiffStorage (7.1)"),
+            (source, targetMedium, _) => WrapProgress(source, (VirtualBox.Interop.V7_2_24.IMedium item, out IntPtr progress) => InvokeClone(
+                item, targetMedium, null, variantPointer,
+                (VirtualBox.Interop.V7_2_24.IMedium medium, IntPtr targetPointer, IntPtr variantsPointer, IntPtr parentPointer, out IntPtr cloneProgress) => medium.CreateDiffStorage(targetPointer, variantsPointer, out cloneProgress),
+                out progress), "IMedium.CreateDiffStorage (7.2)"));
     }
 
-    /// <summary>Deletes the backing storage for this medium.</summary>
-    /// <returns>The asynchronous storage-deletion operation.</returns>
+    /// <summary>Creates a clone of this medium, optionally using a specified parent for a differencing image.</summary>
+    /// <param name="target">The distinct target medium to populate.</param>
+    /// <param name="variants">VirtualBox MediumVariant enum names. An empty list selects Standard.</param>
+    /// <param name="parent">Optional parent medium for the cloned differencing image.</param>
+    /// <returns>The asynchronous clone operation.</returns>
+    /// <remarks>Keep the source, target and optional parent medium handles open until the returned progress operation completes. Call <see cref="VirtualBoxProgress.WaitForCompletion(int)"/> before disposing the progress handle.</remarks>
+    public VirtualBoxProgress CloneTo(VirtualBoxMedium target, string[]? variants = null, VirtualBoxMedium? parent = null)
+    {
+        if (target is null) throw new ArgumentNullException(nameof(target));
+        if (ReferenceEquals(this, target))
+            throw new ArgumentException("The clone target must be a distinct medium.", nameof(target));
+        if (parent is not null && ReferenceEquals(target, parent))
+            throw new ArgumentException("The clone target and parent must be distinct media.", nameof(parent));
+        return CloneToWithVariants(target, ParseMediumVariantNames(variants), parent);
+    }
+
+    /// <summary>Creates a clone using strongly typed VirtualBox medium variants.</summary>
+    public VirtualBoxProgress CloneToWithVariants(VirtualBoxMedium target, VirtualBoxMediumVariant[]? variants = null, VirtualBoxMedium? parent = null)
+    {
+        if (target is null) throw new ArgumentNullException(nameof(target));
+        if (ReferenceEquals(this, target))
+            throw new ArgumentException("The clone target must be a distinct medium.", nameof(target));
+        if (parent is not null && ReferenceEquals(target, parent))
+            throw new ArgumentException("The clone target and parent must be distinct media.", nameof(parent));
+
+        using var variantArray = ComSafeArrayMarshaller.CreateInt32Array(ToMediumVariantValues(variants));
+        var variantPointer = variantArray.DangerousGetHandle();
+        return WithMediumAndRelated(
+            target, parent,
+            (source, targetMedium, parentMedium) => WrapProgress(source, (VirtualBox.Interop.V6_1_4.IMedium item, out IntPtr progress) => InvokeClone(
+                item, targetMedium, parentMedium, variantPointer,
+                (VirtualBox.Interop.V6_1_4.IMedium medium, IntPtr targetPointer, IntPtr variantsPointer, IntPtr parentPointer, out IntPtr cloneProgress) => medium.CloneTo(targetPointer, variantsPointer, parentPointer, out cloneProgress),
+                out progress), "IMedium.CloneTo (6.1)"),
+            (source, targetMedium, parentMedium) => WrapProgress(source, (VirtualBox.Interop.V7_0_6.IMedium item, out IntPtr progress) => InvokeClone(
+                item, targetMedium, parentMedium, variantPointer,
+                (VirtualBox.Interop.V7_0_6.IMedium medium, IntPtr targetPointer, IntPtr variantsPointer, IntPtr parentPointer, out IntPtr cloneProgress) => medium.CloneTo(targetPointer, variantsPointer, parentPointer, out cloneProgress),
+                out progress), "IMedium.CloneTo (7.0)"),
+            (source, targetMedium, parentMedium) => WrapProgress(source, (VirtualBox.Interop.V7_1_8.IMedium item, out IntPtr progress) => InvokeClone(
+                item, targetMedium, parentMedium, variantPointer,
+                (VirtualBox.Interop.V7_1_8.IMedium medium, IntPtr targetPointer, IntPtr variantsPointer, IntPtr parentPointer, out IntPtr cloneProgress) => medium.CloneTo(targetPointer, variantsPointer, parentPointer, out cloneProgress),
+                out progress), "IMedium.CloneTo (7.1)"),
+            (source, targetMedium, parentMedium) => WrapProgress(source, (VirtualBox.Interop.V7_2_24.IMedium item, out IntPtr progress) => InvokeClone(
+                item, targetMedium, parentMedium, variantPointer,
+                (VirtualBox.Interop.V7_2_24.IMedium medium, IntPtr targetPointer, IntPtr variantsPointer, IntPtr parentPointer, out IntPtr cloneProgress) => medium.CloneTo(targetPointer, variantsPointer, parentPointer, out cloneProgress),
+                out progress), "IMedium.CloneTo (7.2)"));
+    }
+
+    /// <summary>Creates a full base-image clone of this medium.</summary>
+    /// <param name="target">The distinct target medium to populate.</param>
+    /// <param name="variants">VirtualBox MediumVariant enum names. An empty list selects Standard.</param>
+    /// <returns>The asynchronous clone operation.</returns>
+    /// <remarks>Keep the source and target medium handles open until the returned progress operation completes. Call <see cref="VirtualBoxProgress.WaitForCompletion(int)"/> before disposing the progress handle.</remarks>
+    public VirtualBoxProgress CloneToBase(VirtualBoxMedium target, string[]? variants = null)
+    {
+        if (target is null) throw new ArgumentNullException(nameof(target));
+        if (ReferenceEquals(this, target))
+            throw new ArgumentException("The clone target must be a distinct medium.", nameof(target));
+        return CloneToBaseWithVariants(target, ParseMediumVariantNames(variants));
+    }
+
+    /// <summary>Creates a full base-image clone using strongly typed VirtualBox medium variants.</summary>
+    public VirtualBoxProgress CloneToBaseWithVariants(VirtualBoxMedium target, VirtualBoxMediumVariant[]? variants = null)
+    {
+        if (target is null) throw new ArgumentNullException(nameof(target));
+        if (ReferenceEquals(this, target))
+            throw new ArgumentException("The clone target must be a distinct medium.", nameof(target));
+
+        using var variantArray = ComSafeArrayMarshaller.CreateInt32Array(ToMediumVariantValues(variants));
+        var variantPointer = variantArray.DangerousGetHandle();
+        return WithMediumAndRelated(
+            target, null,
+            (source, targetMedium, _) => WrapProgress(source, (VirtualBox.Interop.V6_1_4.IMedium item, out IntPtr progress) => InvokeClone(
+                item, targetMedium, null, variantPointer,
+                (VirtualBox.Interop.V6_1_4.IMedium medium, IntPtr targetPointer, IntPtr variantsPointer, IntPtr parentPointer, out IntPtr cloneProgress) => medium.CloneToBase(targetPointer, variantsPointer, out cloneProgress),
+                out progress), "IMedium.CloneToBase (6.1)"),
+            (source, targetMedium, _) => WrapProgress(source, (VirtualBox.Interop.V7_0_6.IMedium item, out IntPtr progress) => InvokeClone(
+                item, targetMedium, null, variantPointer,
+                (VirtualBox.Interop.V7_0_6.IMedium medium, IntPtr targetPointer, IntPtr variantsPointer, IntPtr parentPointer, out IntPtr cloneProgress) => medium.CloneToBase(targetPointer, variantsPointer, out cloneProgress),
+                out progress), "IMedium.CloneToBase (7.0)"),
+            (source, targetMedium, _) => WrapProgress(source, (VirtualBox.Interop.V7_1_8.IMedium item, out IntPtr progress) => InvokeClone(
+                item, targetMedium, null, variantPointer,
+                (VirtualBox.Interop.V7_1_8.IMedium medium, IntPtr targetPointer, IntPtr variantsPointer, IntPtr parentPointer, out IntPtr cloneProgress) => medium.CloneToBase(targetPointer, variantsPointer, out cloneProgress),
+                out progress), "IMedium.CloneToBase (7.1)"),
+            (source, targetMedium, _) => WrapProgress(source, (VirtualBox.Interop.V7_2_24.IMedium item, out IntPtr progress) => InvokeClone(
+                item, targetMedium, null, variantPointer,
+                (VirtualBox.Interop.V7_2_24.IMedium medium, IntPtr targetPointer, IntPtr variantsPointer, IntPtr parentPointer, out IntPtr cloneProgress) => medium.CloneToBase(targetPointer, variantsPointer, out cloneProgress),
+                out progress), "IMedium.CloneToBase (7.2)"));
+    }
+
+    /// <summary>Creates a clone and sets its logical capacity.</summary>
+    /// <param name="target">The distinct target medium to populate.</param>
+    /// <param name="logicalSize">The new logical capacity, in bytes.</param>
+    /// <param name="variants">VirtualBox MediumVariant enum names. An empty list selects Standard.</param>
+    /// <param name="parent">Optional parent medium for the cloned differencing image.</param>
+    /// <returns>The asynchronous resize-and-clone operation.</returns>
+    /// <remarks>This operation is available in VirtualBox 7.0 and later. Keep source, target and optional parent handles open until progress completes.</remarks>
+    public VirtualBoxProgress ResizeAndCloneTo(VirtualBoxMedium target, long logicalSize, string[]? variants = null, VirtualBoxMedium? parent = null)
+    {
+        if (logicalSize <= 0)
+            throw new ArgumentOutOfRangeException(nameof(logicalSize), logicalSize, "Logical size must be greater than zero.");
+        if (target is null) throw new ArgumentNullException(nameof(target));
+        if (ReferenceEquals(this, target))
+            throw new ArgumentException("The clone target must be a distinct medium.", nameof(target));
+        if (parent is not null && ReferenceEquals(target, parent))
+            throw new ArgumentException("The clone target and parent must be distinct media.", nameof(parent));
+        return ResizeAndCloneToWithVariants(target, logicalSize, ParseMediumVariantNames(variants), parent);
+    }
+
+    /// <summary>Creates and resizes a clone using strongly typed VirtualBox medium variants.</summary>
+    public VirtualBoxProgress ResizeAndCloneToWithVariants(VirtualBoxMedium target, long logicalSize, VirtualBoxMediumVariant[]? variants = null, VirtualBoxMedium? parent = null)
+    {
+        if (logicalSize <= 0)
+            throw new ArgumentOutOfRangeException(nameof(logicalSize), logicalSize, "Logical size must be greater than zero.");
+        if (target is null) throw new ArgumentNullException(nameof(target));
+        if (ReferenceEquals(this, target))
+            throw new ArgumentException("The clone target must be a distinct medium.", nameof(target));
+        if (parent is not null && ReferenceEquals(target, parent))
+            throw new ArgumentException("The clone target and parent must be distinct media.", nameof(parent));
+
+        using var variantArray = ComSafeArrayMarshaller.CreateInt32Array(ToMediumVariantValues(variants));
+        var variantPointer = variantArray.DangerousGetHandle();
+        return WithMediumAndRelated(
+            target, parent,
+            (source, targetMedium, parentMedium) => throw new NotSupportedException("IMedium.ResizeAndCloneTo is not available in VirtualBox 6.1."),
+            (source, targetMedium, parentMedium) => WrapProgress(source, (VirtualBox.Interop.V7_0_6.IMedium item, out IntPtr progress) => InvokeClone(
+                item, targetMedium, parentMedium, variantPointer,
+                (VirtualBox.Interop.V7_0_6.IMedium medium, IntPtr targetPointer, IntPtr variantsPointer, IntPtr parentPointer, out IntPtr cloneProgress) => medium.ResizeAndCloneTo(logicalSize, targetPointer, variantsPointer, parentPointer, out cloneProgress),
+                out progress), "IMedium.ResizeAndCloneTo (7.0)"),
+            (source, targetMedium, parentMedium) => WrapProgress(source, (VirtualBox.Interop.V7_1_8.IMedium item, out IntPtr progress) => InvokeClone(
+                item, targetMedium, parentMedium, variantPointer,
+                (VirtualBox.Interop.V7_1_8.IMedium medium, IntPtr targetPointer, IntPtr variantsPointer, IntPtr parentPointer, out IntPtr cloneProgress) => medium.ResizeAndCloneTo(logicalSize, targetPointer, variantsPointer, parentPointer, out cloneProgress),
+                out progress), "IMedium.ResizeAndCloneTo (7.1)"),
+            (source, targetMedium, parentMedium) => WrapProgress(source, (VirtualBox.Interop.V7_2_24.IMedium item, out IntPtr progress) => InvokeClone(
+                item, targetMedium, parentMedium, variantPointer,
+                (VirtualBox.Interop.V7_2_24.IMedium medium, IntPtr targetPointer, IntPtr variantsPointer, IntPtr parentPointer, out IntPtr cloneProgress) => medium.ResizeAndCloneTo(logicalSize, targetPointer, variantsPointer, parentPointer, out cloneProgress),
+                out progress), "IMedium.ResizeAndCloneTo (7.2)"));
+    }
+
     public VirtualBoxProgress DeleteStorage() => InvokeProgress(
         (VirtualBox.Interop.V6_1_4.IMedium medium, out IntPtr progress) => medium.DeleteStorage(out progress),
         (VirtualBox.Interop.V7_0_6.IMedium medium, out IntPtr progress) => medium.DeleteStorage(out progress),
@@ -344,6 +472,7 @@ public sealed class VirtualBoxMedium : IDisposable
 
     private delegate int MediumProgressOperation<TMedium>(TMedium medium, out IntPtr progressPointer);
     private delegate int MediumLockOperation<TMedium>(TMedium medium, out IntPtr tokenPointer);
+    private delegate int MediumCloneOperation<TMedium>(TMedium medium, IntPtr targetPointer, IntPtr variantPointer, IntPtr parentPointer, out IntPtr progressPointer);
 
     private VirtualBoxProgress InvokeProgress(
         MediumProgressOperation<VirtualBox.Interop.V6_1_4.IMedium> operation61,
@@ -377,6 +506,86 @@ public sealed class VirtualBoxMedium : IDisposable
 
         var progress = ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IProgress>(progressPointer);
         return new VirtualBoxProgress(progress);
+    }
+
+    private static int InvokeClone<TMedium>(
+        TMedium source,
+        TMedium target,
+        TMedium? parent,
+        IntPtr variantPointer,
+        MediumCloneOperation<TMedium> operation,
+        out IntPtr progressPointer)
+        where TMedium : class
+    {
+        progressPointer = IntPtr.Zero;
+        var targetPointer = IntPtr.Zero;
+        var parentPointer = IntPtr.Zero;
+        try
+        {
+            targetPointer = ComObjectMarshaller.GetInterfacePointer(target);
+            if (parent is not null)
+                parentPointer = ComObjectMarshaller.GetInterfacePointer(parent);
+            try
+            {
+                return operation(source, targetPointer, variantPointer, parentPointer, out progressPointer);
+            }
+            catch
+            {
+                if (progressPointer != IntPtr.Zero)
+                {
+                    Marshal.Release(progressPointer);
+                    progressPointer = IntPtr.Zero;
+                }
+                throw;
+            }
+        }
+        finally
+        {
+            try { if (parentPointer != IntPtr.Zero) Marshal.Release(parentPointer); }
+            finally { if (targetPointer != IntPtr.Zero) Marshal.Release(targetPointer); }
+        }
+    }
+
+    private T WithMediumAndRelated<T>(
+        VirtualBoxMedium target,
+        VirtualBoxMedium? parent,
+        Func<VirtualBox.Interop.V6_1_4.IMedium, VirtualBox.Interop.V6_1_4.IMedium, VirtualBox.Interop.V6_1_4.IMedium?, T> operation61,
+        Func<VirtualBox.Interop.V7_0_6.IMedium, VirtualBox.Interop.V7_0_6.IMedium, VirtualBox.Interop.V7_0_6.IMedium?, T> operation70,
+        Func<VirtualBox.Interop.V7_1_8.IMedium, VirtualBox.Interop.V7_1_8.IMedium, VirtualBox.Interop.V7_1_8.IMedium?, T> operation71,
+        Func<VirtualBox.Interop.V7_2_24.IMedium, VirtualBox.Interop.V7_2_24.IMedium, VirtualBox.Interop.V7_2_24.IMedium?, T> operation72)
+    {
+        var wrappers = parent is null ? new[] { this, target } : new[] { this, target, parent };
+        var orderedWrappers = wrappers.Distinct().OrderBy(wrapper => wrapper._lifetimeId).ToArray();
+        var acquiredLocks = 0;
+        try
+        {
+            for (; acquiredLocks < orderedWrappers.Length; acquiredLocks++)
+                Monitor.Enter(orderedWrappers[acquiredLocks]._lifetimeSync);
+
+            var sourceObject = _rawObject ?? throw new ObjectDisposedException(nameof(VirtualBoxMedium));
+            var targetObject = target._rawObject ?? throw new ObjectDisposedException(nameof(target));
+            var parentObject = parent is null ? null : (parent._rawObject ?? throw new ObjectDisposedException(nameof(parent)));
+            return sourceObject switch
+            {
+                VirtualBox.Interop.V6_1_4.IMedium source61 => operation61(source61, RequireMediumInterface<VirtualBox.Interop.V6_1_4.IMedium>(targetObject, "target"), parentObject is null ? null : RequireMediumInterface<VirtualBox.Interop.V6_1_4.IMedium>(parentObject, "parent")),
+                VirtualBox.Interop.V7_0_6.IMedium source70 => operation70(source70, RequireMediumInterface<VirtualBox.Interop.V7_0_6.IMedium>(targetObject, "target"), parentObject is null ? null : RequireMediumInterface<VirtualBox.Interop.V7_0_6.IMedium>(parentObject, "parent")),
+                VirtualBox.Interop.V7_1_8.IMedium source71 => operation71(source71, RequireMediumInterface<VirtualBox.Interop.V7_1_8.IMedium>(targetObject, "target"), parentObject is null ? null : RequireMediumInterface<VirtualBox.Interop.V7_1_8.IMedium>(parentObject, "parent")),
+                VirtualBox.Interop.V7_2_24.IMedium source72 => operation72(source72, RequireMediumInterface<VirtualBox.Interop.V7_2_24.IMedium>(targetObject, "target"), parentObject is null ? null : RequireMediumInterface<VirtualBox.Interop.V7_2_24.IMedium>(parentObject, "parent")),
+                _ => throw new NotSupportedException("The source medium COM interface does not match a supported VirtualBox release family.")
+            };
+        }
+        finally
+        {
+            for (var index = acquiredLocks - 1; index >= 0; index--)
+                Monitor.Exit(orderedWrappers[index]._lifetimeSync);
+        }
+    }
+
+    private static TInterface RequireMediumInterface<TInterface>(object instance, string role)
+        where TInterface : class
+    {
+        if (instance is TInterface medium) return medium;
+        throw new NotSupportedException($"The {role} medium belongs to a different VirtualBox release family.");
     }
 
     // Serialize every wrapper operation with Dispose so Close cannot race an in-flight COM call.

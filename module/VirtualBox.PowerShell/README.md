@@ -67,7 +67,7 @@ Disconnect-VirtualBox $connection
 - `Get-VBoxHostInfo`, `Get-VBoxSystemPropertiesInfo` (release-neutral managed snapshots; the original commands continue to return COM object leases)
 - `New-VBoxMachine`, `Register-VBoxMachine`, `Start-VBoxMachine`, `Stop-VBoxMachine`, `Suspend-VBoxMachine`, `Resume-VBoxMachine`, `Reset-VBoxMachine`, `Send-VBoxPowerButton`, `Send-VBoxSleepButton`
 - `Save-VBoxMachineState`, `New-VBoxSnapshot`, `Remove-VBoxSnapshot`, `Wait-VBoxOperation`
-- `Open-VBoxMedium`, `New-VBoxMedium`, `New-VBoxMediumStorage`, `New-VBoxDifferencingMediumStorage`, `Lock-VBoxMediumRead`, `Lock-VBoxMediumWrite`, `Unlock-VBoxMedium`, `Remove-VBoxMediumStorage`, `Resize-VBoxMedium`, `Compact-VBoxMedium`, `Move-VBoxMedium`, `Get-VBoxMedium`, `Get-VBoxRegisteredMedium`, `Close-VBoxMedium`, `Add-VBoxMediumAttachment`, `Remove-VBoxMediumAttachment`
+- `Open-VBoxMedium`, `New-VBoxMedium`, `New-VBoxMediumStorage`, `New-VBoxDifferencingMediumStorage`, `Copy-VBoxMedium`, `Copy-VBoxMediumBase`, `Resize-VBoxMediumClone`, `Lock-VBoxMediumRead`, `Lock-VBoxMediumWrite`, `Unlock-VBoxMedium`, `Remove-VBoxMediumStorage`, `Resize-VBoxMedium`, `Compact-VBoxMedium`, `Move-VBoxMedium`, `Get-VBoxMedium`, `Get-VBoxRegisteredMedium`, `Close-VBoxMedium`, `Add-VBoxMediumAttachment`, `Remove-VBoxMediumAttachment`
 
 
 ## Storage inventory
@@ -306,6 +306,39 @@ try {
 ```
 
 Only pass a non-zero owned interface pointer returned by a generated COM method or `ComObjectMarshaller.GetInterfacePointer`. Do not pass borrowed pointers or call `Marshal.Release` after conversion. On Windows, the command releases the pointer if validation fails before marshalling begins.
+
+## Medium cloning
+
+`Copy-VBoxMedium` maps to `IMedium.CloneTo` and can create a differencing clone by supplying `-Parent`. `Copy-VBoxMediumBase` maps to `IMedium.CloneToBase` and creates a full base-image clone. `Resize-VBoxMediumClone` maps to `IMedium.ResizeAndCloneTo`, which is available from VirtualBox 7.0 onward (VirtualBox 6.1 reports `NotSupportedException`).
+
+These operations are asynchronous. Keep the source, target and optional parent medium handles open until the progress operation completes. `VirtualBoxProgress.Dispose()` does not wait for medium clone operations; call `WaitForCompletion()` explicitly before disposing the progress handle:
+
+```powershell
+$progress = Copy-VBoxMedium -Medium $source -Target $target -Parent $parent -Variant Standard
+try {
+    $progress.WaitForCompletion()
+}
+finally {
+    $progress.Dispose()
+}
+
+$baseCloneProgress = Copy-VBoxMediumBase -Medium $source -Target $baseTarget
+try {
+    $baseCloneProgress.WaitForCompletion()
+}
+finally {
+    $baseCloneProgress.Dispose()
+}
+
+# VirtualBox 7.0 and later
+$resizeCloneProgress = Resize-VBoxMediumClone -Medium $source -Target $resizedTarget -LogicalSize 16777216
+try {
+    $resizeCloneProgress.WaitForCompletion()
+}
+finally {
+    $resizeCloneProgress.Dispose()
+}
+```
 
 ## Medium read and write locks
 
