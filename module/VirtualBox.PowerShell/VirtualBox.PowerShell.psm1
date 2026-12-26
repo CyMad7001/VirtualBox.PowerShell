@@ -53,6 +53,103 @@ function Get-VBoxVersion {
     [pscustomobject]@{ Version = $Connection.Version; Connection = $Connection }
 }
 
+function Get-VBoxComInterface {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory=$true,ValueFromPipeline=$true)]
+        [ValidateNotNull()]
+        [object]$InputObject,
+        [Parameter(Mandatory=$true)]
+        [ValidatePattern('^[A-Za-z_][A-Za-z0-9_]*$')]
+        [string]$InterfaceName,
+        [Parameter()]
+        [ValidateSet('Root','Host','SystemProperties')]
+        [string]$ObjectKind = 'Root',
+        [Parameter()]
+        [VirtualBox.Runtime.VirtualBoxConnection]$Connection
+    )
+    process {
+        if ($InputObject -is [VirtualBox.Runtime.VirtualBoxConnection]) {
+            $resolvedConnection = $InputObject
+        } elseif ($null -ne $Connection) {
+            $resolvedConnection = $Connection
+        } else {
+            $resolvedConnection = Get-DefaultVirtualBoxConnection
+        }
+
+        $profile = [VirtualBox.Runtime.VirtualBoxReleaseProfile]::Resolve($resolvedConnection.Version)
+        $interopAssembly = [AppDomain]::CurrentDomain.GetAssemblies() |
+            Where-Object { $_.GetName().Name -eq 'VirtualBox.Interop' } |
+            Select-Object -First 1
+        if ($null -eq $interopAssembly) {
+            throw 'VirtualBox.Interop is not loaded. Import the VirtualBox.PowerShell module and build its module payload first.'
+        }
+
+        $interfaceTypeName = $profile.InteropNamespace + '.' + $InterfaceName
+        $interfaceType = $interopAssembly.GetType($interfaceTypeName, $false, $false)
+        if ($null -eq $interfaceType) {
+            throw "Interface '$InterfaceName' does not exist in the selected VirtualBox $($profile.Major).$($profile.Minor) interop contract."
+        }
+        if (-not $interfaceType.IsInterface -or -not $interfaceType.IsImport -or
+            $interfaceType.GetCustomAttributes([System.Runtime.InteropServices.GuidAttribute], $false).Count -ne 1) {
+            throw "Type '$InterfaceName' is not a generated COM interface with an explicit Guid attribute."
+        }
+
+        $runtimeAssembly = [VirtualBox.Runtime.VirtualBoxConnection].Assembly
+        $leaseDefinition = $runtimeAssembly.GetType('VirtualBox.Runtime.ComObjectLease`1', $true)
+        $closedLeaseType = $leaseDefinition.MakeGenericType(@($interfaceType))
+        $methodName = $null
+
+        if ($InputObject -is [VirtualBox.Runtime.VirtualBoxConnection]) {
+            $methodName = switch ($ObjectKind) {
+                'Root' { 'GetRootInterface' }
+                'Host' { 'GetHostInterface' }
+                'SystemProperties' { 'GetSystemPropertiesInterface' }
+            }
+        } elseif ($InputObject -is [VirtualBox.Runtime.VirtualBoxMachine] -or
+                  $InputObject -is [VirtualBox.Runtime.VirtualBoxMedium]) {
+            if ($ObjectKind -ne 'Root') {
+                throw '-ObjectKind can only be used when -InputObject is a VirtualBoxConnection.'
+            }
+            $methodName = 'GetInterface'
+        } elseif ($InputObject.GetType().IsGenericType -and
+                  $InputObject.GetType().GetGenericTypeDefinition() -eq $leaseDefinition) {
+            if ($ObjectKind -ne 'Root') {
+                throw '-ObjectKind can only be used when -InputObject is a VirtualBoxConnection.'
+            }
+            $methodName = 'QueryInterface'
+        } else {
+            if ($ObjectKind -ne 'Root') {
+                throw '-ObjectKind can only be used when -InputObject is a VirtualBoxConnection.'
+            }
+            $fromObject = $closedLeaseType.GetMethod('FromObject', [System.Reflection.BindingFlags]::Public -bor [System.Reflection.BindingFlags]::Static)
+            try {
+                $lease = $fromObject.Invoke($null, [object[]]@($InputObject))
+                Write-Output -NoEnumerate $lease
+            } catch [System.Reflection.TargetInvocationException] {
+                if ($null -ne $_.Exception.InnerException) { throw $_.Exception.InnerException }
+                throw
+            }
+            return
+        }
+
+        $method = $InputObject.GetType().GetMethods([System.Reflection.BindingFlags]::Public -bor [System.Reflection.BindingFlags]::Instance) |
+            Where-Object { $_.Name -eq $methodName -and $_.IsGenericMethodDefinition -and $_.GetParameters().Length -eq 0 } |
+            Select-Object -First 1
+        if ($null -eq $method) {
+            throw "Input object does not expose the required typed interface operation '$methodName'."
+        }
+        $typedMethod = $method.MakeGenericMethod(@($interfaceType))
+        try {
+            $lease = $typedMethod.Invoke($InputObject, [object[]]@())
+            Write-Output -NoEnumerate $lease
+        } catch [System.Reflection.TargetInvocationException] {
+            if ($null -ne $_.Exception.InnerException) { throw $_.Exception.InnerException }
+            throw
+        }
+    }
+}
+
 function Get-VBoxMachine {
     [CmdletBinding(DefaultParameterSetName='All')]
     param(
@@ -1171,4 +1268,4 @@ function Remove-VBoxMachineNetworkAdapterNatRedirect {
     }
 }
 
-Export-ModuleMember -Function Connect-VirtualBox,Disconnect-VirtualBox,Get-VBoxVersion,Get-VBoxMachine,New-VBoxMachine,Open-VBoxMachine,Register-VBoxMachine,Set-VBoxMachine,Remove-VBoxMachine,Get-VBoxStorageController,Add-VBoxStorageController,Remove-VBoxStorageController,Set-VBoxStorageControllerPortCount,Set-VBoxStorageControllerType,Set-VBoxStorageControllerUseHostIOCache,Set-VBoxStorageControllerBootable,Get-VBoxMediumAttachment,Open-VBoxMedium,Close-VBoxMedium,Add-VBoxMediumAttachment,Remove-VBoxMediumAttachment,Get-VBoxMachineSummary,Get-VBoxMachineAcpiStatus,Get-VBoxMachineConfiguration,Get-VBoxMachineExtraData,Set-VBoxMachineExtraData,Get-VBoxMachineGroups,Get-VBoxCurrentSnapshot,Get-VBoxSnapshot,Restore-VBoxSnapshot,Get-VBoxHostUsbDevice,Get-VBoxHostNetworkInterface,Get-VBoxMachineGuestProperty,Get-VBoxMachineSharedFolder,Add-VBoxMachineSharedFolder,Remove-VBoxMachineSharedFolder,Get-VBoxMachineUsbController,Get-VBoxMachineUsbDeviceFilter,Get-VBoxHostUsbDeviceFilter,Get-VBoxMachineNetworkAdapter,Set-VBoxMachineNetworkAdapter,Get-VBoxMachineNetworkAdapterProperty,Set-VBoxMachineNetworkAdapterProperty,Get-VBoxMachineNetworkAdapterNatEngine,Set-VBoxMachineNetworkAdapterNatEngine,Add-VBoxMachineNetworkAdapterNatRedirect,Remove-VBoxMachineNetworkAdapterNatRedirect,Get-VBoxMachineGuestProperties,Set-VBoxMachineGuestProperty,Remove-VBoxMachineGuestProperty,Get-VBoxHost,Get-VBoxSystemProperties,Get-VBoxHostInfo,Get-VBoxSystemPropertiesInfo,Start-VBoxMachine,Stop-VBoxMachine,Suspend-VBoxMachine,Resume-VBoxMachine,Reset-VBoxMachine,Send-VBoxPowerButton,Send-VBoxSleepButton,Save-VBoxMachineState,New-VBoxSnapshot,Remove-VBoxSnapshot,Wait-VBoxOperation
+Export-ModuleMember -Function Connect-VirtualBox,Disconnect-VirtualBox,Get-VBoxVersion,Get-VBoxComInterface,Get-VBoxMachine,New-VBoxMachine,Open-VBoxMachine,Register-VBoxMachine,Set-VBoxMachine,Remove-VBoxMachine,Get-VBoxStorageController,Add-VBoxStorageController,Remove-VBoxStorageController,Set-VBoxStorageControllerPortCount,Set-VBoxStorageControllerType,Set-VBoxStorageControllerUseHostIOCache,Set-VBoxStorageControllerBootable,Get-VBoxMediumAttachment,Open-VBoxMedium,Close-VBoxMedium,Add-VBoxMediumAttachment,Remove-VBoxMediumAttachment,Get-VBoxMachineSummary,Get-VBoxMachineAcpiStatus,Get-VBoxMachineConfiguration,Get-VBoxMachineExtraData,Set-VBoxMachineExtraData,Get-VBoxMachineGroups,Get-VBoxCurrentSnapshot,Get-VBoxSnapshot,Restore-VBoxSnapshot,Get-VBoxHostUsbDevice,Get-VBoxHostNetworkInterface,Get-VBoxMachineGuestProperty,Get-VBoxMachineSharedFolder,Add-VBoxMachineSharedFolder,Remove-VBoxMachineSharedFolder,Get-VBoxMachineUsbController,Get-VBoxMachineUsbDeviceFilter,Get-VBoxHostUsbDeviceFilter,Get-VBoxMachineNetworkAdapter,Set-VBoxMachineNetworkAdapter,Get-VBoxMachineNetworkAdapterProperty,Set-VBoxMachineNetworkAdapterProperty,Get-VBoxMachineNetworkAdapterNatEngine,Set-VBoxMachineNetworkAdapterNatEngine,Add-VBoxMachineNetworkAdapterNatRedirect,Remove-VBoxMachineNetworkAdapterNatRedirect,Get-VBoxMachineGuestProperties,Set-VBoxMachineGuestProperty,Remove-VBoxMachineGuestProperty,Get-VBoxHost,Get-VBoxSystemProperties,Get-VBoxHostInfo,Get-VBoxSystemPropertiesInfo,Start-VBoxMachine,Stop-VBoxMachine,Suspend-VBoxMachine,Resume-VBoxMachine,Reset-VBoxMachine,Send-VBoxPowerButton,Send-VBoxSleepButton,Save-VBoxMachineState,New-VBoxSnapshot,Remove-VBoxSnapshot,Wait-VBoxOperation

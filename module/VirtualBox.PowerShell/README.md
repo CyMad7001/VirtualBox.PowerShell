@@ -95,6 +95,32 @@ $systemInfo | Format-List MinGuestRAM, MaxGuestRAM, MinGuestCPUCount, MaxGuestCP
 
 These snapshots are read-only and release-neutral across the supported 6.1, 7.0, 7.1 and 7.2 runtime adapters. `Get-VBoxHost` and `Get-VBoxSystemProperties` remain available for callers that need the underlying COM objects.
 
+## Accessing generated Main API interfaces
+
+`Get-VBoxComInterface` provides a release-aware escape hatch to the generated COM contracts when a high-level cmdlet is not yet available. It resolves the interface from the connection's selected 6.1, 7.0, 7.1 or 7.2 contract and returns a disposable `ComObjectLease<T>` with an independently owned COM reference.
+
+```powershell
+$connection = Connect-VirtualBox -ApiVersion '7.2.24'
+$machine = Get-VBoxMachine -Name 'Development' -Connection $connection
+$machineApi = Get-VBoxComInterface -InputObject $machine -InterfaceName IMachine -Connection $connection
+try {
+    $machineApi.Value.Name
+} finally {
+    $machineApi.Dispose()
+}
+
+$hostApi = Get-VBoxComInterface -InputObject $connection -ObjectKind Host -InterfaceName IHost
+try {
+    $hostApi.Value.OSVersion
+} finally {
+    $hostApi.Dispose()
+}
+```
+
+`-InterfaceName` is the generated interface name without its namespace (for example `IVirtualBox`, `IMachine`, `IMedium`, `IHost` or `ISystemProperties`). When `-InputObject` is a connection, `-ObjectKind` selects `Root`, `Host` or `SystemProperties`. Machine and medium handles use their synchronized `GetInterface<T>` methods; existing `ComObjectLease<T>` values use `QueryInterface<T>`, and other COM runtime-callable wrappers use the lease factory. Pass `-Connection` when there is no default connection. Always dispose the returned lease. Disposing a `VirtualBoxMedium` still closes the medium even if a separate interface lease exists.
+
+This exposes the generated low-level COM surface; it does not claim that every interface has a release-neutral managed adapter or dedicated PowerShell cmdlet. The interface's method ABI and any `SAFEARRAY`, `VARIANT`, callback and ownership requirements remain those of the generated contract.
+
 ## API coverage and current limitations
 
 This is an incremental high-level command layer, not yet a complete cmdlet projection of the VirtualBox Main API. The versioned low-level interop assemblies contain generated COM contracts for the supported release baselines, while the managed runtime adapters and PowerShell commands currently cover a smaller, explicitly implemented subset. The generated interface inventory must not be confused with callable, release-neutral wrappers.

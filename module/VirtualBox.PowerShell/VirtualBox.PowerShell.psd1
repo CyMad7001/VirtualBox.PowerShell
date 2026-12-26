@@ -12,6 +12,7 @@
         'Connect-VirtualBox',
         'Disconnect-VirtualBox',
         'Get-VBoxVersion',
+    'Get-VBoxComInterface',
         'Get-VBoxMachine',
         'Get-VBoxStorageController',
         'Add-VBoxStorageController',

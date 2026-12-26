@@ -25,6 +25,7 @@ $expectedCommands = @(
     'Connect-VirtualBox',
     'Disconnect-VirtualBox',
     'Get-VBoxVersion',
+    'Get-VBoxComInterface',
     'Get-VBoxMachine',
     'New-VBoxMachine',
     'Register-VBoxMachine',
@@ -90,6 +91,19 @@ $expectedCommands = @(
 $actualCommands = @(Get-Command -Module $module.Name -CommandType Function | Select-Object -ExpandProperty Name)
 $missing = @($expectedCommands | Where-Object { $_ -notin $actualCommands })
 if ($missing.Count -gt 0) { throw "Module is missing expected exported functions: $($missing -join ', ')" }
+
+$interfaceCommand = Get-Command Get-VBoxComInterface -Module $module.Name
+foreach ($parameterName in @('InputObject', 'InterfaceName', 'ObjectKind', 'Connection')) {
+    if (-not $interfaceCommand.Parameters.ContainsKey($parameterName)) {
+        throw "Get-VBoxComInterface must expose the '$parameterName' parameter."
+    }
+}
+if ($interfaceCommand.Parameters['InterfaceName'].ParameterType -ne [string]) {
+    throw 'Get-VBoxComInterface InterfaceName parameter must be a string.'
+}
+if ($interfaceCommand.Parameters['Connection'].ParameterType -ne [VirtualBox.Runtime.VirtualBoxConnection]) {
+    throw 'Get-VBoxComInterface Connection parameter must be a VirtualBoxConnection.'
+}
 
 $connectCommand = Get-Command Connect-VirtualBox -Module $module.Name
 if (-not $connectCommand.Parameters.ContainsKey('ApiVersion')) {
