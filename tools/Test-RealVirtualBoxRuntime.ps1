@@ -349,12 +349,37 @@ try {
                 throw 'CreateDiffStorage did not create both disposable VDI backing files.'
             }
 
+            $mergeSourceState = $mergeBaseMedium.RefreshState()
+            $mergeTargetState = $mergeChildMedium.RefreshState()
+            Write-Host "Merge preconditions: source-state=$mergeSourceState; target-state=$mergeTargetState"
+            if ($mergeSourceState -in @([VirtualBox.Runtime.VirtualBoxMediumState]::LockedRead, [VirtualBox.Runtime.VirtualBoxMediumState]::LockedWrite) -or
+                $mergeTargetState -in @([VirtualBox.Runtime.VirtualBoxMediumState]::LockedRead, [VirtualBox.Runtime.VirtualBoxMediumState]::LockedWrite)) {
+                throw "MergeTo precondition failed: source or target medium is locked (source=$mergeSourceState; target=$mergeTargetState)."
+            }
+
             Write-Host "Merge wrapper types: source=$($mergeBaseMedium.GetType().FullName); target=$($mergeChildMedium.GetType().FullName)"
-            $mergeProgress = $mergeBaseMedium.MergeTo($mergeChildMedium)
-            Write-Host "Merge progress type: $($mergeProgress.GetType().FullName)"
-            $mergeProgress.WaitForCompletion(-1)
-            $mergeProgress.Dispose()
-            $mergeProgress = $null
+            try {
+                $mergeProgress = $mergeBaseMedium.MergeTo($mergeChildMedium)
+                Write-Host "Merge progress type: $($mergeProgress.GetType().FullName)"
+                $mergeProgress.WaitForCompletion(-1)
+                $mergeProgress.Dispose()
+                $mergeProgress = $null
+            }
+            catch {
+                $mergeProgress = $null
+                Write-Host "MergeTo failed: $($_.Exception.ToString())"
+                $serviceLogDirectory = Join-Path $env:USERPROFILE '.VirtualBox'
+                if (Test-Path -LiteralPath $serviceLogDirectory -PathType Container) {
+                    Get-ChildItem -LiteralPath $serviceLogDirectory -Filter 'VBoxSVC.log*' -File -ErrorAction SilentlyContinue |
+                        Sort-Object LastWriteTime -Descending |
+                        Select-Object -First 2 |
+                        ForEach-Object {
+                            Write-Host "--- VBoxSVC diagnostic: $($_.FullName) ---"
+                            Get-Content -LiteralPath $_.FullName -Tail 120
+                        }
+                }
+                throw
+            }
 
             $sourceInvalidated = $mergeBaseMedium.IsDisposed
             Write-Host "Merge source wrapper disposed: $sourceInvalidated"
