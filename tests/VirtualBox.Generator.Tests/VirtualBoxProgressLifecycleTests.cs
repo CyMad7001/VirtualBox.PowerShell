@@ -8,6 +8,18 @@ namespace VirtualBox.Generator.Tests;
 public sealed class VirtualBoxProgressLifecycleTests
 {
     [Fact]
+    public void GetInterfaceExposesAGenericDisposableLease()
+    {
+        var method = typeof(VirtualBoxProgress).GetMethod(nameof(VirtualBoxProgress.GetInterface));
+
+        Assert.NotNull(method);
+        Assert.True(method.IsGenericMethodDefinition);
+        Assert.Equal(typeof(ComObjectLease<>), method.ReturnType.GetGenericTypeDefinition());
+        Assert.True((method.GetGenericArguments()[0].GenericParameterAttributes &
+            System.Reflection.GenericParameterAttributes.ReferenceTypeConstraint) != 0);
+    }
+
+    [Fact]
     public void Dispose_ReleasesProgressBeforeUnlockingSession()
     {
         var calls = new List<string>();

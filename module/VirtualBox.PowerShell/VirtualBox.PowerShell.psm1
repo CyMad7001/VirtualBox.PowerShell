@@ -107,7 +107,8 @@ function Get-VBoxComInterface {
                 'SystemProperties' { 'GetSystemPropertiesInterface' }
             }
         } elseif ($InputObject -is [VirtualBox.Runtime.VirtualBoxMachine] -or
-                  $InputObject -is [VirtualBox.Runtime.VirtualBoxMedium]) {
+                  $InputObject -is [VirtualBox.Runtime.VirtualBoxMedium] -or
+                  $InputObject -is [VirtualBox.Runtime.VirtualBoxProgress]) {
             if ($ObjectKind -ne 'Root') {
                 throw '-ObjectKind can only be used when -InputObject is a VirtualBoxConnection.'
             }

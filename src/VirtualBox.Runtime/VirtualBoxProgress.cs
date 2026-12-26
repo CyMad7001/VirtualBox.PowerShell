@@ -7,6 +7,7 @@ namespace VirtualBox.Runtime;
 
 public sealed class VirtualBoxProgress : IDisposable
 {
+    private readonly object _lifetimeSync = new object();
     private IProgress? _progress;
     private ISession? _session;
     private Action? _releaseSessionAction;
@@ -16,6 +17,24 @@ public sealed class VirtualBoxProgress : IDisposable
         _progress = progress ?? throw new ArgumentNullException(nameof(progress));
         _session = session;
         _releaseSessionAction = releaseSessionAction;
+    }
+
+    /// <summary>
+    /// Queries this operation for a generated, release-matched progress COM interface
+    /// and returns an independently owned lease.
+    /// </summary>
+    /// <typeparam name="TInterface">A generated COM interface with an explicit Guid attribute.</typeparam>
+    /// <remarks>
+    /// The returned lease must be disposed. This lease does not extend the associated session lifetime;
+    /// keep this progress wrapper alive while invoking progress operations.
+    /// </remarks>
+    public ComObjectLease<TInterface> GetInterface<TInterface>() where TInterface : class
+    {
+        lock (_lifetimeSync)
+        {
+            var progress = _progress ?? throw new ObjectDisposedException(nameof(VirtualBoxProgress));
+            return ComObjectLease<TInterface>.FromObject(progress);
+        }
     }
 
     public uint Percent
@@ -53,7 +72,12 @@ public sealed class VirtualBoxProgress : IDisposable
 
     public void Dispose()
     {
-        var progress = Interlocked.Exchange(ref _progress, null);
+        IProgress? progress;
+        lock (_lifetimeSync)
+        {
+            progress = _progress;
+            _progress = null;
+        }
         try
         {
             // Keep the operation session alive until the progress COM object has

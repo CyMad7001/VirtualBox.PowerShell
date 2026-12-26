@@ -117,7 +117,7 @@ try {
 }
 ```
 
-`-InterfaceName` is the generated interface name without its namespace (for example `IVirtualBox`, `IMachine`, `IMedium`, `IHost` or `ISystemProperties`). When `-InputObject` is a connection, `-ObjectKind` selects `Root`, `Host` or `SystemProperties`. Machine and medium handles use their synchronized `GetInterface<T>` methods; existing `ComObjectLease<T>` values use `QueryInterface<T>`, and other COM runtime-callable wrappers use the lease factory. Pass `-Connection` when there is no default connection. Always dispose the returned lease. Disposing a `VirtualBoxMedium` still closes the medium even if a separate interface lease exists.
+`-InterfaceName` is the generated interface name without its namespace (for example `IVirtualBox`, `IMachine`, `IMedium`, `IHost` or `ISystemProperties`). When `-InputObject` is a connection, `-ObjectKind` selects `Root`, `Host` or `SystemProperties`. Machine, medium and progress handles use their synchronized `GetInterface<T>` methods; existing `ComObjectLease<T>` values use `QueryInterface<T>`, and other COM runtime-callable wrappers use the lease factory. Pass `-Connection` when there is no default connection. Always dispose the returned lease. Disposing a `VirtualBoxMedium` still closes the medium even if a separate interface lease exists. A progress interface lease does not extend its associated session lifetime; keep the progress wrapper alive while calling progress operations.
 
 This exposes the generated low-level COM surface; it does not claim that every interface has a release-neutral managed adapter or dedicated PowerShell cmdlet. The interface's method ABI and any `SAFEARRAY`, `VARIANT`, callback and ownership requirements remain those of the generated contract.
 
