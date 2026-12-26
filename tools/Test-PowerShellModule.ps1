@@ -118,6 +118,11 @@ $cmdletBindingAttribute = @($newMediumCommand.ScriptBlock.Attributes | Where-Obj
 if ($null -eq $cmdletBindingAttribute -or -not $cmdletBindingAttribute.SupportsShouldProcess) {
     throw 'New-VBoxMedium must support ShouldProcess for WhatIf/Confirm safety.'
 }
+$whatIfLocation = Join-Path ([System.IO.Path]::GetTempPath()) ('New-VBoxMedium.WhatIf.' + [Guid]::NewGuid().ToString('N') + '.vdi')
+$whatIfResult = New-VBoxMedium -Format VDI -Location $whatIfLocation -WhatIf
+if ($null -ne $whatIfResult) {
+    throw 'New-VBoxMedium -WhatIf must not create or return a medium.'
+}
 
 $networkAdapterSnapshotCommand = Get-Command Get-VBoxNetworkAdapter -Module $module.Name
 foreach ($parameterName in @('Machine', 'Slot')) {
