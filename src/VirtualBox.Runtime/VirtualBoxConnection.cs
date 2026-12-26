@@ -10,11 +10,13 @@ namespace VirtualBox.Runtime;
 public sealed class VirtualBoxConnection : IDisposable
 {
     private readonly object _lifetimeSync = new object();
+    private readonly VirtualBoxReleaseProfile _profile;
     private IVirtualBoxRuntimeAdapter? _adapter;
 
-    private VirtualBoxConnection(IVirtualBoxRuntimeAdapter adapter, string version)
+    private VirtualBoxConnection(IVirtualBoxRuntimeAdapter adapter, string version, VirtualBoxReleaseProfile profile)
     {
         _adapter = adapter ?? throw new ArgumentNullException(nameof(adapter));
+        _profile = profile ?? throw new ArgumentNullException(nameof(profile));
         Version = version;
     }
 
@@ -25,8 +27,17 @@ public sealed class VirtualBoxConnection : IDisposable
     /// <see cref="RawObject"/> and cast only to the generated interface matching
     /// the selected release profile.
     /// </summary>
-    public IVirtualBox Raw => RawObject as IVirtualBox
-        ?? throw new NotSupportedException("The Raw property exposes only the VirtualBox 7.2 interface. Use RawObject for other release families.");
+    public IVirtualBox Raw
+    {
+        get
+        {
+            var adapter = Adapter;
+            if (!string.Equals(_profile.InteropNamespace, "VirtualBox.Interop.V7_2_24", StringComparison.Ordinal))
+                throw new NotSupportedException("The Raw property exposes only the VirtualBox 7.2 interface. Use RawObject for other release families.");
+            return adapter.RawObject as IVirtualBox
+                ?? throw new NotSupportedException("The connected root object does not expose the VirtualBox 7.2 interface.");
+        }
+    }
 
     /// <summary>Gets the release-specific raw VirtualBox COM interface.</summary>
     public object RawObject => Adapter.RawObject;
@@ -44,6 +55,8 @@ public sealed class VirtualBoxConnection : IDisposable
         lock (_lifetimeSync)
         {
             var adapter = _adapter ?? throw new ObjectDisposedException(nameof(VirtualBoxConnection));
+            if (!string.Equals(typeof(TInterface).Namespace, _profile.InteropNamespace, StringComparison.Ordinal))
+                throw new ArgumentException("Use an interface from the same VirtualBox release namespace as this connection.", nameof(TInterface));
             using var rootReference = ComInterfaceReference.FromObject(adapter.RawObject);
             using var interfaceReference = rootReference.QueryInterface<TInterface>();
             var wrapper = interfaceReference.GetRuntimeCallableWrapper<TInterface>();
@@ -69,7 +82,7 @@ public sealed class VirtualBoxConnection : IDisposable
         {
             adapter = VirtualBoxRuntimeAdapterFactory.Create(profile, session);
             var version = adapter.Version;
-            return new VirtualBoxConnection(adapter, version);
+            return new VirtualBoxConnection(adapter, version, profile);
         }
         catch
         {
@@ -124,13 +137,14 @@ public sealed class VirtualBoxConnection : IDisposable
         if (!Enum.IsDefined(typeof(VirtualBoxAccessMode), accessMode))
             throw new ArgumentOutOfRangeException(nameof(accessMode), accessMode, "Unknown VirtualBox medium access mode.");
 
-        return Adapter.RawObject switch
+        var adapter = Adapter;
+        return _profile.InteropNamespace switch
         {
-            VirtualBox.Interop.V6_1_4.IVirtualBox virtualBox => OpenMediumV61(virtualBox, location, deviceType, accessMode, forceNewUuid),
-            VirtualBox.Interop.V7_0_6.IVirtualBox virtualBox => OpenMediumV70(virtualBox, location, deviceType, accessMode, forceNewUuid),
-            VirtualBox.Interop.V7_1_8.IVirtualBox virtualBox => OpenMediumV71(virtualBox, location, deviceType, accessMode, forceNewUuid),
-            VirtualBox.Interop.V7_2_24.IVirtualBox virtualBox => OpenMediumV72(virtualBox, location, deviceType, accessMode, forceNewUuid),
-            _ => throw new NotSupportedException("The VirtualBox COM interface does not match a supported release family.")
+            "VirtualBox.Interop.V6_1_4" => OpenMediumV61((VirtualBox.Interop.V6_1_4.IVirtualBox)adapter.RawObject, location, deviceType, accessMode, forceNewUuid),
+            "VirtualBox.Interop.V7_0_6" => OpenMediumV70((VirtualBox.Interop.V7_0_6.IVirtualBox)adapter.RawObject, location, deviceType, accessMode, forceNewUuid),
+            "VirtualBox.Interop.V7_1_8" => OpenMediumV71((VirtualBox.Interop.V7_1_8.IVirtualBox)adapter.RawObject, location, deviceType, accessMode, forceNewUuid),
+            "VirtualBox.Interop.V7_2_24" => OpenMediumV72((VirtualBox.Interop.V7_2_24.IVirtualBox)adapter.RawObject, location, deviceType, accessMode, forceNewUuid),
+            _ => throw new NotSupportedException($"No medium-open adapter is registered for '{_profile.InteropNamespace}'.")
         };
     }
 
@@ -234,7 +248,7 @@ public sealed class VirtualBoxConnection : IDisposable
         try
         {
             for (; index < interfaces.Count; index++)
-                media.Add(new VirtualBoxMedium(interfaces[index], closeOnDispose: false));
+                media.Add(new VirtualBoxMedium(interfaces[index], typeof(TMedium).Namespace ?? throw new InvalidOperationException("The medium interface has no release namespace."), closeOnDispose: false));
             return media;
         }
         catch
@@ -262,7 +276,7 @@ public sealed class VirtualBoxConnection : IDisposable
         var medium = ComObjectMarshaller.FromIUnknown<TMedium>(pointer);
         try
         {
-            return new VirtualBoxMedium(medium);
+            return new VirtualBoxMedium(medium, typeof(TMedium).Namespace ?? throw new InvalidOperationException("The medium interface has no release namespace."));
         }
         catch
         {
@@ -292,13 +306,14 @@ public sealed class VirtualBoxConnection : IDisposable
         if (deviceType is not VirtualBoxDeviceType.HardDisk and not VirtualBoxDeviceType.DVD and not VirtualBoxDeviceType.Floppy)
             throw new ArgumentOutOfRangeException(nameof(deviceType), deviceType, "CreateMedium supports HardDisk, DVD and Floppy media.");
 
-        return Adapter.RawObject switch
+        var adapter = Adapter;
+        return _profile.InteropNamespace switch
         {
-            VirtualBox.Interop.V6_1_4.IVirtualBox virtualBox => CreateMediumV61(virtualBox, format, location, accessMode, deviceType),
-            VirtualBox.Interop.V7_0_6.IVirtualBox virtualBox => CreateMediumV70(virtualBox, format, location, accessMode, deviceType),
-            VirtualBox.Interop.V7_1_8.IVirtualBox virtualBox => CreateMediumV71(virtualBox, format, location, accessMode, deviceType),
-            VirtualBox.Interop.V7_2_24.IVirtualBox virtualBox => CreateMediumV72(virtualBox, format, location, accessMode, deviceType),
-            _ => throw new NotSupportedException("The VirtualBox COM interface does not match a supported release family.")
+            "VirtualBox.Interop.V6_1_4" => CreateMediumV61((VirtualBox.Interop.V6_1_4.IVirtualBox)adapter.RawObject, format, location, accessMode, deviceType),
+            "VirtualBox.Interop.V7_0_6" => CreateMediumV70((VirtualBox.Interop.V7_0_6.IVirtualBox)adapter.RawObject, format, location, accessMode, deviceType),
+            "VirtualBox.Interop.V7_1_8" => CreateMediumV71((VirtualBox.Interop.V7_1_8.IVirtualBox)adapter.RawObject, format, location, accessMode, deviceType),
+            "VirtualBox.Interop.V7_2_24" => CreateMediumV72((VirtualBox.Interop.V7_2_24.IVirtualBox)adapter.RawObject, format, location, accessMode, deviceType),
+            _ => throw new NotSupportedException($"No medium-create adapter is registered for '{_profile.InteropNamespace}'.")
         };
     }
 
@@ -358,29 +373,30 @@ public sealed class VirtualBoxConnection : IDisposable
         if (deviceType.HasValue && !Enum.IsDefined(typeof(VirtualBoxDeviceType), deviceType.Value))
             throw new ArgumentOutOfRangeException(nameof(deviceType), deviceType, "Unknown VirtualBox medium device type.");
 
-        return Adapter.RawObject switch
+        var adapter = Adapter;
+        return _profile.InteropNamespace switch
         {
-            VirtualBox.Interop.V6_1_4.IVirtualBox virtualBox => GetMediaForRelease<VirtualBox.Interop.V6_1_4.IVirtualBox, VirtualBox.Interop.V6_1_4.IMedium>(
-                virtualBox, deviceType,
+            "VirtualBox.Interop.V6_1_4" => GetMediaForRelease<VirtualBox.Interop.V6_1_4.IVirtualBox, VirtualBox.Interop.V6_1_4.IMedium>(
+                (VirtualBox.Interop.V6_1_4.IVirtualBox)adapter.RawObject, deviceType,
                 (VirtualBox.Interop.V6_1_4.IVirtualBox value, out IntPtr pointer) => value.HardDisks(out pointer),
                 (VirtualBox.Interop.V6_1_4.IVirtualBox value, out IntPtr pointer) => value.DVDImages(out pointer),
                 (VirtualBox.Interop.V6_1_4.IVirtualBox value, out IntPtr pointer) => value.FloppyImages(out pointer)),
-            VirtualBox.Interop.V7_0_6.IVirtualBox virtualBox => GetMediaForRelease<VirtualBox.Interop.V7_0_6.IVirtualBox, VirtualBox.Interop.V7_0_6.IMedium>(
-                virtualBox, deviceType,
+            "VirtualBox.Interop.V7_0_6" => GetMediaForRelease<VirtualBox.Interop.V7_0_6.IVirtualBox, VirtualBox.Interop.V7_0_6.IMedium>(
+                (VirtualBox.Interop.V7_0_6.IVirtualBox)adapter.RawObject, deviceType,
                 (VirtualBox.Interop.V7_0_6.IVirtualBox value, out IntPtr pointer) => value.HardDisks(out pointer),
                 (VirtualBox.Interop.V7_0_6.IVirtualBox value, out IntPtr pointer) => value.DVDImages(out pointer),
                 (VirtualBox.Interop.V7_0_6.IVirtualBox value, out IntPtr pointer) => value.FloppyImages(out pointer)),
-            VirtualBox.Interop.V7_1_8.IVirtualBox virtualBox => GetMediaForRelease<VirtualBox.Interop.V7_1_8.IVirtualBox, VirtualBox.Interop.V7_1_8.IMedium>(
-                virtualBox, deviceType,
+            "VirtualBox.Interop.V7_1_8" => GetMediaForRelease<VirtualBox.Interop.V7_1_8.IVirtualBox, VirtualBox.Interop.V7_1_8.IMedium>(
+                (VirtualBox.Interop.V7_1_8.IVirtualBox)adapter.RawObject, deviceType,
                 (VirtualBox.Interop.V7_1_8.IVirtualBox value, out IntPtr pointer) => value.HardDisks(out pointer),
                 (VirtualBox.Interop.V7_1_8.IVirtualBox value, out IntPtr pointer) => value.DVDImages(out pointer),
                 (VirtualBox.Interop.V7_1_8.IVirtualBox value, out IntPtr pointer) => value.FloppyImages(out pointer)),
-            VirtualBox.Interop.V7_2_24.IVirtualBox virtualBox => GetMediaForRelease<VirtualBox.Interop.V7_2_24.IVirtualBox, VirtualBox.Interop.V7_2_24.IMedium>(
-                virtualBox, deviceType,
+            "VirtualBox.Interop.V7_2_24" => GetMediaForRelease<VirtualBox.Interop.V7_2_24.IVirtualBox, VirtualBox.Interop.V7_2_24.IMedium>(
+                (VirtualBox.Interop.V7_2_24.IVirtualBox)adapter.RawObject, deviceType,
                 (VirtualBox.Interop.V7_2_24.IVirtualBox value, out IntPtr pointer) => value.HardDisks(out pointer),
                 (VirtualBox.Interop.V7_2_24.IVirtualBox value, out IntPtr pointer) => value.DVDImages(out pointer),
                 (VirtualBox.Interop.V7_2_24.IVirtualBox value, out IntPtr pointer) => value.FloppyImages(out pointer)),
-            _ => throw new NotSupportedException("The VirtualBox COM interface does not match a supported release family.")
+            _ => throw new NotSupportedException($"No medium enumeration adapter is registered for '{_profile.InteropNamespace}'.")
         };
     }
 
@@ -428,7 +444,10 @@ public sealed class VirtualBoxConnection : IDisposable
     /// <summary>Gets the host as the 7.2 interface. Use GetHostObject for other releases.</summary>
     public ComObjectLease<IHost> GetHost()
     {
-        var value = Adapter.GetHostObject();
+        var adapter = Adapter;
+        if (!string.Equals(_profile.InteropNamespace, "VirtualBox.Interop.V7_2_24", StringComparison.Ordinal))
+            throw new NotSupportedException("GetHost exposes only the VirtualBox 7.2 interface. Use GetHostInterface<TInterface> for other release families.");
+        var value = adapter.GetHostObject();
         if (value is IHost host)
             return new ComObjectLease<IHost>(host);
 
@@ -446,6 +465,8 @@ public sealed class VirtualBoxConnection : IDisposable
         lock (_lifetimeSync)
         {
             var adapter = _adapter ?? throw new ObjectDisposedException(nameof(VirtualBoxConnection));
+            if (!string.Equals(typeof(TInterface).Namespace, _profile.InteropNamespace, StringComparison.Ordinal))
+                throw new ArgumentException("Use an interface from the same VirtualBox release namespace as this connection.", nameof(TInterface));
             using var host = new ComObjectLease<object>(adapter.GetHostObject());
             return host.QueryInterface<TInterface>();
         }
@@ -463,7 +484,10 @@ public sealed class VirtualBoxConnection : IDisposable
     /// <summary>Gets system properties as the 7.2 interface. Use GetSystemPropertiesObject for other releases.</summary>
     public ComObjectLease<ISystemProperties> GetSystemProperties()
     {
-        var value = Adapter.GetSystemPropertiesObject();
+        var adapter = Adapter;
+        if (!string.Equals(_profile.InteropNamespace, "VirtualBox.Interop.V7_2_24", StringComparison.Ordinal))
+            throw new NotSupportedException("GetSystemProperties exposes only the VirtualBox 7.2 interface. Use GetSystemPropertiesInterface<TInterface> for other release families.");
+        var value = adapter.GetSystemPropertiesObject();
         if (value is ISystemProperties properties)
             return new ComObjectLease<ISystemProperties>(properties);
 
@@ -482,6 +506,8 @@ public sealed class VirtualBoxConnection : IDisposable
         lock (_lifetimeSync)
         {
             var adapter = _adapter ?? throw new ObjectDisposedException(nameof(VirtualBoxConnection));
+            if (!string.Equals(typeof(TInterface).Namespace, _profile.InteropNamespace, StringComparison.Ordinal))
+                throw new ArgumentException("Use an interface from the same VirtualBox release namespace as this connection.", nameof(TInterface));
             using var properties = new ComObjectLease<object>(adapter.GetSystemPropertiesObject());
             return properties.QueryInterface<TInterface>();
         }

@@ -250,7 +250,7 @@ public sealed partial class VirtualBoxMachine : IDisposable
                     throw new NotSupportedException("The machine adapter does not identify a supported VirtualBox release family.");
             }
 
-            try { return new VirtualBoxMedium(mediumObject, closeOnDispose: false); }
+            try { return new VirtualBoxMedium(mediumObject, InteropNamespace, closeOnDispose: false); }
             catch { ComObjectMarshaller.Release(mediumObject); throw; }
         }
     }

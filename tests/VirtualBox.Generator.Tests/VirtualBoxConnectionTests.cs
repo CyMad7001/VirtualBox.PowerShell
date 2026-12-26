@@ -101,6 +101,13 @@ public sealed class VirtualBoxConnectionTests
     }
 
     [Fact]
+    public void GetMediaRejectsDisposedConnectionBeforeReleaseProfileDispatch()
+    {
+        var connection = (VirtualBoxConnection)RuntimeHelpers.GetUninitializedObject(typeof(VirtualBoxConnection));
+        Assert.Throws<ObjectDisposedException>(() => connection.GetMedia(VirtualBoxDeviceType.HardDisk));
+    }
+
+    [Fact]
     public void GetMediaRejectsUnknownDeviceTypeBeforeComAccess()
     {
         var connection = (VirtualBoxConnection)RuntimeHelpers.GetUninitializedObject(typeof(VirtualBoxConnection));

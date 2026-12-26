@@ -11,6 +11,18 @@ public sealed class VirtualBoxMediumStorageTests
         (VirtualBoxMedium)RuntimeHelpers.GetUninitializedObject(typeof(VirtualBoxMedium));
 
     [Fact]
+    public void ConstructorRejectsUnknownReleaseNamespace()
+    {
+        Assert.Throws<NotSupportedException>(() => new VirtualBoxMedium(new object(), "VirtualBox.Interop.Unknown"));
+    }
+
+    [Fact]
+    public void ConstructorRejectsObjectMissingSelectedReleaseInterface()
+    {
+        Assert.Throws<ArgumentException>(() => new VirtualBoxMedium(new object(), "VirtualBox.Interop.V7_2_24"));
+    }
+
+    [Fact]
     public void LockReadAndLockWriteReturnDisposableMediumLockHandles()
     {
         Assert.Equal(typeof(VirtualBoxMediumLock), typeof(VirtualBoxMedium).GetMethod(nameof(VirtualBoxMedium.LockRead))!.ReturnType);

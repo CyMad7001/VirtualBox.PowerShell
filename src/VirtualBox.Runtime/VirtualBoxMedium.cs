@@ -13,18 +13,28 @@ public sealed class VirtualBoxMedium : IDisposable
     private readonly object _lifetimeSync = new object();
     private readonly long _lifetimeId = Interlocked.Increment(ref _nextLifetimeId);
     private readonly bool _closeOnDispose;
+    private readonly string _interopNamespace;
     private object? _rawObject;
     private int _activeLocks;
 
-    internal VirtualBoxMedium(object rawObject, bool closeOnDispose = true)
+    internal VirtualBoxMedium(object rawObject, string interopNamespace, bool closeOnDispose = true)
     {
-        _rawObject = rawObject ?? throw new ArgumentNullException(nameof(rawObject));
+        if (rawObject is null) throw new ArgumentNullException(nameof(rawObject));
+        if (string.IsNullOrWhiteSpace(interopNamespace)) throw new ArgumentException("A VirtualBox interop namespace is required.", nameof(interopNamespace));
+        var supportsReleaseInterface = interopNamespace switch
+        {
+            "VirtualBox.Interop.V6_1_4" => rawObject is VirtualBox.Interop.V6_1_4.IMedium,
+            "VirtualBox.Interop.V7_0_6" => rawObject is VirtualBox.Interop.V7_0_6.IMedium,
+            "VirtualBox.Interop.V7_1_8" => rawObject is VirtualBox.Interop.V7_1_8.IMedium,
+            "VirtualBox.Interop.V7_2_24" => rawObject is VirtualBox.Interop.V7_2_24.IMedium,
+            _ => throw new NotSupportedException($"No medium wrapper is registered for interop namespace '{interopNamespace}'.")
+        };
+        if (!supportsReleaseInterface)
+            throw new ArgumentException($"The medium COM object does not implement the requested release interface '{interopNamespace}'.", nameof(rawObject));
+
+        _rawObject = rawObject;
+        _interopNamespace = interopNamespace;
         _closeOnDispose = closeOnDispose;
-        if (rawObject is not VirtualBox.Interop.V6_1_4.IMedium &&
-            rawObject is not VirtualBox.Interop.V7_0_6.IMedium &&
-            rawObject is not VirtualBox.Interop.V7_1_8.IMedium &&
-            rawObject is not VirtualBox.Interop.V7_2_24.IMedium)
-            throw new ArgumentException("The medium COM interface does not match a supported VirtualBox release family.", nameof(rawObject));
     }
 
     internal object RawObject => Volatile.Read(ref _rawObject) ??
@@ -44,6 +54,8 @@ public sealed class VirtualBoxMedium : IDisposable
         lock (_lifetimeSync)
         {
             var medium = _rawObject ?? throw new ObjectDisposedException(nameof(VirtualBoxMedium));
+            if (!string.Equals(typeof(TInterface).Namespace, _interopNamespace, StringComparison.Ordinal))
+                throw new ArgumentException("Use an interface from the same VirtualBox release namespace as this medium.", nameof(TInterface));
             return ComObjectLease<TInterface>.FromObject(medium);
         }
     }
@@ -565,13 +577,17 @@ public sealed class VirtualBoxMedium : IDisposable
             var sourceObject = _rawObject ?? throw new ObjectDisposedException(nameof(VirtualBoxMedium));
             var targetObject = target._rawObject ?? throw new ObjectDisposedException(nameof(target));
             var parentObject = parent is null ? null : (parent._rawObject ?? throw new ObjectDisposedException(nameof(parent)));
-            return sourceObject switch
+            if (!string.Equals(target._interopNamespace, _interopNamespace, StringComparison.Ordinal) ||
+                (parent is not null && !string.Equals(parent._interopNamespace, _interopNamespace, StringComparison.Ordinal)))
+                throw new NotSupportedException("Source, target and parent media must use the same VirtualBox release profile.");
+
+            return _interopNamespace switch
             {
-                VirtualBox.Interop.V6_1_4.IMedium source61 => operation61(source61, RequireMediumInterface<VirtualBox.Interop.V6_1_4.IMedium>(targetObject, "target"), parentObject is null ? null : RequireMediumInterface<VirtualBox.Interop.V6_1_4.IMedium>(parentObject, "parent")),
-                VirtualBox.Interop.V7_0_6.IMedium source70 => operation70(source70, RequireMediumInterface<VirtualBox.Interop.V7_0_6.IMedium>(targetObject, "target"), parentObject is null ? null : RequireMediumInterface<VirtualBox.Interop.V7_0_6.IMedium>(parentObject, "parent")),
-                VirtualBox.Interop.V7_1_8.IMedium source71 => operation71(source71, RequireMediumInterface<VirtualBox.Interop.V7_1_8.IMedium>(targetObject, "target"), parentObject is null ? null : RequireMediumInterface<VirtualBox.Interop.V7_1_8.IMedium>(parentObject, "parent")),
-                VirtualBox.Interop.V7_2_24.IMedium source72 => operation72(source72, RequireMediumInterface<VirtualBox.Interop.V7_2_24.IMedium>(targetObject, "target"), parentObject is null ? null : RequireMediumInterface<VirtualBox.Interop.V7_2_24.IMedium>(parentObject, "parent")),
-                _ => throw new NotSupportedException("The source medium COM interface does not match a supported VirtualBox release family.")
+                "VirtualBox.Interop.V6_1_4" => operation61((VirtualBox.Interop.V6_1_4.IMedium)sourceObject, RequireMediumInterface<VirtualBox.Interop.V6_1_4.IMedium>(targetObject, "target"), parentObject is null ? null : RequireMediumInterface<VirtualBox.Interop.V6_1_4.IMedium>(parentObject, "parent")),
+                "VirtualBox.Interop.V7_0_6" => operation70((VirtualBox.Interop.V7_0_6.IMedium)sourceObject, RequireMediumInterface<VirtualBox.Interop.V7_0_6.IMedium>(targetObject, "target"), parentObject is null ? null : RequireMediumInterface<VirtualBox.Interop.V7_0_6.IMedium>(parentObject, "parent")),
+                "VirtualBox.Interop.V7_1_8" => operation71((VirtualBox.Interop.V7_1_8.IMedium)sourceObject, RequireMediumInterface<VirtualBox.Interop.V7_1_8.IMedium>(targetObject, "target"), parentObject is null ? null : RequireMediumInterface<VirtualBox.Interop.V7_1_8.IMedium>(parentObject, "parent")),
+                "VirtualBox.Interop.V7_2_24" => operation72((VirtualBox.Interop.V7_2_24.IMedium)sourceObject, RequireMediumInterface<VirtualBox.Interop.V7_2_24.IMedium>(targetObject, "target"), parentObject is null ? null : RequireMediumInterface<VirtualBox.Interop.V7_2_24.IMedium>(parentObject, "parent")),
+                _ => throw new NotSupportedException($"No related-medium operation is registered for interop namespace '{_interopNamespace}'.")
             };
         }
         finally
@@ -598,13 +614,13 @@ public sealed class VirtualBoxMedium : IDisposable
         lock (_lifetimeSync)
         {
             var medium = _rawObject ?? throw new ObjectDisposedException(nameof(VirtualBoxMedium));
-            return medium switch
+            return _interopNamespace switch
             {
-                VirtualBox.Interop.V6_1_4.IMedium medium61 => operation61(medium61),
-                VirtualBox.Interop.V7_0_6.IMedium medium70 => operation70(medium70),
-                VirtualBox.Interop.V7_1_8.IMedium medium71 => operation71(medium71),
-                VirtualBox.Interop.V7_2_24.IMedium medium72 => operation72(medium72),
-                _ => throw new NotSupportedException("The medium COM interface does not match a supported VirtualBox release family.")
+                "VirtualBox.Interop.V6_1_4" => operation61((VirtualBox.Interop.V6_1_4.IMedium)medium),
+                "VirtualBox.Interop.V7_0_6" => operation70((VirtualBox.Interop.V7_0_6.IMedium)medium),
+                "VirtualBox.Interop.V7_1_8" => operation71((VirtualBox.Interop.V7_1_8.IMedium)medium),
+                "VirtualBox.Interop.V7_2_24" => operation72((VirtualBox.Interop.V7_2_24.IMedium)medium),
+                _ => throw new NotSupportedException($"No medium operation is registered for interop namespace '{_interopNamespace}'.")
             };
         }
     }
