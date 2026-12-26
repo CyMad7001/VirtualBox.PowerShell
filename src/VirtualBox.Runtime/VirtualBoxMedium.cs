@@ -40,6 +40,9 @@ public sealed class VirtualBoxMedium : IDisposable
     internal object RawObject => Volatile.Read(ref _rawObject) ??
         throw new ObjectDisposedException(nameof(VirtualBoxMedium));
 
+    /// <summary>Gets whether this medium handle has released its underlying COM reference.</summary>
+    public bool IsDisposed => Volatile.Read(ref _rawObject) is null;
+
     /// <summary>
     /// Queries this medium for a generated, release-matched COM interface and returns
     /// an independently owned interface lease.

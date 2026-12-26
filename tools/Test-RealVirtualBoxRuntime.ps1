@@ -354,26 +354,15 @@ try {
             Write-Host "Merge progress type: $($mergeProgress.GetType().FullName)"
             $mergeProgress.WaitForCompletion(-1)
             $mergeProgress.Dispose()
-            $completionFlags = [System.Reflection.BindingFlags]::Instance -bor [System.Reflection.BindingFlags]::NonPublic
-            $completionActionField = $mergeProgress.GetType().GetField('_completionAction', $completionFlags)
-            $sourceRawObjectField = $mergeBaseMedium.GetType().GetField('_rawObject', $completionFlags)
-            $completionActionPending = $null -ne $completionActionField.GetValue($mergeProgress)
-            $sourceRawObjectPresent = $null -ne $sourceRawObjectField.GetValue($mergeBaseMedium)
-            Write-Host "Merge callback diagnostics: callback-pending=$completionActionPending; source-raw-object-present=$sourceRawObjectPresent"
             $mergeProgress = $null
 
+            $sourceInvalidated = $mergeBaseMedium.IsDisposed
+            Write-Host "Merge source wrapper disposed: $sourceInvalidated"
             $baseBackingExists = Test-Path -LiteralPath $mergeBasePath -PathType Leaf
             $childBackingExists = Test-Path -LiteralPath $mergeChildPath -PathType Leaf
             Write-Host "Merge backing files after completion: source-base=$baseBackingExists; target-child=$childBackingExists"
-            $sourceInvalidated = $false
-            try {
-                $null = $mergeBaseMedium.Id
-            }
-            catch [System.ObjectDisposedException] {
-                $sourceInvalidated = $true
-            }
             if (-not $sourceInvalidated) {
-                throw 'MergeTo completed but the source base-medium wrapper remained usable.'
+                throw 'MergeTo completed but the source base-medium wrapper was not invalidated.'
             }
             if ($baseBackingExists) {
                 throw 'MergeTo completed but the source base-medium backing file still exists.'

@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.CompilerServices;
+using System.Reflection;
 using VirtualBox.Runtime;
 using Xunit;
 
@@ -9,6 +10,17 @@ public sealed class VirtualBoxMediumStorageTests
 {
     private static VirtualBoxMedium CreateUninitializedMedium() =>
         (VirtualBoxMedium)RuntimeHelpers.GetUninitializedObject(typeof(VirtualBoxMedium));
+
+    [Fact]
+    public void IsDisposedReflectsWhetherTheRawComReferenceHasBeenReleased()
+    {
+        var medium = CreateUninitializedMedium();
+        Assert.True(medium.IsDisposed);
+
+        typeof(VirtualBoxMedium).GetField("_rawObject", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(medium, new object());
+        Assert.False(medium.IsDisposed);
+    }
 
     [Fact]
     public void ConstructorRejectsUnknownReleaseNamespace()
