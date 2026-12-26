@@ -207,6 +207,85 @@ public sealed class VirtualBoxConnection : IDisposable
         }
     }
 
+    /// <summary>Creates a new medium definition using a format supported by the connected VirtualBox installation.</summary>
+    /// <param name="format">VirtualBox medium format identifier, such as VDI or VMDK.</param>
+    /// <param name="location">Destination path or URI for the medium.</param>
+    /// <param name="accessMode">Requested read-only or read-write access mode.</param>
+    /// <param name="deviceType">The medium device type.</param>
+    /// <returns>An owned medium handle. Dispose it after creating storage or completing other medium operations.</returns>
+    public VirtualBoxMedium CreateMedium(
+        string format,
+        string location,
+        VirtualBoxAccessMode accessMode = VirtualBoxAccessMode.ReadWrite,
+        VirtualBoxDeviceType deviceType = VirtualBoxDeviceType.HardDisk)
+    {
+        if (string.IsNullOrWhiteSpace(format))
+            throw new ArgumentException("A medium format identifier is required.", nameof(format));
+        if (string.IsNullOrWhiteSpace(location))
+            throw new ArgumentException("A medium location is required.", nameof(location));
+        if (!Enum.IsDefined(typeof(VirtualBoxAccessMode), accessMode))
+            throw new ArgumentOutOfRangeException(nameof(accessMode), accessMode, "Unknown VirtualBox medium access mode.");
+        if (deviceType is not VirtualBoxDeviceType.HardDisk and not VirtualBoxDeviceType.DVD and not VirtualBoxDeviceType.Floppy)
+            throw new ArgumentOutOfRangeException(nameof(deviceType), deviceType, "CreateMedium supports HardDisk, DVD and Floppy media.");
+
+        return Adapter.RawObject switch
+        {
+            VirtualBox.Interop.V6_1_4.IVirtualBox virtualBox => CreateMediumV61(virtualBox, format, location, accessMode, deviceType),
+            VirtualBox.Interop.V7_0_6.IVirtualBox virtualBox => CreateMediumV70(virtualBox, format, location, accessMode, deviceType),
+            VirtualBox.Interop.V7_1_8.IVirtualBox virtualBox => CreateMediumV71(virtualBox, format, location, accessMode, deviceType),
+            VirtualBox.Interop.V7_2_24.IVirtualBox virtualBox => CreateMediumV72(virtualBox, format, location, accessMode, deviceType),
+            _ => throw new NotSupportedException("The VirtualBox COM interface does not match a supported release family.")
+        };
+    }
+
+    private static VirtualBoxMedium CreateMediumV61(
+        VirtualBox.Interop.V6_1_4.IVirtualBox virtualBox, string format, string location,
+        VirtualBoxAccessMode accessMode, VirtualBoxDeviceType deviceType)
+    {
+        using var formatHandle = BStrHandle.Allocate(format);
+        using var locationHandle = BStrHandle.Allocate(location);
+        var result = virtualBox.CreateMedium(formatHandle.DangerousGetHandle(), locationHandle.DangerousGetHandle(),
+            (VirtualBox.Interop.V6_1_4.AccessMode)(int)accessMode,
+            (VirtualBox.Interop.V6_1_4.DeviceType)(int)deviceType, out var pointer);
+        return CreateMedium<VirtualBox.Interop.V6_1_4.IMedium>(result, pointer, "IVirtualBox.CreateMedium (6.1)");
+    }
+
+    private static VirtualBoxMedium CreateMediumV70(
+        VirtualBox.Interop.V7_0_6.IVirtualBox virtualBox, string format, string location,
+        VirtualBoxAccessMode accessMode, VirtualBoxDeviceType deviceType)
+    {
+        using var formatHandle = BStrHandle.Allocate(format);
+        using var locationHandle = BStrHandle.Allocate(location);
+        var result = virtualBox.CreateMedium(formatHandle.DangerousGetHandle(), locationHandle.DangerousGetHandle(),
+            (VirtualBox.Interop.V7_0_6.AccessMode)(int)accessMode,
+            (VirtualBox.Interop.V7_0_6.DeviceType)(int)deviceType, out var pointer);
+        return CreateMedium<VirtualBox.Interop.V7_0_6.IMedium>(result, pointer, "IVirtualBox.CreateMedium (7.0)");
+    }
+
+    private static VirtualBoxMedium CreateMediumV71(
+        VirtualBox.Interop.V7_1_8.IVirtualBox virtualBox, string format, string location,
+        VirtualBoxAccessMode accessMode, VirtualBoxDeviceType deviceType)
+    {
+        using var formatHandle = BStrHandle.Allocate(format);
+        using var locationHandle = BStrHandle.Allocate(location);
+        var result = virtualBox.CreateMedium(formatHandle.DangerousGetHandle(), locationHandle.DangerousGetHandle(),
+            (VirtualBox.Interop.V7_1_8.AccessMode)(int)accessMode,
+            (VirtualBox.Interop.V7_1_8.DeviceType)(int)deviceType, out var pointer);
+        return CreateMedium<VirtualBox.Interop.V7_1_8.IMedium>(result, pointer, "IVirtualBox.CreateMedium (7.1)");
+    }
+
+    private static VirtualBoxMedium CreateMediumV72(
+        VirtualBox.Interop.V7_2_24.IVirtualBox virtualBox, string format, string location,
+        VirtualBoxAccessMode accessMode, VirtualBoxDeviceType deviceType)
+    {
+        using var formatHandle = BStrHandle.Allocate(format);
+        using var locationHandle = BStrHandle.Allocate(location);
+        var result = virtualBox.CreateMedium(formatHandle.DangerousGetHandle(), locationHandle.DangerousGetHandle(),
+            (VirtualBox.Interop.V7_2_24.AccessMode)(int)accessMode,
+            (VirtualBox.Interop.V7_2_24.DeviceType)(int)deviceType, out var pointer);
+        return CreateMedium<VirtualBox.Interop.V7_2_24.IMedium>(result, pointer, "IVirtualBox.CreateMedium (7.2)");
+    }
+
     /// <summary>Registers a machine previously created or opened by this release-matched connection.</summary>
     public void RegisterMachine(VirtualBoxMachine machine)
     {

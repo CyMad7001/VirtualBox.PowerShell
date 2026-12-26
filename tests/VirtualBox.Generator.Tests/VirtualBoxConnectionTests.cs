@@ -54,4 +54,19 @@ public sealed class VirtualBoxConnectionTests
             method.GetGenericArguments()[0].GenericParameterAttributes &
                 GenericParameterAttributes.ReferenceTypeConstraint);
     }
+
+    [Fact]
+    public void CreateMediumExposesFormatLocationAccessAndDeviceType()
+    {
+        var method = typeof(VirtualBoxConnection).GetMethod(nameof(VirtualBoxConnection.CreateMedium));
+        Assert.NotNull(method);
+        Assert.Equal(typeof(VirtualBoxMedium), method!.ReturnType);
+        var parameters = method.GetParameters();
+        Assert.Equal(new[] { "format", "location", "accessMode", "deviceType" },
+            System.Linq.Enumerable.Select(parameters, parameter => parameter.Name));
+        Assert.Equal(typeof(string), parameters[0].ParameterType);
+        Assert.Equal(typeof(string), parameters[1].ParameterType);
+        Assert.Equal(typeof(VirtualBoxAccessMode), parameters[2].ParameterType);
+        Assert.Equal(typeof(VirtualBoxDeviceType), parameters[3].ParameterType);
+    }
 }

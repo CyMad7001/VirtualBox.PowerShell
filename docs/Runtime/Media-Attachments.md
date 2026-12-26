@@ -4,6 +4,18 @@ VirtualBoxConnection.OpenMedium opens an existing hard-disk, DVD or floppy image
 
 VirtualBoxMedium.Dispose calls IMedium.Close and releases the COM object. Detach the medium from every machine before disposing it. A disposed medium wrapper cannot be reused.
 
+`VirtualBoxConnection.CreateMedium` creates a new medium definition using a format installed by VirtualBox. It dispatches to the matching 6.1, 7.0, 7.1 or 7.2 COM interface and returns an owned `VirtualBoxMedium` handle. Creation defines the medium; it does not allocate its storage. For a virtual disk, call the medium's storage-creation operation before attaching it to a machine. Dispose the handle when finished. Example:
+
+```csharp
+using var medium = connection.CreateMedium(
+    "VDI",
+    @"D:\VirtualMachines\Data.vdi",
+    VirtualBoxAccessMode.ReadWrite,
+    VirtualBoxDeviceType.HardDisk);
+```
+
+The installed VirtualBox build must support the requested format and device type. VirtualBox reports unsupported formats, invalid destinations and access errors through the preserved HRESULT exception path.
+
 VirtualBoxMachine.AttachDevice attaches a medium to a named storage controller and port/device slot. Passing null attaches an empty device through IMachine.AttachDeviceWithoutMedium. DetachDevice removes the device association; it does not dispose the medium.
 
 For registered machines, attach/detach operations use an exclusive LockType.Write session, mutate the ISession.Machine proxy, save settings while locked, then unlock and release the COM objects. For unregistered machines, operations target the creation object directly; call SaveSettings before registration.
