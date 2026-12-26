@@ -32,6 +32,24 @@ using (var delete = medium.DeleteStorage())
 
 `CreateBaseStorage` accepts format-specific variant names (an empty list asks the format to choose its default). `Resize` changes logical capacity, `Compact` requests format-supported compaction, `MoveTo` relocates the backing file, and `DeleteStorage` removes the backing storage while leaving the medium definition open. Dispose each progress object after completion and dispose the medium when finished. VirtualBox enforces format- and state-specific restrictions and reports them as HRESULT exceptions.
 
+## Enumerate and find registered media
+
+`VirtualBoxConnection.GetMedia()` reads the registered `HardDisks`, `DVDImages` and `FloppyImages` collections using the generated release-matched COM interfaces and the SAFEARRAY interface marshaller. Pass a `VirtualBoxDeviceType` to filter one collection. `FindMedium(id)` resolves a UUID by enumerating those collections; the Main API does not expose a standalone `IVirtualBox.FindMedium` method.
+
+The returned `VirtualBoxMedium` objects are borrowed handles: disposing them releases their COM references but does not call `IMedium.Close` or unregister the medium. This is deliberately different from the owned handle returned by `OpenMedium` or `CreateMedium`.
+
+```csharp
+foreach (var medium in connection.GetMedia(VirtualBoxDeviceType.HardDisk))
+{
+    try { Console.WriteLine($"{medium.Id}: {medium.Location}"); }
+    finally { medium.Dispose(); }
+}
+
+using var found = connection.FindMedium(mediumId);
+```
+
+The PowerShell equivalent is `Get-VBoxRegisteredMedium -DeviceType HardDisk` to enumerate, or `Get-VBoxRegisteredMedium -Id $mediumId` to resolve a UUID. The existing `Get-VBoxMedium -Machine ...` command continues to retrieve a medium attached at a specific machine controller/port/device.
+
 VirtualBoxMachine.AttachDevice attaches a medium to a named storage controller and port/device slot. Passing null attaches an empty device through IMachine.AttachDeviceWithoutMedium. DetachDevice removes the device association; it does not dispose the medium.
 
 For registered machines, attach/detach operations use an exclusive LockType.Write session, mutate the ISession.Machine proxy, save settings while locked, then unlock and release the COM objects. For unregistered machines, operations target the creation object directly; call SaveSettings before registration.

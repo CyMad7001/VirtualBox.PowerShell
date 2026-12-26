@@ -67,7 +67,7 @@ Disconnect-VirtualBox $connection
 - `Get-VBoxHostInfo`, `Get-VBoxSystemPropertiesInfo` (release-neutral managed snapshots; the original commands continue to return COM object leases)
 - `New-VBoxMachine`, `Register-VBoxMachine`, `Start-VBoxMachine`, `Stop-VBoxMachine`, `Suspend-VBoxMachine`, `Resume-VBoxMachine`, `Reset-VBoxMachine`, `Send-VBoxPowerButton`, `Send-VBoxSleepButton`
 - `Save-VBoxMachineState`, `New-VBoxSnapshot`, `Remove-VBoxSnapshot`, `Wait-VBoxOperation`
-- `Open-VBoxMedium`, `New-VBoxMedium`, `Get-VBoxMedium`, `Close-VBoxMedium`, `Add-VBoxMediumAttachment`, `Remove-VBoxMediumAttachment`
+- `Open-VBoxMedium`, `New-VBoxMedium`, `Get-VBoxMedium`, `Get-VBoxRegisteredMedium`, `Close-VBoxMedium`, `Add-VBoxMediumAttachment`, `Remove-VBoxMediumAttachment`
 
 
 ## Storage inventory
@@ -115,6 +115,8 @@ try { $delete.WaitForCompletion() } finally { $delete.Dispose() }
 ```
 
 The medium definition remains open after `DeleteStorage`; dispose `$medium` when you have finished with it. `Compact()` and `MoveTo($destination)` are also exposed for formats and states that support those operations.
+
+Use `Get-VBoxRegisteredMedium` to inspect the host's registered media independently of machine attachments. `-DeviceType HardDisk` (or `DVD`/`Floppy`) lists a collection; `-Id` resolves a specific UUID. These are borrowed handles: dispose each returned object when finished. Disposing them releases the COM reference but does not close or unregister the registered medium.
 
 ## Release-neutral host information
 

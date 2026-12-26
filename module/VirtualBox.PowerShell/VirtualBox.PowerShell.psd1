@@ -28,6 +28,7 @@
         'Open-VBoxMedium',
         'New-VBoxMedium',
         'Get-VBoxMedium',
+        'Get-VBoxRegisteredMedium',
         'ConvertTo-VBoxComInterface',
         'Close-VBoxMedium',
         'Add-VBoxMediumAttachment',

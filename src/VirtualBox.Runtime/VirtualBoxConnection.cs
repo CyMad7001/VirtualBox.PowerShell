@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Security;
 using System.Threading;
-using System.Threading;
 using VirtualBox.Interop.V7_2_24;
 
 namespace VirtualBox.Runtime;
@@ -183,6 +182,71 @@ public sealed class VirtualBoxConnection : IDisposable
         return CreateMedium<VirtualBox.Interop.V7_2_24.IMedium>(result, pointer, "IVirtualBox.OpenMedium (7.2)");
     }
 
+    private delegate int MediumCollectionGetter<TVirtualBox>(TVirtualBox virtualBox, out IntPtr safeArrayPointer);
+
+    private static IReadOnlyList<VirtualBoxMedium> GetMediaForRelease<TVirtualBox, TMedium>(
+        TVirtualBox virtualBox,
+        VirtualBoxDeviceType? deviceType,
+        MediumCollectionGetter<TVirtualBox> hardDisks,
+        MediumCollectionGetter<TVirtualBox> dvdImages,
+        MediumCollectionGetter<TVirtualBox> floppyImages)
+        where TMedium : class
+    {
+        var result = new List<VirtualBoxMedium>();
+        try
+        {
+            if (!deviceType.HasValue || deviceType.Value == VirtualBoxDeviceType.HardDisk)
+                result.AddRange(ReadMediumCollection<TVirtualBox, TMedium>(virtualBox, hardDisks, "IVirtualBox.HardDisks"));
+            if (!deviceType.HasValue || deviceType.Value == VirtualBoxDeviceType.DVD)
+                result.AddRange(ReadMediumCollection<TVirtualBox, TMedium>(virtualBox, dvdImages, "IVirtualBox.DVDImages"));
+            if (!deviceType.HasValue || deviceType.Value == VirtualBoxDeviceType.Floppy)
+                result.AddRange(ReadMediumCollection<TVirtualBox, TMedium>(virtualBox, floppyImages, "IVirtualBox.FloppyImages"));
+            return result;
+        }
+        catch
+        {
+            foreach (var medium in result)
+                medium.Dispose();
+            throw;
+        }
+    }
+
+    private static IReadOnlyList<VirtualBoxMedium> ReadMediumCollection<TVirtualBox, TMedium>(
+        TVirtualBox virtualBox,
+        MediumCollectionGetter<TVirtualBox> getter,
+        string operation)
+        where TMedium : class
+    {
+        var result = getter(virtualBox, out var safeArrayPointer);
+        if (result < 0)
+        {
+            if (safeArrayPointer != IntPtr.Zero)
+                ComSafeArrayHandle.FromOwned(safeArrayPointer).Dispose();
+            HResult.ThrowIfFailed(result, operation);
+        }
+        if (safeArrayPointer == IntPtr.Zero)
+            return Array.Empty<VirtualBoxMedium>();
+
+        using var safeArray = ComSafeArrayHandle.FromOwned(safeArrayPointer);
+        var interfaces = ComSafeArrayMarshaller.ReadInterfaceArray<TMedium>(safeArray);
+        var media = new List<VirtualBoxMedium>(interfaces.Count);
+        var index = 0;
+        try
+        {
+            for (; index < interfaces.Count; index++)
+                media.Add(new VirtualBoxMedium(interfaces[index], closeOnDispose: false));
+            return media;
+        }
+        catch
+        {
+            foreach (var medium in media)
+                medium.Dispose();
+            for (; index < interfaces.Count; index++)
+                ComObjectMarshaller.Release(interfaces[index]);
+            throw;
+        }
+    }
+
     private static VirtualBoxMedium CreateMedium<TMedium>(int result, IntPtr pointer, string operation)
         where TMedium : class
     {
@@ -284,6 +348,72 @@ public sealed class VirtualBoxConnection : IDisposable
             (VirtualBox.Interop.V7_2_24.AccessMode)(int)accessMode,
             (VirtualBox.Interop.V7_2_24.DeviceType)(int)deviceType, out var pointer);
         return CreateMedium<VirtualBox.Interop.V7_2_24.IMedium>(result, pointer, "IVirtualBox.CreateMedium (7.2)");
+    }
+
+    /// <summary>Enumerates registered hard disks, DVD images and floppy images.</summary>
+    /// <param name="deviceType">Optional device type filter. When omitted, all three registered collections are returned.</param>
+    /// <returns>Borrowed medium handles. Disposing a returned handle releases its COM reference but does not close or unregister the medium.</returns>
+    public IReadOnlyList<VirtualBoxMedium> GetMedia(VirtualBoxDeviceType? deviceType = null)
+    {
+        if (deviceType.HasValue && !Enum.IsDefined(typeof(VirtualBoxDeviceType), deviceType.Value))
+            throw new ArgumentOutOfRangeException(nameof(deviceType), deviceType, "Unknown VirtualBox medium device type.");
+
+        return Adapter.RawObject switch
+        {
+            VirtualBox.Interop.V6_1_4.IVirtualBox virtualBox => GetMediaForRelease<VirtualBox.Interop.V6_1_4.IVirtualBox, VirtualBox.Interop.V6_1_4.IMedium>(
+                virtualBox, deviceType,
+                (VirtualBox.Interop.V6_1_4.IVirtualBox value, out IntPtr pointer) => value.HardDisks(out pointer),
+                (VirtualBox.Interop.V6_1_4.IVirtualBox value, out IntPtr pointer) => value.DVDImages(out pointer),
+                (VirtualBox.Interop.V6_1_4.IVirtualBox value, out IntPtr pointer) => value.FloppyImages(out pointer)),
+            VirtualBox.Interop.V7_0_6.IVirtualBox virtualBox => GetMediaForRelease<VirtualBox.Interop.V7_0_6.IVirtualBox, VirtualBox.Interop.V7_0_6.IMedium>(
+                virtualBox, deviceType,
+                (VirtualBox.Interop.V7_0_6.IVirtualBox value, out IntPtr pointer) => value.HardDisks(out pointer),
+                (VirtualBox.Interop.V7_0_6.IVirtualBox value, out IntPtr pointer) => value.DVDImages(out pointer),
+                (VirtualBox.Interop.V7_0_6.IVirtualBox value, out IntPtr pointer) => value.FloppyImages(out pointer)),
+            VirtualBox.Interop.V7_1_8.IVirtualBox virtualBox => GetMediaForRelease<VirtualBox.Interop.V7_1_8.IVirtualBox, VirtualBox.Interop.V7_1_8.IMedium>(
+                virtualBox, deviceType,
+                (VirtualBox.Interop.V7_1_8.IVirtualBox value, out IntPtr pointer) => value.HardDisks(out pointer),
+                (VirtualBox.Interop.V7_1_8.IVirtualBox value, out IntPtr pointer) => value.DVDImages(out pointer),
+                (VirtualBox.Interop.V7_1_8.IVirtualBox value, out IntPtr pointer) => value.FloppyImages(out pointer)),
+            VirtualBox.Interop.V7_2_24.IVirtualBox virtualBox => GetMediaForRelease<VirtualBox.Interop.V7_2_24.IVirtualBox, VirtualBox.Interop.V7_2_24.IMedium>(
+                virtualBox, deviceType,
+                (VirtualBox.Interop.V7_2_24.IVirtualBox value, out IntPtr pointer) => value.HardDisks(out pointer),
+                (VirtualBox.Interop.V7_2_24.IVirtualBox value, out IntPtr pointer) => value.DVDImages(out pointer),
+                (VirtualBox.Interop.V7_2_24.IVirtualBox value, out IntPtr pointer) => value.FloppyImages(out pointer)),
+            _ => throw new NotSupportedException("The VirtualBox COM interface does not match a supported release family.")
+        };
+    }
+
+    /// <summary>Finds a registered medium by its VirtualBox UUID.</summary>
+    /// <param name="id">The medium UUID.</param>
+    /// <returns>A borrowed medium handle, or null when no registered medium has that UUID.</returns>
+    public VirtualBoxMedium? FindMedium(string id)
+    {
+        if (string.IsNullOrWhiteSpace(id))
+            throw new ArgumentException("A medium UUID is required.", nameof(id));
+
+        var media = GetMedia();
+        VirtualBoxMedium? match = null;
+        try
+        {
+            foreach (var medium in media)
+            {
+                if (string.Equals(medium.Id, id, StringComparison.OrdinalIgnoreCase))
+                {
+                    match = medium;
+                    break;
+                }
+            }
+            return match;
+        }
+        finally
+        {
+            foreach (var medium in media)
+            {
+                if (!ReferenceEquals(medium, match))
+                    medium.Dispose();
+            }
+        }
     }
 
     /// <summary>Registers a machine previously created or opened by this release-matched connection.</summary>

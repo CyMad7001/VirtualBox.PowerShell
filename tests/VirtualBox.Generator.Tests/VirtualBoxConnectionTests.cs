@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using VirtualBox.Runtime;
 using Xunit;
 
@@ -68,5 +70,40 @@ public sealed class VirtualBoxConnectionTests
         Assert.Equal(typeof(string), parameters[1].ParameterType);
         Assert.Equal(typeof(VirtualBoxAccessMode), parameters[2].ParameterType);
         Assert.Equal(typeof(VirtualBoxDeviceType), parameters[3].ParameterType);
+    }
+
+    [Fact]
+    public void GetMediaReturnsDisposableMediumCollection()
+    {
+        var method = typeof(VirtualBoxConnection).GetMethod(nameof(VirtualBoxConnection.GetMedia));
+        Assert.NotNull(method);
+        Assert.Equal(typeof(IReadOnlyList<VirtualBoxMedium>), method!.ReturnType);
+        Assert.Equal(typeof(VirtualBoxDeviceType?), method.GetParameters()[0].ParameterType);
+    }
+
+    [Fact]
+    public void FindMediumReturnsNullableBorrowedMediumHandle()
+    {
+        var method = typeof(VirtualBoxConnection).GetMethod(nameof(VirtualBoxConnection.FindMedium));
+        Assert.NotNull(method);
+        Assert.Equal(typeof(VirtualBoxMedium), method!.ReturnType);
+        Assert.Equal(typeof(string), method.GetParameters()[0].ParameterType);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void FindMediumRejectsBlankIdBeforeComAccess(string? id)
+    {
+        var connection = (VirtualBoxConnection)RuntimeHelpers.GetUninitializedObject(typeof(VirtualBoxConnection));
+        Assert.Throws<ArgumentException>(() => connection.FindMedium(id!));
+    }
+
+    [Fact]
+    public void GetMediaRejectsUnknownDeviceTypeBeforeComAccess()
+    {
+        var connection = (VirtualBoxConnection)RuntimeHelpers.GetUninitializedObject(typeof(VirtualBoxConnection));
+        Assert.Throws<ArgumentOutOfRangeException>(() => connection.GetMedia((VirtualBoxDeviceType)999));
     }
 }

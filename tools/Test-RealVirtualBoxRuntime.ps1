@@ -252,6 +252,27 @@ try {
                 $createdMedium.DeviceType -ne [VirtualBox.Runtime.VirtualBoxDeviceType]::HardDisk) {
                 throw 'CreateMedium returned metadata that does not match the requested medium definition.'
             }
+            $foundMedium = Get-VBoxRegisteredMedium -Id $createdMedium.Id -Connection $moduleConnection
+            try {
+                if ($null -eq $foundMedium -or $foundMedium.Location -ne $createdMediumPath) {
+                    throw 'FindMedium did not return the registered medium by UUID.'
+                }
+            }
+            finally {
+                if ($null -ne $foundMedium) { $foundMedium.Dispose() }
+            }
+
+            $registeredHardDisks = Get-VBoxRegisteredMedium -DeviceType HardDisk -Connection $moduleConnection
+            try {
+                $registeredMatch = @($registeredHardDisks | Where-Object { $_.Id -eq $createdMedium.Id })
+                if ($registeredMatch.Count -ne 1) {
+                    throw 'GetMedia(HardDisk) did not return the newly registered medium exactly once.'
+                }
+            }
+            finally {
+                foreach ($registeredMedium in $registeredHardDisks) { $registeredMedium.Dispose() }
+            }
+            Write-Host 'PASS: GetMedia enumerated registered media and FindMedium resolved the UUID without closing the registered medium.'
             $createStorageProgress = $null
             try {
                 $createStorageProgress = $createdMedium.CreateBaseStorage([long](16MB), @('Standard'))

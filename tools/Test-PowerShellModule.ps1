@@ -45,6 +45,7 @@ $expectedCommands = @(
     'Open-VBoxMedium',
     'New-VBoxMedium',
     'Get-VBoxMedium',
+    'Get-VBoxRegisteredMedium',
     'ConvertTo-VBoxComInterface',
     'Close-VBoxMedium',
     'Add-VBoxMediumAttachment',
@@ -109,6 +110,15 @@ foreach ($parameterName in @('Format','Location','DeviceType','AccessMode','Conn
 }
 if ($newMediumCommand.Parameters['Connection'].ParameterType -ne [VirtualBox.Runtime.VirtualBoxConnection]) {
     throw 'New-VBoxMedium Connection parameter must be a VirtualBoxConnection.'
+}
+$registeredMediumCommand = Get-Command Get-VBoxRegisteredMedium -Module $module.Name
+foreach ($parameterName in @('Id','DeviceType','Connection')) {
+    if (-not $registeredMediumCommand.Parameters.ContainsKey($parameterName)) {
+        throw "Get-VBoxRegisteredMedium must expose the '$parameterName' parameter."
+    }
+}
+if ($registeredMediumCommand.Parameters['Connection'].ParameterType -ne [VirtualBox.Runtime.VirtualBoxConnection]) {
+    throw 'Get-VBoxRegisteredMedium Connection parameter must be a VirtualBoxConnection.'
 }
 $formatParameterAttributes = @($newMediumCommand.Parameters['Format'].Attributes | Where-Object { $_ -is [System.Management.Automation.ParameterAttribute] })
 if ($formatParameterAttributes.Count -eq 0 -or -not $formatParameterAttributes[0].Mandatory) {
