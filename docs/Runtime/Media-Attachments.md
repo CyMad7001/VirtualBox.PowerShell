@@ -16,6 +16,22 @@ using var medium = connection.CreateMedium(
 
 The installed VirtualBox build must support the requested format and device type. VirtualBox reports unsupported formats, invalid destinations and access errors through the preserved HRESULT exception path.
 
+### Allocate, resize and delete storage
+
+A created medium is only a registered definition until storage is allocated. The medium wrapper exposes asynchronous lifecycle operations and returns an owned `VirtualBoxProgress` for each one:
+
+```csharp
+using var medium = connection.CreateMedium("VDI", path);
+using (var create = medium.CreateBaseStorage(16L * 1024 * 1024, new[] { "Standard" }))
+    create.WaitForCompletion();
+using (var resize = medium.Resize(32L * 1024 * 1024))
+    resize.WaitForCompletion();
+using (var delete = medium.DeleteStorage())
+    delete.WaitForCompletion();
+```
+
+`CreateBaseStorage` accepts format-specific variant names (an empty list asks the format to choose its default). `Resize` changes logical capacity, `Compact` requests format-supported compaction, `MoveTo` relocates the backing file, and `DeleteStorage` removes the backing storage while leaving the medium definition open. Dispose each progress object after completion and dispose the medium when finished. VirtualBox enforces format- and state-specific restrictions and reports them as HRESULT exceptions.
+
 VirtualBoxMachine.AttachDevice attaches a medium to a named storage controller and port/device slot. Passing null attaches an empty device through IMachine.AttachDeviceWithoutMedium. DetachDevice removes the device association; it does not dispose the medium.
 
 For registered machines, attach/detach operations use an exclusive LockType.Write session, mutate the ISession.Machine proxy, save settings while locked, then unlock and release the COM objects. For unregistered machines, operations target the creation object directly; call SaveSettings before registration.

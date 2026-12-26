@@ -101,6 +101,21 @@ finally {
 
 Disposing the returned handle closes the medium definition. Do not confuse `New-VBoxMedium` with creating a disk file: no storage is allocated by this command.
 
+For a hard disk, allocate and manage its backing storage through the returned object. Each method returns a disposable `VirtualBoxProgress`:
+
+```powershell
+$create = $medium.CreateBaseStorage(16MB, @('Standard'))
+try { $create.WaitForCompletion() } finally { $create.Dispose() }
+
+$resize = $medium.Resize(32MB)
+try { $resize.WaitForCompletion() } finally { $resize.Dispose() }
+
+$delete = $medium.DeleteStorage()
+try { $delete.WaitForCompletion() } finally { $delete.Dispose() }
+```
+
+The medium definition remains open after `DeleteStorage`; dispose `$medium` when you have finished with it. `Compact()` and `MoveTo($destination)` are also exposed for formats and states that support those operations.
+
 ## Release-neutral host information
 
 Use the `Info` commands when you want ordinary managed .NET objects instead of release-specific COM interfaces:

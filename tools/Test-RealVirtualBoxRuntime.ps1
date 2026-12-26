@@ -252,7 +252,42 @@ try {
                 $createdMedium.DeviceType -ne [VirtualBox.Runtime.VirtualBoxDeviceType]::HardDisk) {
                 throw 'CreateMedium returned metadata that does not match the requested medium definition.'
             }
-            Write-Host 'PASS: New-VBoxMedium created and returned a release-matched IMedium definition.'
+            $createStorageProgress = $null
+            try {
+                $createStorageProgress = $createdMedium.CreateBaseStorage([long](16MB), @('Standard'))
+                $createStorageProgress.WaitForCompletion(-1)
+            }
+            finally {
+                if ($null -ne $createStorageProgress) { $createStorageProgress.Dispose() }
+            }
+            if (-not (Test-Path -LiteralPath $createdMediumPath -PathType Leaf)) {
+                throw 'CreateBaseStorage completed but did not create the requested backing file.'
+            }
+
+            $resizeProgress = $null
+            try {
+                $resizeProgress = $createdMedium.Resize([long](32MB))
+                $resizeProgress.WaitForCompletion(-1)
+            }
+            finally {
+                if ($null -ne $resizeProgress) { $resizeProgress.Dispose() }
+            }
+            if ($createdMedium.LogicalSize -ne [long](32MB)) {
+                throw 'Resize completed but the medium logical size did not change to 32 MiB.'
+            }
+
+            $deleteStorageProgress = $null
+            try {
+                $deleteStorageProgress = $createdMedium.DeleteStorage()
+                $deleteStorageProgress.WaitForCompletion(-1)
+            }
+            finally {
+                if ($null -ne $deleteStorageProgress) { $deleteStorageProgress.Dispose() }
+            }
+            if (Test-Path -LiteralPath $createdMediumPath) {
+                throw 'DeleteStorage completed but the backing file still exists.'
+            }
+            Write-Host 'PASS: New-VBoxMedium, CreateBaseStorage, Resize and DeleteStorage completed on the installed VirtualBox runtime.'
         }
         finally {
             if ($null -ne $createdMedium) { $createdMedium.Dispose() }

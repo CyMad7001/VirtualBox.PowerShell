@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using System.Threading;
 
 namespace VirtualBox.Runtime;
@@ -109,6 +111,77 @@ public sealed class VirtualBoxMedium : IDisposable
         medium => (VirtualBoxMediumState)ReadEnum(medium, (VirtualBox.Interop.V7_1_8.IMedium item, out VirtualBox.Interop.V7_1_8.MediumState value) => item.RefreshState(out value), "IMedium.RefreshState (7.1)"),
         medium => (VirtualBoxMediumState)ReadEnum(medium, (VirtualBox.Interop.V7_2_24.IMedium item, out VirtualBox.Interop.V7_2_24.MediumState value) => item.RefreshState(out value), "IMedium.RefreshState (7.2)"));
 
+    /// <summary>Creates the backing storage for this medium.</summary>
+    /// <param name="logicalSize">The virtual capacity, in bytes.</param>
+    /// <param name="variants">Format-specific medium variant names. An empty list requests the format default.</param>
+    /// <returns>The asynchronous storage-creation operation.</returns>
+    public VirtualBoxProgress CreateBaseStorage(long logicalSize, IEnumerable<string>? variants = null)
+    {
+        if (logicalSize <= 0)
+            throw new ArgumentOutOfRangeException(nameof(logicalSize), logicalSize, "Logical size must be greater than zero.");
+
+        using var variantArray = ComSafeArrayMarshaller.CreateBstrArray(variants ?? Array.Empty<string>());
+        var variantPointer = variantArray.DangerousGetHandle();
+        return InvokeProgress(
+            (VirtualBox.Interop.V6_1_4.IMedium medium, out IntPtr progress) => medium.CreateBaseStorage(logicalSize, variantPointer, out progress),
+            (VirtualBox.Interop.V7_0_6.IMedium medium, out IntPtr progress) => medium.CreateBaseStorage(logicalSize, variantPointer, out progress),
+            (VirtualBox.Interop.V7_1_8.IMedium medium, out IntPtr progress) => medium.CreateBaseStorage(logicalSize, variantPointer, out progress),
+            (VirtualBox.Interop.V7_2_24.IMedium medium, out IntPtr progress) => medium.CreateBaseStorage(logicalSize, variantPointer, out progress),
+            "IMedium.CreateBaseStorage");
+    }
+
+    /// <summary>Deletes the backing storage for this medium.</summary>
+    /// <returns>The asynchronous storage-deletion operation.</returns>
+    public VirtualBoxProgress DeleteStorage() => InvokeProgress(
+        (VirtualBox.Interop.V6_1_4.IMedium medium, out IntPtr progress) => medium.DeleteStorage(out progress),
+        (VirtualBox.Interop.V7_0_6.IMedium medium, out IntPtr progress) => medium.DeleteStorage(out progress),
+        (VirtualBox.Interop.V7_1_8.IMedium medium, out IntPtr progress) => medium.DeleteStorage(out progress),
+        (VirtualBox.Interop.V7_2_24.IMedium medium, out IntPtr progress) => medium.DeleteStorage(out progress),
+        "IMedium.DeleteStorage");
+
+    /// <summary>Changes the logical capacity of this medium.</summary>
+    /// <param name="logicalSize">The new virtual capacity, in bytes.</param>
+    /// <returns>The asynchronous resize operation.</returns>
+    public VirtualBoxProgress Resize(long logicalSize)
+    {
+        if (logicalSize <= 0)
+            throw new ArgumentOutOfRangeException(nameof(logicalSize), logicalSize, "Logical size must be greater than zero.");
+
+        return InvokeProgress(
+            (VirtualBox.Interop.V6_1_4.IMedium medium, out IntPtr progress) => medium.Resize(logicalSize, out progress),
+            (VirtualBox.Interop.V7_0_6.IMedium medium, out IntPtr progress) => medium.Resize(logicalSize, out progress),
+            (VirtualBox.Interop.V7_1_8.IMedium medium, out IntPtr progress) => medium.Resize(logicalSize, out progress),
+            (VirtualBox.Interop.V7_2_24.IMedium medium, out IntPtr progress) => medium.Resize(logicalSize, out progress),
+            "IMedium.Resize");
+    }
+
+    /// <summary>Compacts the medium's backing storage where the format supports compaction.</summary>
+    /// <returns>The asynchronous compaction operation.</returns>
+    public VirtualBoxProgress Compact() => InvokeProgress(
+        (VirtualBox.Interop.V6_1_4.IMedium medium, out IntPtr progress) => medium.Compact(out progress),
+        (VirtualBox.Interop.V7_0_6.IMedium medium, out IntPtr progress) => medium.Compact(out progress),
+        (VirtualBox.Interop.V7_1_8.IMedium medium, out IntPtr progress) => medium.Compact(out progress),
+        (VirtualBox.Interop.V7_2_24.IMedium medium, out IntPtr progress) => medium.Compact(out progress),
+        "IMedium.Compact");
+
+    /// <summary>Moves the medium backing file to a new location.</summary>
+    /// <param name="location">The destination path or URI.</param>
+    /// <returns>The asynchronous move operation.</returns>
+    public VirtualBoxProgress MoveTo(string location)
+    {
+        if (string.IsNullOrWhiteSpace(location))
+            throw new ArgumentException("A destination location is required.", nameof(location));
+
+        using var locationHandle = BStrHandle.Allocate(location);
+        var locationPointer = locationHandle.DangerousGetHandle();
+        return InvokeProgress(
+            (VirtualBox.Interop.V6_1_4.IMedium medium, out IntPtr progress) => medium.MoveTo(locationPointer, out progress),
+            (VirtualBox.Interop.V7_0_6.IMedium medium, out IntPtr progress) => medium.MoveTo(locationPointer, out progress),
+            (VirtualBox.Interop.V7_1_8.IMedium medium, out IntPtr progress) => medium.MoveTo(locationPointer, out progress),
+            (VirtualBox.Interop.V7_2_24.IMedium medium, out IntPtr progress) => medium.MoveTo(locationPointer, out progress),
+            "IMedium.MoveTo");
+    }
+
     public void Dispose()
     {
         object? medium;
@@ -149,6 +222,42 @@ public sealed class VirtualBoxMedium : IDisposable
         {
             ComObjectMarshaller.Release(medium);
         }
+    }
+
+    private delegate int MediumProgressOperation<TMedium>(TMedium medium, out IntPtr progressPointer);
+
+    private VirtualBoxProgress InvokeProgress(
+        MediumProgressOperation<VirtualBox.Interop.V6_1_4.IMedium> operation61,
+        MediumProgressOperation<VirtualBox.Interop.V7_0_6.IMedium> operation70,
+        MediumProgressOperation<VirtualBox.Interop.V7_1_8.IMedium> operation71,
+        MediumProgressOperation<VirtualBox.Interop.V7_2_24.IMedium> operation72,
+        string operation)
+    {
+        return WithMedium(
+            medium => WrapProgress(medium, operation61, operation + " (6.1)"),
+            medium => WrapProgress(medium, operation70, operation + " (7.0)"),
+            medium => WrapProgress(medium, operation71, operation + " (7.1)"),
+            medium => WrapProgress(medium, operation72, operation + " (7.2)"));
+    }
+
+    private static VirtualBoxProgress WrapProgress<TMedium>(
+        TMedium medium,
+        MediumProgressOperation<TMedium> operation,
+        string operationName)
+    {
+        var result = operation(medium, out var progressPointer);
+        if (result < 0)
+        {
+            if (progressPointer != IntPtr.Zero)
+                Marshal.Release(progressPointer);
+            HResult.ThrowIfFailed(result, operationName);
+        }
+
+        if (progressPointer == IntPtr.Zero)
+            throw new InvalidOperationException(operationName + " succeeded without returning an IProgress interface.");
+
+        var progress = ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IProgress>(progressPointer);
+        return new VirtualBoxProgress(progress);
     }
 
     private T WithMedium<T>(
