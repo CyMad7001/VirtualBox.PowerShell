@@ -1645,7 +1645,7 @@ function New-VBoxMediumStorage {
         [Parameter()][string[]]$Variants = @()
     )
     process {
-        if ($PSCmdlet.ShouldProcess($Medium.Location, "Create $LogicalSize bytes of backing storage")) {
+        if ($PSCmdlet.ShouldProcess($Medium.GetType().Name, "Create $LogicalSize bytes of backing storage")) {
             $Medium.CreateBaseStorage($LogicalSize, $Variants)
         }
     }

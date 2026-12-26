@@ -67,7 +67,7 @@ Disconnect-VirtualBox $connection
 - `Get-VBoxHostInfo`, `Get-VBoxSystemPropertiesInfo` (release-neutral managed snapshots; the original commands continue to return COM object leases)
 - `New-VBoxMachine`, `Register-VBoxMachine`, `Start-VBoxMachine`, `Stop-VBoxMachine`, `Suspend-VBoxMachine`, `Resume-VBoxMachine`, `Reset-VBoxMachine`, `Send-VBoxPowerButton`, `Send-VBoxSleepButton`
 - `Save-VBoxMachineState`, `New-VBoxSnapshot`, `Remove-VBoxSnapshot`, `Wait-VBoxOperation`
-- `Open-VBoxMedium`, `New-VBoxMedium`, `Get-VBoxMedium`, `Get-VBoxRegisteredMedium`, `Close-VBoxMedium`, `Add-VBoxMediumAttachment`, `Remove-VBoxMediumAttachment`
+- `Open-VBoxMedium`, `New-VBoxMedium`, `New-VBoxMediumStorage`, `Remove-VBoxMediumStorage`, `Resize-VBoxMedium`, `Compact-VBoxMedium`, `Move-VBoxMedium`, `Get-VBoxMedium`, `Get-VBoxRegisteredMedium`, `Close-VBoxMedium`, `Add-VBoxMediumAttachment`, `Remove-VBoxMediumAttachment`
 
 
 ## Storage inventory
@@ -101,7 +101,14 @@ finally {
 
 Disposing the returned handle closes the medium definition. Do not confuse `New-VBoxMedium` with creating a disk file: no storage is allocated by this command.
 
-For a hard disk, allocate and manage its backing storage through the returned object. Each method returns a disposable `VirtualBoxProgress`:
+For a hard disk, `New-VBoxMediumStorage` allocates backing storage and returns a disposable `VirtualBoxProgress`. It accepts `-LogicalSize` in bytes, optional format-specific `-Variants`, and supports `-WhatIf`/`-Confirm`. Keep the medium open until the operation completes:
+
+```powershell
+$operation = New-VBoxMediumStorage -Medium $medium -LogicalSize 16GB -Variants Standard
+$operation | Wait-VBoxOperation
+```
+
+The equivalent `VirtualBoxMedium.CreateBaseStorage()` method remains available to .NET callers. The other storage commands return disposable `VirtualBoxProgress` objects:
 
 ```powershell
 $create = $medium.CreateBaseStorage(16MB, @('Standard'))

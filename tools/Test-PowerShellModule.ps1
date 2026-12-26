@@ -160,6 +160,15 @@ $moveMediumCommand = Get-Command Move-VBoxMedium -Module $module.Name
 if ($moveMediumCommand.Parameters['Location'].ParameterType -ne [string]) {
     throw 'Move-VBoxMedium must expose a string Location parameter.'
 }
+$newMediumStorageBinding = @((Get-Command New-VBoxMediumStorage -Module $module.Name).ScriptBlock.Attributes | Where-Object { $_ -is [System.Management.Automation.CmdletBindingAttribute] }) | Select-Object -First 1
+if ($null -eq $newMediumStorageBinding -or -not $newMediumStorageBinding.SupportsShouldProcess) {
+    throw 'New-VBoxMediumStorage must support ShouldProcess.'
+}
+$whatIfMedium = [System.Runtime.CompilerServices.RuntimeHelpers]::GetUninitializedObject([VirtualBox.Runtime.VirtualBoxMedium])
+$whatIfStorageResult = New-VBoxMediumStorage -Medium $whatIfMedium -LogicalSize 1MB -WhatIf
+if ($null -ne $whatIfStorageResult) {
+    throw 'New-VBoxMediumStorage -WhatIf must not invoke storage allocation or return a progress operation.'
+}
 
 $networkAdapterSnapshotCommand = Get-Command Get-VBoxNetworkAdapter -Module $module.Name
 foreach ($parameterName in @('Machine', 'Slot')) {
