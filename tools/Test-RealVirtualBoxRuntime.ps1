@@ -272,6 +272,39 @@ try {
             }
             Write-Host 'PASS: Get-VBoxComInterface queried IMachine from a managed machine handle.'
 
+            $networkAdapterPointer = [IntPtr]::Zero
+            $networkAdapterLease = $null
+            try {
+                $hresult = $machineInterfaceLease.Value.GetNetworkAdapter([uint32]0, [ref]$networkAdapterPointer)
+                if ($hresult -lt 0) {
+                    if ($networkAdapterPointer -ne [IntPtr]::Zero) {
+                        [System.Runtime.InteropServices.Marshal]::Release($networkAdapterPointer) | Out-Null
+                        $networkAdapterPointer = [IntPtr]::Zero
+                    }
+                    throw ("IMachine.GetNetworkAdapter failed: 0x{0:X8}" -f $hresult)
+                }
+                if ($networkAdapterPointer -eq [IntPtr]::Zero) {
+                    throw 'IMachine.GetNetworkAdapter succeeded without returning an interface pointer.'
+                }
+
+                $ownedNetworkAdapterPointer = $networkAdapterPointer
+                $networkAdapterPointer = [IntPtr]::Zero
+                $networkAdapterLease = ConvertTo-VBoxComInterface -Pointer $ownedNetworkAdapterPointer `
+                    -InterfaceName 'INetworkAdapter' -Connection $moduleConnection
+                $enabled = 0
+                $hresult = $networkAdapterLease.Value.Enabled([ref]$enabled)
+                if ($hresult -lt 0) {
+                    throw ("INetworkAdapter.Enabled failed: 0x{0:X8}" -f $hresult)
+                }
+                Write-Host 'PASS: ConvertTo-VBoxComInterface converted an IMachine child pointer to INetworkAdapter.'
+            }
+            finally {
+                if ($networkAdapterPointer -ne [IntPtr]::Zero) {
+                    [System.Runtime.InteropServices.Marshal]::Release($networkAdapterPointer) | Out-Null
+                }
+                if ($null -ne $networkAdapterLease) { $networkAdapterLease.Dispose() }
+            }
+
             $moduleMedium = $null
             $mediumInterfaceLease = $null
             try {

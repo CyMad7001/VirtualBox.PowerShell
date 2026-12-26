@@ -117,7 +117,46 @@ try {
 }
 ```
 
-`-InterfaceName` is the generated interface name without its namespace (for example `IVirtualBox`, `IMachine`, `IMedium`, `IHost` or `ISystemProperties`). When `-InputObject` is a connection, `-ObjectKind` selects `Root`, `Host` or `SystemProperties`. ## Finding an attached medium
+`-InterfaceName` is the generated interface name without its namespace (for example `IVirtualBox`, `IMachine`, `IMedium`, `IHost` or `ISystemProperties`). When `-InputObject` is a connection, `-ObjectKind` selects `Root`, `Host` or `SystemProperties`. ## Converting child COM interface pointers
+
+The generated interop methods deliberately expose interface out-parameters as `IntPtr` so native reference ownership stays explicit. Use `ConvertTo-VBoxComInterface` to consume the owned pointer and create a disposable, release-specific `ComObjectLease<T>`:
+
+```powershell
+$machineLease = Get-VBoxComInterface -InputObject $machine -InterfaceName IMachine -Connection $connection
+$adapterLease = $null
+$adapterPointer = [IntPtr]::Zero
+try {
+    $hresult = $machineLease.Value.GetNetworkAdapter([uint32]0, [ref]$adapterPointer)
+    if ($hresult -lt 0) {
+        if ($adapterPointer -ne [IntPtr]::Zero) {
+            [System.Runtime.InteropServices.Marshal]::Release($adapterPointer) | Out-Null
+            $adapterPointer = [IntPtr]::Zero
+        }
+        throw ("IMachine.GetNetworkAdapter failed: 0x{0:X8}" -f $hresult)
+    }
+    if ($adapterPointer -eq [IntPtr]::Zero) { throw 'GetNetworkAdapter returned a null interface pointer.' }
+
+    $ownedPointer = $adapterPointer
+    $adapterPointer = [IntPtr]::Zero
+    $adapterLease = ConvertTo-VBoxComInterface -Pointer $ownedPointer `
+        -InterfaceName INetworkAdapter -Connection $connection
+
+    $enabled = 0
+    $hresult = $adapterLease.Value.Enabled([ref]$enabled)
+    if ($hresult -lt 0) { throw ("INetworkAdapter.Enabled failed: 0x{0:X8}" -f $hresult) }
+    [bool]$enabled
+} finally {
+    if ($adapterPointer -ne [IntPtr]::Zero) {
+        [System.Runtime.InteropServices.Marshal]::Release($adapterPointer) | Out-Null
+    }
+    if ($null -ne $adapterLease) { $adapterLease.Dispose() }
+    $machineLease.Dispose()
+}
+```
+
+`ConvertTo-VBoxComInterface` consumes one owned interface reference. Only pass a non-zero pointer returned by a successful generated COM method; do not pass borrowed pointers or call `Marshal.Release` on the pointer after conversion. On Windows, the command also releases the pointer if interface validation fails before marshalling begins.
+
+## Finding an attached medium
 
 `Get-VBoxMedium` obtains a live medium handle from a machine's storage-controller attachment. It uses the machine's controller name, port and device slot, so it works for media already registered with VirtualBox; use `Open-VBoxMedium` when opening a medium by location instead. The returned attachment handle is borrowed: disposing it releases its COM reference without closing or detaching the medium.
 

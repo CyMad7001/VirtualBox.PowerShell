@@ -41,6 +41,7 @@ $expectedCommands = @(
     'Get-VBoxMediumAttachment',
     'Open-VBoxMedium',
     'Get-VBoxMedium',
+    'ConvertTo-VBoxComInterface',
     'Close-VBoxMedium',
     'Add-VBoxMediumAttachment',
     'Remove-VBoxMediumAttachment',
@@ -134,6 +135,19 @@ $machineAcceptsPipeline = @($machineParameter.Attributes | Where-Object {
 }).Count -gt 0
 if (-not $machineAcceptsPipeline) {
     throw 'Get-VBoxMedium Machine must accept pipeline input.'
+}
+
+$convertCommand = Get-Command ConvertTo-VBoxComInterface -Module $module.Name
+foreach ($parameterName in @('Pointer', 'InterfaceName', 'Connection')) {
+    if (-not $convertCommand.Parameters.ContainsKey($parameterName)) {
+        throw "ConvertTo-VBoxComInterface must expose the '$parameterName' parameter."
+    }
+}
+if ($convertCommand.Parameters['Pointer'].ParameterType -ne [IntPtr]) {
+    throw 'ConvertTo-VBoxComInterface Pointer parameter must be IntPtr.'
+}
+if ($convertCommand.Parameters['Connection'].ParameterType -ne [VirtualBox.Runtime.VirtualBoxConnection]) {
+    throw 'ConvertTo-VBoxComInterface Connection parameter must be a VirtualBoxConnection.'
 }
 
 $connectCommand = Get-Command Connect-VirtualBox -Module $module.Name

@@ -287,6 +287,87 @@ function Get-VBoxStorageController {
     process { $Machine.GetStorageControllers() }
 }
 
+function ConvertTo-VBoxComInterface {
+    <#
+    .SYNOPSIS
+    Converts an owned raw COM interface pointer into a disposable, typed lease.
+    .DESCRIPTION
+    Consumes exactly one owned COM interface reference for every non-zero pointer supplied on Windows, including when interface validation or marshalling fails. Use pointers returned by generated COM methods with an interface out parameter. Do not pass borrowed pointers or release the pointer after calling this command.
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory=$true)]
+        [IntPtr]$Pointer,
+        [Parameter(Mandatory=$true)]
+        [ValidatePattern('^[A-Za-z_][A-Za-z0-9_]*$')]
+        [string]$InterfaceName,
+        [Parameter(Mandatory=$true)]
+        [VirtualBox.Runtime.VirtualBoxConnection]$Connection
+    )
+
+    if ($Pointer -eq [IntPtr]::Zero) {
+        throw 'The COM interface pointer is null.'
+    }
+    if ([Environment]::OSVersion.Platform -ne [System.PlatformID]::Win32NT) {
+        throw 'COM interface pointers can only be converted on Windows.'
+    }
+
+    $ownershipTransferred = $false
+    $rawObject = $null
+    try {
+        $profile = [VirtualBox.Runtime.VirtualBoxReleaseProfile]::Resolve($Connection.Version)
+        $interopAssembly = [AppDomain]::CurrentDomain.GetAssemblies() |
+            Where-Object { $_.GetName().Name -eq 'VirtualBox.Interop' } |
+            Select-Object -First 1
+        if ($null -eq $interopAssembly) {
+            throw 'VirtualBox.Interop is not loaded. Import the VirtualBox.PowerShell module and build its module payload first.'
+        }
+
+        $interfaceTypeName = $profile.InteropNamespace + '.' + $InterfaceName
+        $interfaceType = $interopAssembly.GetType($interfaceTypeName, $false, $false)
+        if ($null -eq $interfaceType) {
+            throw "Interface '$InterfaceName' does not exist in the selected VirtualBox $($profile.Major).$($profile.Minor) interop contract."
+        }
+        if (-not $interfaceType.IsInterface -or -not $interfaceType.IsImport -or
+            $interfaceType.GetCustomAttributes([System.Runtime.InteropServices.GuidAttribute], $false).Count -ne 1) {
+            throw "Type '$InterfaceName' is not a generated COM interface with an explicit Guid attribute."
+        }
+
+        $runtimeAssembly = [VirtualBox.Runtime.VirtualBoxConnection].Assembly
+        $leaseDefinition = $runtimeAssembly.GetType('VirtualBox.Runtime.ComObjectLease`1', $true)
+        $closedLeaseType = $leaseDefinition.MakeGenericType(@($interfaceType))
+        $marshallerType = [VirtualBox.Runtime.ComObjectMarshaller]
+        $fromOwnedMethod = $marshallerType.GetMethods([System.Reflection.BindingFlags]::Public -bor [System.Reflection.BindingFlags]::Static) |
+            Where-Object {
+                $_.Name -eq 'FromOwnedIUnknown' -and $_.IsGenericMethodDefinition -and
+                $_.GetParameters().Length -eq 1 -and $_.GetParameters()[0].ParameterType -eq [IntPtr]
+            } |
+            Select-Object -First 1
+        if ($null -eq $fromOwnedMethod) {
+            throw 'The runtime does not expose the owned COM interface pointer converter.'
+        }
+
+        $typedFromOwnedMethod = $fromOwnedMethod.MakeGenericMethod(@($interfaceType))
+        $ownershipTransferred = $true
+        $rawObject = $typedFromOwnedMethod.Invoke($null, [object[]]@($Pointer))
+        try {
+            $lease = [Activator]::CreateInstance($closedLeaseType, [object[]]@($rawObject))
+        } catch {
+            [VirtualBox.Runtime.ComObjectMarshaller]::Release($rawObject)
+            $rawObject = $null
+            throw
+        }
+        Write-Output -NoEnumerate $lease
+    } catch [System.Reflection.TargetInvocationException] {
+        if ($null -ne $_.Exception.InnerException) { throw $_.Exception.InnerException }
+        throw
+    } finally {
+        if (-not $ownershipTransferred) {
+            [System.Runtime.InteropServices.Marshal]::Release($Pointer) | Out-Null
+        }
+    }
+}
+
 function Get-VBoxMedium {
     [CmdletBinding()]
     param(
@@ -1289,4 +1370,4 @@ function Remove-VBoxMachineNetworkAdapterNatRedirect {
     }
 }
 
-Export-ModuleMember -Function Connect-VirtualBox,Disconnect-VirtualBox,Get-VBoxVersion,Get-VBoxComInterface,Get-VBoxMachine,New-VBoxMachine,Open-VBoxMachine,Register-VBoxMachine,Set-VBoxMachine,Remove-VBoxMachine,Get-VBoxStorageController,Add-VBoxStorageController,Remove-VBoxStorageController,Set-VBoxStorageControllerPortCount,Set-VBoxStorageControllerType,Set-VBoxStorageControllerUseHostIOCache,Set-VBoxStorageControllerBootable,Get-VBoxMediumAttachment,Open-VBoxMedium,Get-VBoxMedium,Close-VBoxMedium,Add-VBoxMediumAttachment,Remove-VBoxMediumAttachment,Get-VBoxMachineSummary,Get-VBoxMachineAcpiStatus,Get-VBoxMachineConfiguration,Get-VBoxMachineExtraData,Set-VBoxMachineExtraData,Get-VBoxMachineGroups,Get-VBoxCurrentSnapshot,Get-VBoxSnapshot,Restore-VBoxSnapshot,Get-VBoxHostUsbDevice,Get-VBoxHostNetworkInterface,Get-VBoxMachineGuestProperty,Get-VBoxMachineSharedFolder,Add-VBoxMachineSharedFolder,Remove-VBoxMachineSharedFolder,Get-VBoxMachineUsbController,Get-VBoxMachineUsbDeviceFilter,Get-VBoxHostUsbDeviceFilter,Get-VBoxMachineNetworkAdapter,Set-VBoxMachineNetworkAdapter,Get-VBoxMachineNetworkAdapterProperty,Set-VBoxMachineNetworkAdapterProperty,Get-VBoxMachineNetworkAdapterNatEngine,Set-VBoxMachineNetworkAdapterNatEngine,Add-VBoxMachineNetworkAdapterNatRedirect,Remove-VBoxMachineNetworkAdapterNatRedirect,Get-VBoxMachineGuestProperties,Set-VBoxMachineGuestProperty,Remove-VBoxMachineGuestProperty,Get-VBoxHost,Get-VBoxSystemProperties,Get-VBoxHostInfo,Get-VBoxSystemPropertiesInfo,Start-VBoxMachine,Stop-VBoxMachine,Suspend-VBoxMachine,Resume-VBoxMachine,Reset-VBoxMachine,Send-VBoxPowerButton,Send-VBoxSleepButton,Save-VBoxMachineState,New-VBoxSnapshot,Remove-VBoxSnapshot,Wait-VBoxOperation
+Export-ModuleMember -Function Connect-VirtualBox,Disconnect-VirtualBox,Get-VBoxVersion,Get-VBoxComInterface,Get-VBoxMachine,New-VBoxMachine,Open-VBoxMachine,Register-VBoxMachine,Set-VBoxMachine,Remove-VBoxMachine,Get-VBoxStorageController,Add-VBoxStorageController,Remove-VBoxStorageController,Set-VBoxStorageControllerPortCount,Set-VBoxStorageControllerType,Set-VBoxStorageControllerUseHostIOCache,Set-VBoxStorageControllerBootable,Get-VBoxMediumAttachment,Open-VBoxMedium,Get-VBoxMedium,ConvertTo-VBoxComInterface,Close-VBoxMedium,Add-VBoxMediumAttachment,Remove-VBoxMediumAttachment,Get-VBoxMachineSummary,Get-VBoxMachineAcpiStatus,Get-VBoxMachineConfiguration,Get-VBoxMachineExtraData,Set-VBoxMachineExtraData,Get-VBoxMachineGroups,Get-VBoxCurrentSnapshot,Get-VBoxSnapshot,Restore-VBoxSnapshot,Get-VBoxHostUsbDevice,Get-VBoxHostNetworkInterface,Get-VBoxMachineGuestProperty,Get-VBoxMachineSharedFolder,Add-VBoxMachineSharedFolder,Remove-VBoxMachineSharedFolder,Get-VBoxMachineUsbController,Get-VBoxMachineUsbDeviceFilter,Get-VBoxHostUsbDeviceFilter,Get-VBoxMachineNetworkAdapter,Set-VBoxMachineNetworkAdapter,Get-VBoxMachineNetworkAdapterProperty,Set-VBoxMachineNetworkAdapterProperty,Get-VBoxMachineNetworkAdapterNatEngine,Set-VBoxMachineNetworkAdapterNatEngine,Add-VBoxMachineNetworkAdapterNatRedirect,Remove-VBoxMachineNetworkAdapterNatRedirect,Get-VBoxMachineGuestProperties,Set-VBoxMachineGuestProperty,Remove-VBoxMachineGuestProperty,Get-VBoxHost,Get-VBoxSystemProperties,Get-VBoxHostInfo,Get-VBoxSystemPropertiesInfo,Start-VBoxMachine,Stop-VBoxMachine,Suspend-VBoxMachine,Resume-VBoxMachine,Reset-VBoxMachine,Send-VBoxPowerButton,Send-VBoxSleepButton,Save-VBoxMachineState,New-VBoxSnapshot,Remove-VBoxSnapshot,Wait-VBoxOperation
