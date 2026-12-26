@@ -145,6 +145,28 @@ try {
 
 Use the C# example below for direct calls to COM methods with `out` parameters; it invokes the generated interface strongly typed rather than through PowerShell's late-bound binder.
 
+Storage controllers expose release-neutral snapshots through `Get-VBoxStorageController` and independently owned COM leases through `Get-VBoxStorageControllerInterface`. The interface cmdlet supports lookup by name or by bus and instance:
+
+```powershell
+$controller = Get-VBoxStorageController -Machine $machine | Select-Object -First 1
+$controllerLease = Get-VBoxStorageControllerInterface -Machine $machine `
+    -Name $controller.Name -Connection $connection
+try {
+    [Runtime.InteropServices.Marshal]::IsComObject($controllerLease.Value)
+} finally {
+    $controllerLease.Dispose()
+}
+
+$bus = [Enum]::Parse([VirtualBox.Runtime.VirtualBoxStorageBus], $controller.Bus, $true)
+$controllerLease = Get-VBoxStorageControllerInterface -Machine $machine `
+    -Bus $bus -Instance $controller.Instance -Connection $connection
+try {
+    [Runtime.InteropServices.Marshal]::IsComObject($controllerLease.Value)
+} finally {
+    $controllerLease.Dispose()
+}
+```
+
 The runtime API is also available directly in C#. Use an interface from the same release family as the machine:
 
 ```csharp
@@ -154,6 +176,12 @@ using var adapterLease = machine.GetNetworkAdapterInterface<
 var hresult = adapterLease.Value.Enabled(out var enabled);
 System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(hresult);
 Console.WriteLine(enabled != 0);
+
+using var controllerLease = machine.GetStorageControllerInterface<
+    VirtualBox.Interop.V7_2_24.IStorageController>("SATA Controller");
+var controllerHresult = controllerLease.Value.PortCount(out var portCount);
+System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(controllerHresult);
+Console.WriteLine(portCount);
 ```
 
 ## Converting owned COM interface pointers

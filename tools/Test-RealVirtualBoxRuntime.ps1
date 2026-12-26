@@ -316,6 +316,34 @@ try {
                 if ($null -ne $networkAdapterLease) { $networkAdapterLease.Dispose() }
             }
 
+            $storageControllerLeaseByName = $null
+            $storageControllerLeaseByInstance = $null
+            try {
+                $storageControllerSnapshot = @(Get-VBoxStorageController -Machine $moduleMachine | Select-Object -First 1)
+                if ($storageControllerSnapshot.Count -eq 0) {
+                    throw 'The integration machine has no storage controller to query.'
+                }
+                $storageControllerSnapshot = $storageControllerSnapshot[0]
+                $storageControllerLeaseByName = Get-VBoxStorageControllerInterface -Machine $moduleMachine `
+                    -Name $storageControllerSnapshot.Name -Connection $moduleConnection
+                if (-not [System.Runtime.InteropServices.Marshal]::IsComObject($storageControllerLeaseByName.Value)) {
+                    throw 'Get-VBoxStorageControllerInterface -Name returned a non-COM value.'
+                }
+                Write-Host 'PASS: Get-VBoxStorageControllerInterface resolved IStorageController by name.'
+
+                $storageBus = [Enum]::Parse([VirtualBox.Runtime.VirtualBoxStorageBus], [string]$storageControllerSnapshot.Bus, $true)
+                $storageControllerLeaseByInstance = Get-VBoxStorageControllerInterface -Machine $moduleMachine `
+                    -Bus $storageBus -Instance ([uint32]$storageControllerSnapshot.Instance) -Connection $moduleConnection
+                if (-not [System.Runtime.InteropServices.Marshal]::IsComObject($storageControllerLeaseByInstance.Value)) {
+                    throw 'Get-VBoxStorageControllerInterface -Bus/-Instance returned a non-COM value.'
+                }
+                Write-Host 'PASS: Get-VBoxStorageControllerInterface resolved IStorageController by bus and instance.'
+            }
+            finally {
+                if ($null -ne $storageControllerLeaseByInstance) { $storageControllerLeaseByInstance.Dispose() }
+                if ($null -ne $storageControllerLeaseByName) { $storageControllerLeaseByName.Dispose() }
+            }
+
             $moduleMedium = $null
             $mediumInterfaceLease = $null
             try {

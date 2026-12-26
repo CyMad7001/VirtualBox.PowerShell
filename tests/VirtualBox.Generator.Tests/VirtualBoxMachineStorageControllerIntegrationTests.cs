@@ -59,6 +59,15 @@ public sealed class VirtualBoxMachineStorageControllerIntegrationTests
             Assert.True(controller.UseHostIOCache);
             Assert.True(controller.Bootable);
 
+            if (apiVersion!.StartsWith("6.1", StringComparison.OrdinalIgnoreCase))
+                AssertTypedStorageController<VirtualBox.Interop.V6_1_4.IStorageController>(machine, controllerName, controller.Instance, value => ReadPortCount(value, "6.1"));
+            else if (apiVersion!.StartsWith("7.0", StringComparison.OrdinalIgnoreCase))
+                AssertTypedStorageController<VirtualBox.Interop.V7_0_6.IStorageController>(machine, controllerName, controller.Instance, value => ReadPortCount(value, "7.0"));
+            else if (apiVersion!.StartsWith("7.1", StringComparison.OrdinalIgnoreCase))
+                AssertTypedStorageController<VirtualBox.Interop.V7_1_8.IStorageController>(machine, controllerName, controller.Instance, value => ReadPortCount(value, "7.1"));
+            else if (apiVersion!.StartsWith("7.2", StringComparison.OrdinalIgnoreCase))
+                AssertTypedStorageController<VirtualBox.Interop.V7_2_24.IStorageController>(machine, controllerName, controller.Instance, value => ReadPortCount(value, "7.2"));
+
             machine.RemoveStorageController(controllerName);
             Assert.False(machine.GetStorageControllers().Any(item => item.Name == controllerName));
         }
@@ -73,4 +82,46 @@ public sealed class VirtualBoxMachineStorageControllerIntegrationTests
             }
         }
     }
+
+    private static void AssertTypedStorageController<TInterface>(
+        VirtualBoxMachine machine,
+        string name,
+        uint instance,
+        Func<TInterface, uint> readPortCount)
+        where TInterface : class
+    {
+        using var byName = machine.GetStorageControllerInterface<TInterface>(name);
+        using var byInstance = machine.GetStorageControllerInterface<TInterface>(VirtualBoxStorageBus.SATA, instance);
+        Assert.Equal(4u, readPortCount(byName.Value));
+        Assert.Equal(4u, readPortCount(byInstance.Value));
+    }
+
+    private static uint ReadPortCount(VirtualBox.Interop.V6_1_4.IStorageController controller, string release)
+    {
+        var result = controller.PortCount(out var portCount);
+        Assert.True(result >= 0, "IStorageController.PortCount (" + release + ") failed: 0x" + result.ToString("X8"));
+        return portCount;
+    }
+
+    private static uint ReadPortCount(VirtualBox.Interop.V7_0_6.IStorageController controller, string release)
+    {
+        var result = controller.PortCount(out var portCount);
+        Assert.True(result >= 0, "IStorageController.PortCount (" + release + ") failed: 0x" + result.ToString("X8"));
+        return portCount;
+    }
+
+    private static uint ReadPortCount(VirtualBox.Interop.V7_1_8.IStorageController controller, string release)
+    {
+        var result = controller.PortCount(out var portCount);
+        Assert.True(result >= 0, "IStorageController.PortCount (" + release + ") failed: 0x" + result.ToString("X8"));
+        return portCount;
+    }
+
+    private static uint ReadPortCount(VirtualBox.Interop.V7_2_24.IStorageController controller, string release)
+    {
+        var result = controller.PortCount(out var portCount);
+        Assert.True(result >= 0, "IStorageController.PortCount (" + release + ") failed: 0x" + result.ToString("X8"));
+        return portCount;
+    }
+
 }

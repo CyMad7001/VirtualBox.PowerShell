@@ -17,6 +17,7 @@
         'Get-VBoxNetworkAdapterInterface',
         'Get-VBoxMachine',
         'Get-VBoxStorageController',
+        'Get-VBoxStorageControllerInterface',
         'Add-VBoxStorageController',
         'Remove-VBoxStorageController',
         'Set-VBoxStorageControllerPortCount',

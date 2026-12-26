@@ -288,23 +288,110 @@ public sealed partial class VirtualBoxMachine : IDisposable
             {
                 case "VirtualBox.Interop.V6_1_4":
                     result = ((VirtualBox.Interop.V6_1_4.IMachine)adapter.RawObject).GetNetworkAdapter(slot, out pointer);
-                    return CreateNetworkAdapterLease<TInterface>(result, pointer, "IMachine.GetNetworkAdapter (6.1)");
+                    return CreateOwnedInterfaceLease<TInterface>(result, pointer, "IMachine.GetNetworkAdapter (6.1)");
                 case "VirtualBox.Interop.V7_0_6":
                     result = ((VirtualBox.Interop.V7_0_6.IMachine)adapter.RawObject).GetNetworkAdapter(slot, out pointer);
-                    return CreateNetworkAdapterLease<TInterface>(result, pointer, "IMachine.GetNetworkAdapter (7.0)");
+                    return CreateOwnedInterfaceLease<TInterface>(result, pointer, "IMachine.GetNetworkAdapter (7.0)");
                 case "VirtualBox.Interop.V7_1_8":
                     result = ((VirtualBox.Interop.V7_1_8.IMachine)adapter.RawObject).GetNetworkAdapter(slot, out pointer);
-                    return CreateNetworkAdapterLease<TInterface>(result, pointer, "IMachine.GetNetworkAdapter (7.1)");
+                    return CreateOwnedInterfaceLease<TInterface>(result, pointer, "IMachine.GetNetworkAdapter (7.1)");
                 case "VirtualBox.Interop.V7_2_24":
                     result = ((VirtualBox.Interop.V7_2_24.IMachine)adapter.RawObject).GetNetworkAdapter(slot, out pointer);
-                    return CreateNetworkAdapterLease<TInterface>(result, pointer, "IMachine.GetNetworkAdapter (7.2)");
+                    return CreateOwnedInterfaceLease<TInterface>(result, pointer, "IMachine.GetNetworkAdapter (7.2)");
                 default:
                     throw new NotSupportedException("The machine adapter does not identify a supported VirtualBox release family.");
             }
         }
     }
 
-    private static ComObjectLease<TInterface> CreateNetworkAdapterLease<TInterface>(int resultCode, IntPtr pointer, string operation)
+    /// <summary>Gets an independently owned, release-matched COM interface for a storage controller by name.</summary>
+    /// <typeparam name="TInterface">A generated COM interface implemented by the storage controller, normally IStorageController.</typeparam>
+    /// <remarks>The interface must belong to the same generated release namespace as this machine. Dispose the returned lease.</remarks>
+    public ComObjectLease<TInterface> GetStorageControllerInterface<TInterface>(string name) where TInterface : class
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("A storage-controller name is required.", nameof(name));
+
+        var interfaceType = typeof(TInterface);
+        if (!interfaceType.IsInterface || !interfaceType.IsImport ||
+            !Attribute.IsDefined(interfaceType, typeof(System.Runtime.InteropServices.GuidAttribute), inherit: false))
+            throw new ArgumentException("The requested type must be a generated COM interface with an explicit Guid attribute.", nameof(TInterface));
+
+        lock (_lifetimeSync)
+        {
+            var adapter = _adapter ?? throw new ObjectDisposedException(nameof(VirtualBoxMachine));
+            var interopNamespace = InteropNamespace;
+            if (!string.Equals(interfaceType.Namespace, interopNamespace, StringComparison.Ordinal))
+                throw new ArgumentException("Use an interface from the same VirtualBox release namespace as this machine.", nameof(TInterface));
+
+            using var nameHandle = BStrHandle.Allocate(name);
+            var namePointer = nameHandle.DangerousGetHandle();
+            int result;
+            IntPtr pointer;
+            switch (interopNamespace)
+            {
+                case "VirtualBox.Interop.V6_1_4":
+                    result = ((VirtualBox.Interop.V6_1_4.IMachine)adapter.RawObject).GetStorageControllerByName(namePointer, out pointer);
+                    return CreateOwnedInterfaceLease<TInterface>(result, pointer, "IMachine.GetStorageControllerByName (6.1)");
+                case "VirtualBox.Interop.V7_0_6":
+                    result = ((VirtualBox.Interop.V7_0_6.IMachine)adapter.RawObject).GetStorageControllerByName(namePointer, out pointer);
+                    return CreateOwnedInterfaceLease<TInterface>(result, pointer, "IMachine.GetStorageControllerByName (7.0)");
+                case "VirtualBox.Interop.V7_1_8":
+                    result = ((VirtualBox.Interop.V7_1_8.IMachine)adapter.RawObject).GetStorageControllerByName(namePointer, out pointer);
+                    return CreateOwnedInterfaceLease<TInterface>(result, pointer, "IMachine.GetStorageControllerByName (7.1)");
+                case "VirtualBox.Interop.V7_2_24":
+                    result = ((VirtualBox.Interop.V7_2_24.IMachine)adapter.RawObject).GetStorageControllerByName(namePointer, out pointer);
+                    return CreateOwnedInterfaceLease<TInterface>(result, pointer, "IMachine.GetStorageControllerByName (7.2)");
+                default:
+                    throw new NotSupportedException("The machine adapter does not identify a supported VirtualBox release family.");
+            }
+        }
+    }
+
+    /// <summary>Gets an independently owned, release-matched COM interface for a storage controller by bus and instance.</summary>
+    /// <typeparam name="TInterface">A generated COM interface implemented by the storage controller, normally IStorageController.</typeparam>
+    /// <remarks>The interface must belong to the same generated release namespace as this machine. Dispose the returned lease.</remarks>
+    public ComObjectLease<TInterface> GetStorageControllerInterface<TInterface>(VirtualBoxStorageBus bus, uint instance)
+        where TInterface : class
+    {
+        if (!Enum.IsDefined(typeof(VirtualBoxStorageBus), bus))
+            throw new ArgumentOutOfRangeException(nameof(bus), bus, "Unknown VirtualBox storage bus.");
+
+        var interfaceType = typeof(TInterface);
+        if (!interfaceType.IsInterface || !interfaceType.IsImport ||
+            !Attribute.IsDefined(interfaceType, typeof(System.Runtime.InteropServices.GuidAttribute), inherit: false))
+            throw new ArgumentException("The requested type must be a generated COM interface with an explicit Guid attribute.", nameof(TInterface));
+
+        lock (_lifetimeSync)
+        {
+            var adapter = _adapter ?? throw new ObjectDisposedException(nameof(VirtualBoxMachine));
+            var interopNamespace = InteropNamespace;
+            if (!string.Equals(interfaceType.Namespace, interopNamespace, StringComparison.Ordinal))
+                throw new ArgumentException("Use an interface from the same VirtualBox release namespace as this machine.", nameof(TInterface));
+
+            int result;
+            IntPtr pointer;
+            switch (interopNamespace)
+            {
+                case "VirtualBox.Interop.V6_1_4":
+                    result = ((VirtualBox.Interop.V6_1_4.IMachine)adapter.RawObject).GetStorageControllerByInstance((VirtualBox.Interop.V6_1_4.StorageBus)(int)bus, instance, out pointer);
+                    return CreateOwnedInterfaceLease<TInterface>(result, pointer, "IMachine.GetStorageControllerByInstance (6.1)");
+                case "VirtualBox.Interop.V7_0_6":
+                    result = ((VirtualBox.Interop.V7_0_6.IMachine)adapter.RawObject).GetStorageControllerByInstance((VirtualBox.Interop.V7_0_6.StorageBus)(int)bus, instance, out pointer);
+                    return CreateOwnedInterfaceLease<TInterface>(result, pointer, "IMachine.GetStorageControllerByInstance (7.0)");
+                case "VirtualBox.Interop.V7_1_8":
+                    result = ((VirtualBox.Interop.V7_1_8.IMachine)adapter.RawObject).GetStorageControllerByInstance((VirtualBox.Interop.V7_1_8.StorageBus)(int)bus, instance, out pointer);
+                    return CreateOwnedInterfaceLease<TInterface>(result, pointer, "IMachine.GetStorageControllerByInstance (7.1)");
+                case "VirtualBox.Interop.V7_2_24":
+                    result = ((VirtualBox.Interop.V7_2_24.IMachine)adapter.RawObject).GetStorageControllerByInstance((VirtualBox.Interop.V7_2_24.StorageBus)(int)bus, instance, out pointer);
+                    return CreateOwnedInterfaceLease<TInterface>(result, pointer, "IMachine.GetStorageControllerByInstance (7.2)");
+                default:
+                    throw new NotSupportedException("The machine adapter does not identify a supported VirtualBox release family.");
+            }
+        }
+    }
+
+    private static ComObjectLease<TInterface> CreateOwnedInterfaceLease<TInterface>(int resultCode, IntPtr pointer, string operation)
         where TInterface : class
     {
         if (resultCode < 0)

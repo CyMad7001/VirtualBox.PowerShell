@@ -34,6 +34,7 @@ $expectedCommands = @(
     'Set-VBoxMachine',
     'Remove-VBoxMachine',
     'Get-VBoxStorageController',
+    'Get-VBoxStorageControllerInterface',
     'Add-VBoxStorageController',
     'Remove-VBoxStorageController',
     'Set-VBoxStorageControllerPortCount',
@@ -310,6 +311,32 @@ foreach ($commandName in @('Get-VBoxStorageController', 'Get-VBoxMediumAttachmen
 if ($null -eq $machineType.GetMethod('GetStorageControllers') -or $null -eq $machineType.GetMethod('GetMediumAttachments')) {
     throw 'VirtualBoxMachine must expose both managed storage inventory methods.'
 }
+$storageControllerInterfaceCommand = Get-Command Get-VBoxStorageControllerInterface -Module $module.Name
+foreach ($parameterName in @('Machine', 'Name', 'Bus', 'Instance', 'Connection')) {
+    if (-not $storageControllerInterfaceCommand.Parameters.ContainsKey($parameterName)) {
+        throw "Get-VBoxStorageControllerInterface must expose the '$parameterName' parameter."
+    }
+}
+if ($storageControllerInterfaceCommand.Parameters['Machine'].ParameterType -ne [VirtualBox.Runtime.VirtualBoxMachine]) {
+    throw 'Get-VBoxStorageControllerInterface Machine parameter must be a VirtualBoxMachine.'
+}
+if ($storageControllerInterfaceCommand.Parameters['Name'].ParameterType -ne [string]) {
+    throw 'Get-VBoxStorageControllerInterface Name parameter must be a String.'
+}
+if ($storageControllerInterfaceCommand.Parameters['Bus'].ParameterType -ne [VirtualBox.Runtime.VirtualBoxStorageBus]) {
+    throw 'Get-VBoxStorageControllerInterface Bus parameter must be a VirtualBoxStorageBus.'
+}
+if ($storageControllerInterfaceCommand.Parameters['Instance'].ParameterType -ne [uint32]) {
+    throw 'Get-VBoxStorageControllerInterface Instance parameter must be UInt32.'
+}
+if ($storageControllerInterfaceCommand.Parameters['Connection'].ParameterType -ne [VirtualBox.Runtime.VirtualBoxConnection]) {
+    throw 'Get-VBoxStorageControllerInterface Connection parameter must be a VirtualBoxConnection.'
+}
+if (@($storageControllerInterfaceCommand.ParameterSets.Name) -notcontains 'ByName' -or
+    @($storageControllerInterfaceCommand.ParameterSets.Name) -notcontains 'ByInstance') {
+    throw 'Get-VBoxStorageControllerInterface must expose ByName and ByInstance parameter sets.'
+}
+
 
 foreach ($methodName in @('GetConfigurationInfo', 'GetExtraData', 'GetExtraDataKeys', 'GetGroups', 'GetCurrentSnapshotInfo', 'FindSnapshotInfo', 'RestoreSnapshot', 'GetGuestProperty', 'GetGuestProperties', 'GetSharedFolders', 'GetUsbControllers', 'GetNetworkAdapter', 'GetUsbDeviceFilters', 'SetGuestProperty', 'DeleteGuestProperty')) {
     if ($null -eq $machineType.GetMethod($methodName)) {
