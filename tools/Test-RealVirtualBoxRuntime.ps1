@@ -272,6 +272,12 @@ try {
             }
             Write-Host 'PASS: Get-VBoxComInterface queried IMachine from a managed machine handle.'
 
+            $networkAdapterSnapshot = Get-VBoxNetworkAdapter -Machine $moduleMachine -Slot ([uint32]0)
+            if ($null -eq $networkAdapterSnapshot -or $networkAdapterSnapshot.Slot -ne [uint32]0) {
+                throw 'Get-VBoxNetworkAdapter did not return the requested slot snapshot.'
+            }
+            Write-Host 'PASS: Get-VBoxNetworkAdapter returned a release-neutral network adapter configuration snapshot.'
+
             $releaseProfile = [VirtualBox.Runtime.VirtualBoxReleaseProfile]::Resolve($moduleConnection.Version)
             $interopAssembly = [AppDomain]::CurrentDomain.GetAssemblies() |
                 Where-Object { $_.GetName().Name -eq 'VirtualBox.Interop' } |

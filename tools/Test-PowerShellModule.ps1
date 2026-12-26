@@ -26,6 +26,7 @@ $expectedCommands = @(
     'Disconnect-VirtualBox',
     'Get-VBoxVersion',
     'Get-VBoxComInterface',
+    'Get-VBoxNetworkAdapter',
     'Get-VBoxNetworkAdapterInterface',
     'Get-VBoxMachine',
     'New-VBoxMachine',
@@ -94,6 +95,19 @@ $expectedCommands = @(
 $actualCommands = @(Get-Command -Module $module.Name -CommandType Function | Select-Object -ExpandProperty Name)
 $missing = @($expectedCommands | Where-Object { $_ -notin $actualCommands })
 if ($missing.Count -gt 0) { throw "Module is missing expected exported functions: $($missing -join ', ')" }
+
+$networkAdapterSnapshotCommand = Get-Command Get-VBoxNetworkAdapter -Module $module.Name
+foreach ($parameterName in @('Machine', 'Slot')) {
+    if (-not $networkAdapterSnapshotCommand.Parameters.ContainsKey($parameterName)) {
+        throw "Get-VBoxNetworkAdapter must expose the '$parameterName' parameter."
+    }
+}
+if ($networkAdapterSnapshotCommand.Parameters['Machine'].ParameterType -ne [VirtualBox.Runtime.VirtualBoxMachine]) {
+    throw 'Get-VBoxNetworkAdapter Machine parameter must be a VirtualBoxMachine.'
+}
+if ($networkAdapterSnapshotCommand.Parameters['Slot'].ParameterType -ne [uint32]) {
+    throw 'Get-VBoxNetworkAdapter Slot parameter must be UInt32.'
+}
 
 $networkAdapterCommand = Get-Command Get-VBoxNetworkAdapterInterface -Module $module.Name
 foreach ($parameterName in @('Machine', 'Slot', 'Connection')) {

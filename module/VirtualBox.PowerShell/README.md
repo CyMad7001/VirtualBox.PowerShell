@@ -123,17 +123,27 @@ try {
 
 For common child objects such as network adapters, use `Get-VBoxNetworkAdapterInterface`. It calls the release-specific `IMachine.GetNetworkAdapter` method through the generated C# interface rather than PowerShell's late-bound COM binder, and returns an independently owned `ComObjectLease<T>`:
 
+For ordinary configuration reads, prefer the release-neutral snapshot cmdlet. It avoids PowerShell's late-bound COM dispatch for `out` parameters:
+
+```powershell
+$adapter = Get-VBoxNetworkAdapter -Machine $machine -Slot 0
+$adapter.Enabled
+$adapter.MACAddress
+$adapter.AttachmentType
+```
+
+When direct access to the generated COM interface is required, acquire a disposable lease and do not forget to release it:
+
 ```powershell
 $adapterLease = Get-VBoxNetworkAdapterInterface -Machine $machine -Slot 0 -Connection $connection
 try {
-    $enabled = 0
-    $hresult = $adapterLease.Value.Enabled([ref]$enabled)
-    if ($hresult -lt 0) { [Runtime.InteropServices.Marshal]::ThrowExceptionForHR($hresult) }
-    [bool]$enabled
+    [Runtime.InteropServices.Marshal]::IsComObject($adapterLease.Value)
 } finally {
     $adapterLease.Dispose()
 }
 ```
+
+Use the C# example below for direct calls to COM methods with `out` parameters; it invokes the generated interface strongly typed rather than through PowerShell's late-bound binder.
 
 The runtime API is also available directly in C#. Use an interface from the same release family as the machine:
 

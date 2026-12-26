@@ -13,6 +13,7 @@
         'Disconnect-VirtualBox',
         'Get-VBoxVersion',
         'Get-VBoxComInterface',
+        'Get-VBoxNetworkAdapter',
         'Get-VBoxNetworkAdapterInterface',
         'Get-VBoxMachine',
         'Get-VBoxStorageController',
