@@ -352,9 +352,8 @@ try {
             $mergeSourceState = $mergeBaseMedium.RefreshState()
             $mergeTargetState = $mergeChildMedium.RefreshState()
             Write-Host "Merge preconditions: source-state=$mergeSourceState; target-state=$mergeTargetState"
-            $sourceLocked = ($mergeSourceState -eq [VirtualBox.Runtime.VirtualBoxMediumState]::LockedRead) -or ($mergeSourceState -eq [VirtualBox.Runtime.VirtualBoxMediumState]::LockedWrite)
-            $targetLocked = ($mergeTargetState -eq [VirtualBox.Runtime.VirtualBoxMediumState]::LockedRead) -or ($mergeTargetState -eq [VirtualBox.Runtime.VirtualBoxMediumState]::LockedWrite)
-            if ($sourceLocked -or $targetLocked) {
+            if ($mergeSourceState -in @([VirtualBox.Runtime.VirtualBoxMediumState]::LockedRead, [VirtualBox.Runtime.VirtualBoxMediumState]::LockedWrite) -or
+                $mergeTargetState -in @([VirtualBox.Runtime.VirtualBoxMediumState]::LockedRead, [VirtualBox.Runtime.VirtualBoxMediumState]::LockedWrite)) {
                 throw "MergeTo precondition failed: source or target medium is locked (source=$mergeSourceState; target=$mergeTargetState)."
             }
 
@@ -368,15 +367,16 @@ try {
             }
             catch {
                 $mergeProgress = $null
-                $mergeFailureMessage = $_.Exception.ToString()
-                Write-Host "MergeTo failed: $mergeFailureMessage"
+                Write-Host "MergeTo failed: $($_.Exception.ToString())"
                 $serviceLogDirectory = Join-Path $env:USERPROFILE '.VirtualBox'
                 if (Test-Path -LiteralPath $serviceLogDirectory -PathType Container) {
-                    $serviceLogs = @(Get-ChildItem -LiteralPath $serviceLogDirectory -Filter 'VBoxSVC.log*' -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 2)
-                    foreach ($serviceLog in $serviceLogs) {
-                        Write-Host "--- VBoxSVC diagnostic: $($serviceLog.FullName) ---"
-                        Get-Content -LiteralPath $serviceLog.FullName -Tail 120
-                    }
+                    Get-ChildItem -LiteralPath $serviceLogDirectory -Filter 'VBoxSVC.log*' -File -ErrorAction SilentlyContinue |
+                        Sort-Object LastWriteTime -Descending |
+                        Select-Object -First 2 |
+                        ForEach-Object {
+                            Write-Host "--- VBoxSVC diagnostic: $($_.FullName) ---"
+                            Get-Content -LiteralPath $_.FullName -Tail 120
+                        }
                 }
                 throw
             }
