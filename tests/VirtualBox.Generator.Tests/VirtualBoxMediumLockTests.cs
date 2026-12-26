@@ -49,22 +49,34 @@ public sealed class VirtualBoxMediumLockTests
     }
 
     [Fact]
-    public void DisposeReleasesTokenAndNotifiesOwnerWhenAbandonFails()
+    public void DisposeKeepsTokenAndOwnerGuardWhenAbandonFailsAndAllowsRetry()
     {
         var lease = new TrackingDisposable(() => { });
+        var abandonAttempts = 0;
         var ownerReleaseCount = 0;
         var mediumLock = new VirtualBox.Runtime.VirtualBoxMediumLock(
             lease,
-            () => throw new InvalidOperationException("Abandon failed."),
+            () =>
+            {
+                if (System.Threading.Interlocked.Increment(ref abandonAttempts) == 1)
+                    throw new InvalidOperationException("Abandon failed.");
+            },
             () => ownerReleaseCount++,
             VirtualBox.Runtime.VirtualBoxMediumLockMode.Write);
 
         Assert.Throws<InvalidOperationException>(() => mediumLock.Dispose());
 
+        Assert.Equal(1, abandonAttempts);
+        Assert.Equal(0, lease.DisposeCount);
+        Assert.Equal(0, ownerReleaseCount);
+        Assert.False(mediumLock.IsDisposed);
+
+        mediumLock.Dispose();
+
+        Assert.Equal(2, abandonAttempts);
         Assert.Equal(1, lease.DisposeCount);
         Assert.Equal(1, ownerReleaseCount);
         Assert.True(mediumLock.IsDisposed);
-        mediumLock.Dispose();
     }
 
     private sealed class TrackingDisposable : IDisposable

@@ -1,10 +1,9 @@
 using System;
-using System.Threading;
 
 namespace VirtualBox.Runtime;
 
 /// <summary>Owns the IToken returned by IMedium.LockRead or IMedium.LockWrite.</summary>
-/// <remarks>Dispose this handle to abandon and release the medium lock. The finalizer releases the token reference if disposal is omitted.</remarks>
+/// <remarks>Dispose this handle to abandon and release the medium lock. The finalizer makes a best-effort Abandon attempt; explicit disposal is required for deterministic release.</remarks>
 public sealed class VirtualBoxMediumLock : IDisposable
 {
     private sealed class TokenState
@@ -21,6 +20,7 @@ public sealed class VirtualBoxMediumLock : IDisposable
         public Action OnDisposed { get; }
     }
 
+    private readonly object _sync = new();
     private TokenState? _state;
 
     internal VirtualBoxMediumLock(
@@ -40,40 +40,49 @@ public sealed class VirtualBoxMediumLock : IDisposable
     public VirtualBoxMediumLockMode Mode { get; }
 
     /// <summary>Gets whether the token has already been abandoned and released.</summary>
-    public bool IsDisposed => Volatile.Read(ref _state) is null;
+    public bool IsDisposed
+    {
+        get { lock (_sync) return _state is null; }
+    }
 
     /// <summary>Abandons the token and releases the medium lock.</summary>
     public void Dispose()
     {
-        try
+        lock (_sync)
         {
-            DisposeCore(abandon: true);
-        }
-        finally
-        {
-            GC.SuppressFinalize(this);
+            var state = _state;
+            if (state is null)
+            {
+                GC.SuppressFinalize(this);
+                return;
+            }
+
+            // Keep the token and owner guard intact if Abandon fails so callers can retry.
+            state.Abandon();
+            _state = null;
+            try { state.TokenLease.Dispose(); }
+            finally
+            {
+                try { state.OnDisposed(); }
+                finally { GC.SuppressFinalize(this); }
+            }
         }
     }
 
     ~VirtualBoxMediumLock()
     {
-        try { DisposeCore(abandon: false); }
-        catch { }
-    }
-
-    private void DisposeCore(bool abandon)
-    {
-        var state = Interlocked.Exchange(ref _state, null);
-        if (state is null) return;
-
         try
         {
-            if (abandon) state.Abandon();
+            lock (_sync)
+            {
+                var state = _state;
+                if (state is null) return;
+                state.Abandon();
+                _state = null;
+                try { state.TokenLease.Dispose(); }
+                finally { state.OnDisposed(); }
+            }
         }
-        finally
-        {
-            try { state.TokenLease.Dispose(); }
-            finally { state.OnDisposed(); }
-        }
+        catch { }
     }
 }

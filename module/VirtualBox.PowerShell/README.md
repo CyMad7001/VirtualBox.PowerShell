@@ -329,7 +329,7 @@ finally {
 }
 ```
 
-A medium cannot be disposed while one or more lock handles remain active; `VirtualBoxMedium.Dispose()` throws until those handles are released. The lock handle calls `IToken.Abandon()` and releases its owned COM reference. If a handle is abandoned without explicit disposal, its finalizer releases the token reference as a last resort.
+A medium cannot be disposed while one or more lock handles remain active; `VirtualBoxMedium.Dispose()` throws until those handles are released. The lock handle calls `IToken.Abandon()` and releases its owned COM reference. If a handle is abandoned without explicit disposal, its finalizer makes a best-effort `IToken.Abandon()` attempt. Do not rely on finalization for timely unlock: the API reference-count fallback can trigger asynchronous cleanup. Explicit `Unlock-VBoxMedium` is required for deterministic release. If `Unlock-VBoxMedium` reports an `Abandon()` failure, the handle remains active (`IsDisposed` is false) and can be retried; the medium remains protected from disposal.
 
 ## Finding an attached medium
 
