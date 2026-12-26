@@ -354,6 +354,12 @@ try {
             Write-Host "Merge progress type: $($mergeProgress.GetType().FullName)"
             $mergeProgress.WaitForCompletion(-1)
             $mergeProgress.Dispose()
+            $completionFlags = [System.Reflection.BindingFlags]::Instance -bor [System.Reflection.BindingFlags]::NonPublic
+            $completionActionField = $mergeProgress.GetType().GetField('_completionAction', $completionFlags)
+            $sourceRawObjectField = $mergeBaseMedium.GetType().GetField('_rawObject', $completionFlags)
+            $completionActionPending = $null -ne $completionActionField.GetValue($mergeProgress)
+            $sourceRawObjectPresent = $null -ne $sourceRawObjectField.GetValue($mergeBaseMedium)
+            Write-Host "Merge callback diagnostics: callback-pending=$completionActionPending; source-raw-object-present=$sourceRawObjectPresent"
             $mergeProgress = $null
 
             $baseBackingExists = Test-Path -LiteralPath $mergeBasePath -PathType Leaf
