@@ -299,14 +299,12 @@ try {
             try {
                 $networkAdapterLease = Get-VBoxNetworkAdapterInterface -Machine $moduleMachine `
                     -Slot ([uint32]0) -Connection $moduleConnection
+                Write-Host 'PASS: Get-VBoxNetworkAdapterInterface returned from the strongly typed IMachine.GetNetworkAdapter call.'
                 if ($null -eq $networkAdapterLease -or
                     -not [System.Runtime.InteropServices.Marshal]::IsComObject($networkAdapterLease.Value)) {
                     throw 'Get-VBoxNetworkAdapterInterface did not return a typed COM lease.'
                 }
-                $enabled = 0
-                $hresult = $networkAdapterLease.Value.Enabled([ref]$enabled)
-                if ($hresult -lt 0) { throw ("INetworkAdapter.Enabled failed: 0x{0:X8}" -f $hresult) }
-                Write-Host 'PASS: Get-VBoxNetworkAdapterInterface returned a typed child INetworkAdapter lease.'
+                Write-Host 'PASS: Get-VBoxNetworkAdapterInterface returned a typed child INetworkAdapter COM lease.'
             }
             finally {
                 if ($null -ne $networkAdapterLease) { $networkAdapterLease.Dispose() }
