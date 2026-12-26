@@ -191,6 +191,14 @@ $whatIfMoveResult = Move-VBoxMedium -Medium $whatIfMedium -Location 'C:\VBoxMedi
 if ($null -ne $whatIfDeleteResult -or $null -ne $whatIfResizeResult -or $null -ne $whatIfCompactResult -or $null -ne $whatIfMoveResult) {
     throw 'Medium storage operation -WhatIf must not invoke COM or return a progress operation.'
 }
+$mergeMediumCommand = Get-Command Merge-VBoxMedium -Module $module.Name
+if ($null -eq $mergeMediumCommand -or -not $mergeMediumCommand.Parameters.ContainsKey('Medium') -or -not $mergeMediumCommand.Parameters.ContainsKey('Target')) {
+    throw 'Merge-VBoxMedium must expose Medium and Target parameters.'
+}
+$mergeMediumBinding = @($mergeMediumCommand.ScriptBlock.Attributes | Where-Object { $_ -is [System.Management.Automation.CmdletBindingAttribute] }) | Select-Object -First 1
+if ($null -eq $mergeMediumBinding -or -not $mergeMediumBinding.SupportsShouldProcess -or $mergeMediumBinding.ConfirmImpact -ne 'High') {
+    throw 'Merge-VBoxMedium must require high-impact ShouldProcess confirmation.'
+}
 $copyMediumCommand = Get-Command Copy-VBoxMedium -Module $module.Name
 $copyMediumBaseCommand = Get-Command Copy-VBoxMediumBase -Module $module.Name
 $resizeMediumCloneCommand = Get-Command Resize-VBoxMediumClone -Module $module.Name

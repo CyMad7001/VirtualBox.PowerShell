@@ -67,7 +67,7 @@ Disconnect-VirtualBox $connection
 - `Get-VBoxHostInfo`, `Get-VBoxSystemPropertiesInfo` (release-neutral managed snapshots; the original commands continue to return COM object leases)
 - `New-VBoxMachine`, `Register-VBoxMachine`, `Start-VBoxMachine`, `Stop-VBoxMachine`, `Suspend-VBoxMachine`, `Resume-VBoxMachine`, `Reset-VBoxMachine`, `Send-VBoxPowerButton`, `Send-VBoxSleepButton`
 - `Save-VBoxMachineState`, `New-VBoxSnapshot`, `Remove-VBoxSnapshot`, `Wait-VBoxOperation`
-- `Open-VBoxMedium`, `New-VBoxMedium`, `New-VBoxMediumStorage`, `New-VBoxDifferencingMediumStorage`, `Copy-VBoxMedium`, `Copy-VBoxMediumBase`, `Resize-VBoxMediumClone`, `Lock-VBoxMediumRead`, `Lock-VBoxMediumWrite`, `Unlock-VBoxMedium`, `Remove-VBoxMediumStorage`, `Resize-VBoxMedium`, `Compact-VBoxMedium`, `Move-VBoxMedium`, `Get-VBoxMedium`, `Get-VBoxRegisteredMedium`, `Close-VBoxMedium`, `Add-VBoxMediumAttachment`, `Remove-VBoxMediumAttachment`
+- `Open-VBoxMedium`, `New-VBoxMedium`, `New-VBoxMediumStorage`, `New-VBoxDifferencingMediumStorage`, `Merge-VBoxMedium`, `Copy-VBoxMedium`, `Copy-VBoxMediumBase`, `Resize-VBoxMediumClone`, `Lock-VBoxMediumRead`, `Lock-VBoxMediumWrite`, `Unlock-VBoxMedium`, `Remove-VBoxMediumStorage`, `Resize-VBoxMedium`, `Compact-VBoxMedium`, `Move-VBoxMedium`, `Get-VBoxMedium`, `Get-VBoxRegisteredMedium`, `Close-VBoxMedium`, `Add-VBoxMediumAttachment`, `Remove-VBoxMediumAttachment`
 
 
 ## Storage inventory
@@ -440,3 +440,7 @@ Both commands support `-WhatIf` and `-Confirm`. `New-VBoxMachine` accepts `-Sett
 `Remove-VBoxMachine` supports `-WhatIf`/`-Confirm` and returns asynchronous cleanup progress. Its default `UnregisterOnly` mode preserves media; `-CleanupMode Full` is destructive and can delete attached media.
 
 Set-VBoxMachine batches the supplied configuration changes and calls SaveSettings() once; it supports -WhatIf, -Confirm and -PassThru.
+
+### Destructive medium merge
+
+`Merge-VBoxMedium -Medium $source -Target $base` merges a differencing medium into its target. This is destructive: VirtualBox deletes the source and intermediate differencing media. The cmdlet uses high-impact `-Confirm` and supports `-WhatIf`. The source wrapper is invalidated only after the operation succeeds; disposing the returned progress object waits for completion. Keep the target open and dispose any other wrappers for affected chain media.

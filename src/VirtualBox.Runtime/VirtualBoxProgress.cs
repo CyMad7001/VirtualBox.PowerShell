@@ -11,12 +11,16 @@ public sealed class VirtualBoxProgress : IDisposable
     private IProgress? _progress;
     private ISession? _session;
     private Action? _releaseSessionAction;
+    private Action? _completionAction;
+    private readonly bool _waitForCompletionOnDispose;
 
-    internal VirtualBoxProgress(IProgress progress, ISession? session = null, Action? releaseSessionAction = null)
+    internal VirtualBoxProgress(IProgress progress, ISession? session = null, Action? releaseSessionAction = null, Action? completionAction = null, bool waitForCompletionOnDispose = false)
     {
         _progress = progress ?? throw new ArgumentNullException(nameof(progress));
         _session = session;
         _releaseSessionAction = releaseSessionAction;
+        _completionAction = completionAction;
+        _waitForCompletionOnDispose = waitForCompletionOnDispose;
     }
 
     /// <summary>
@@ -67,8 +71,11 @@ public sealed class VirtualBoxProgress : IDisposable
         }
     }
 
-    public void WaitForCompletion(int timeoutMilliseconds = -1) =>
+    public void WaitForCompletion(int timeoutMilliseconds = -1)
+    {
         WaitForCompletion(Raw, timeoutMilliseconds);
+        NotifyCompletion();
+    }
 
     public void Cancel() => HResult.ThrowIfFailed(Raw.Cancel(), "IProgress.Cancel");
 
@@ -87,11 +94,12 @@ public sealed class VirtualBoxProgress : IDisposable
             // order: it drops the operation progress reference before unlocking
             // the session. Unlocking first can leave VBoxHeadless holding the VM
             // lock after SaveState has reported completion (notably on 6.1).
-            if (_session is not null && progress is not null)
+            if (progress is not null && (_session is not null || _waitForCompletionOnDispose))
             {
                 HResult.ThrowIfFailed(progress.Completed(out var completed), "IProgress.Completed");
                 if (completed == 0)
                     WaitForCompletion(progress, -1);
+                NotifyCompletion();
             }
         }
         finally
@@ -120,6 +128,12 @@ public sealed class VirtualBoxProgress : IDisposable
 
         HResult.ThrowIfFailed(progress.ResultCode(out var resultCode), "IProgress.ResultCode");
         HResult.ThrowIfFailed(resultCode, "VirtualBox asynchronous operation");
+    }
+
+    private void NotifyCompletion()
+    {
+        var completionAction = Interlocked.Exchange(ref _completionAction, null);
+        completionAction?.Invoke();
     }
 
     private IProgress Raw => _progress ?? throw new ObjectDisposedException(nameof(VirtualBoxProgress));

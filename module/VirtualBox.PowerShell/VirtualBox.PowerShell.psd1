@@ -92,6 +92,7 @@
         'Remove-VBoxMediumStorage',
         'New-VBoxMediumStorage',
         'New-VBoxDifferencingMediumStorage',
+        'Merge-VBoxMedium',
         'Copy-VBoxMedium',
         'Copy-VBoxMediumBase',
         'Resize-VBoxMediumClone',

@@ -6,7 +6,7 @@ The variant argument is marshalled as `SAFEARRAY(VT_I4)` using the generated `Me
 
 Clone operations are asynchronous. Keep the source, target and optional parent medium handles open until the progress operation completes, and explicitly call `WaitForCompletion()` before disposing the progress handle. The current progress wrapper only waits automatically for operations associated with a session; medium clone operations have no session dependency.
 
-`IMedium.MergeTo` is intentionally not included in this slice: it deletes and uninitializes the source and intermediate media, so it requires separate wrapper invalidation and destructive PowerShell confirmation semantics.
+`IMedium.MergeTo` is exposed for all four release families. It is destructive: VirtualBox deletes the source and intermediate differencing media. `VirtualBoxProgress` accepts a one-shot completion callback; the source wrapper is invalidated and its COM reference released only after `WaitForCompletion` reports success. Disposing a merge progress wrapper waits for completion before releasing the progress interface. If the asynchronous operation fails, the callback is not run and the source wrapper remains valid. `Merge-VBoxMedium` uses high-impact `ShouldProcess` confirmation and supports `-WhatIf`. Other wrappers held by callers for intermediate media cannot be discovered by the runtime and must be disposed by the caller.
 
 
 The same release-profile rule applies to machine partial operations and connection-level root access. See [Release-profile COM dispatch](Release-Profile-Dispatch.md) for the repository-wide invariant.

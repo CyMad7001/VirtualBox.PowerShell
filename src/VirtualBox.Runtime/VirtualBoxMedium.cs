@@ -248,6 +248,30 @@ public sealed class VirtualBoxMedium : IDisposable
                 out progress), "IMedium.CreateDiffStorage (7.2)"));
     }
 
+    /// <summary>Merges this differencing medium into the specified target medium.</summary>
+    /// <param name="target">The distinct target medium to receive the merged contents.</param>
+    /// <returns>The asynchronous merge operation.</returns>
+    /// <remarks>
+    /// Merge is destructive: on successful completion VirtualBox deletes this medium and any
+    /// intermediate differencing media. This wrapper is invalidated only after the progress
+    /// operation reports success. Disposing the returned progress handle waits for completion.
+    /// Keep the target open until the operation completes, and dispose any other wrappers for
+    /// media in the affected differencing chain.
+    /// </remarks>
+    public VirtualBoxProgress MergeTo(VirtualBoxMedium target)
+    {
+        if (target is null) throw new ArgumentNullException(nameof(target));
+        if (ReferenceEquals(this, target))
+            throw new ArgumentException("The merge target must be a distinct medium.", nameof(target));
+
+        return WithMediumAndRelated(
+            target, null,
+            (source, targetMedium, _) => Merge(source, targetMedium, (VirtualBox.Interop.V6_1_4.IMedium item, IntPtr targetPointer, out IntPtr progress) => item.MergeTo(targetPointer, out progress), "IMedium.MergeTo (6.1)"),
+            (source, targetMedium, _) => Merge(source, targetMedium, (VirtualBox.Interop.V7_0_6.IMedium item, IntPtr targetPointer, out IntPtr progress) => item.MergeTo(targetPointer, out progress), "IMedium.MergeTo (7.0)"),
+            (source, targetMedium, _) => Merge(source, targetMedium, (VirtualBox.Interop.V7_1_8.IMedium item, IntPtr targetPointer, out IntPtr progress) => item.MergeTo(targetPointer, out progress), "IMedium.MergeTo (7.1)"),
+            (source, targetMedium, _) => Merge(source, targetMedium, (VirtualBox.Interop.V7_2_24.IMedium item, IntPtr targetPointer, out IntPtr progress) => item.MergeTo(targetPointer, out progress), "IMedium.MergeTo (7.2)"));
+    }
+
     /// <summary>Creates a clone of this medium, optionally using a specified parent for a differencing image.</summary>
     /// <param name="target">The distinct target medium to populate.</param>
     /// <param name="variants">VirtualBox MediumVariant enum names. An empty list selects Standard.</param>
@@ -522,6 +546,59 @@ public sealed class VirtualBoxMedium : IDisposable
         return new VirtualBoxProgress(progress);
     }
 
+    private delegate int MediumMergeOperation<TMedium>(TMedium medium, IntPtr targetPointer, out IntPtr progressPointer);
+
+    private VirtualBoxProgress Merge<TMedium>(TMedium source, TMedium target, MediumMergeOperation<TMedium> operation, string operationName)
+        where TMedium : class
+    {
+        if (_activeLocks > 0)
+            throw new InvalidOperationException("Cannot merge a medium while lock handles acquired through this wrapper remain active.");
+
+        var targetPointer = IntPtr.Zero;
+        IntPtr progressPointer = IntPtr.Zero;
+        try
+        {
+            targetPointer = ComObjectMarshaller.GetInterfacePointer(target);
+            var result = operation(source, targetPointer, out progressPointer);
+            if (result < 0)
+            {
+                if (progressPointer != IntPtr.Zero)
+                {
+                    Marshal.Release(progressPointer);
+                    progressPointer = IntPtr.Zero;
+                }
+                HResult.ThrowIfFailed(result, operationName);
+            }
+            if (progressPointer == IntPtr.Zero)
+                throw new InvalidOperationException(operationName + " succeeded without returning an IProgress interface.");
+
+            var progress = ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IProgress>(progressPointer);
+            progressPointer = IntPtr.Zero;
+            return new VirtualBoxProgress(progress, completionAction: InvalidateAfterMerge, waitForCompletionOnDispose: true);
+        }
+        finally
+        {
+            if (progressPointer != IntPtr.Zero) Marshal.Release(progressPointer);
+            if (targetPointer != IntPtr.Zero) Marshal.Release(targetPointer);
+        }
+    }
+
+    private void InvalidateAfterMerge()
+    {
+        object? medium;
+        lock (_lifetimeSync)
+        {
+            if (_activeLocks > 0)
+                throw new InvalidOperationException("The medium cannot be invalidated while lock handles remain active.");
+            medium = _rawObject;
+            _rawObject = null;
+        }
+
+        // Merge has already deleted/uninitialized this medium. Release our COM reference
+        // without calling IMedium.Close on an object whose storage no longer exists.
+        ComObjectMarshaller.Release(medium);
+    }
+
     private static int InvokeClone<TMedium>(
         TMedium source,
         TMedium target,
@@ -579,6 +656,8 @@ public sealed class VirtualBoxMedium : IDisposable
             var sourceObject = _rawObject ?? throw new ObjectDisposedException(nameof(VirtualBoxMedium));
             var targetObject = target._rawObject ?? throw new ObjectDisposedException(nameof(target));
             var parentObject = parent is null ? null : (parent._rawObject ?? throw new ObjectDisposedException(nameof(parent)));
+            if (_activeLocks > 0 || target._activeLocks > 0 || (parent is not null && parent._activeLocks > 0))
+                throw new InvalidOperationException("Medium operations cannot run while source, target or parent lock handles remain active.");
             if (!string.Equals(target._interopNamespace, _interopNamespace, StringComparison.Ordinal) ||
                 (parent is not null && !string.Equals(parent._interopNamespace, _interopNamespace, StringComparison.Ordinal)))
                 throw new NotSupportedException("Source, target and parent media must use the same VirtualBox release profile.");

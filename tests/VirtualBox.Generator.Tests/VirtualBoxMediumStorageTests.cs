@@ -30,6 +30,39 @@ public sealed class VirtualBoxMediumStorageTests
     }
 
     [Fact]
+    public void MergeToRejectsNullTarget()
+    {
+        var medium = CreateUninitializedMedium();
+        Assert.Throws<ArgumentNullException>(() => medium.MergeTo(null!));
+    }
+
+    [Fact]
+    public void MergeToRejectsTheSameMediumAsTarget()
+    {
+        var medium = CreateUninitializedMedium();
+        Assert.Throws<ArgumentException>(() => medium.MergeTo(medium));
+    }
+
+    [Fact]
+    public void MergeToIsPresentWithTheExpectedPointerAbiInEverySupportedRelease()
+    {
+        AssertMergeSignature<VirtualBox.Interop.V6_1_4.IMedium>();
+        AssertMergeSignature<VirtualBox.Interop.V7_0_6.IMedium>();
+        AssertMergeSignature<VirtualBox.Interop.V7_1_8.IMedium>();
+        AssertMergeSignature<VirtualBox.Interop.V7_2_24.IMedium>();
+    }
+
+    private static void AssertMergeSignature<TMedium>()
+    {
+        var method = typeof(TMedium).GetMethod("MergeTo");
+        Assert.NotNull(method);
+        var parameters = method!.GetParameters();
+        Assert.Equal(typeof(IntPtr), parameters[0].ParameterType);
+        Assert.Equal(typeof(IntPtr).MakeByRefType(), parameters[1].ParameterType);
+        Assert.Equal(typeof(int), method.ReturnType);
+    }
+
+    [Fact]
     public void CloneToRejectsNullTarget()
     {
         var medium = CreateUninitializedMedium();
