@@ -7,6 +7,7 @@ namespace VirtualBox.Runtime;
 /// <remarks>Dispose closes the medium. Detach it from every machine before disposing it.</remarks>
 public sealed class VirtualBoxMedium : IDisposable
 {
+    private readonly object _lifetimeSync = new object();
     private object? _rawObject;
 
     internal VirtualBoxMedium(object rawObject)
@@ -21,6 +22,24 @@ public sealed class VirtualBoxMedium : IDisposable
 
     internal object RawObject => Volatile.Read(ref _rawObject) ??
         throw new ObjectDisposedException(nameof(VirtualBoxMedium));
+
+    /// <summary>
+    /// Queries this medium for a generated, release-matched COM interface and returns
+    /// an independently owned interface lease.
+    /// </summary>
+    /// <typeparam name="TInterface">A generated COM interface with an explicit Guid attribute.</typeparam>
+    /// <remarks>
+    /// The returned lease must be disposed. It owns a separate COM reference, but this handle's
+    /// Dispose method still closes the medium; keep this handle open while invoking medium operations.
+    /// </remarks>
+    public ComObjectLease<TInterface> GetInterface<TInterface>() where TInterface : class
+    {
+        lock (_lifetimeSync)
+        {
+            var medium = _rawObject ?? throw new ObjectDisposedException(nameof(VirtualBoxMedium));
+            return ComObjectLease<TInterface>.FromObject(medium);
+        }
+    }
 
     public string Id => WithMedium(
         medium => ReadBstr(medium, (VirtualBox.Interop.V6_1_4.IMedium item, out IntPtr value) => item.Id(out value), "IMedium.Id (6.1)"),
@@ -90,7 +109,13 @@ public sealed class VirtualBoxMedium : IDisposable
 
     public void Dispose()
     {
-        var medium = Interlocked.Exchange(ref _rawObject, null);
+        object? medium;
+        lock (_lifetimeSync)
+        {
+            medium = _rawObject;
+            _rawObject = null;
+        }
+
         if (medium is null)
             return;
 

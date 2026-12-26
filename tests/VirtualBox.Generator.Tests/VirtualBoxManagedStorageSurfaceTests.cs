@@ -11,6 +11,10 @@ public sealed class VirtualBoxManagedStorageSurfaceTests
     {
         Assert.NotNull(typeof(VirtualBoxMachine).GetMethod(nameof(VirtualBoxMachine.GetStorageControllers)));
         Assert.NotNull(typeof(VirtualBoxMachine).GetMethod(nameof(VirtualBoxMachine.GetMediumAttachments)));
+        var getInterface = typeof(VirtualBoxMedium).GetMethod(nameof(VirtualBoxMedium.GetInterface));
+        Assert.NotNull(getInterface);
+        Assert.True(getInterface.IsGenericMethodDefinition);
+        Assert.Equal(typeof(ComObjectLease<>), getInterface.ReturnType.GetGenericTypeDefinition());
     }
 
     [Fact]
