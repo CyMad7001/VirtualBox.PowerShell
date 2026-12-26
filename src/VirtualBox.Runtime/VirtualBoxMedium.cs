@@ -362,15 +362,15 @@ public sealed class VirtualBoxMedium : IDisposable
             (source, targetMedium, parentMedium) => throw new NotSupportedException("IMedium.ResizeAndCloneTo is not available in VirtualBox 6.1."),
             (source, targetMedium, parentMedium) => WrapProgress(source, (VirtualBox.Interop.V7_0_6.IMedium item, out IntPtr progress) => InvokeClone(
                 item, targetMedium, parentMedium, variantPointer,
-                (VirtualBox.Interop.V7_0_6.IMedium medium, IntPtr targetPointer, IntPtr variantsPointer, IntPtr parentPointer, out IntPtr cloneProgress) => medium.ResizeAndCloneTo(logicalSize, targetPointer, variantsPointer, parentPointer, out cloneProgress),
+                (VirtualBox.Interop.V7_0_6.IMedium medium, IntPtr targetPointer, IntPtr variantsPointer, IntPtr parentPointer, out IntPtr cloneProgress) => medium.ResizeAndCloneTo(targetPointer, logicalSize, variantsPointer, parentPointer, out cloneProgress),
                 out progress), "IMedium.ResizeAndCloneTo (7.0)"),
             (source, targetMedium, parentMedium) => WrapProgress(source, (VirtualBox.Interop.V7_1_8.IMedium item, out IntPtr progress) => InvokeClone(
                 item, targetMedium, parentMedium, variantPointer,
-                (VirtualBox.Interop.V7_1_8.IMedium medium, IntPtr targetPointer, IntPtr variantsPointer, IntPtr parentPointer, out IntPtr cloneProgress) => medium.ResizeAndCloneTo(logicalSize, targetPointer, variantsPointer, parentPointer, out cloneProgress),
+                (VirtualBox.Interop.V7_1_8.IMedium medium, IntPtr targetPointer, IntPtr variantsPointer, IntPtr parentPointer, out IntPtr cloneProgress) => medium.ResizeAndCloneTo(targetPointer, logicalSize, variantsPointer, parentPointer, out cloneProgress),
                 out progress), "IMedium.ResizeAndCloneTo (7.1)"),
             (source, targetMedium, parentMedium) => WrapProgress(source, (VirtualBox.Interop.V7_2_24.IMedium item, out IntPtr progress) => InvokeClone(
                 item, targetMedium, parentMedium, variantPointer,
-                (VirtualBox.Interop.V7_2_24.IMedium medium, IntPtr targetPointer, IntPtr variantsPointer, IntPtr parentPointer, out IntPtr cloneProgress) => medium.ResizeAndCloneTo(logicalSize, targetPointer, variantsPointer, parentPointer, out cloneProgress),
+                (VirtualBox.Interop.V7_2_24.IMedium medium, IntPtr targetPointer, IntPtr variantsPointer, IntPtr parentPointer, out IntPtr cloneProgress) => medium.ResizeAndCloneTo(targetPointer, logicalSize, variantsPointer, parentPointer, out cloneProgress),
                 out progress), "IMedium.ResizeAndCloneTo (7.2)"));
     }
 
