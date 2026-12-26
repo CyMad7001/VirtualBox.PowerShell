@@ -3,16 +3,18 @@ using System.Threading;
 
 namespace VirtualBox.Runtime;
 
-/// <summary>A disposable, release-neutral handle to an opened VirtualBox medium.</summary>
-/// <remarks>Dispose closes the medium. Detach it from every machine before disposing it.</remarks>
+/// <summary>A disposable, release-neutral handle to a VirtualBox medium.</summary>
+/// <remarks>Owned handles close the medium on disposal; borrowed attachment handles only release their COM reference.</remarks>
 public sealed class VirtualBoxMedium : IDisposable
 {
     private readonly object _lifetimeSync = new object();
+    private readonly bool _closeOnDispose;
     private object? _rawObject;
 
-    internal VirtualBoxMedium(object rawObject)
+    internal VirtualBoxMedium(object rawObject, bool closeOnDispose = true)
     {
         _rawObject = rawObject ?? throw new ArgumentNullException(nameof(rawObject));
+        _closeOnDispose = closeOnDispose;
         if (rawObject is not VirtualBox.Interop.V6_1_4.IMedium &&
             rawObject is not VirtualBox.Interop.V7_0_6.IMedium &&
             rawObject is not VirtualBox.Interop.V7_1_8.IMedium &&
@@ -30,7 +32,7 @@ public sealed class VirtualBoxMedium : IDisposable
     /// <typeparam name="TInterface">A generated COM interface with an explicit Guid attribute.</typeparam>
     /// <remarks>
     /// The returned lease must be disposed. It owns a separate COM reference, but this handle's
-    /// Dispose method still closes the medium; keep this handle open while invoking medium operations.
+    /// Dispose method follows this handle's ownership mode; keep this handle open while invoking medium operations.
     /// </remarks>
     public ComObjectLease<TInterface> GetInterface<TInterface>() where TInterface : class
     {
@@ -118,6 +120,12 @@ public sealed class VirtualBoxMedium : IDisposable
 
         if (medium is null)
             return;
+
+        if (!_closeOnDispose)
+        {
+            ComObjectMarshaller.Release(medium);
+            return;
+        }
 
         try
         {

@@ -198,6 +198,63 @@ public sealed partial class VirtualBoxMachine : IDisposable
 
     public IReadOnlyList<VirtualBoxMediumAttachment> GetMediumAttachments() => Adapter.GetMediumAttachments();
 
+    /// <summary>
+    /// Gets the live medium attached at the specified storage-controller port and device slot.
+    /// </summary>
+    /// <remarks>The returned medium handle owns a COM reference and must be disposed independently.</remarks>
+    public VirtualBoxMedium GetMedium(string controllerName, int controllerPort, int device)
+    {
+        if (string.IsNullOrWhiteSpace(controllerName))
+            throw new ArgumentException("A storage-controller name is required.", nameof(controllerName));
+        if (controllerPort < 0) throw new ArgumentOutOfRangeException(nameof(controllerPort));
+        if (device < 0) throw new ArgumentOutOfRangeException(nameof(device));
+
+        lock (_lifetimeSync)
+        {
+            var adapter = _adapter ?? throw new ObjectDisposedException(nameof(VirtualBoxMachine));
+            using var controllerNameHandle = BStrHandle.Allocate(controllerName);
+            var controllerNamePointer = controllerNameHandle.DangerousGetHandle();
+            object mediumObject;
+
+            switch (InteropNamespace)
+            {
+                case "VirtualBox.Interop.V6_1_4":
+                {
+                    var machine = (VirtualBox.Interop.V6_1_4.IMachine)adapter.RawObject;
+                    var result = machine.GetMedium(controllerNamePointer, controllerPort, device, out var pointer);
+                    mediumObject = GetMediumFromPointer<VirtualBox.Interop.V6_1_4.IMedium>(result, pointer, "IMachine.GetMedium (6.1)");
+                    break;
+                }
+                case "VirtualBox.Interop.V7_0_6":
+                {
+                    var machine = (VirtualBox.Interop.V7_0_6.IMachine)adapter.RawObject;
+                    var result = machine.GetMedium(controllerNamePointer, controllerPort, device, out var pointer);
+                    mediumObject = GetMediumFromPointer<VirtualBox.Interop.V7_0_6.IMedium>(result, pointer, "IMachine.GetMedium (7.0)");
+                    break;
+                }
+                case "VirtualBox.Interop.V7_1_8":
+                {
+                    var machine = (VirtualBox.Interop.V7_1_8.IMachine)adapter.RawObject;
+                    var result = machine.GetMedium(controllerNamePointer, controllerPort, device, out var pointer);
+                    mediumObject = GetMediumFromPointer<VirtualBox.Interop.V7_1_8.IMedium>(result, pointer, "IMachine.GetMedium (7.1)");
+                    break;
+                }
+                case "VirtualBox.Interop.V7_2_24":
+                {
+                    var machine = (VirtualBox.Interop.V7_2_24.IMachine)adapter.RawObject;
+                    var result = machine.GetMedium(controllerNamePointer, controllerPort, device, out var pointer);
+                    mediumObject = GetMediumFromPointer<VirtualBox.Interop.V7_2_24.IMedium>(result, pointer, "IMachine.GetMedium (7.2)");
+                    break;
+                }
+                default:
+                    throw new NotSupportedException("The machine adapter does not identify a supported VirtualBox release family.");
+            }
+
+            try { return new VirtualBoxMedium(mediumObject, closeOnDispose: false); }
+            catch { ComObjectMarshaller.Release(mediumObject); throw; }
+        }
+    }
+
     /// <summary>Gets immutable metadata for all machine-level shared folders.</summary>
     public IReadOnlyList<VirtualBoxSharedFolder> GetSharedFolders() => Adapter.GetSharedFolders();
     public IReadOnlyList<VirtualBoxUsbController> GetUsbControllers() => Adapter.GetUsbControllers();
@@ -314,6 +371,20 @@ public sealed partial class VirtualBoxMachine : IDisposable
             default:
                 throw new NotSupportedException("The machine adapter does not identify a supported VirtualBox release family.");
         }
+    }
+
+    private static object GetMediumFromPointer<TInterface>(int resultCode, IntPtr pointer, string operation)
+        where TInterface : class
+    {
+        if (resultCode < 0)
+        {
+            if (pointer != IntPtr.Zero) System.Runtime.InteropServices.Marshal.Release(pointer);
+            HResult.ThrowIfFailed(resultCode, operation);
+        }
+        if (pointer == IntPtr.Zero)
+            throw new InvalidOperationException(operation + " succeeded without returning a medium interface.");
+
+        return ComObjectMarshaller.FromIUnknown<TInterface>(pointer);
     }
 
     private string InteropNamespace

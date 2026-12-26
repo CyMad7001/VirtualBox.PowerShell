@@ -23,6 +23,7 @@
         'Set-VBoxStorageControllerBootable',
         'Get-VBoxMediumAttachment',
         'Open-VBoxMedium',
+    'Get-VBoxMedium',
         'Close-VBoxMedium',
         'Add-VBoxMediumAttachment',
         'Remove-VBoxMediumAttachment',

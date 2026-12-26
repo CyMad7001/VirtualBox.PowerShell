@@ -275,8 +275,13 @@ try {
             $moduleMedium = $null
             $mediumInterfaceLease = $null
             try {
-                $moduleMedium = Open-VBoxMedium -Location $diskPath -DeviceType HardDisk `
-                    -AccessMode ReadOnly -Connection $moduleConnection
+                $mediumAttachment = @($moduleMachine.GetMediumAttachments()) | Select-Object -First 1
+                if ($null -eq $mediumAttachment) {
+                    throw 'The integration machine has no attached medium to query.'
+                }
+                $moduleMedium = Get-VBoxMedium -Machine $moduleMachine `
+                    -ControllerName $mediumAttachment.Controller -ControllerPort $mediumAttachment.Port `
+                    -Device $mediumAttachment.Device
                 $mediumInterfaceLease = Get-VBoxComInterface -InputObject $moduleMedium `
                     -InterfaceName 'IMedium' -Connection $moduleConnection
                 if (-not [System.Runtime.InteropServices.Marshal]::IsComObject($mediumInterfaceLease.Value)) {

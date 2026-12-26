@@ -40,6 +40,7 @@ $expectedCommands = @(
     'Set-VBoxStorageControllerBootable',
     'Get-VBoxMediumAttachment',
     'Open-VBoxMedium',
+    'Get-VBoxMedium',
     'Close-VBoxMedium',
     'Add-VBoxMediumAttachment',
     'Remove-VBoxMediumAttachment',
@@ -111,6 +112,28 @@ $acceptsPipelineInput = @($inputObjectParameter.Attributes | Where-Object {
 }).Count -gt 0
 if (-not $acceptsPipelineInput) {
     throw 'Get-VBoxComInterface InputObject must accept pipeline input.'
+}
+
+$mediumCommand = Get-Command Get-VBoxMedium -Module $module.Name
+foreach ($parameterName in @('Machine', 'ControllerName', 'ControllerPort', 'Device')) {
+    if (-not $mediumCommand.Parameters.ContainsKey($parameterName)) {
+        throw "Get-VBoxMedium must expose the '$parameterName' parameter."
+    }
+}
+if ($mediumCommand.Parameters['Machine'].ParameterType -ne [VirtualBox.Runtime.VirtualBoxMachine]) {
+    throw 'Get-VBoxMedium Machine parameter must be a VirtualBoxMachine.'
+}
+if ($mediumCommand.Parameters['ControllerPort'].ParameterType -ne [int] -or
+    $mediumCommand.Parameters['Device'].ParameterType -ne [int]) {
+    throw 'Get-VBoxMedium controller port and device parameters must be integers.'
+}
+
+$machineParameter = $mediumCommand.Parameters['Machine']
+$machineAcceptsPipeline = @($machineParameter.Attributes | Where-Object {
+    $_ -is [System.Management.Automation.ParameterAttribute] -and $_.ValueFromPipeline
+}).Count -gt 0
+if (-not $machineAcceptsPipeline) {
+    throw 'Get-VBoxMedium Machine must accept pipeline input.'
 }
 
 $connectCommand = Get-Command Connect-VirtualBox -Module $module.Name
