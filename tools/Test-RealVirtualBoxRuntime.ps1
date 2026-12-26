@@ -272,8 +272,12 @@ try {
             finally {
                 if ($null -ne $resizeProgress) { $resizeProgress.Dispose() }
             }
-            if ($createdMedium.LogicalSize -ne [long](32MB)) {
-                throw 'Resize completed but the medium logical size did not change to 32 MiB.'
+            # Refresh the IMedium state before reading metadata again; VirtualBox may
+            # retain the pre-operation medium information on the existing COM object.
+            $null = $createdMedium.RefreshState()
+            $resizedLogicalSize = $createdMedium.LogicalSize
+            if ($resizedLogicalSize -ne [long](32MB)) {
+                throw "Resize completed but the refreshed medium logical size was $resizedLogicalSize bytes, not 33554432 bytes."
             }
 
             $deleteStorageProgress = $null
