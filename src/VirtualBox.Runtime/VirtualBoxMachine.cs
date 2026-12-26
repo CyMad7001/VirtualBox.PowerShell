@@ -264,6 +264,60 @@ public sealed partial class VirtualBoxMachine : IDisposable
         PopulateExtendedNetworkAdapterProperties(slot, adapter);
         return adapter;
     }
+
+    /// <summary>Gets an independently owned, release-matched COM interface for a network adapter slot.</summary>
+    /// <typeparam name="TInterface">A generated COM interface implemented by the network adapter, normally INetworkAdapter.</typeparam>
+    /// <remarks>The interface must belong to the same generated release namespace as this machine. Dispose the returned lease.</remarks>
+    public ComObjectLease<TInterface> GetNetworkAdapterInterface<TInterface>(uint slot) where TInterface : class
+    {
+        var interfaceType = typeof(TInterface);
+        if (!interfaceType.IsInterface || !interfaceType.IsImport ||
+            !Attribute.IsDefined(interfaceType, typeof(System.Runtime.InteropServices.GuidAttribute), inherit: false))
+            throw new ArgumentException("The requested type must be a generated COM interface with an explicit Guid attribute.", nameof(TInterface));
+
+        lock (_lifetimeSync)
+        {
+            var adapter = _adapter ?? throw new ObjectDisposedException(nameof(VirtualBoxMachine));
+            var interopNamespace = InteropNamespace;
+            if (!string.Equals(interfaceType.Namespace, interopNamespace, StringComparison.Ordinal))
+                throw new ArgumentException("Use an interface from the same VirtualBox release namespace as this machine.", nameof(TInterface));
+
+            int result;
+            IntPtr pointer;
+            switch (interopNamespace)
+            {
+                case "VirtualBox.Interop.V6_1_4":
+                    result = ((VirtualBox.Interop.V6_1_4.IMachine)adapter.RawObject).GetNetworkAdapter(slot, out pointer);
+                    return CreateNetworkAdapterLease<TInterface>(result, pointer, "IMachine.GetNetworkAdapter (6.1)");
+                case "VirtualBox.Interop.V7_0_6":
+                    result = ((VirtualBox.Interop.V7_0_6.IMachine)adapter.RawObject).GetNetworkAdapter(slot, out pointer);
+                    return CreateNetworkAdapterLease<TInterface>(result, pointer, "IMachine.GetNetworkAdapter (7.0)");
+                case "VirtualBox.Interop.V7_1_8":
+                    result = ((VirtualBox.Interop.V7_1_8.IMachine)adapter.RawObject).GetNetworkAdapter(slot, out pointer);
+                    return CreateNetworkAdapterLease<TInterface>(result, pointer, "IMachine.GetNetworkAdapter (7.1)");
+                case "VirtualBox.Interop.V7_2_24":
+                    result = ((VirtualBox.Interop.V7_2_24.IMachine)adapter.RawObject).GetNetworkAdapter(slot, out pointer);
+                    return CreateNetworkAdapterLease<TInterface>(result, pointer, "IMachine.GetNetworkAdapter (7.2)");
+                default:
+                    throw new NotSupportedException("The machine adapter does not identify a supported VirtualBox release family.");
+            }
+        }
+    }
+
+    private static ComObjectLease<TInterface> CreateNetworkAdapterLease<TInterface>(int resultCode, IntPtr pointer, string operation)
+        where TInterface : class
+    {
+        if (resultCode < 0)
+        {
+            if (pointer != IntPtr.Zero) System.Runtime.InteropServices.Marshal.Release(pointer);
+            HResult.ThrowIfFailed(resultCode, operation);
+        }
+        if (pointer == IntPtr.Zero)
+            throw new InvalidOperationException(operation + " succeeded without returning a COM interface.");
+
+        return new ComObjectLease<TInterface>(ComObjectMarshaller.FromOwnedIUnknown<TInterface>(pointer));
+    }
+
     public IReadOnlyList<VirtualBoxUsbDeviceFilter> GetUsbDeviceFilters() => Adapter.GetUsbDeviceFilters();
 
     public bool GuestEnteredAcpiMode => Adapter.GuestEnteredAcpiMode;

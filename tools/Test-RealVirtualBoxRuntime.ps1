@@ -272,57 +272,43 @@ try {
             }
             Write-Host 'PASS: Get-VBoxComInterface queried IMachine from a managed machine handle.'
 
-            $networkAdapterPointer = [IntPtr]::Zero
-            $networkAdapterLease = $null
-            try {
-                $releaseProfile = [VirtualBox.Runtime.VirtualBoxReleaseProfile]::Resolve($moduleConnection.Version)
-                $interopAssembly = [AppDomain]::CurrentDomain.GetAssemblies() |
-                    Where-Object { $_.GetName().Name -eq 'VirtualBox.Interop' } |
-                    Select-Object -First 1
-                if ($null -eq $interopAssembly) { throw 'VirtualBox.Interop assembly is not loaded.' }
-                $machineInterfaceTypeName = $releaseProfile.InteropNamespace + '.IMachine'
-                $machineInterfaceType = $interopAssembly.GetType($machineInterfaceTypeName, $false, $false)
-                if ($null -eq $machineInterfaceType) {
-                    throw "Could not resolve generated IMachine interface '$machineInterfaceTypeName'."
-                }
-                $getNetworkAdapterMethod = $machineInterfaceType.GetMethods([System.Reflection.BindingFlags]::Public -bor [System.Reflection.BindingFlags]::Instance) |
-                    Where-Object { $_.Name -eq 'GetNetworkAdapter' -and $_.GetParameters().Length -eq 2 } |
-                    Select-Object -First 1
-                if ($null -eq $getNetworkAdapterMethod) {
-                    $networkMembers = $machineInterfaceType.GetMethods() |
-                        Where-Object { $_.Name -match 'Network|Adapter' } |
-                        ForEach-Object { $_.ToString() }
-                    throw "IMachine '$($machineInterfaceType.FullName)' does not expose GetNetworkAdapter. Available members: $($networkMembers -join '; ')"
-                }
-                $methodArguments = [object[]]@([uint32]0, [IntPtr]::Zero)
-                $hresult = [int]$getNetworkAdapterMethod.Invoke($machineInterfaceLease.Value, $methodArguments)
-                $networkAdapterPointer = [IntPtr]$methodArguments[1]
-                if ($hresult -lt 0) {
-                    if ($networkAdapterPointer -ne [IntPtr]::Zero) {
-                        [System.Runtime.InteropServices.Marshal]::Release($networkAdapterPointer) | Out-Null
-                        $networkAdapterPointer = [IntPtr]::Zero
-                    }
-                    throw ("IMachine.GetNetworkAdapter failed: 0x{0:X8}" -f $hresult)
-                }
-                if ($networkAdapterPointer -eq [IntPtr]::Zero) {
-                    throw 'IMachine.GetNetworkAdapter succeeded without returning an interface pointer.'
-                }
+            $releaseProfile = [VirtualBox.Runtime.VirtualBoxReleaseProfile]::Resolve($moduleConnection.Version)
+            $interopAssembly = [AppDomain]::CurrentDomain.GetAssemblies() |
+                Where-Object { $_.GetName().Name -eq 'VirtualBox.Interop' } |
+                Select-Object -First 1
+            if ($null -eq $interopAssembly) { throw 'VirtualBox.Interop assembly is not loaded.' }
+            $machineInterfaceType = $interopAssembly.GetType(($releaseProfile.InteropNamespace + '.IMachine'), $false, $false)
+            if ($null -eq $machineInterfaceType) { throw 'Could not resolve the release-specific IMachine interface.' }
 
-                $ownedNetworkAdapterPointer = $networkAdapterPointer
-                $networkAdapterPointer = [IntPtr]::Zero
-                $networkAdapterLease = ConvertTo-VBoxComInterface -Pointer $ownedNetworkAdapterPointer `
-                    -InterfaceName 'INetworkAdapter' -Connection $moduleConnection
-                $enabled = 0
-                $hresult = $networkAdapterLease.Value.Enabled([ref]$enabled)
-                if ($hresult -lt 0) {
-                    throw ("INetworkAdapter.Enabled failed: 0x{0:X8}" -f $hresult)
+            $convertedMachineLease = $null
+            try {
+                $ownedMachinePointer = [VirtualBox.Runtime.ComObjectMarshaller]::GetInterfacePointer(
+                    $machineInterfaceLease.Value, $machineInterfaceType)
+                $convertedMachineLease = ConvertTo-VBoxComInterface -Pointer $ownedMachinePointer `
+                    -InterfaceName 'IMachine' -Connection $moduleConnection
+                if (-not [System.Runtime.InteropServices.Marshal]::IsComObject($convertedMachineLease.Value)) {
+                    throw 'ConvertTo-VBoxComInterface returned a non-COM value for IMachine.'
                 }
-                Write-Host 'PASS: ConvertTo-VBoxComInterface converted an IMachine child pointer to INetworkAdapter.'
+                Write-Host 'PASS: ConvertTo-VBoxComInterface converted an owned IMachine interface pointer.'
             }
             finally {
-                if ($networkAdapterPointer -ne [IntPtr]::Zero) {
-                    [System.Runtime.InteropServices.Marshal]::Release($networkAdapterPointer) | Out-Null
+                if ($null -ne $convertedMachineLease) { $convertedMachineLease.Dispose() }
+            }
+
+            $networkAdapterLease = $null
+            try {
+                $networkAdapterLease = Get-VBoxNetworkAdapterInterface -Machine $moduleMachine `
+                    -Slot ([uint32]0) -Connection $moduleConnection
+                if ($null -eq $networkAdapterLease -or
+                    -not [System.Runtime.InteropServices.Marshal]::IsComObject($networkAdapterLease.Value)) {
+                    throw 'Get-VBoxNetworkAdapterInterface did not return a typed COM lease.'
                 }
+                $enabled = 0
+                $hresult = $networkAdapterLease.Value.Enabled([ref]$enabled)
+                if ($hresult -lt 0) { throw ("INetworkAdapter.Enabled failed: 0x{0:X8}" -f $hresult) }
+                Write-Host 'PASS: Get-VBoxNetworkAdapterInterface returned a typed child INetworkAdapter lease.'
+            }
+            finally {
                 if ($null -ne $networkAdapterLease) { $networkAdapterLease.Dispose() }
             }
 

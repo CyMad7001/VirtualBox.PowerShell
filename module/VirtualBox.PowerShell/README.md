@@ -117,54 +117,60 @@ try {
 }
 ```
 
-`-InterfaceName` is the generated interface name without its namespace (for example `IVirtualBox`, `IMachine`, `IMedium`, `IHost` or `ISystemProperties`). When `-InputObject` is a connection, `-ObjectKind` selects `Root`, `Host` or `SystemProperties`. ## Converting child COM interface pointers
+`-InterfaceName` is the generated interface name without its namespace (for example `IVirtualBox`, `IMachine`, `IMedium`, `IHost` or `ISystemProperties`). When `-InputObject` is a connection, `-ObjectKind` selects `Root`, `Host` or `SystemProperties`.
 
-The generated interop methods deliberately expose interface out-parameters as `IntPtr` so native reference ownership stays explicit. Use `ConvertTo-VBoxComInterface` to consume the owned pointer and create a disposable, release-specific `ComObjectLease<T>`:
+## Typed child COM interfaces
+
+For common child objects such as network adapters, use `Get-VBoxNetworkAdapterInterface`. It calls the release-specific `IMachine.GetNetworkAdapter` method through the generated C# interface rather than PowerShell's late-bound COM binder, and returns an independently owned `ComObjectLease<T>`:
+
+```powershell
+$adapterLease = Get-VBoxNetworkAdapterInterface -Machine $machine -Slot 0 -Connection $connection
+try {
+    $enabled = 0
+    $hresult = $adapterLease.Value.Enabled([ref]$enabled)
+    if ($hresult -lt 0) { [Runtime.InteropServices.Marshal]::ThrowExceptionForHR($hresult) }
+    [bool]$enabled
+} finally {
+    $adapterLease.Dispose()
+}
+```
+
+The runtime API is also available directly in C#. Use an interface from the same release family as the machine:
+
+```csharp
+using var adapterLease = machine.GetNetworkAdapterInterface<
+    VirtualBox.Interop.V7_2_24.INetworkAdapter>(0);
+
+var hresult = adapterLease.Value.Enabled(out var enabled);
+System.Runtime.InteropServices.Marshal.ThrowExceptionForHR(hresult);
+Console.WriteLine(enabled != 0);
+```
+
+## Converting owned COM interface pointers
+
+Generated interop methods expose interface out-parameters as `IntPtr` so native reference ownership stays explicit. `ConvertTo-VBoxComInterface` consumes exactly one owned interface reference and returns a disposable, release-specific lease. For example, this obtains an owned `IMachine` pointer from a COM object and transfers it to the converter:
 
 ```powershell
 $machineLease = Get-VBoxComInterface -InputObject $machine -InterfaceName IMachine -Connection $connection
-$adapterLease = $null
-$adapterPointer = [IntPtr]::Zero
+$convertedLease = $null
 try {
-    $releaseProfile = [VirtualBox.Runtime.VirtualBoxReleaseProfile]::Resolve($connection.Version)
+    $profile = [VirtualBox.Runtime.VirtualBoxReleaseProfile]::Resolve($connection.Version)
     $interopAssembly = [AppDomain]::CurrentDomain.GetAssemblies() |
         Where-Object { $_.GetName().Name -eq 'VirtualBox.Interop' } |
         Select-Object -First 1
-    $machineInterfaceType = $interopAssembly.GetType(($releaseProfile.InteropNamespace + '.IMachine'), $false, $false)
-    $getNetworkAdapterMethod = $machineInterfaceType.GetMethods([System.Reflection.BindingFlags]::Public -bor [System.Reflection.BindingFlags]::Instance) |
-        Where-Object { $_.Name -eq 'GetNetworkAdapter' -and $_.GetParameters().Length -eq 2 } |
-        Select-Object -First 1
-    $methodArguments = [object[]]@([uint32]0, [IntPtr]::Zero)
-    $hresult = [int]$getNetworkAdapterMethod.Invoke($machineLease.Value, $methodArguments)
-    $adapterPointer = [IntPtr]$methodArguments[1]
-    if ($hresult -lt 0) {
-        if ($adapterPointer -ne [IntPtr]::Zero) {
-            [System.Runtime.InteropServices.Marshal]::Release($adapterPointer) | Out-Null
-            $adapterPointer = [IntPtr]::Zero
-        }
-        throw ("IMachine.GetNetworkAdapter failed: 0x{0:X8}" -f $hresult)
-    }
-    if ($adapterPointer -eq [IntPtr]::Zero) { throw 'GetNetworkAdapter returned a null interface pointer.' }
-
-    $ownedPointer = $adapterPointer
-    $adapterPointer = [IntPtr]::Zero
-    $adapterLease = ConvertTo-VBoxComInterface -Pointer $ownedPointer `
-        -InterfaceName INetworkAdapter -Connection $connection
-
-    $enabled = 0
-    $hresult = $adapterLease.Value.Enabled([ref]$enabled)
-    if ($hresult -lt 0) { throw ("INetworkAdapter.Enabled failed: 0x{0:X8}" -f $hresult) }
-    [bool]$enabled
+    $machineType = $interopAssembly.GetType(($profile.InteropNamespace + '.IMachine'), $false, $false)
+    $ownedPointer = [VirtualBox.Runtime.ComObjectMarshaller]::GetInterfacePointer(
+        $machineLease.Value, $machineType)
+    $convertedLease = ConvertTo-VBoxComInterface -Pointer $ownedPointer `
+        -InterfaceName IMachine -Connection $connection
+    $convertedLease.Value.Name
 } finally {
-    if ($adapterPointer -ne [IntPtr]::Zero) {
-        [System.Runtime.InteropServices.Marshal]::Release($adapterPointer) | Out-Null
-    }
-    if ($null -ne $adapterLease) { $adapterLease.Dispose() }
+    if ($null -ne $convertedLease) { $convertedLease.Dispose() }
     $machineLease.Dispose()
 }
 ```
 
-`ConvertTo-VBoxComInterface` consumes one owned interface reference. Only pass a non-zero pointer returned by a successful generated COM method; do not pass borrowed pointers or call `Marshal.Release` on the pointer after conversion. On Windows, the command also releases the pointer if interface validation fails before marshalling begins.
+Only pass a non-zero owned interface pointer returned by a generated COM method or `ComObjectMarshaller.GetInterfacePointer`. Do not pass borrowed pointers or call `Marshal.Release` after conversion. On Windows, the command releases the pointer if validation fails before marshalling begins.
 
 ## Finding an attached medium
 

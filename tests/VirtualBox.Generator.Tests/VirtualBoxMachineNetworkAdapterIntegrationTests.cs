@@ -88,6 +88,15 @@ public sealed class VirtualBoxMachineNetworkAdapterIntegrationTests
             Assert.True(adapter.CableConnected);
             Assert.Equal("Deny", adapter.PromiscuousModePolicy);
             Assert.Equal((uint)1, adapter.BootPriority);
+
+            if (apiVersion!.StartsWith("6.1", StringComparison.OrdinalIgnoreCase))
+                AssertTypedNetworkAdapter<VirtualBox.Interop.V6_1_4.INetworkAdapter>(machine);
+            else if (apiVersion!.StartsWith("7.0", StringComparison.OrdinalIgnoreCase))
+                AssertTypedNetworkAdapter<VirtualBox.Interop.V7_0_6.INetworkAdapter>(machine);
+            else if (apiVersion!.StartsWith("7.1", StringComparison.OrdinalIgnoreCase))
+                AssertTypedNetworkAdapter<VirtualBox.Interop.V7_1_8.INetworkAdapter>(machine);
+            else if (apiVersion!.StartsWith("7.2", StringComparison.OrdinalIgnoreCase))
+                AssertTypedNetworkAdapter<VirtualBox.Interop.V7_2_24.INetworkAdapter>(machine);
         }
         finally
         {
@@ -101,5 +110,14 @@ public sealed class VirtualBoxMachineNetworkAdapterIntegrationTests
             if (Directory.Exists(baseFolder) && !File.Exists(settingsFile))
                 Directory.Delete(baseFolder, recursive: true);
         }
+    }
+
+    private static void AssertTypedNetworkAdapter<TInterface>(VirtualBoxMachine machine)
+        where TInterface : class
+    {
+        using var lease = machine.GetNetworkAdapterInterface<TInterface>(0);
+        var result = lease.Value.Enabled(out var enabled);
+        Assert.True(result >= 0, "INetworkAdapter.Enabled failed: 0x" + result.ToString("X8"));
+        Assert.Equal(1, enabled);
     }
 }
