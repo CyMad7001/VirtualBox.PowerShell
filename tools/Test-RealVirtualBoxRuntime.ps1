@@ -275,12 +275,24 @@ try {
             $networkAdapterPointer = [IntPtr]::Zero
             $networkAdapterLease = $null
             try {
-                $profile = [VirtualBox.Runtime.VirtualBoxReleaseProfile]::Resolve($moduleConnection.Version)
-                $interopAssembly = [VirtualBox.Interop.V7_2_24.IVirtualBox].Assembly
-                $machineInterfaceType = $interopAssembly.GetType(($profile.InteropNamespace + '.IMachine'), $false, $false)
-                $getNetworkAdapterMethod = $machineInterfaceType.GetMethod('GetNetworkAdapter')
+                $releaseProfile = [VirtualBox.Runtime.VirtualBoxReleaseProfile]::Resolve($moduleConnection.Version)
+                $interopAssembly = [AppDomain]::CurrentDomain.GetAssemblies() |
+                    Where-Object { $_.GetName().Name -eq 'VirtualBox.Interop' } |
+                    Select-Object -First 1
+                if ($null -eq $interopAssembly) { throw 'VirtualBox.Interop assembly is not loaded.' }
+                $machineInterfaceTypeName = $releaseProfile.InteropNamespace + '.IMachine'
+                $machineInterfaceType = $interopAssembly.GetType($machineInterfaceTypeName, $false, $false)
+                if ($null -eq $machineInterfaceType) {
+                    throw "Could not resolve generated IMachine interface '$machineInterfaceTypeName'."
+                }
+                $getNetworkAdapterMethod = $machineInterfaceType.GetMethods([System.Reflection.BindingFlags]::Public -bor [System.Reflection.BindingFlags]::Instance) |
+                    Where-Object { $_.Name -eq 'GetNetworkAdapter' -and $_.GetParameters().Length -eq 2 } |
+                    Select-Object -First 1
                 if ($null -eq $getNetworkAdapterMethod) {
-                    throw 'The selected IMachine interface does not expose GetNetworkAdapter.'
+                    $networkMembers = $machineInterfaceType.GetMethods() |
+                        Where-Object { $_.Name -match 'Network|Adapter' } |
+                        ForEach-Object { $_.ToString() }
+                    throw "IMachine '$($machineInterfaceType.FullName)' does not expose GetNetworkAdapter. Available members: $($networkMembers -join '; ')"
                 }
                 $methodArguments = [object[]]@([uint32]0, [IntPtr]::Zero)
                 $hresult = [int]$getNetworkAdapterMethod.Invoke($machineInterfaceLease.Value, $methodArguments)
