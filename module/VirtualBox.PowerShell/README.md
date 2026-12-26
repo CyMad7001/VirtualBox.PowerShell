@@ -126,7 +126,9 @@ $machineLease = Get-VBoxComInterface -InputObject $machine -InterfaceName IMachi
 $adapterLease = $null
 $adapterPointer = [IntPtr]::Zero
 try {
-    $machineInterfaceType = $machineLease.GetType().GetGenericArguments()[0]
+    $profile = [VirtualBox.Runtime.VirtualBoxReleaseProfile]::Resolve($connection.Version)
+    $interopAssembly = [VirtualBox.Interop.V7_2_24.IVirtualBox].Assembly
+    $machineInterfaceType = $interopAssembly.GetType(($profile.InteropNamespace + '.IMachine'), $false, $false)
     $getNetworkAdapterMethod = $machineInterfaceType.GetMethod('GetNetworkAdapter')
     $methodArguments = [object[]]@([uint32]0, [IntPtr]::Zero)
     $hresult = [int]$getNetworkAdapterMethod.Invoke($machineLease.Value, $methodArguments)

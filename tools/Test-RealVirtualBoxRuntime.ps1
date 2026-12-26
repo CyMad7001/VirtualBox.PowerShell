@@ -275,7 +275,9 @@ try {
             $networkAdapterPointer = [IntPtr]::Zero
             $networkAdapterLease = $null
             try {
-                $machineInterfaceType = $machineInterfaceLease.GetType().GetGenericArguments()[0]
+                $profile = [VirtualBox.Runtime.VirtualBoxReleaseProfile]::Resolve($moduleConnection.Version)
+                $interopAssembly = [VirtualBox.Interop.V7_2_24.IVirtualBox].Assembly
+                $machineInterfaceType = $interopAssembly.GetType(($profile.InteropNamespace + '.IMachine'), $false, $false)
                 $getNetworkAdapterMethod = $machineInterfaceType.GetMethod('GetNetworkAdapter')
                 if ($null -eq $getNetworkAdapterMethod) {
                     throw 'The selected IMachine interface does not expose GetNetworkAdapter.'
