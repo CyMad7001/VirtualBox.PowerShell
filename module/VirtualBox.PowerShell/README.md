@@ -126,7 +126,11 @@ $machineLease = Get-VBoxComInterface -InputObject $machine -InterfaceName IMachi
 $adapterLease = $null
 $adapterPointer = [IntPtr]::Zero
 try {
-    $hresult = $machineLease.Value.GetNetworkAdapter([uint32]0, [ref]$adapterPointer)
+    $machineInterfaceType = $machineLease.GetType().GetGenericArguments()[0]
+    $getNetworkAdapterMethod = $machineInterfaceType.GetMethod('GetNetworkAdapter')
+    $methodArguments = [object[]]@([uint32]0, [IntPtr]::Zero)
+    $hresult = [int]$getNetworkAdapterMethod.Invoke($machineLease.Value, $methodArguments)
+    $adapterPointer = [IntPtr]$methodArguments[1]
     if ($hresult -lt 0) {
         if ($adapterPointer -ne [IntPtr]::Zero) {
             [System.Runtime.InteropServices.Marshal]::Release($adapterPointer) | Out-Null

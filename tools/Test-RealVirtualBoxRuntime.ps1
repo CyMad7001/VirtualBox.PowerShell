@@ -275,7 +275,14 @@ try {
             $networkAdapterPointer = [IntPtr]::Zero
             $networkAdapterLease = $null
             try {
-                $hresult = $machineInterfaceLease.Value.GetNetworkAdapter([uint32]0, [ref]$networkAdapterPointer)
+                $machineInterfaceType = $machineInterfaceLease.GetType().GetGenericArguments()[0]
+                $getNetworkAdapterMethod = $machineInterfaceType.GetMethod('GetNetworkAdapter')
+                if ($null -eq $getNetworkAdapterMethod) {
+                    throw 'The selected IMachine interface does not expose GetNetworkAdapter.'
+                }
+                $methodArguments = [object[]]@([uint32]0, [IntPtr]::Zero)
+                $hresult = [int]$getNetworkAdapterMethod.Invoke($machineInterfaceLease.Value, $methodArguments)
+                $networkAdapterPointer = [IntPtr]$methodArguments[1]
                 if ($hresult -lt 0) {
                     if ($networkAdapterPointer -ne [IntPtr]::Zero) {
                         [System.Runtime.InteropServices.Marshal]::Release($networkAdapterPointer) | Out-Null
