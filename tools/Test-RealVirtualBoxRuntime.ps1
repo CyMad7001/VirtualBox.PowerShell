@@ -239,6 +239,43 @@ try {
             throw "Connect-VirtualBox selected '$moduleReportedVersion'; expected '$version'."
         }
         Write-Host "PASS: Connect-VirtualBox -ApiVersion selected VirtualBox $moduleReportedVersion."
+
+        # Exercise the release-aware generic interface bridge against the live COM server.
+        # Each result owns an independent COM reference and must be disposed explicitly.
+        foreach ($interfaceCase in @(
+            @{ InterfaceName = 'IVirtualBox'; ObjectKind = 'Root' },
+            @{ InterfaceName = 'IHost'; ObjectKind = 'Host' },
+            @{ InterfaceName = 'ISystemProperties'; ObjectKind = 'SystemProperties' }
+        )) {
+            $interfaceLease = $null
+            try {
+                $interfaceLease = Get-VBoxComInterface -InputObject $moduleConnection `
+                    -ObjectKind $interfaceCase.ObjectKind -InterfaceName $interfaceCase.InterfaceName
+                if (-not [System.Runtime.InteropServices.Marshal]::IsComObject($interfaceLease.Value)) {
+                    throw "Get-VBoxComInterface returned a non-COM value for $($interfaceCase.InterfaceName)."
+                }
+                Write-Host "PASS: Get-VBoxComInterface queried $($interfaceCase.InterfaceName) ($($interfaceCase.ObjectKind))."
+            }
+            finally {
+                if ($null -ne $interfaceLease) { $interfaceLease.Dispose() }
+            }
+        }
+
+        $moduleMachine = $null
+        $machineInterfaceLease = $null
+        try {
+            $moduleMachine = Get-VBoxMachine -Name $machineName -Connection $moduleConnection
+            $machineInterfaceLease = Get-VBoxComInterface -InputObject $moduleMachine `
+                -InterfaceName 'IMachine' -Connection $moduleConnection
+            if (-not [System.Runtime.InteropServices.Marshal]::IsComObject($machineInterfaceLease.Value)) {
+                throw 'Get-VBoxComInterface returned a non-COM value for IMachine.'
+            }
+            Write-Host 'PASS: Get-VBoxComInterface queried IMachine from a managed machine handle.'
+        }
+        finally {
+            if ($null -ne $machineInterfaceLease) { $machineInterfaceLease.Dispose() }
+            if ($null -ne $moduleMachine) { $moduleMachine.Dispose() }
+        }
     }
     finally {
         if ($null -ne $moduleConnection) { Disconnect-VirtualBox -Connection $moduleConnection }
