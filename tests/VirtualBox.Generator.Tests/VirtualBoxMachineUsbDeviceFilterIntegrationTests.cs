@@ -40,7 +40,7 @@ public sealed class VirtualBoxMachineUsbDeviceFilterIntegrationTests
                 Manufacturer = "VirtualBox.PowerShell SDK",
                 Product = "Machine filter integration test",
                 SerialNumber = "SDK-" + id,
-                Port = "65535",
+                Port = "1",
                 Remote = "no",
                 MaskedInterfaces = 0
             }, position);
@@ -55,7 +55,7 @@ public sealed class VirtualBoxMachineUsbDeviceFilterIntegrationTests
             Assert.Equal("VirtualBox.PowerShell SDK", actual.Manufacturer);
             Assert.Equal("Machine filter integration test", actual.Product);
             Assert.Equal("SDK-" + id, actual.SerialNumber);
-            Assert.Equal("65535", actual.Port);
+            Assert.Equal("1", actual.Port);
             Assert.Equal("no", actual.Remote);
             Assert.Equal(0u, actual.MaskedInterfaces);
 
