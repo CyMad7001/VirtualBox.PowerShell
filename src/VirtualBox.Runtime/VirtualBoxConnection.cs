@@ -783,13 +783,13 @@ public sealed class VirtualBoxConnection : IDisposable
         if (response.Result < 0)
         {
             if (response.Pointer != IntPtr.Zero)
-                ComSafeArrayHandle.Adopt(response.Pointer).Dispose();
+                ComSafeArrayHandle.FromOwned(response.Pointer).Dispose();
             HResult.ThrowIfFailed(response.Result, "IHost.USBDeviceFilters");
         }
         if (response.Pointer == IntPtr.Zero)
             throw new InvalidOperationException("IHost.USBDeviceFilters succeeded without returning a SAFEARRAY.");
 
-        using var safeArray = ComSafeArrayHandle.Adopt(response.Pointer);
+        using var safeArray = ComSafeArrayHandle.FromOwned(response.Pointer);
         var filters = readFilters(safeArray);
         try
         {
