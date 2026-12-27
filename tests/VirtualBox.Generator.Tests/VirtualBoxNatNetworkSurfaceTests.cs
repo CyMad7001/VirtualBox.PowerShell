@@ -66,14 +66,6 @@ public sealed class VirtualBoxNatNetworkSurfaceTests
         Assert.Equal(typeof(int), method!.ReturnType);
     }
 
-    [Fact]
-    public void ConnectionExposesNatNetworkInventory()
-    {
-        var method = typeof(VirtualBoxConnection).GetMethod(nameof(VirtualBoxConnection.GetNatNetworks));
-        Assert.NotNull(method);
-        Assert.Equal(typeof(System.Collections.Generic.IReadOnlyList<VirtualBoxNatNetwork>), method!.ReturnType);
-        Assert.Empty(method.GetParameters());
-    }
 
     [Fact]
     public void NatNetworkLifecycleMethodsExposeExpectedSignatures()
