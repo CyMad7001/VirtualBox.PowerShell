@@ -18,3 +18,16 @@ finally {
 ```
 
 Guest sessions are registered as children of the machine session. Disposing the machine session closes every child guest session before unlocking the VM, then releases the console and guest COM references. Both child and parent disposal are idempotent. The `IGuest.CreateSession` and `IGuestSession` signatures are verified for VirtualBox 6.1.4, 7.0.6, 7.1.8 and 7.2.24.
+
+## Guest filesystem inspection
+
+Authenticated guest sessions expose read-only `FileExists(path)` and `DirectoryExists(path)` checks. Both operations follow symbolic links and return a Boolean; they do not create, modify or remove guest files. The path is interpreted using the guest operating system's path rules.
+
+PowerShell exposes these checks as `Test-VBoxGuestFile` and `Test-VBoxGuestDirectory`:
+
+```powershell
+Test-VBoxGuestFile -Session $guestSession -Path '/var/log/syslog'
+Test-VBoxGuestDirectory -Session $guestSession -Path '/var/log'
+```
+
+The session must remain open for the duration of the query. Disposing the guest session or its parent machine session prevents further queries. `IGuestSession.FileExists` and `DirectoryExists` ABI signatures are verified for VirtualBox 6.1.4, 7.0.6, 7.1.8 and 7.2.24.

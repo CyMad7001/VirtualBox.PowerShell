@@ -158,6 +158,8 @@
         'Close-VBoxMachineSession',
         'New-VBoxGuestSession',
         'Get-VBoxGuestSessionInformation',
+        'Test-VBoxGuestFile',
+        'Test-VBoxGuestDirectory',
         'Close-VBoxGuestSession'
     )
     CmdletsToExport = @()

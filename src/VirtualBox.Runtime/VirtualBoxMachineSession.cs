@@ -126,31 +126,41 @@ public sealed class VirtualBoxMachineSession : IDisposable
         CreateGuestSessionCore<VirtualBox.Interop.V6_1_4.IGuest,VirtualBox.Interop.V6_1_4.IGuestSession>(guest,user,password,domain,name,
             (g,u,p,d,n)=>{var hr=g.CreateSession(u,p,d,n,out var session);return(hr,session);},s=>s.Close(),
             s=>{var hr=s.User(out var v);return(hr,v);},s=>{var hr=s.Domain(out var v);return(hr,v);},s=>{var hr=s.Name(out var v);return(hr,v);},
-            s=>{var hr=s.Timeout(out var v);return(hr,v);},s=>{var hr=s.Status(out var v);return(hr,v.ToString());});
+            s=>{var hr=s.Timeout(out var v);return(hr,v);},s=>{var hr=s.Status(out var v);return(hr,v.ToString());},
+            (s,path,follow)=>{var hr=s.FileExists(path,follow,out var exists);return(hr,exists);},
+            (s,path,follow)=>{var hr=s.DirectoryExists(path,follow,out var exists);return(hr,exists);});
 
     private static VirtualBoxGuestSession CreateGuestSession(VirtualBox.Interop.V7_0_6.IGuest guest,string user,string password,string domain,string name) =>
         CreateGuestSessionCore<VirtualBox.Interop.V7_0_6.IGuest,VirtualBox.Interop.V7_0_6.IGuestSession>(guest,user,password,domain,name,
             (g,u,p,d,n)=>{var hr=g.CreateSession(u,p,d,n,out var session);return(hr,session);},s=>s.Close(),
             s=>{var hr=s.User(out var v);return(hr,v);},s=>{var hr=s.Domain(out var v);return(hr,v);},s=>{var hr=s.Name(out var v);return(hr,v);},
-            s=>{var hr=s.Timeout(out var v);return(hr,v);},s=>{var hr=s.Status(out var v);return(hr,v.ToString());});
+            s=>{var hr=s.Timeout(out var v);return(hr,v);},s=>{var hr=s.Status(out var v);return(hr,v.ToString());},
+            (s,path,follow)=>{var hr=s.FileExists(path,follow,out var exists);return(hr,exists);},
+            (s,path,follow)=>{var hr=s.DirectoryExists(path,follow,out var exists);return(hr,exists);});
 
     private static VirtualBoxGuestSession CreateGuestSession(VirtualBox.Interop.V7_1_8.IGuest guest,string user,string password,string domain,string name) =>
         CreateGuestSessionCore<VirtualBox.Interop.V7_1_8.IGuest,VirtualBox.Interop.V7_1_8.IGuestSession>(guest,user,password,domain,name,
             (g,u,p,d,n)=>{var hr=g.CreateSession(u,p,d,n,out var session);return(hr,session);},s=>s.Close(),
             s=>{var hr=s.User(out var v);return(hr,v);},s=>{var hr=s.Domain(out var v);return(hr,v);},s=>{var hr=s.Name(out var v);return(hr,v);},
-            s=>{var hr=s.Timeout(out var v);return(hr,v);},s=>{var hr=s.Status(out var v);return(hr,v.ToString());});
+            s=>{var hr=s.Timeout(out var v);return(hr,v);},s=>{var hr=s.Status(out var v);return(hr,v.ToString());},
+            (s,path,follow)=>{var hr=s.FileExists(path,follow,out var exists);return(hr,exists);},
+            (s,path,follow)=>{var hr=s.DirectoryExists(path,follow,out var exists);return(hr,exists);});
 
     private static VirtualBoxGuestSession CreateGuestSession(VirtualBox.Interop.V7_2_24.IGuest guest,string user,string password,string domain,string name) =>
         CreateGuestSessionCore<VirtualBox.Interop.V7_2_24.IGuest,VirtualBox.Interop.V7_2_24.IGuestSession>(guest,user,password,domain,name,
             (g,u,p,d,n)=>{var hr=g.CreateSession(u,p,d,n,out var session);return(hr,session);},s=>s.Close(),
             s=>{var hr=s.User(out var v);return(hr,v);},s=>{var hr=s.Domain(out var v);return(hr,v);},s=>{var hr=s.Name(out var v);return(hr,v);},
-            s=>{var hr=s.Timeout(out var v);return(hr,v);},s=>{var hr=s.Status(out var v);return(hr,v.ToString());});
+            s=>{var hr=s.Timeout(out var v);return(hr,v);},s=>{var hr=s.Status(out var v);return(hr,v.ToString());},
+            (s,path,follow)=>{var hr=s.FileExists(path,follow,out var exists);return(hr,exists);},
+            (s,path,follow)=>{var hr=s.DirectoryExists(path,follow,out var exists);return(hr,exists);});
 
     private static VirtualBoxGuestSession CreateGuestSessionCore<TGuest,TGuestSession>(TGuest guest,string user,string password,string domain,string name,
         Func<TGuest,IntPtr,IntPtr,IntPtr,IntPtr,(int Result,IntPtr Pointer)> create,Func<TGuestSession,int> close,
         Func<TGuestSession,(int Result,IntPtr Value)> getUser,Func<TGuestSession,(int Result,IntPtr Value)> getDomain,
         Func<TGuestSession,(int Result,IntPtr Value)> getName,Func<TGuestSession,(int Result,uint Value)> getTimeout,
-        Func<TGuestSession,(int Result,string Value)> getStatus) where TGuestSession:class
+        Func<TGuestSession,(int Result,string Value)> getStatus,
+        Func<TGuestSession,IntPtr,int,(int Result,int Exists)> fileExists,
+        Func<TGuestSession,IntPtr,int,(int Result,int Exists)> directoryExists) where TGuestSession:class
     {
         using var userValue=BStrHandle.Allocate(user);
         using var passwordValue=BStrHandle.Allocate(password);
@@ -160,7 +170,18 @@ public sealed class VirtualBoxMachineSession : IDisposable
         var session=AdoptGuestInterface<TGuestSession>(result.Result,result.Pointer,"IGuest.CreateSession");
         return new VirtualBoxGuestSession(session,
             ()=>HResult.ThrowIfFailed(close(session.Value),"IGuestSession.Close"),
-            ()=>ReadGuestSessionInformation(session.Value,getUser,getDomain,getName,getTimeout,getStatus));
+            ()=>ReadGuestSessionInformation(session.Value,getUser,getDomain,getName,getTimeout,getStatus),
+            path=>QueryGuestPath(session.Value,path,fileExists,"IGuestSession.FileExists"),
+            path=>QueryGuestPath(session.Value,path,directoryExists,"IGuestSession.DirectoryExists"));
+    }
+
+    private static bool QueryGuestPath<TGuestSession>(TGuestSession session,string path,
+        Func<TGuestSession,IntPtr,int,(int Result,int Exists)> query,string operation)
+    {
+        using var pathValue=BStrHandle.Allocate(path);
+        var result=query(session,pathValue.DangerousGetHandle(),1);
+        HResult.ThrowIfFailed(result.Result,operation);
+        return result.Exists!=0;
     }
 
     private static VirtualBoxGuestSessionInformation ReadGuestSessionInformation<TGuestSession>(TGuestSession session,

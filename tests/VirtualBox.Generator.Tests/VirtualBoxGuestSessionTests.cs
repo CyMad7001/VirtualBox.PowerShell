@@ -68,4 +68,41 @@ public sealed class VirtualBoxGuestSessionTests
     }
 
     private sealed class DisposableProbe:IDisposable{public int DisposeCount{get;private set;}public void Dispose()=>DisposeCount++;}
+    [Fact]
+    public void AllSupportedReleaseContractsExposeGuestFileAndDirectoryExists()
+    {
+        AssertFilesystem(typeof(VirtualBox.Interop.V6_1_4.IGuestSession));
+        AssertFilesystem(typeof(VirtualBox.Interop.V7_0_6.IGuestSession));
+        AssertFilesystem(typeof(VirtualBox.Interop.V7_1_8.IGuestSession));
+        AssertFilesystem(typeof(VirtualBox.Interop.V7_2_24.IGuestSession));
+    }
+
+    private static void AssertFilesystem(Type session)
+    {
+        AssertPathExists(session, "FileExists");
+        AssertPathExists(session, "DirectoryExists");
+    }
+
+    private static void AssertPathExists(Type session, string name)
+    {
+        var method = session.GetMethod(name, new[] { typeof(IntPtr), typeof(int), typeof(int).MakeByRefType() });
+        Assert.NotNull(method);
+        Assert.Equal(typeof(int), method!.ReturnType);
+    }
+
+    [Fact]
+    public void GuestSessionExposesFilesystemQueriesAndValidatesPaths()
+    {
+        Assert.Equal(typeof(bool), typeof(VirtualBoxGuestSession).GetMethod(nameof(VirtualBoxGuestSession.FileExists))!.ReturnType);
+        Assert.Equal(typeof(bool), typeof(VirtualBoxGuestSession).GetMethod(nameof(VirtualBoxGuestSession.DirectoryExists))!.ReturnType);
+        var lease = new DisposableProbe();
+        var session = new VirtualBoxGuestSession(lease, () => { }, () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"), _ => true, _ => false);
+        Assert.True(session.FileExists("/tmp/test"));
+        Assert.False(session.DirectoryExists("/tmp/test"));
+        Assert.Throws<ArgumentException>(() => session.FileExists(" "));
+        Assert.Throws<ArgumentException>(() => session.DirectoryExists(" "));
+        session.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => session.FileExists("/tmp/test"));
+    }
+
 }
