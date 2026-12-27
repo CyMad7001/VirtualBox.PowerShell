@@ -81,6 +81,9 @@ public sealed class VirtualBoxGuestSessionTests
     {
         AssertPathExists(session, "FileExists");
         AssertPathExists(session, "DirectoryExists");
+        var size = session.GetMethod("FileQuerySize", new[] { typeof(IntPtr), typeof(int), typeof(long).MakeByRefType() });
+        Assert.NotNull(size);
+        Assert.Equal(typeof(int), size!.ReturnType);
     }
 
     private static void AssertPathExists(Type session, string name)
@@ -96,13 +99,16 @@ public sealed class VirtualBoxGuestSessionTests
         Assert.Equal(typeof(bool), typeof(VirtualBoxGuestSession).GetMethod(nameof(VirtualBoxGuestSession.FileExists))!.ReturnType);
         Assert.Equal(typeof(bool), typeof(VirtualBoxGuestSession).GetMethod(nameof(VirtualBoxGuestSession.DirectoryExists))!.ReturnType);
         var lease = new DisposableProbe();
-        var session = new VirtualBoxGuestSession(lease, () => { }, () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"), _ => true, _ => false);
+        var session = new VirtualBoxGuestSession(lease, () => { }, () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"), _ => true, _ => false, _ => 4096);
         Assert.True(session.FileExists("/tmp/test"));
         Assert.False(session.DirectoryExists("/tmp/test"));
+        Assert.Equal(4096L, session.GetFileSize("/tmp/test"));
         Assert.Throws<ArgumentException>(() => session.FileExists(" "));
         Assert.Throws<ArgumentException>(() => session.DirectoryExists(" "));
+        Assert.Throws<ArgumentException>(() => session.GetFileSize(" "));
         session.Dispose();
         Assert.Throws<ObjectDisposedException>(() => session.FileExists("/tmp/test"));
+        Assert.Throws<ObjectDisposedException>(() => session.GetFileSize("/tmp/test"));
     }
 
 }

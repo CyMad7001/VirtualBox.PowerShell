@@ -128,7 +128,8 @@ public sealed class VirtualBoxMachineSession : IDisposable
             s=>{var hr=s.User(out var v);return(hr,v);},s=>{var hr=s.Domain(out var v);return(hr,v);},s=>{var hr=s.Name(out var v);return(hr,v);},
             s=>{var hr=s.Timeout(out var v);return(hr,v);},s=>{var hr=s.Status(out var v);return(hr,v.ToString());},
             (s,path,follow)=>{var hr=s.FileExists(path,follow,out var exists);return(hr,exists);},
-            (s,path,follow)=>{var hr=s.DirectoryExists(path,follow,out var exists);return(hr,exists);});
+            (s,path,follow)=>{var hr=s.DirectoryExists(path,follow,out var exists);return(hr,exists);},
+            (s,path,follow)=>{var hr=s.FileQuerySize(path,follow,out var size);return(hr,size);});
 
     private static VirtualBoxGuestSession CreateGuestSession(VirtualBox.Interop.V7_0_6.IGuest guest,string user,string password,string domain,string name) =>
         CreateGuestSessionCore<VirtualBox.Interop.V7_0_6.IGuest,VirtualBox.Interop.V7_0_6.IGuestSession>(guest,user,password,domain,name,
@@ -136,7 +137,8 @@ public sealed class VirtualBoxMachineSession : IDisposable
             s=>{var hr=s.User(out var v);return(hr,v);},s=>{var hr=s.Domain(out var v);return(hr,v);},s=>{var hr=s.Name(out var v);return(hr,v);},
             s=>{var hr=s.Timeout(out var v);return(hr,v);},s=>{var hr=s.Status(out var v);return(hr,v.ToString());},
             (s,path,follow)=>{var hr=s.FileExists(path,follow,out var exists);return(hr,exists);},
-            (s,path,follow)=>{var hr=s.DirectoryExists(path,follow,out var exists);return(hr,exists);});
+            (s,path,follow)=>{var hr=s.DirectoryExists(path,follow,out var exists);return(hr,exists);},
+            (s,path,follow)=>{var hr=s.FileQuerySize(path,follow,out var size);return(hr,size);});
 
     private static VirtualBoxGuestSession CreateGuestSession(VirtualBox.Interop.V7_1_8.IGuest guest,string user,string password,string domain,string name) =>
         CreateGuestSessionCore<VirtualBox.Interop.V7_1_8.IGuest,VirtualBox.Interop.V7_1_8.IGuestSession>(guest,user,password,domain,name,
@@ -144,7 +146,8 @@ public sealed class VirtualBoxMachineSession : IDisposable
             s=>{var hr=s.User(out var v);return(hr,v);},s=>{var hr=s.Domain(out var v);return(hr,v);},s=>{var hr=s.Name(out var v);return(hr,v);},
             s=>{var hr=s.Timeout(out var v);return(hr,v);},s=>{var hr=s.Status(out var v);return(hr,v.ToString());},
             (s,path,follow)=>{var hr=s.FileExists(path,follow,out var exists);return(hr,exists);},
-            (s,path,follow)=>{var hr=s.DirectoryExists(path,follow,out var exists);return(hr,exists);});
+            (s,path,follow)=>{var hr=s.DirectoryExists(path,follow,out var exists);return(hr,exists);},
+            (s,path,follow)=>{var hr=s.FileQuerySize(path,follow,out var size);return(hr,size);});
 
     private static VirtualBoxGuestSession CreateGuestSession(VirtualBox.Interop.V7_2_24.IGuest guest,string user,string password,string domain,string name) =>
         CreateGuestSessionCore<VirtualBox.Interop.V7_2_24.IGuest,VirtualBox.Interop.V7_2_24.IGuestSession>(guest,user,password,domain,name,
@@ -152,7 +155,8 @@ public sealed class VirtualBoxMachineSession : IDisposable
             s=>{var hr=s.User(out var v);return(hr,v);},s=>{var hr=s.Domain(out var v);return(hr,v);},s=>{var hr=s.Name(out var v);return(hr,v);},
             s=>{var hr=s.Timeout(out var v);return(hr,v);},s=>{var hr=s.Status(out var v);return(hr,v.ToString());},
             (s,path,follow)=>{var hr=s.FileExists(path,follow,out var exists);return(hr,exists);},
-            (s,path,follow)=>{var hr=s.DirectoryExists(path,follow,out var exists);return(hr,exists);});
+            (s,path,follow)=>{var hr=s.DirectoryExists(path,follow,out var exists);return(hr,exists);},
+            (s,path,follow)=>{var hr=s.FileQuerySize(path,follow,out var size);return(hr,size);});
 
     private static VirtualBoxGuestSession CreateGuestSessionCore<TGuest,TGuestSession>(TGuest guest,string user,string password,string domain,string name,
         Func<TGuest,IntPtr,IntPtr,IntPtr,IntPtr,(int Result,IntPtr Pointer)> create,Func<TGuestSession,int> close,
@@ -160,7 +164,8 @@ public sealed class VirtualBoxMachineSession : IDisposable
         Func<TGuestSession,(int Result,IntPtr Value)> getName,Func<TGuestSession,(int Result,uint Value)> getTimeout,
         Func<TGuestSession,(int Result,string Value)> getStatus,
         Func<TGuestSession,IntPtr,int,(int Result,int Exists)> fileExists,
-        Func<TGuestSession,IntPtr,int,(int Result,int Exists)> directoryExists) where TGuestSession:class
+        Func<TGuestSession,IntPtr,int,(int Result,int Exists)> directoryExists,
+        Func<TGuestSession,IntPtr,int,(int Result,long Size)> fileQuerySize) where TGuestSession:class
     {
         using var userValue=BStrHandle.Allocate(user);
         using var passwordValue=BStrHandle.Allocate(password);
@@ -172,7 +177,17 @@ public sealed class VirtualBoxMachineSession : IDisposable
             ()=>HResult.ThrowIfFailed(close(session.Value),"IGuestSession.Close"),
             ()=>ReadGuestSessionInformation(session.Value,getUser,getDomain,getName,getTimeout,getStatus),
             path=>QueryGuestPath(session.Value,path,fileExists,"IGuestSession.FileExists"),
-            path=>QueryGuestPath(session.Value,path,directoryExists,"IGuestSession.DirectoryExists"));
+            path=>QueryGuestPath(session.Value,path,directoryExists,"IGuestSession.DirectoryExists"),
+            path=>QueryGuestFileSize(session.Value,path,fileQuerySize));
+    }
+
+    private static long QueryGuestFileSize<TGuestSession>(TGuestSession session,string path,
+        Func<TGuestSession,IntPtr,int,(int Result,long Size)> query)
+    {
+        using var pathValue=BStrHandle.Allocate(path);
+        var result=query(session,pathValue.DangerousGetHandle(),1);
+        HResult.ThrowIfFailed(result.Result,"IGuestSession.FileQuerySize");
+        return result.Size;
     }
 
     private static bool QueryGuestPath<TGuestSession>(TGuestSession session,string path,

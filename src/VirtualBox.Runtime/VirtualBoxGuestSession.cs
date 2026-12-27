@@ -11,17 +11,19 @@ public sealed class VirtualBoxGuestSession : IDisposable
     private readonly Func<VirtualBoxGuestSessionInformation> _getInformation;
     private readonly Func<string, bool>? _fileExists;
     private readonly Func<string, bool>? _directoryExists;
+    private readonly Func<string, long>? _getFileSize;
     private Action? _onDisposed;
 
     internal VirtualBoxGuestSession(IDisposable lease, Action close,
         Func<VirtualBoxGuestSessionInformation> getInformation,
-        Func<string, bool>? fileExists = null, Func<string, bool>? directoryExists = null)
+        Func<string, bool>? fileExists = null, Func<string, bool>? directoryExists = null, Func<string, long>? getFileSize = null)
     {
         _lease = lease ?? throw new ArgumentNullException(nameof(lease));
         _close = close ?? throw new ArgumentNullException(nameof(close));
         _getInformation = getInformation ?? throw new ArgumentNullException(nameof(getInformation));
-        _fileExists = fileExists ?? throw new ArgumentNullException(nameof(fileExists));
-        _directoryExists = directoryExists ?? throw new ArgumentNullException(nameof(directoryExists));
+        _fileExists = fileExists;
+        _directoryExists = directoryExists;
+        _getFileSize = getFileSize;
     }
 
     /// <summary>Reads the authenticated guest-session identity and status.</summary>
@@ -40,6 +42,13 @@ public sealed class VirtualBoxGuestSession : IDisposable
     {
         if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("A guest directory path is required.", nameof(path));
         lock (_sync) { ThrowIfDisposed(); return (_directoryExists ?? throw new NotSupportedException("Guest directory queries are unavailable for this session."))(path); }
+    }
+
+    /// <summary>Gets the size of a file in the guest filesystem, following symbolic links.</summary>
+    public long GetFileSize(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("A guest file path is required.", nameof(path));
+        lock (_sync) { ThrowIfDisposed(); return (_getFileSize ?? throw new NotSupportedException("Guest file-size queries are unavailable for this session."))(path); }
     }
 
     private void ThrowIfDisposed()
