@@ -144,7 +144,9 @@
         'Get-VBoxMachineGraphicsConfiguration',
         'Set-VBoxMachineGraphicsConfiguration',
         'Get-VBoxMachineAudioConfiguration',
-        'Set-VBoxMachineAudioConfiguration'
+        'Set-VBoxMachineAudioConfiguration',
+        'Get-VBoxMachineSerialPort',
+        'Set-VBoxMachineSerialPort'
     )
     CmdletsToExport = @()
     VariablesToExport = @()
