@@ -93,7 +93,7 @@ $machine = New-VBoxMachine -Name 'Build VM' -OSTypeId 'Ubuntu_64' -Group '/Devel
 Register-VBoxMachine -Machine $machine
 ```
 
-`New-VBoxMachine` returns an unregistered machine definition, `Register-VBoxMachine` registers it, `Set-VBoxMachine` batches common configuration changes, and `Remove-VBoxMachine` unregisters/deletes configuration with an explicit media-cleanup policy. The create/register/remove path passes the opt-in Windows runtime matrix; the new configuration setter integration test is being validated across the release families.
+`New-VBoxMachine` returns an unregistered machine definition, `Register-VBoxMachine` registers it, `Set-VBoxMachine` batches common configuration changes, and `Remove-VBoxMachine` unregisters/deletes configuration with an explicit media-cleanup policy. The create/register/remove path passes the opt-in Windows runtime matrix; the registered-machine configuration setter integration test passes across VirtualBox 6.1, 7.0, 7.1 and 7.2, including video-memory read/write/restore.
 
 ## Runtime library
 
