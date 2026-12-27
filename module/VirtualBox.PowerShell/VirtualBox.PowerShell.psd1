@@ -60,6 +60,8 @@
         'Remove-VBoxMachineUsbController',
         'Get-VBoxMachineUsbDeviceFilter',
         'Get-VBoxHostUsbDeviceFilter',
+        'Add-VBoxHostUsbDeviceFilter',
+        'Remove-VBoxHostUsbDeviceFilter',
         'Get-VBoxMachineNetworkAdapter',
         'Set-VBoxMachineNetworkAdapter',
         'Get-VBoxMachineNetworkAdapterProperty',

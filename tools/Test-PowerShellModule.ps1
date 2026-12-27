@@ -80,6 +80,8 @@ $expectedCommands = @(
     'Remove-VBoxMachineNetworkAdapterNatRedirect',
     'Get-VBoxMachineUsbDeviceFilter',
     'Get-VBoxHostUsbDeviceFilter',
+    'Add-VBoxHostUsbDeviceFilter',
+    'Remove-VBoxHostUsbDeviceFilter',
     'Get-VBoxMachineGuestProperties',
     'Set-VBoxMachineGuestProperty',
     'Remove-VBoxMachineGuestProperty',
@@ -111,6 +113,27 @@ $expectedCommands = @(
     'Compact-VBoxMedium',
     'Move-VBoxMedium'
 )
+foreach ($commandName in @('Add-VBoxHostUsbDeviceFilter','Remove-VBoxHostUsbDeviceFilter')) {
+    $command = Get-Command $commandName -Module $module.Name
+    if (-not $command.Parameters.ContainsKey('WhatIf') -or -not $command.Parameters.ContainsKey('Confirm')) {
+        throw "$commandName must support WhatIf and Confirm through ShouldProcess."
+    }
+    $binding = @($command.ScriptBlock.Attributes | Where-Object { $_ -is [System.Management.Automation.CmdletBindingAttribute] }) | Select-Object -First 1
+    if ($null -eq $binding -or -not $binding.SupportsShouldProcess) {
+        throw "$commandName must declare SupportsShouldProcess."
+    }
+}
+$addHostUsbFilterCommand = Get-Command Add-VBoxHostUsbDeviceFilter -Module $module.Name
+if (-not $addHostUsbFilterCommand.Parameters.ContainsKey('Action')) {
+    throw 'Add-VBoxHostUsbDeviceFilter must expose the host filter Action parameter.'
+}
+if ($null -ne (Add-VBoxHostUsbDeviceFilter -Name 'WhatIf filter' -Position 0 -WhatIf)) {
+    throw 'Add-VBoxHostUsbDeviceFilter -WhatIf must not create a filter or return data.'
+}
+if ($null -ne (Remove-VBoxHostUsbDeviceFilter -Position 0 -WhatIf)) {
+    throw 'Remove-VBoxHostUsbDeviceFilter -WhatIf must not remove a filter or return data.'
+}
+
 $actualCommands = @(Get-Command -Module $module.Name -CommandType Function | Select-Object -ExpandProperty Name)
 $missing = @($expectedCommands | Where-Object { $_ -notin $actualCommands })
 if ($missing.Count -gt 0) { throw "Module is missing expected exported functions: $($missing -join ', ')" }
