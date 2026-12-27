@@ -150,6 +150,123 @@ public sealed partial class VirtualBoxMachine : IDisposable
             mutable => MachineRuntimeOperations.SetUIntProperty(memorySizeMb, value => mutable.MemorySize(value), "IMachine.MemorySize (7.2)"));
     }
 
+    /// <summary>Gets a release-neutral snapshot of machine CPU, memory ballooning, page fusion and I/O cache settings.</summary>
+    public VirtualBoxMachinePerformanceConfiguration GetPerformanceConfiguration()
+    {
+        switch (InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4":
+            {
+                var machine = (VirtualBox.Interop.V6_1_4.IMachine)Adapter.RawObject;
+                return ReadPerformanceConfiguration(machine,
+                    x => { var hr=x.CPUHotPlugEnabled(out var v); return (hr,v); },
+                    x => { var hr=x.CPUExecutionCap(out var v); return (hr,v); },
+                    x => { var hr=x.MemoryBalloonSize(out var v); return (hr,v); },
+                    x => { var hr=x.PageFusionEnabled(out var v); return (hr,v); },
+                    x => { var hr=x.IOCacheEnabled(out var v); return (hr,v); },
+                    x => { var hr=x.IOCacheSize(out var v); return (hr,v); });
+            }
+            case "VirtualBox.Interop.V7_0_6":
+            {
+                var machine = (VirtualBox.Interop.V7_0_6.IMachine)Adapter.RawObject;
+                return ReadPerformanceConfiguration(machine,
+                    x => { var hr=x.CPUHotPlugEnabled(out var v); return (hr,v); },
+                    x => { var hr=x.CPUExecutionCap(out var v); return (hr,v); },
+                    x => { var hr=x.MemoryBalloonSize(out var v); return (hr,v); },
+                    x => { var hr=x.PageFusionEnabled(out var v); return (hr,v); },
+                    x => { var hr=x.IOCacheEnabled(out var v); return (hr,v); },
+                    x => { var hr=x.IOCacheSize(out var v); return (hr,v); });
+            }
+            case "VirtualBox.Interop.V7_1_8":
+            {
+                var machine = (VirtualBox.Interop.V7_1_8.IMachine)Adapter.RawObject;
+                return ReadPerformanceConfiguration(machine,
+                    x => { var hr=x.CPUHotPlugEnabled(out var v); return (hr,v); },
+                    x => { var hr=x.CPUExecutionCap(out var v); return (hr,v); },
+                    x => { var hr=x.MemoryBalloonSize(out var v); return (hr,v); },
+                    x => { var hr=x.PageFusionEnabled(out var v); return (hr,v); },
+                    x => { var hr=x.IOCacheEnabled(out var v); return (hr,v); },
+                    x => { var hr=x.IOCacheSize(out var v); return (hr,v); });
+            }
+            case "VirtualBox.Interop.V7_2_24":
+            {
+                var machine = (VirtualBox.Interop.V7_2_24.IMachine)Adapter.RawObject;
+                return ReadPerformanceConfiguration(machine,
+                    x => { var hr=x.CPUHotPlugEnabled(out var v); return (hr,v); },
+                    x => { var hr=x.CPUExecutionCap(out var v); return (hr,v); },
+                    x => { var hr=x.MemoryBalloonSize(out var v); return (hr,v); },
+                    x => { var hr=x.PageFusionEnabled(out var v); return (hr,v); },
+                    x => { var hr=x.IOCacheEnabled(out var v); return (hr,v); },
+                    x => { var hr=x.IOCacheSize(out var v); return (hr,v); });
+            }
+            default: throw new NotSupportedException("The machine adapter does not identify a supported VirtualBox release family.");
+        }
+    }
+
+    private static VirtualBoxMachinePerformanceConfiguration ReadPerformanceConfiguration<TMachine>(TMachine machine,
+        Func<TMachine, (int Result, int Value)> getCpuHotPlug,
+        Func<TMachine, (int Result, uint Value)> getCpuExecutionCap,
+        Func<TMachine, (int Result, uint Value)> getMemoryBalloonSize,
+        Func<TMachine, (int Result, int Value)> getPageFusion,
+        Func<TMachine, (int Result, int Value)> getIoCacheEnabled,
+        Func<TMachine, (int Result, uint Value)> getIoCacheSize)
+    {
+        var hotPlug = getCpuHotPlug(machine); HResult.ThrowIfFailed(hotPlug.Result, "IMachine.CPUHotPlugEnabled");
+        var executionCap = getCpuExecutionCap(machine); HResult.ThrowIfFailed(executionCap.Result, "IMachine.CPUExecutionCap");
+        var balloon = getMemoryBalloonSize(machine); HResult.ThrowIfFailed(balloon.Result, "IMachine.MemoryBalloonSize");
+        var fusion = getPageFusion(machine); HResult.ThrowIfFailed(fusion.Result, "IMachine.PageFusionEnabled");
+        var cacheEnabled = getIoCacheEnabled(machine); HResult.ThrowIfFailed(cacheEnabled.Result, "IMachine.IOCacheEnabled");
+        var cacheSize = getIoCacheSize(machine); HResult.ThrowIfFailed(cacheSize.Result, "IMachine.IOCacheSize");
+        return new VirtualBoxMachinePerformanceConfiguration(hotPlug.Value != 0, executionCap.Value,
+            balloon.Value, fusion.Value != 0, cacheEnabled.Value != 0, cacheSize.Value);
+    }
+
+    /// <summary>Enables or disables virtual CPU hot-plug support.</summary>
+    public void SetCPUHotPlugEnabled(bool enabled) => ExecuteWrite(
+        machine => HResult.ThrowIfFailed(machine.CPUHotPlugEnabled(enabled ? 1 : 0), "IMachine.CPUHotPlugEnabled (6.1)"),
+        machine => HResult.ThrowIfFailed(machine.CPUHotPlugEnabled(enabled ? 1 : 0), "IMachine.CPUHotPlugEnabled (7.0)"),
+        machine => HResult.ThrowIfFailed(machine.CPUHotPlugEnabled(enabled ? 1 : 0), "IMachine.CPUHotPlugEnabled (7.1)"),
+        machine => HResult.ThrowIfFailed(machine.CPUHotPlugEnabled(enabled ? 1 : 0), "IMachine.CPUHotPlugEnabled (7.2)"));
+
+    /// <summary>Sets the maximum percentage of host CPU execution time available to the VM (1-100).</summary>
+    public void SetCPUExecutionCap(uint percentage)
+    {
+        if (percentage < 1 || percentage > 100) throw new ArgumentOutOfRangeException(nameof(percentage), "CPU execution cap must be between 1 and 100 percent.");
+        ExecuteWrite(
+            machine => HResult.ThrowIfFailed(machine.CPUExecutionCap(percentage), "IMachine.CPUExecutionCap (6.1)"),
+            machine => HResult.ThrowIfFailed(machine.CPUExecutionCap(percentage), "IMachine.CPUExecutionCap (7.0)"),
+            machine => HResult.ThrowIfFailed(machine.CPUExecutionCap(percentage), "IMachine.CPUExecutionCap (7.1)"),
+            machine => HResult.ThrowIfFailed(machine.CPUExecutionCap(percentage), "IMachine.CPUExecutionCap (7.2)"));
+    }
+
+    /// <summary>Sets the guest memory balloon size in megabytes.</summary>
+    public void SetMemoryBalloonSize(uint megabytes) => ExecuteWrite(
+        machine => HResult.ThrowIfFailed(machine.MemoryBalloonSize(megabytes), "IMachine.MemoryBalloonSize (6.1)"),
+        machine => HResult.ThrowIfFailed(machine.MemoryBalloonSize(megabytes), "IMachine.MemoryBalloonSize (7.0)"),
+        machine => HResult.ThrowIfFailed(machine.MemoryBalloonSize(megabytes), "IMachine.MemoryBalloonSize (7.1)"),
+        machine => HResult.ThrowIfFailed(machine.MemoryBalloonSize(megabytes), "IMachine.MemoryBalloonSize (7.2)"));
+
+    /// <summary>Enables or disables page fusion for the VM.</summary>
+    public void SetPageFusionEnabled(bool enabled) => ExecuteWrite(
+        machine => HResult.ThrowIfFailed(machine.PageFusionEnabled(enabled ? 1 : 0), "IMachine.PageFusionEnabled (6.1)"),
+        machine => HResult.ThrowIfFailed(machine.PageFusionEnabled(enabled ? 1 : 0), "IMachine.PageFusionEnabled (7.0)"),
+        machine => HResult.ThrowIfFailed(machine.PageFusionEnabled(enabled ? 1 : 0), "IMachine.PageFusionEnabled (7.1)"),
+        machine => HResult.ThrowIfFailed(machine.PageFusionEnabled(enabled ? 1 : 0), "IMachine.PageFusionEnabled (7.2)"));
+
+    /// <summary>Enables or disables the virtual disk I/O cache.</summary>
+    public void SetIOCacheEnabled(bool enabled) => ExecuteWrite(
+        machine => HResult.ThrowIfFailed(machine.IOCacheEnabled(enabled ? 1 : 0), "IMachine.IOCacheEnabled (6.1)"),
+        machine => HResult.ThrowIfFailed(machine.IOCacheEnabled(enabled ? 1 : 0), "IMachine.IOCacheEnabled (7.0)"),
+        machine => HResult.ThrowIfFailed(machine.IOCacheEnabled(enabled ? 1 : 0), "IMachine.IOCacheEnabled (7.1)"),
+        machine => HResult.ThrowIfFailed(machine.IOCacheEnabled(enabled ? 1 : 0), "IMachine.IOCacheEnabled (7.2)"));
+
+    /// <summary>Sets the virtual disk I/O cache size in megabytes.</summary>
+    public void SetIOCacheSize(uint megabytes) => ExecuteWrite(
+        machine => HResult.ThrowIfFailed(machine.IOCacheSize(megabytes), "IMachine.IOCacheSize (6.1)"),
+        machine => HResult.ThrowIfFailed(machine.IOCacheSize(megabytes), "IMachine.IOCacheSize (7.0)"),
+        machine => HResult.ThrowIfFailed(machine.IOCacheSize(megabytes), "IMachine.IOCacheSize (7.1)"),
+        machine => HResult.ThrowIfFailed(machine.IOCacheSize(megabytes), "IMachine.IOCacheSize (7.2)"));
+
     /// <summary>Gets metadata for the current snapshot, or null when the machine has no current snapshot.</summary>
     public VirtualBoxSnapshot? GetCurrentSnapshotInfo() => Adapter.GetCurrentSnapshotInfo();
 

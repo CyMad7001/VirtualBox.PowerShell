@@ -138,7 +138,9 @@
         'Resize-VBoxMediumClone',
         'Lock-VBoxMediumRead',
         'Lock-VBoxMediumWrite',
-        'Unlock-VBoxMedium'
+        'Unlock-VBoxMedium',
+        'Get-VBoxMachinePerformanceConfiguration',
+        'Set-VBoxMachinePerformanceConfiguration',
     )
     CmdletsToExport = @()
     VariablesToExport = @()
