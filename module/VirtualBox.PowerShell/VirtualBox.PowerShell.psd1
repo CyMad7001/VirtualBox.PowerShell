@@ -158,6 +158,7 @@
         'Close-VBoxMachineSession',
         'New-VBoxGuestSession',
         'Get-VBoxGuestSessionInformation',
+        'Get-VBoxGuestFreeSpace',
         'Get-VBoxGuestFileSize',
         'Test-VBoxGuestFile',
         'Test-VBoxGuestDirectory',

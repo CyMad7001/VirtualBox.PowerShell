@@ -21,7 +21,7 @@ Guest sessions are registered as children of the machine session. Disposing the 
 
 ## Guest filesystem inspection
 
-Authenticated guest sessions expose read-only `FileExists(path)` and `DirectoryExists(path)` checks. Both existence operations follow symbolic links and return a Boolean; `GetFileSize(path)` follows symbolic links and returns the file size in bytes. These methods do not create, modify or remove guest files. The path is interpreted using the guest operating system's path rules.
+Authenticated guest sessions expose read-only `FileExists(path)` and `DirectoryExists(path)` checks. Both existence operations follow symbolic links and return a Boolean; `GetFileSize(path)` follows symbolic links and returns the file size in bytes. On VirtualBox 7.0 and later, `GetFreeSpace(path)` returns free bytes on the filesystem containing the path; VirtualBox 6.1 does not expose this method. These methods do not create, modify or remove guest files. The path is interpreted using the guest operating system's path rules.
 
 PowerShell exposes these checks as `Test-VBoxGuestFile` and `Test-VBoxGuestDirectory`:
 
@@ -29,6 +29,7 @@ PowerShell exposes these checks as `Test-VBoxGuestFile` and `Test-VBoxGuestDirec
 Test-VBoxGuestFile -Session $guestSession -Path '/var/log/syslog'
 Test-VBoxGuestDirectory -Session $guestSession -Path '/var/log'
 Get-VBoxGuestFileSize -Session $guestSession -Path '/var/log/syslog'
+Get-VBoxGuestFreeSpace -Session $guestSession -Path '/var/log'
 ```
 
-The session must remain open for the duration of the query. Disposing the guest session or its parent machine session prevents further queries. `IGuestSession.FileExists`, `DirectoryExists` and `FileQuerySize` ABI signatures are verified for VirtualBox 6.1.4, 7.0.6, 7.1.8 and 7.2.24.
+The session must remain open for the duration of the query. Disposing the guest session or its parent machine session prevents further queries. `IGuestSession.FileExists`, `DirectoryExists` and `FileQuerySize` ABI signatures are verified; `FsQueryFreeSpace` is verified for VirtualBox 7.0.6, 7.1.8 and 7.2.24 only for VirtualBox 6.1.4, 7.0.6, 7.1.8 and 7.2.24.

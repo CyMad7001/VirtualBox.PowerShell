@@ -67,6 +67,15 @@ public sealed class VirtualBoxGuestSessionTests
         Assert.Throws<ArgumentException>(()=>parent.CreateGuestSession(" ","p","d","n"));Assert.False(called);parent.Dispose();
     }
 
+    [Fact]
+    public void GuestFreeSpaceQueryIsNotSupportedWhenNoReleaseCapabilityExists()
+    {
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"));
+        Assert.Throws<NotSupportedException>(() => session.GetFreeSpace("/tmp"));
+        session.Dispose();
+    }
+
     private sealed class DisposableProbe:IDisposable{public int DisposeCount{get;private set;}public void Dispose()=>DisposeCount++;}
     [Fact]
     public void AllSupportedReleaseContractsExposeGuestFileAndDirectoryExists()
@@ -84,6 +93,13 @@ public sealed class VirtualBoxGuestSessionTests
         var size = session.GetMethod("FileQuerySize", new[] { typeof(IntPtr), typeof(int), typeof(long).MakeByRefType() });
         Assert.NotNull(size);
         Assert.Equal(typeof(int), size!.ReturnType);
+        Assert.Null(typeof(VirtualBox.Interop.V6_1_4.IGuestSession).GetMethod("FsQueryFreeSpace"));
+        foreach (var release in new[] { typeof(VirtualBox.Interop.V7_0_6.IGuestSession), typeof(VirtualBox.Interop.V7_1_8.IGuestSession), typeof(VirtualBox.Interop.V7_2_24.IGuestSession) })
+        {
+            var freeSpace = release.GetMethod("FsQueryFreeSpace", new[] { typeof(IntPtr), typeof(long).MakeByRefType() });
+            Assert.NotNull(freeSpace);
+            Assert.Equal(typeof(int), freeSpace!.ReturnType);
+        }
     }
 
     private static void AssertPathExists(Type session, string name)
@@ -99,16 +115,19 @@ public sealed class VirtualBoxGuestSessionTests
         Assert.Equal(typeof(bool), typeof(VirtualBoxGuestSession).GetMethod(nameof(VirtualBoxGuestSession.FileExists))!.ReturnType);
         Assert.Equal(typeof(bool), typeof(VirtualBoxGuestSession).GetMethod(nameof(VirtualBoxGuestSession.DirectoryExists))!.ReturnType);
         var lease = new DisposableProbe();
-        var session = new VirtualBoxGuestSession(lease, () => { }, () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"), _ => true, _ => false, _ => 4096);
+        var session = new VirtualBoxGuestSession(lease, () => { }, () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"), _ => true, _ => false, _ => 4096, _ => 8192);
         Assert.True(session.FileExists("/tmp/test"));
         Assert.False(session.DirectoryExists("/tmp/test"));
         Assert.Equal(4096L, session.GetFileSize("/tmp/test"));
+        Assert.Equal(8192L, session.GetFreeSpace("/tmp"));
         Assert.Throws<ArgumentException>(() => session.FileExists(" "));
         Assert.Throws<ArgumentException>(() => session.DirectoryExists(" "));
         Assert.Throws<ArgumentException>(() => session.GetFileSize(" "));
+        Assert.Throws<ArgumentException>(() => session.GetFreeSpace(" "));
         session.Dispose();
         Assert.Throws<ObjectDisposedException>(() => session.FileExists("/tmp/test"));
         Assert.Throws<ObjectDisposedException>(() => session.GetFileSize("/tmp/test"));
+        Assert.Throws<ObjectDisposedException>(() => session.GetFreeSpace("/tmp"));
     }
 
 }

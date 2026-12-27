@@ -12,11 +12,12 @@ public sealed class VirtualBoxGuestSession : IDisposable
     private readonly Func<string, bool>? _fileExists;
     private readonly Func<string, bool>? _directoryExists;
     private readonly Func<string, long>? _getFileSize;
+    private readonly Func<string, long>? _getFreeSpace;
     private Action? _onDisposed;
 
     internal VirtualBoxGuestSession(IDisposable lease, Action close,
         Func<VirtualBoxGuestSessionInformation> getInformation,
-        Func<string, bool>? fileExists = null, Func<string, bool>? directoryExists = null, Func<string, long>? getFileSize = null)
+        Func<string, bool>? fileExists = null, Func<string, bool>? directoryExists = null, Func<string, long>? getFileSize = null, Func<string, long>? getFreeSpace = null)
     {
         _lease = lease ?? throw new ArgumentNullException(nameof(lease));
         _close = close ?? throw new ArgumentNullException(nameof(close));
@@ -24,6 +25,7 @@ public sealed class VirtualBoxGuestSession : IDisposable
         _fileExists = fileExists;
         _directoryExists = directoryExists;
         _getFileSize = getFileSize;
+        _getFreeSpace = getFreeSpace;
     }
 
     /// <summary>Reads the authenticated guest-session identity and status.</summary>
@@ -49,6 +51,13 @@ public sealed class VirtualBoxGuestSession : IDisposable
     {
         if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("A guest file path is required.", nameof(path));
         lock (_sync) { ThrowIfDisposed(); return (_getFileSize ?? throw new NotSupportedException("Guest file-size queries are unavailable for this session."))(path); }
+    }
+
+    /// <summary>Gets free bytes on the guest filesystem containing the specified path (VirtualBox 7.0+).</summary>
+    public long GetFreeSpace(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("A guest filesystem path is required.", nameof(path));
+        lock (_sync) { ThrowIfDisposed(); return (_getFreeSpace ?? throw new NotSupportedException("Guest filesystem free-space queries require VirtualBox 7.0 or later."))(path); }
     }
 
     private void ThrowIfDisposed()

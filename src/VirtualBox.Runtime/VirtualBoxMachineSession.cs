@@ -138,7 +138,8 @@ public sealed class VirtualBoxMachineSession : IDisposable
             s=>{var hr=s.Timeout(out var v);return(hr,v);},s=>{var hr=s.Status(out var v);return(hr,v.ToString());},
             (s,path,follow)=>{var hr=s.FileExists(path,follow,out var exists);return(hr,exists);},
             (s,path,follow)=>{var hr=s.DirectoryExists(path,follow,out var exists);return(hr,exists);},
-            (s,path,follow)=>{var hr=s.FileQuerySize(path,follow,out var size);return(hr,size);});
+            (s,path,follow)=>{var hr=s.FileQuerySize(path,follow,out var size);return(hr,size);},
+            (s,path)=>{var hr=s.FsQueryFreeSpace(path,out var freeSpace);return(hr,freeSpace);});
 
     private static VirtualBoxGuestSession CreateGuestSession(VirtualBox.Interop.V7_1_8.IGuest guest,string user,string password,string domain,string name) =>
         CreateGuestSessionCore<VirtualBox.Interop.V7_1_8.IGuest,VirtualBox.Interop.V7_1_8.IGuestSession>(guest,user,password,domain,name,
@@ -147,7 +148,8 @@ public sealed class VirtualBoxMachineSession : IDisposable
             s=>{var hr=s.Timeout(out var v);return(hr,v);},s=>{var hr=s.Status(out var v);return(hr,v.ToString());},
             (s,path,follow)=>{var hr=s.FileExists(path,follow,out var exists);return(hr,exists);},
             (s,path,follow)=>{var hr=s.DirectoryExists(path,follow,out var exists);return(hr,exists);},
-            (s,path,follow)=>{var hr=s.FileQuerySize(path,follow,out var size);return(hr,size);});
+            (s,path,follow)=>{var hr=s.FileQuerySize(path,follow,out var size);return(hr,size);},
+            (s,path)=>{var hr=s.FsQueryFreeSpace(path,out var freeSpace);return(hr,freeSpace);});
 
     private static VirtualBoxGuestSession CreateGuestSession(VirtualBox.Interop.V7_2_24.IGuest guest,string user,string password,string domain,string name) =>
         CreateGuestSessionCore<VirtualBox.Interop.V7_2_24.IGuest,VirtualBox.Interop.V7_2_24.IGuestSession>(guest,user,password,domain,name,
@@ -156,7 +158,8 @@ public sealed class VirtualBoxMachineSession : IDisposable
             s=>{var hr=s.Timeout(out var v);return(hr,v);},s=>{var hr=s.Status(out var v);return(hr,v.ToString());},
             (s,path,follow)=>{var hr=s.FileExists(path,follow,out var exists);return(hr,exists);},
             (s,path,follow)=>{var hr=s.DirectoryExists(path,follow,out var exists);return(hr,exists);},
-            (s,path,follow)=>{var hr=s.FileQuerySize(path,follow,out var size);return(hr,size);});
+            (s,path,follow)=>{var hr=s.FileQuerySize(path,follow,out var size);return(hr,size);},
+            (s,path)=>{var hr=s.FsQueryFreeSpace(path,out var freeSpace);return(hr,freeSpace);});
 
     private static VirtualBoxGuestSession CreateGuestSessionCore<TGuest,TGuestSession>(TGuest guest,string user,string password,string domain,string name,
         Func<TGuest,IntPtr,IntPtr,IntPtr,IntPtr,(int Result,IntPtr Pointer)> create,Func<TGuestSession,int> close,
@@ -165,7 +168,8 @@ public sealed class VirtualBoxMachineSession : IDisposable
         Func<TGuestSession,(int Result,string Value)> getStatus,
         Func<TGuestSession,IntPtr,int,(int Result,int Exists)> fileExists,
         Func<TGuestSession,IntPtr,int,(int Result,int Exists)> directoryExists,
-        Func<TGuestSession,IntPtr,int,(int Result,long Size)> fileQuerySize) where TGuestSession:class
+        Func<TGuestSession,IntPtr,int,(int Result,long Size)> fileQuerySize,
+        Func<TGuestSession,IntPtr,(int Result,long FreeSpace)>? queryFreeSpace = null) where TGuestSession:class
     {
         using var userValue=BStrHandle.Allocate(user);
         using var passwordValue=BStrHandle.Allocate(password);
@@ -178,7 +182,17 @@ public sealed class VirtualBoxMachineSession : IDisposable
             ()=>ReadGuestSessionInformation(session.Value,getUser,getDomain,getName,getTimeout,getStatus),
             path=>QueryGuestPath(session.Value,path,fileExists,"IGuestSession.FileExists"),
             path=>QueryGuestPath(session.Value,path,directoryExists,"IGuestSession.DirectoryExists"),
-            path=>QueryGuestFileSize(session.Value,path,fileQuerySize));
+            path=>QueryGuestFileSize(session.Value,path,fileQuerySize),
+            queryFreeSpace is null ? null : path=>QueryGuestFreeSpace(session.Value,path,queryFreeSpace));
+    }
+
+    private static long QueryGuestFreeSpace<TGuestSession>(TGuestSession session,string path,
+        Func<TGuestSession,IntPtr,(int Result,long FreeSpace)> query)
+    {
+        using var pathValue=BStrHandle.Allocate(path);
+        var result=query(session,pathValue.DangerousGetHandle());
+        HResult.ThrowIfFailed(result.Result,"IGuestSession.FsQueryFreeSpace");
+        return result.FreeSpace;
     }
 
     private static long QueryGuestFileSize<TGuestSession>(TGuestSession session,string path,
