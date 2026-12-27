@@ -1,0 +1,152 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using VirtualBox.Runtime;
+using Xunit;
+
+namespace VirtualBox.Generator.Tests;
+
+public sealed class VirtualBoxConnectionTests
+{
+    [Theory]
+    [InlineData("6.1.4", "VirtualBox.Interop.V6_1_4")]
+    [InlineData("7.0.6", "VirtualBox.Interop.V7_0_6")]
+    [InlineData("7.1.8", "VirtualBox.Interop.V7_1_8")]
+    [InlineData("7.2.4", "VirtualBox.Interop.V7_2_24")]
+    [InlineData("7.2.24", "VirtualBox.Interop.V7_2_24")]
+    [InlineData("7.2.24r175303", "VirtualBox.Interop.V7_2_24")]
+    public void RuntimeAdapterFactory_RegistersEverySupportedReleaseFamily(string version, string expectedNamespace)
+    {
+        var profile = VirtualBoxReleaseProfile.Resolve(version);
+
+        Assert.Equal(expectedNamespace, profile.InteropNamespace);
+        Assert.True(VirtualBoxRuntimeAdapterFactory.Supports(profile));
+    }
+
+    [Theory]
+    [InlineData(nameof(VirtualBoxConnection.GetRootInterface))]
+    [InlineData(nameof(VirtualBoxConnection.GetHostInterface))]
+    [InlineData(nameof(VirtualBoxConnection.GetSystemPropertiesInterface))]
+    public void TypedInterfaceAccessorsExposeGenericDisposableLeases(string methodName)
+    {
+        var method = typeof(VirtualBoxConnection).GetMethod(methodName, BindingFlags.Instance | BindingFlags.Public);
+
+        Assert.NotNull(method);
+        Assert.True(method.IsGenericMethodDefinition);
+        Assert.Equal(typeof(ComObjectLease<>), method.ReturnType.GetGenericTypeDefinition());
+        Assert.Equal(
+            GenericParameterAttributes.ReferenceTypeConstraint,
+            method.GetGenericArguments()[0].GenericParameterAttributes &
+                GenericParameterAttributes.ReferenceTypeConstraint);
+    }
+
+    [Fact]
+    public void GetRootInterface_ExposesGenericDisposableTypedLease()
+    {
+        var method = typeof(VirtualBoxConnection).GetMethod(
+            nameof(VirtualBoxConnection.GetRootInterface),
+            BindingFlags.Instance | BindingFlags.Public);
+
+        Assert.NotNull(method);
+        Assert.True(method.IsGenericMethodDefinition);
+        Assert.Equal(typeof(ComObjectLease<>), method.ReturnType.GetGenericTypeDefinition());
+        Assert.Equal(
+            GenericParameterAttributes.ReferenceTypeConstraint,
+            method.GetGenericArguments()[0].GenericParameterAttributes &
+                GenericParameterAttributes.ReferenceTypeConstraint);
+    }
+
+    [Fact]
+    public void CreateMediumExposesFormatLocationAccessAndDeviceType()
+    {
+        var method = typeof(VirtualBoxConnection).GetMethod(nameof(VirtualBoxConnection.CreateMedium));
+        Assert.NotNull(method);
+        Assert.Equal(typeof(VirtualBoxMedium), method!.ReturnType);
+        var parameters = method.GetParameters();
+        Assert.Equal(new[] { "format", "location", "accessMode", "deviceType" },
+            System.Linq.Enumerable.Select(parameters, parameter => parameter.Name));
+        Assert.Equal(typeof(string), parameters[0].ParameterType);
+        Assert.Equal(typeof(string), parameters[1].ParameterType);
+        Assert.Equal(typeof(VirtualBoxAccessMode), parameters[2].ParameterType);
+        Assert.Equal(typeof(VirtualBoxDeviceType), parameters[3].ParameterType);
+    }
+
+    [Fact]
+    public void GetMediaReturnsDisposableMediumCollection()
+    {
+        var method = typeof(VirtualBoxConnection).GetMethod(nameof(VirtualBoxConnection.GetMedia));
+        Assert.NotNull(method);
+        Assert.Equal(typeof(IReadOnlyList<VirtualBoxMedium>), method!.ReturnType);
+        Assert.Equal(typeof(VirtualBoxDeviceType?), method.GetParameters()[0].ParameterType);
+    }
+
+    [Fact]
+    public void FindMediumReturnsNullableBorrowedMediumHandle()
+    {
+        var method = typeof(VirtualBoxConnection).GetMethod(nameof(VirtualBoxConnection.FindMedium));
+        Assert.NotNull(method);
+        Assert.Equal(typeof(VirtualBoxMedium), method!.ReturnType);
+        Assert.Equal(typeof(string), method.GetParameters()[0].ParameterType);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void FindMediumRejectsBlankIdBeforeComAccess(string? id)
+    {
+        var connection = (VirtualBoxConnection)RuntimeHelpers.GetUninitializedObject(typeof(VirtualBoxConnection));
+        Assert.Throws<ArgumentException>(() => connection.FindMedium(id!));
+    }
+
+    [Fact]
+    public void GetMediaRejectsDisposedConnectionBeforeReleaseProfileDispatch()
+    {
+        var connection = (VirtualBoxConnection)RuntimeHelpers.GetUninitializedObject(typeof(VirtualBoxConnection));
+        Assert.Throws<ObjectDisposedException>(() => connection.GetMedia(VirtualBoxDeviceType.HardDisk));
+    }
+
+    [Fact]
+    public void GetMediaRejectsUnknownDeviceTypeBeforeComAccess()
+    {
+        var connection = (VirtualBoxConnection)RuntimeHelpers.GetUninitializedObject(typeof(VirtualBoxConnection));
+        Assert.Throws<ArgumentOutOfRangeException>(() => connection.GetMedia((VirtualBoxDeviceType)999));
+    }
+    [Fact]
+    public void SetDhcpServerEnabled_ExposesNetworkNameAndBoolean()
+    {
+        var method = typeof(VirtualBoxConnection).GetMethod(nameof(VirtualBoxConnection.SetDhcpServerEnabled));
+        Assert.NotNull(method);
+        Assert.Equal(typeof(void), method!.ReturnType);
+        Assert.Equal(new[] { typeof(string), typeof(bool) }, System.Linq.Enumerable.Select(method.GetParameters(), p => p.ParameterType));
+    }
+
+    [Fact]
+    public void SetDhcpServerConfiguration_ExposesFourAddressValues()
+    {
+        var method = typeof(VirtualBoxConnection).GetMethod(nameof(VirtualBoxConnection.SetDhcpServerConfiguration));
+        Assert.NotNull(method);
+        Assert.Equal(typeof(void), method!.ReturnType);
+        Assert.Equal(5, method.GetParameters().Length);
+        Assert.All(method.GetParameters(), p => Assert.Equal(typeof(string), p.ParameterType));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void SetDhcpServerEnabled_RejectsBlankNetworkNameBeforeComAccess(string? networkName)
+    {
+        var connection = (VirtualBoxConnection)RuntimeHelpers.GetUninitializedObject(typeof(VirtualBoxConnection));
+        Assert.Throws<ArgumentException>(() => connection.SetDhcpServerEnabled(networkName!, true));
+    }
+
+    [Fact]
+    public void SetDhcpServerConfiguration_RejectsMissingAddressBeforeComAccess()
+    {
+        var connection = (VirtualBoxConnection)RuntimeHelpers.GetUninitializedObject(typeof(VirtualBoxConnection));
+        Assert.Throws<ArgumentException>(() => connection.SetDhcpServerConfiguration("HostOnlyNetwork", "", "255.255.255.0", "192.168.56.100", "192.168.56.200"));
+    }
+
+}

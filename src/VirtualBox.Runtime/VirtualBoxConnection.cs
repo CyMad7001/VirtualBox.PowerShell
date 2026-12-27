@@ -1,0 +1,938 @@
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Security;
+using System.Threading;
+using VirtualBox.Interop.V7_2_24;
+
+namespace VirtualBox.Runtime;
+
+public sealed class VirtualBoxConnection : IDisposable
+{
+    private readonly object _lifetimeSync = new object();
+    private readonly VirtualBoxReleaseProfile _profile;
+    private IVirtualBoxRuntimeAdapter? _adapter;
+
+    private VirtualBoxConnection(IVirtualBoxRuntimeAdapter adapter, string version, VirtualBoxReleaseProfile profile)
+    {
+        _adapter = adapter ?? throw new ArgumentNullException(nameof(adapter));
+        _profile = profile ?? throw new ArgumentNullException(nameof(profile));
+        Version = version;
+    }
+
+    public string Version { get; }
+
+    /// <summary>
+    /// Gets the raw VirtualBox 7.2 COM interface. For other release families use
+    /// <see cref="RawObject"/> and cast only to the generated interface matching
+    /// the selected release profile.
+    /// </summary>
+    public IVirtualBox Raw
+    {
+        get
+        {
+            var adapter = Adapter;
+            if (!string.Equals(_profile.InteropNamespace, "VirtualBox.Interop.V7_2_24", StringComparison.Ordinal))
+                throw new NotSupportedException("The Raw property exposes only the VirtualBox 7.2 interface. Use RawObject for other release families.");
+            return adapter.RawObject as IVirtualBox
+                ?? throw new NotSupportedException("The connected root object does not expose the VirtualBox 7.2 interface.");
+        }
+    }
+
+    /// <summary>Gets the release-specific raw VirtualBox COM interface.</summary>
+    public object RawObject => Adapter.RawObject;
+
+    /// <summary>
+    /// Queries the connected VirtualBox root object for a generated, release-matched
+    /// COM interface and returns an independently owned runtime-callable wrapper.
+    /// The caller must dispose the returned lease. The interface must be implemented
+    /// by the root object; use <see cref="ComInterfaceReference"/> to query interfaces
+    /// on other COM objects returned by the Main API.
+    /// </summary>
+    /// <typeparam name="TInterface">A generated COM interface with an explicit Guid attribute.</typeparam>
+    public ComObjectLease<TInterface> GetRootInterface<TInterface>() where TInterface : class
+    {
+        lock (_lifetimeSync)
+        {
+            var adapter = _adapter ?? throw new ObjectDisposedException(nameof(VirtualBoxConnection));
+            if (!string.Equals(typeof(TInterface).Namespace, _profile.InteropNamespace, StringComparison.Ordinal))
+                throw new ArgumentException("Use an interface from the same VirtualBox release namespace as this connection.", nameof(TInterface));
+            using var rootReference = ComInterfaceReference.FromObject(adapter.RawObject);
+            using var interfaceReference = rootReference.QueryInterface<TInterface>();
+            var wrapper = interfaceReference.GetRuntimeCallableWrapper<TInterface>();
+            return new ComObjectLease<TInterface>(wrapper);
+        }
+    }
+
+    public static VirtualBoxConnection Connect() => Connect("7.2.24");
+
+    /// <summary>
+    /// Connects using the generated COM contract selected by the requested API version.
+    /// Supported release families are 6.1, 7.0, 7.1 and 7.2.
+    /// </summary>
+    public static VirtualBoxConnection Connect(string interopVersion)
+    {
+        var profile = VirtualBoxReleaseProfile.Resolve(interopVersion);
+        if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+            throw new PlatformNotSupportedException("VirtualBox COM automation is supported only on Windows.");
+
+        var session = VirtualBoxComActivation.CreateVirtualBox(profile.Version);
+        IVirtualBoxRuntimeAdapter? adapter = null;
+        try
+        {
+            adapter = VirtualBoxRuntimeAdapterFactory.Create(profile, session);
+            var version = adapter.Version;
+            return new VirtualBoxConnection(adapter, version, profile);
+        }
+        catch
+        {
+            if (adapter is not null)
+                adapter.Dispose();
+            else
+                session.Dispose();
+            throw;
+        }
+    }
+
+    public IReadOnlyList<VirtualBoxMachine> GetMachines()
+    {
+        var machines = Adapter.GetMachines();
+        foreach (var machine in machines)
+            machine.MarkRegistered();
+        return machines;
+    }
+
+    public VirtualBoxMachine FindMachine(string nameOrId)
+    {
+        var machine = Adapter.FindMachine(nameOrId);
+        machine.MarkRegistered();
+        return machine;
+    }
+
+    /// <summary>Creates a machine definition. The returned machine is not registered until RegisterMachine is called.</summary>
+    public VirtualBoxMachine CreateMachine(VirtualBoxMachineCreateOptions options) => Adapter.CreateMachine(options);
+
+    /// <summary>Opens an existing machine settings file. The returned machine remains unregistered until RegisterMachine is called.</summary>
+    /// <param name="settingsFile">Path to the existing VirtualBox machine settings file.</param>
+    /// <param name="password">Optional SecureString password for an encrypted machine. Supported by VirtualBox 7.0 and later.</param>
+    public VirtualBoxMachine OpenMachine(string settingsFile, SecureString? password = null) =>
+        Adapter.OpenMachine(settingsFile, password);
+
+
+    /// <summary>Opens a disk, DVD or floppy medium through the connected VirtualBox release.</summary>
+    /// <param name="location">Path or URI identifying the medium.</param>
+    /// <param name="deviceType">The medium device type.</param>
+    /// <param name="accessMode">Whether VirtualBox should open the medium read-only or read-write.</param>
+    /// <param name="forceNewUuid">Whether VirtualBox should assign a new UUID when opening the medium.</param>
+    public VirtualBoxMedium OpenMedium(
+        string location,
+        VirtualBoxDeviceType deviceType = VirtualBoxDeviceType.HardDisk,
+        VirtualBoxAccessMode accessMode = VirtualBoxAccessMode.ReadWrite,
+        bool forceNewUuid = false)
+    {
+        if (string.IsNullOrWhiteSpace(location))
+            throw new ArgumentException("A medium location is required.", nameof(location));
+        if (deviceType is not VirtualBoxDeviceType.HardDisk and not VirtualBoxDeviceType.DVD and not VirtualBoxDeviceType.Floppy)
+            throw new ArgumentOutOfRangeException(nameof(deviceType), deviceType, "OpenMedium supports HardDisk, DVD and Floppy media.");
+        if (!Enum.IsDefined(typeof(VirtualBoxAccessMode), accessMode))
+            throw new ArgumentOutOfRangeException(nameof(accessMode), accessMode, "Unknown VirtualBox medium access mode.");
+
+        var adapter = Adapter;
+        return _profile.InteropNamespace switch
+        {
+            "VirtualBox.Interop.V6_1_4" => OpenMediumV61((VirtualBox.Interop.V6_1_4.IVirtualBox)adapter.RawObject, location, deviceType, accessMode, forceNewUuid),
+            "VirtualBox.Interop.V7_0_6" => OpenMediumV70((VirtualBox.Interop.V7_0_6.IVirtualBox)adapter.RawObject, location, deviceType, accessMode, forceNewUuid),
+            "VirtualBox.Interop.V7_1_8" => OpenMediumV71((VirtualBox.Interop.V7_1_8.IVirtualBox)adapter.RawObject, location, deviceType, accessMode, forceNewUuid),
+            "VirtualBox.Interop.V7_2_24" => OpenMediumV72((VirtualBox.Interop.V7_2_24.IVirtualBox)adapter.RawObject, location, deviceType, accessMode, forceNewUuid),
+            _ => throw new NotSupportedException($"No medium-open adapter is registered for '{_profile.InteropNamespace}'.")
+        };
+    }
+
+    private static VirtualBoxMedium OpenMediumV61(
+        VirtualBox.Interop.V6_1_4.IVirtualBox virtualBox, string location,
+        VirtualBoxDeviceType deviceType, VirtualBoxAccessMode accessMode, bool forceNewUuid)
+    {
+        using var locationHandle = BStrHandle.Allocate(location);
+        var result = virtualBox.OpenMedium(locationHandle.DangerousGetHandle(),
+            (VirtualBox.Interop.V6_1_4.DeviceType)(int)deviceType,
+            (VirtualBox.Interop.V6_1_4.AccessMode)(int)accessMode,
+            forceNewUuid ? 1 : 0, out var pointer);
+        return CreateMedium<VirtualBox.Interop.V6_1_4.IMedium>(result, pointer, "IVirtualBox.OpenMedium (6.1)");
+    }
+
+    private static VirtualBoxMedium OpenMediumV70(
+        VirtualBox.Interop.V7_0_6.IVirtualBox virtualBox, string location,
+        VirtualBoxDeviceType deviceType, VirtualBoxAccessMode accessMode, bool forceNewUuid)
+    {
+        using var locationHandle = BStrHandle.Allocate(location);
+        var result = virtualBox.OpenMedium(locationHandle.DangerousGetHandle(),
+            (VirtualBox.Interop.V7_0_6.DeviceType)(int)deviceType,
+            (VirtualBox.Interop.V7_0_6.AccessMode)(int)accessMode,
+            forceNewUuid ? 1 : 0, out var pointer);
+        return CreateMedium<VirtualBox.Interop.V7_0_6.IMedium>(result, pointer, "IVirtualBox.OpenMedium (7.0)");
+    }
+
+    private static VirtualBoxMedium OpenMediumV71(
+        VirtualBox.Interop.V7_1_8.IVirtualBox virtualBox, string location,
+        VirtualBoxDeviceType deviceType, VirtualBoxAccessMode accessMode, bool forceNewUuid)
+    {
+        using var locationHandle = BStrHandle.Allocate(location);
+        var result = virtualBox.OpenMedium(locationHandle.DangerousGetHandle(),
+            (VirtualBox.Interop.V7_1_8.DeviceType)(int)deviceType,
+            (VirtualBox.Interop.V7_1_8.AccessMode)(int)accessMode,
+            forceNewUuid ? 1 : 0, out var pointer);
+        return CreateMedium<VirtualBox.Interop.V7_1_8.IMedium>(result, pointer, "IVirtualBox.OpenMedium (7.1)");
+    }
+
+    private static VirtualBoxMedium OpenMediumV72(
+        VirtualBox.Interop.V7_2_24.IVirtualBox virtualBox, string location,
+        VirtualBoxDeviceType deviceType, VirtualBoxAccessMode accessMode, bool forceNewUuid)
+    {
+        using var locationHandle = BStrHandle.Allocate(location);
+        var result = virtualBox.OpenMedium(locationHandle.DangerousGetHandle(),
+            (VirtualBox.Interop.V7_2_24.DeviceType)(int)deviceType,
+            (VirtualBox.Interop.V7_2_24.AccessMode)(int)accessMode,
+            forceNewUuid ? 1 : 0, out var pointer);
+        return CreateMedium<VirtualBox.Interop.V7_2_24.IMedium>(result, pointer, "IVirtualBox.OpenMedium (7.2)");
+    }
+
+    private delegate int MediumCollectionGetter<TVirtualBox>(TVirtualBox virtualBox, out IntPtr safeArrayPointer);
+
+    private static IReadOnlyList<VirtualBoxMedium> GetMediaForRelease<TVirtualBox, TMedium>(
+        TVirtualBox virtualBox,
+        VirtualBoxDeviceType? deviceType,
+        MediumCollectionGetter<TVirtualBox> hardDisks,
+        MediumCollectionGetter<TVirtualBox> dvdImages,
+        MediumCollectionGetter<TVirtualBox> floppyImages)
+        where TMedium : class
+    {
+        var result = new List<VirtualBoxMedium>();
+        try
+        {
+            if (!deviceType.HasValue || deviceType.Value == VirtualBoxDeviceType.HardDisk)
+                result.AddRange(ReadMediumCollection<TVirtualBox, TMedium>(virtualBox, hardDisks, "IVirtualBox.HardDisks"));
+            if (!deviceType.HasValue || deviceType.Value == VirtualBoxDeviceType.DVD)
+                result.AddRange(ReadMediumCollection<TVirtualBox, TMedium>(virtualBox, dvdImages, "IVirtualBox.DVDImages"));
+            if (!deviceType.HasValue || deviceType.Value == VirtualBoxDeviceType.Floppy)
+                result.AddRange(ReadMediumCollection<TVirtualBox, TMedium>(virtualBox, floppyImages, "IVirtualBox.FloppyImages"));
+            return result;
+        }
+        catch
+        {
+            foreach (var medium in result)
+                medium.Dispose();
+            throw;
+        }
+    }
+
+    private static IReadOnlyList<VirtualBoxMedium> ReadMediumCollection<TVirtualBox, TMedium>(
+        TVirtualBox virtualBox,
+        MediumCollectionGetter<TVirtualBox> getter,
+        string operation)
+        where TMedium : class
+    {
+        var result = getter(virtualBox, out var safeArrayPointer);
+        if (result < 0)
+        {
+            if (safeArrayPointer != IntPtr.Zero)
+                ComSafeArrayHandle.FromOwned(safeArrayPointer).Dispose();
+            HResult.ThrowIfFailed(result, operation);
+        }
+        if (safeArrayPointer == IntPtr.Zero)
+            return Array.Empty<VirtualBoxMedium>();
+
+        using var safeArray = ComSafeArrayHandle.FromOwned(safeArrayPointer);
+        var interfaces = ComSafeArrayMarshaller.ReadInterfaceArray<TMedium>(safeArray);
+        var media = new List<VirtualBoxMedium>(interfaces.Count);
+        var index = 0;
+        try
+        {
+            for (; index < interfaces.Count; index++)
+                media.Add(new VirtualBoxMedium(interfaces[index], typeof(TMedium).Namespace ?? throw new InvalidOperationException("The medium interface has no release namespace."), closeOnDispose: false));
+            return media;
+        }
+        catch
+        {
+            foreach (var medium in media)
+                medium.Dispose();
+            for (; index < interfaces.Count; index++)
+                ComObjectMarshaller.Release(interfaces[index]);
+            throw;
+        }
+    }
+
+    private static VirtualBoxMedium CreateMedium<TMedium>(int result, IntPtr pointer, string operation)
+        where TMedium : class
+    {
+        if (result < 0)
+        {
+            if (pointer != IntPtr.Zero)
+                Marshal.Release(pointer);
+            HResult.ThrowIfFailed(result, operation);
+        }
+        if (pointer == IntPtr.Zero)
+            throw new InvalidOperationException(operation + " succeeded without returning an IMedium interface.");
+
+        var medium = ComObjectMarshaller.FromIUnknown<TMedium>(pointer);
+        try
+        {
+            return new VirtualBoxMedium(medium, typeof(TMedium).Namespace ?? throw new InvalidOperationException("The medium interface has no release namespace."));
+        }
+        catch
+        {
+            ComObjectMarshaller.Release(medium);
+            throw;
+        }
+    }
+
+    /// <summary>Creates a new medium definition using a format supported by the connected VirtualBox installation.</summary>
+    /// <param name="format">VirtualBox medium format identifier, such as VDI or VMDK.</param>
+    /// <param name="location">Destination path or URI for the medium.</param>
+    /// <param name="accessMode">Requested read-only or read-write access mode.</param>
+    /// <param name="deviceType">The medium device type.</param>
+    /// <returns>An owned medium handle. Dispose it after creating storage or completing other medium operations.</returns>
+    public VirtualBoxMedium CreateMedium(
+        string format,
+        string location,
+        VirtualBoxAccessMode accessMode = VirtualBoxAccessMode.ReadWrite,
+        VirtualBoxDeviceType deviceType = VirtualBoxDeviceType.HardDisk)
+    {
+        if (string.IsNullOrWhiteSpace(format))
+            throw new ArgumentException("A medium format identifier is required.", nameof(format));
+        if (string.IsNullOrWhiteSpace(location))
+            throw new ArgumentException("A medium location is required.", nameof(location));
+        if (!Enum.IsDefined(typeof(VirtualBoxAccessMode), accessMode))
+            throw new ArgumentOutOfRangeException(nameof(accessMode), accessMode, "Unknown VirtualBox medium access mode.");
+        if (deviceType is not VirtualBoxDeviceType.HardDisk and not VirtualBoxDeviceType.DVD and not VirtualBoxDeviceType.Floppy)
+            throw new ArgumentOutOfRangeException(nameof(deviceType), deviceType, "CreateMedium supports HardDisk, DVD and Floppy media.");
+
+        var adapter = Adapter;
+        return _profile.InteropNamespace switch
+        {
+            "VirtualBox.Interop.V6_1_4" => CreateMediumV61((VirtualBox.Interop.V6_1_4.IVirtualBox)adapter.RawObject, format, location, accessMode, deviceType),
+            "VirtualBox.Interop.V7_0_6" => CreateMediumV70((VirtualBox.Interop.V7_0_6.IVirtualBox)adapter.RawObject, format, location, accessMode, deviceType),
+            "VirtualBox.Interop.V7_1_8" => CreateMediumV71((VirtualBox.Interop.V7_1_8.IVirtualBox)adapter.RawObject, format, location, accessMode, deviceType),
+            "VirtualBox.Interop.V7_2_24" => CreateMediumV72((VirtualBox.Interop.V7_2_24.IVirtualBox)adapter.RawObject, format, location, accessMode, deviceType),
+            _ => throw new NotSupportedException($"No medium-create adapter is registered for '{_profile.InteropNamespace}'.")
+        };
+    }
+
+    private static VirtualBoxMedium CreateMediumV61(
+        VirtualBox.Interop.V6_1_4.IVirtualBox virtualBox, string format, string location,
+        VirtualBoxAccessMode accessMode, VirtualBoxDeviceType deviceType)
+    {
+        using var formatHandle = BStrHandle.Allocate(format);
+        using var locationHandle = BStrHandle.Allocate(location);
+        var result = virtualBox.CreateMedium(formatHandle.DangerousGetHandle(), locationHandle.DangerousGetHandle(),
+            (VirtualBox.Interop.V6_1_4.AccessMode)(int)accessMode,
+            (VirtualBox.Interop.V6_1_4.DeviceType)(int)deviceType, out var pointer);
+        return CreateMedium<VirtualBox.Interop.V6_1_4.IMedium>(result, pointer, "IVirtualBox.CreateMedium (6.1)");
+    }
+
+    private static VirtualBoxMedium CreateMediumV70(
+        VirtualBox.Interop.V7_0_6.IVirtualBox virtualBox, string format, string location,
+        VirtualBoxAccessMode accessMode, VirtualBoxDeviceType deviceType)
+    {
+        using var formatHandle = BStrHandle.Allocate(format);
+        using var locationHandle = BStrHandle.Allocate(location);
+        var result = virtualBox.CreateMedium(formatHandle.DangerousGetHandle(), locationHandle.DangerousGetHandle(),
+            (VirtualBox.Interop.V7_0_6.AccessMode)(int)accessMode,
+            (VirtualBox.Interop.V7_0_6.DeviceType)(int)deviceType, out var pointer);
+        return CreateMedium<VirtualBox.Interop.V7_0_6.IMedium>(result, pointer, "IVirtualBox.CreateMedium (7.0)");
+    }
+
+    private static VirtualBoxMedium CreateMediumV71(
+        VirtualBox.Interop.V7_1_8.IVirtualBox virtualBox, string format, string location,
+        VirtualBoxAccessMode accessMode, VirtualBoxDeviceType deviceType)
+    {
+        using var formatHandle = BStrHandle.Allocate(format);
+        using var locationHandle = BStrHandle.Allocate(location);
+        var result = virtualBox.CreateMedium(formatHandle.DangerousGetHandle(), locationHandle.DangerousGetHandle(),
+            (VirtualBox.Interop.V7_1_8.AccessMode)(int)accessMode,
+            (VirtualBox.Interop.V7_1_8.DeviceType)(int)deviceType, out var pointer);
+        return CreateMedium<VirtualBox.Interop.V7_1_8.IMedium>(result, pointer, "IVirtualBox.CreateMedium (7.1)");
+    }
+
+    private static VirtualBoxMedium CreateMediumV72(
+        VirtualBox.Interop.V7_2_24.IVirtualBox virtualBox, string format, string location,
+        VirtualBoxAccessMode accessMode, VirtualBoxDeviceType deviceType)
+    {
+        using var formatHandle = BStrHandle.Allocate(format);
+        using var locationHandle = BStrHandle.Allocate(location);
+        var result = virtualBox.CreateMedium(formatHandle.DangerousGetHandle(), locationHandle.DangerousGetHandle(),
+            (VirtualBox.Interop.V7_2_24.AccessMode)(int)accessMode,
+            (VirtualBox.Interop.V7_2_24.DeviceType)(int)deviceType, out var pointer);
+        return CreateMedium<VirtualBox.Interop.V7_2_24.IMedium>(result, pointer, "IVirtualBox.CreateMedium (7.2)");
+    }
+
+    /// <summary>Enumerates registered hard disks, DVD images and floppy images.</summary>
+    /// <param name="deviceType">Optional device type filter. When omitted, all three registered collections are returned.</param>
+    /// <returns>Borrowed medium handles. Disposing a returned handle releases its COM reference but does not close or unregister the medium.</returns>
+    public IReadOnlyList<VirtualBoxMedium> GetMedia(VirtualBoxDeviceType? deviceType = null)
+    {
+        if (deviceType.HasValue && !Enum.IsDefined(typeof(VirtualBoxDeviceType), deviceType.Value))
+            throw new ArgumentOutOfRangeException(nameof(deviceType), deviceType, "Unknown VirtualBox medium device type.");
+
+        var adapter = Adapter;
+        return _profile.InteropNamespace switch
+        {
+            "VirtualBox.Interop.V6_1_4" => GetMediaForRelease<VirtualBox.Interop.V6_1_4.IVirtualBox, VirtualBox.Interop.V6_1_4.IMedium>(
+                (VirtualBox.Interop.V6_1_4.IVirtualBox)adapter.RawObject, deviceType,
+                (VirtualBox.Interop.V6_1_4.IVirtualBox value, out IntPtr pointer) => value.HardDisks(out pointer),
+                (VirtualBox.Interop.V6_1_4.IVirtualBox value, out IntPtr pointer) => value.DVDImages(out pointer),
+                (VirtualBox.Interop.V6_1_4.IVirtualBox value, out IntPtr pointer) => value.FloppyImages(out pointer)),
+            "VirtualBox.Interop.V7_0_6" => GetMediaForRelease<VirtualBox.Interop.V7_0_6.IVirtualBox, VirtualBox.Interop.V7_0_6.IMedium>(
+                (VirtualBox.Interop.V7_0_6.IVirtualBox)adapter.RawObject, deviceType,
+                (VirtualBox.Interop.V7_0_6.IVirtualBox value, out IntPtr pointer) => value.HardDisks(out pointer),
+                (VirtualBox.Interop.V7_0_6.IVirtualBox value, out IntPtr pointer) => value.DVDImages(out pointer),
+                (VirtualBox.Interop.V7_0_6.IVirtualBox value, out IntPtr pointer) => value.FloppyImages(out pointer)),
+            "VirtualBox.Interop.V7_1_8" => GetMediaForRelease<VirtualBox.Interop.V7_1_8.IVirtualBox, VirtualBox.Interop.V7_1_8.IMedium>(
+                (VirtualBox.Interop.V7_1_8.IVirtualBox)adapter.RawObject, deviceType,
+                (VirtualBox.Interop.V7_1_8.IVirtualBox value, out IntPtr pointer) => value.HardDisks(out pointer),
+                (VirtualBox.Interop.V7_1_8.IVirtualBox value, out IntPtr pointer) => value.DVDImages(out pointer),
+                (VirtualBox.Interop.V7_1_8.IVirtualBox value, out IntPtr pointer) => value.FloppyImages(out pointer)),
+            "VirtualBox.Interop.V7_2_24" => GetMediaForRelease<VirtualBox.Interop.V7_2_24.IVirtualBox, VirtualBox.Interop.V7_2_24.IMedium>(
+                (VirtualBox.Interop.V7_2_24.IVirtualBox)adapter.RawObject, deviceType,
+                (VirtualBox.Interop.V7_2_24.IVirtualBox value, out IntPtr pointer) => value.HardDisks(out pointer),
+                (VirtualBox.Interop.V7_2_24.IVirtualBox value, out IntPtr pointer) => value.DVDImages(out pointer),
+                (VirtualBox.Interop.V7_2_24.IVirtualBox value, out IntPtr pointer) => value.FloppyImages(out pointer)),
+            _ => throw new NotSupportedException($"No medium enumeration adapter is registered for '{_profile.InteropNamespace}'.")
+        };
+    }
+
+    /// <summary>Finds a registered medium by its VirtualBox UUID.</summary>
+    /// <param name="id">The medium UUID.</param>
+    /// <returns>A borrowed medium handle, or null when no registered medium has that UUID.</returns>
+    public VirtualBoxMedium? FindMedium(string id)
+    {
+        if (string.IsNullOrWhiteSpace(id))
+            throw new ArgumentException("A medium UUID is required.", nameof(id));
+
+        var media = GetMedia();
+        VirtualBoxMedium? match = null;
+        try
+        {
+            foreach (var medium in media)
+            {
+                if (string.Equals(medium.Id, id, StringComparison.OrdinalIgnoreCase))
+                {
+                    match = medium;
+                    break;
+                }
+            }
+            return match;
+        }
+        finally
+        {
+            foreach (var medium in media)
+            {
+                if (!ReferenceEquals(medium, match))
+                    medium.Dispose();
+            }
+        }
+    }
+
+    /// <summary>Registers a machine previously created or opened by this release-matched connection.</summary>
+    public void RegisterMachine(VirtualBoxMachine machine)
+    {
+        Adapter.RegisterMachine(machine);
+        machine.MarkRegistered();
+    }
+
+    public string HomeFolder => Adapter.HomeFolder;
+
+    /// <summary>Gets the host as the 7.2 interface. Use GetHostObject for other releases.</summary>
+    public ComObjectLease<IHost> GetHost()
+    {
+        var adapter = Adapter;
+        if (!string.Equals(_profile.InteropNamespace, "VirtualBox.Interop.V7_2_24", StringComparison.Ordinal))
+            throw new NotSupportedException("GetHost exposes only the VirtualBox 7.2 interface. Use GetHostInterface<TInterface> for other release families.");
+        var value = adapter.GetHostObject();
+        if (value is IHost host)
+            return new ComObjectLease<IHost>(host);
+
+        ComObjectMarshaller.Release(value);
+        throw new NotSupportedException("The typed GetHost method exposes only the VirtualBox 7.2 interface. Use GetHostObject for other release families.");
+    }
+
+    public ComObjectLease<object> GetHostObject() => new ComObjectLease<object>(Adapter.GetHostObject());
+
+    /// <summary>Queries the host COM object for a generated interface from the selected VirtualBox release.</summary>
+    /// <typeparam name="TInterface">A generated COM interface with an explicit Guid attribute.</typeparam>
+    /// <remarks>The returned interface lease owns an independent COM reference and must be disposed.</remarks>
+    public ComObjectLease<TInterface> GetHostInterface<TInterface>() where TInterface : class
+    {
+        lock (_lifetimeSync)
+        {
+            var adapter = _adapter ?? throw new ObjectDisposedException(nameof(VirtualBoxConnection));
+            if (!string.Equals(typeof(TInterface).Namespace, _profile.InteropNamespace, StringComparison.Ordinal))
+                throw new ArgumentException("Use an interface from the same VirtualBox release namespace as this connection.", nameof(TInterface));
+            using var host = new ComObjectLease<object>(adapter.GetHostObject());
+            return host.QueryInterface<TInterface>();
+        }
+    }
+
+    /// <summary>Gets a release-neutral snapshot of host hardware and operating-system information.</summary>
+    public VirtualBoxHost GetHostInfo() => Adapter.GetHost();
+
+
+    /// <summary>Gets immutable, release-neutral metadata for the host network interfaces.</summary>
+    public IReadOnlyList<VirtualBoxHostNetworkInterface> GetHostNetworkInterfaces() => Adapter.GetHostNetworkInterfaces();
+
+    /// <summary>Gets immutable snapshots of all registered DHCP servers.</summary>
+    public IReadOnlyList<VirtualBoxDhcpServer> GetDhcpServers() => Adapter.GetDhcpServers();
+
+    /// <summary>Enables or disables a registered DHCP server.</summary>
+    public void SetDhcpServerEnabled(string networkName, bool enabled)
+    {
+        ValidateDhcpNetworkName(networkName);
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4":
+                using (var root = GetRootInterface<VirtualBox.Interop.V6_1_4.IVirtualBox>())
+                    ExecuteDhcpServer(networkName, name => { var hr = root.Value.FindDHCPServerByNetworkName(name, out var pointer); return (hr, pointer); },
+                        pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IDHCPServer>(pointer),
+                        server => HResult.ThrowIfFailed(server.Enabled(enabled ? 1 : 0), "IDHCPServer.Enabled"));
+                break;
+            case "VirtualBox.Interop.V7_0_6":
+                using (var root = GetRootInterface<VirtualBox.Interop.V7_0_6.IVirtualBox>())
+                    ExecuteDhcpServer(networkName, name => { var hr = root.Value.FindDHCPServerByNetworkName(name, out var pointer); return (hr, pointer); },
+                        pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IDHCPServer>(pointer),
+                        server => HResult.ThrowIfFailed(server.Enabled(enabled ? 1 : 0), "IDHCPServer.Enabled"));
+                break;
+            case "VirtualBox.Interop.V7_1_8":
+                using (var root = GetRootInterface<VirtualBox.Interop.V7_1_8.IVirtualBox>())
+                    ExecuteDhcpServer(networkName, name => { var hr = root.Value.FindDHCPServerByNetworkName(name, out var pointer); return (hr, pointer); },
+                        pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IDHCPServer>(pointer),
+                        server => HResult.ThrowIfFailed(server.Enabled(enabled ? 1 : 0), "IDHCPServer.Enabled"));
+                break;
+            case "VirtualBox.Interop.V7_2_24":
+                using (var root = GetRootInterface<VirtualBox.Interop.V7_2_24.IVirtualBox>())
+                    ExecuteDhcpServer(networkName, name => { var hr = root.Value.FindDHCPServerByNetworkName(name, out var pointer); return (hr, pointer); },
+                        pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IDHCPServer>(pointer),
+                        server => HResult.ThrowIfFailed(server.Enabled(enabled ? 1 : 0), "IDHCPServer.Enabled"));
+                break;
+            default:
+                throw new NotSupportedException($"No DHCP-server adapter is registered for '{_profile.InteropNamespace}'.");
+        }
+    }
+
+    /// <summary>Updates the IPv4 address, mask and lease range of a registered DHCP server.</summary>
+    public void SetDhcpServerConfiguration(string networkName, string ipAddress, string networkMask, string lowerIP, string upperIP)
+    {
+        ValidateDhcpNetworkName(networkName);
+        if (string.IsNullOrWhiteSpace(ipAddress)) throw new ArgumentException("A DHCP server IPv4 address is required.", nameof(ipAddress));
+        if (string.IsNullOrWhiteSpace(networkMask)) throw new ArgumentException("A DHCP network mask is required.", nameof(networkMask));
+        if (string.IsNullOrWhiteSpace(lowerIP)) throw new ArgumentException("A lower DHCP lease address is required.", nameof(lowerIP));
+        if (string.IsNullOrWhiteSpace(upperIP)) throw new ArgumentException("An upper DHCP lease address is required.", nameof(upperIP));
+
+        void Apply<TServer>(TServer server, Func<TServer, IntPtr, IntPtr, IntPtr, IntPtr, int> setConfiguration) where TServer : class
+        {
+            using var address = BStrHandle.Allocate(ipAddress);
+            using var mask = BStrHandle.Allocate(networkMask);
+            using var lower = BStrHandle.Allocate(lowerIP);
+            using var upper = BStrHandle.Allocate(upperIP);
+            HResult.ThrowIfFailed(setConfiguration(server, address.DangerousGetHandle(), mask.DangerousGetHandle(), lower.DangerousGetHandle(), upper.DangerousGetHandle()), "IDHCPServer.SetConfiguration");
+        }
+
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4":
+                using (var root = GetRootInterface<VirtualBox.Interop.V6_1_4.IVirtualBox>())
+                    ExecuteDhcpServer(networkName, name => { var hr = root.Value.FindDHCPServerByNetworkName(name, out var pointer); return (hr, pointer); },
+                        pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IDHCPServer>(pointer),
+                        server => Apply(server, (s, a, m, l, u) => s.SetConfiguration(a, m, l, u)));
+                break;
+            case "VirtualBox.Interop.V7_0_6":
+                using (var root = GetRootInterface<VirtualBox.Interop.V7_0_6.IVirtualBox>())
+                    ExecuteDhcpServer(networkName, name => { var hr = root.Value.FindDHCPServerByNetworkName(name, out var pointer); return (hr, pointer); },
+                        pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IDHCPServer>(pointer),
+                        server => Apply(server, (s, a, m, l, u) => s.SetConfiguration(a, m, l, u)));
+                break;
+            case "VirtualBox.Interop.V7_1_8":
+                using (var root = GetRootInterface<VirtualBox.Interop.V7_1_8.IVirtualBox>())
+                    ExecuteDhcpServer(networkName, name => { var hr = root.Value.FindDHCPServerByNetworkName(name, out var pointer); return (hr, pointer); },
+                        pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IDHCPServer>(pointer),
+                        server => Apply(server, (s, a, m, l, u) => s.SetConfiguration(a, m, l, u)));
+                break;
+            case "VirtualBox.Interop.V7_2_24":
+                using (var root = GetRootInterface<VirtualBox.Interop.V7_2_24.IVirtualBox>())
+                    ExecuteDhcpServer(networkName, name => { var hr = root.Value.FindDHCPServerByNetworkName(name, out var pointer); return (hr, pointer); },
+                        pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IDHCPServer>(pointer),
+                        server => Apply(server, (s, a, m, l, u) => s.SetConfiguration(a, m, l, u)));
+                break;
+            default:
+                throw new NotSupportedException($"No DHCP-server adapter is registered for '{_profile.InteropNamespace}'.");
+        }
+    }
+
+    private static void ValidateDhcpNetworkName(string networkName)
+    {
+        if (string.IsNullOrWhiteSpace(networkName)) throw new ArgumentException("A DHCP network name is required.", nameof(networkName));
+    }
+
+    private static void ExecuteDhcpServer<TServer>(string networkName, Func<IntPtr, (int Result, IntPtr Pointer)> find,
+        Func<IntPtr, TServer> marshal, Action<TServer> action) where TServer : class
+    {
+        using var name = BStrHandle.Allocate(networkName);
+        var (result, pointer) = find(name.DangerousGetHandle());
+        HResult.ThrowIfFailed(result, "IVirtualBox.FindDHCPServerByNetworkName");
+        if (pointer == IntPtr.Zero) throw new InvalidOperationException($"VirtualBox returned no DHCP server for network '{networkName}'.");
+        var server = marshal(pointer);
+        try { action(server); }
+        finally { ComObjectMarshaller.Release(server); }
+    }
+    public IReadOnlyList<VirtualBoxHostUsbDevice> GetHostUsbDevices() => Adapter.GetHostUsbDevices();
+    public IReadOnlyList<VirtualBoxUsbDeviceFilter> GetHostUsbDeviceFilters() => Adapter.GetHostUsbDeviceFilters();
+
+    /// <summary>Creates and inserts a host USB-device filter at the specified zero-based position.</summary>
+    /// <remarks>The filter is owned by the VirtualBox host after insertion. Use <see cref="RemoveHostUsbDeviceFilter"/> to remove it.</remarks>
+    public void AddHostUsbDeviceFilter(VirtualBoxUsbDeviceFilterOptions options, uint position)
+    {
+        if (options is null) throw new ArgumentNullException(nameof(options));
+        options.Validate();
+
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4":
+            {
+                using var host = GetHostInterface<VirtualBox.Interop.V6_1_4.IHost>();
+                AddHostUsbDeviceFilterCore(host.Value, options, position,
+                    (value, name) => { var hr = value.CreateUSBDeviceFilter(name, out var pointer); return (hr, pointer); },
+                    pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IHostUSBDeviceFilter>(pointer),
+                    (filter, value) => filter.VendorId(value), (filter, value) => filter.ProductId(value),
+                    (filter, value) => filter.Revision(value), (filter, value) => filter.Manufacturer(value),
+                    (filter, value) => filter.Product(value), (filter, value) => filter.SerialNumber(value),
+                    (filter, value) => filter.Port(value), (filter, value) => filter.Remote(value),
+                    (filter, value) => filter.Active(value), (filter, value) => filter.Action((VirtualBox.Interop.V6_1_4.USBDeviceFilterAction)value), (filter, value) => filter.MaskedInterfaces(value),
+                    (value, index, pointer) => value.InsertUSBDeviceFilter(index, pointer));
+                break;
+            }
+            case "VirtualBox.Interop.V7_0_6":
+            {
+                using var host = GetHostInterface<VirtualBox.Interop.V7_0_6.IHost>();
+                AddHostUsbDeviceFilterCore(host.Value, options, position,
+                    (value, name) => { var hr = value.CreateUSBDeviceFilter(name, out var pointer); return (hr, pointer); },
+                    pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IHostUSBDeviceFilter>(pointer),
+                    (filter, value) => filter.VendorId(value), (filter, value) => filter.ProductId(value),
+                    (filter, value) => filter.Revision(value), (filter, value) => filter.Manufacturer(value),
+                    (filter, value) => filter.Product(value), (filter, value) => filter.SerialNumber(value),
+                    (filter, value) => filter.Port(value), (filter, value) => filter.Remote(value),
+                    (filter, value) => filter.Active(value), (filter, value) => filter.Action((VirtualBox.Interop.V7_0_6.USBDeviceFilterAction)value), (filter, value) => filter.MaskedInterfaces(value),
+                    (value, index, pointer) => value.InsertUSBDeviceFilter(index, pointer));
+                break;
+            }
+            case "VirtualBox.Interop.V7_1_8":
+            {
+                using var host = GetHostInterface<VirtualBox.Interop.V7_1_8.IHost>();
+                AddHostUsbDeviceFilterCore(host.Value, options, position,
+                    (value, name) => { var hr = value.CreateUSBDeviceFilter(name, out var pointer); return (hr, pointer); },
+                    pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IHostUSBDeviceFilter>(pointer),
+                    (filter, value) => filter.VendorId(value), (filter, value) => filter.ProductId(value),
+                    (filter, value) => filter.Revision(value), (filter, value) => filter.Manufacturer(value),
+                    (filter, value) => filter.Product(value), (filter, value) => filter.SerialNumber(value),
+                    (filter, value) => filter.Port(value), (filter, value) => filter.Remote(value),
+                    (filter, value) => filter.Active(value), (filter, value) => filter.Action((VirtualBox.Interop.V7_1_8.USBDeviceFilterAction)value), (filter, value) => filter.MaskedInterfaces(value),
+                    (value, index, pointer) => value.InsertUSBDeviceFilter(index, pointer));
+                break;
+            }
+            case "VirtualBox.Interop.V7_2_24":
+            {
+                using var host = GetHostInterface<VirtualBox.Interop.V7_2_24.IHost>();
+                AddHostUsbDeviceFilterCore(host.Value, options, position,
+                    (value, name) => { var hr = value.CreateUSBDeviceFilter(name, out var pointer); return (hr, pointer); },
+                    pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IHostUSBDeviceFilter>(pointer),
+                    (filter, value) => filter.VendorId(value), (filter, value) => filter.ProductId(value),
+                    (filter, value) => filter.Revision(value), (filter, value) => filter.Manufacturer(value),
+                    (filter, value) => filter.Product(value), (filter, value) => filter.SerialNumber(value),
+                    (filter, value) => filter.Port(value), (filter, value) => filter.Remote(value),
+                    (filter, value) => filter.Active(value), (filter, value) => filter.Action((VirtualBox.Interop.V7_2_24.USBDeviceFilterAction)value), (filter, value) => filter.MaskedInterfaces(value),
+                    (value, index, pointer) => value.InsertUSBDeviceFilter(index, pointer));
+                break;
+            }
+            default:
+                throw new NotSupportedException($"No host USB-filter adapter is registered for '{_profile.InteropNamespace}'.");
+        }
+    }
+
+    /// <summary>Updates an existing host USB-device filter at the specified zero-based position.</summary>
+    /// <remarks>Null optional match expressions leave their current values unchanged; empty strings clear a match expression.</remarks>
+    public void UpdateHostUsbDeviceFilter(uint position, VirtualBoxUsbDeviceFilterOptions options)
+    {
+        if (options is null) throw new ArgumentNullException(nameof(options));
+        options.Validate();
+
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4":
+            {
+                using var host = GetHostInterface<VirtualBox.Interop.V6_1_4.IHost>();
+                UpdateHostUsbDeviceFilterCore(host.Value, position, options,
+                    value => { var hr = value.USBDeviceFilters(out var pointer); return (hr, pointer); },
+                    array => ComSafeArrayMarshaller.ReadInterfaceArray<VirtualBox.Interop.V6_1_4.IHostUSBDeviceFilter>(array),
+                    (filter, value) => filter.Name(value), (filter, value) => filter.VendorId(value),
+                    (filter, value) => filter.ProductId(value), (filter, value) => filter.Revision(value),
+                    (filter, value) => filter.Manufacturer(value), (filter, value) => filter.Product(value),
+                    (filter, value) => filter.SerialNumber(value), (filter, value) => filter.Port(value),
+                    (filter, value) => filter.Remote(value), (filter, value) => filter.Active(value),
+                    (filter, value) => filter.Action((VirtualBox.Interop.V6_1_4.USBDeviceFilterAction)value),
+                    (filter, value) => filter.MaskedInterfaces(value));
+                break;
+            }
+            case "VirtualBox.Interop.V7_0_6":
+            {
+                using var host = GetHostInterface<VirtualBox.Interop.V7_0_6.IHost>();
+                UpdateHostUsbDeviceFilterCore(host.Value, position, options,
+                    value => { var hr = value.USBDeviceFilters(out var pointer); return (hr, pointer); },
+                    array => ComSafeArrayMarshaller.ReadInterfaceArray<VirtualBox.Interop.V7_0_6.IHostUSBDeviceFilter>(array),
+                    (filter, value) => filter.Name(value), (filter, value) => filter.VendorId(value),
+                    (filter, value) => filter.ProductId(value), (filter, value) => filter.Revision(value),
+                    (filter, value) => filter.Manufacturer(value), (filter, value) => filter.Product(value),
+                    (filter, value) => filter.SerialNumber(value), (filter, value) => filter.Port(value),
+                    (filter, value) => filter.Remote(value), (filter, value) => filter.Active(value),
+                    (filter, value) => filter.Action((VirtualBox.Interop.V7_0_6.USBDeviceFilterAction)value),
+                    (filter, value) => filter.MaskedInterfaces(value));
+                break;
+            }
+            case "VirtualBox.Interop.V7_1_8":
+            {
+                using var host = GetHostInterface<VirtualBox.Interop.V7_1_8.IHost>();
+                UpdateHostUsbDeviceFilterCore(host.Value, position, options,
+                    value => { var hr = value.USBDeviceFilters(out var pointer); return (hr, pointer); },
+                    array => ComSafeArrayMarshaller.ReadInterfaceArray<VirtualBox.Interop.V7_1_8.IHostUSBDeviceFilter>(array),
+                    (filter, value) => filter.Name(value), (filter, value) => filter.VendorId(value),
+                    (filter, value) => filter.ProductId(value), (filter, value) => filter.Revision(value),
+                    (filter, value) => filter.Manufacturer(value), (filter, value) => filter.Product(value),
+                    (filter, value) => filter.SerialNumber(value), (filter, value) => filter.Port(value),
+                    (filter, value) => filter.Remote(value), (filter, value) => filter.Active(value),
+                    (filter, value) => filter.Action((VirtualBox.Interop.V7_1_8.USBDeviceFilterAction)value),
+                    (filter, value) => filter.MaskedInterfaces(value));
+                break;
+            }
+            case "VirtualBox.Interop.V7_2_24":
+            {
+                using var host = GetHostInterface<VirtualBox.Interop.V7_2_24.IHost>();
+                UpdateHostUsbDeviceFilterCore(host.Value, position, options,
+                    value => { var hr = value.USBDeviceFilters(out var pointer); return (hr, pointer); },
+                    array => ComSafeArrayMarshaller.ReadInterfaceArray<VirtualBox.Interop.V7_2_24.IHostUSBDeviceFilter>(array),
+                    (filter, value) => filter.Name(value), (filter, value) => filter.VendorId(value),
+                    (filter, value) => filter.ProductId(value), (filter, value) => filter.Revision(value),
+                    (filter, value) => filter.Manufacturer(value), (filter, value) => filter.Product(value),
+                    (filter, value) => filter.SerialNumber(value), (filter, value) => filter.Port(value),
+                    (filter, value) => filter.Remote(value), (filter, value) => filter.Active(value),
+                    (filter, value) => filter.Action((VirtualBox.Interop.V7_2_24.USBDeviceFilterAction)value),
+                    (filter, value) => filter.MaskedInterfaces(value));
+                break;
+            }
+            default:
+                throw new NotSupportedException($"No host USB-filter adapter is registered for '{_profile.InteropNamespace}'.");
+        }
+    }
+
+    /// <summary>Removes the host USB-device filter at the specified zero-based position.</summary>
+    public void RemoveHostUsbDeviceFilter(uint position)
+    {
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4":
+                using (var host = GetHostInterface<VirtualBox.Interop.V6_1_4.IHost>())
+                    HResult.ThrowIfFailed(host.Value.RemoveUSBDeviceFilter(position), "IHost.RemoveUSBDeviceFilter (6.1)");
+                break;
+            case "VirtualBox.Interop.V7_0_6":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_0_6.IHost>())
+                    HResult.ThrowIfFailed(host.Value.RemoveUSBDeviceFilter(position), "IHost.RemoveUSBDeviceFilter (7.0)");
+                break;
+            case "VirtualBox.Interop.V7_1_8":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_1_8.IHost>())
+                    HResult.ThrowIfFailed(host.Value.RemoveUSBDeviceFilter(position), "IHost.RemoveUSBDeviceFilter (7.1)");
+                break;
+            case "VirtualBox.Interop.V7_2_24":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_2_24.IHost>())
+                    HResult.ThrowIfFailed(host.Value.RemoveUSBDeviceFilter(position), "IHost.RemoveUSBDeviceFilter (7.2)");
+                break;
+            default:
+                throw new NotSupportedException($"No host USB-filter adapter is registered for '{_profile.InteropNamespace}'.");
+        }
+    }
+
+    /// <summary>Gets system properties as the 7.2 interface. Use GetSystemPropertiesObject for other releases.</summary>
+    public ComObjectLease<ISystemProperties> GetSystemProperties()
+    {
+        var adapter = Adapter;
+        if (!string.Equals(_profile.InteropNamespace, "VirtualBox.Interop.V7_2_24", StringComparison.Ordinal))
+            throw new NotSupportedException("GetSystemProperties exposes only the VirtualBox 7.2 interface. Use GetSystemPropertiesInterface<TInterface> for other release families.");
+        var value = adapter.GetSystemPropertiesObject();
+        if (value is ISystemProperties properties)
+            return new ComObjectLease<ISystemProperties>(properties);
+
+        ComObjectMarshaller.Release(value);
+        throw new NotSupportedException("The typed GetSystemProperties method exposes only the VirtualBox 7.2 interface. Use GetSystemPropertiesObject for other release families.");
+    }
+
+    public ComObjectLease<object> GetSystemPropertiesObject() =>
+        new ComObjectLease<object>(Adapter.GetSystemPropertiesObject());
+
+    /// <summary>Queries the system-properties COM object for a generated interface from the selected VirtualBox release.</summary>
+    /// <typeparam name="TInterface">A generated COM interface with an explicit Guid attribute.</typeparam>
+    /// <remarks>The returned interface lease owns an independent COM reference and must be disposed.</remarks>
+    public ComObjectLease<TInterface> GetSystemPropertiesInterface<TInterface>() where TInterface : class
+    {
+        lock (_lifetimeSync)
+        {
+            var adapter = _adapter ?? throw new ObjectDisposedException(nameof(VirtualBoxConnection));
+            if (!string.Equals(typeof(TInterface).Namespace, _profile.InteropNamespace, StringComparison.Ordinal))
+                throw new ArgumentException("Use an interface from the same VirtualBox release namespace as this connection.", nameof(TInterface));
+            using var properties = new ComObjectLease<object>(adapter.GetSystemPropertiesObject());
+            return properties.QueryInterface<TInterface>();
+        }
+    }
+
+    /// <summary>Gets a release-neutral snapshot of guest limits and VirtualBox defaults.</summary>
+    public VirtualBoxSystemProperties GetSystemPropertiesInfo() => Adapter.GetSystemProperties();
+
+    public void Dispose()
+    {
+        IVirtualBoxRuntimeAdapter? adapter;
+        lock (_lifetimeSync)
+        {
+            adapter = _adapter;
+            _adapter = null;
+        }
+
+        adapter?.Dispose();
+    }
+
+    private static void AddHostUsbDeviceFilterCore<THost, TFilter>(
+        THost host,
+        VirtualBoxUsbDeviceFilterOptions options,
+        uint position,
+        Func<THost, IntPtr, (int Result, IntPtr Pointer)> create,
+        Func<IntPtr, TFilter> wrap,
+        Func<TFilter, IntPtr, int> setVendorId,
+        Func<TFilter, IntPtr, int> setProductId,
+        Func<TFilter, IntPtr, int> setRevision,
+        Func<TFilter, IntPtr, int> setManufacturer,
+        Func<TFilter, IntPtr, int> setProduct,
+        Func<TFilter, IntPtr, int> setSerialNumber,
+        Func<TFilter, IntPtr, int> setPort,
+        Func<TFilter, IntPtr, int> setRemote,
+        Func<TFilter, int, int> setActive,
+        Func<TFilter, int, int> setAction,
+        Func<TFilter, uint, int> setMaskedInterfaces,
+        Func<THost, uint, IntPtr, int> insert)
+        where TFilter : class
+    {
+        using var name = BStrHandle.Allocate(options.Name);
+        var created = create(host, name.DangerousGetHandle());
+        if (created.Result < 0)
+        {
+            if (created.Pointer != IntPtr.Zero) Marshal.Release(created.Pointer);
+            HResult.ThrowIfFailed(created.Result, "IHost.CreateUSBDeviceFilter");
+        }
+        if (created.Pointer == IntPtr.Zero)
+            throw new InvalidOperationException("IHost.CreateUSBDeviceFilter succeeded without returning a filter interface.");
+
+        var filter = wrap(created.Pointer);
+        try
+        {
+            SetUsbFilterString(filter, options.VendorId, setVendorId, "IUSBDeviceFilter.VendorId");
+            SetUsbFilterString(filter, options.ProductId, setProductId, "IUSBDeviceFilter.ProductId");
+            SetUsbFilterString(filter, options.Revision, setRevision, "IUSBDeviceFilter.Revision");
+            SetUsbFilterString(filter, options.Manufacturer, setManufacturer, "IUSBDeviceFilter.Manufacturer");
+            SetUsbFilterString(filter, options.Product, setProduct, "IUSBDeviceFilter.Product");
+            SetUsbFilterString(filter, options.SerialNumber, setSerialNumber, "IUSBDeviceFilter.SerialNumber");
+            SetUsbFilterString(filter, options.Port, setPort, "IUSBDeviceFilter.Port");
+            SetUsbFilterString(filter, options.Remote, setRemote, "IUSBDeviceFilter.Remote");
+            HResult.ThrowIfFailed(setActive(filter, options.Active ? 1 : 0), "IUSBDeviceFilter.Active");
+            HResult.ThrowIfFailed(setAction(filter, (int)options.Action), "IHostUSBDeviceFilter.Action");
+            HResult.ThrowIfFailed(setMaskedInterfaces(filter, options.MaskedInterfaces), "IUSBDeviceFilter.MaskedInterfaces");
+
+            var filterPointer = ComObjectMarshaller.GetInterfacePointer<TFilter>(filter);
+            try
+            {
+                HResult.ThrowIfFailed(insert(host, position, filterPointer), "IHost.InsertUSBDeviceFilter");
+            }
+            finally
+            {
+                Marshal.Release(filterPointer);
+            }
+        }
+        finally
+        {
+            ComObjectMarshaller.Release(filter);
+        }
+    }
+
+    private static void UpdateHostUsbDeviceFilterCore<THost, TFilter>(
+        THost host,
+        uint position,
+        VirtualBoxUsbDeviceFilterOptions options,
+        Func<THost, (int Result, IntPtr Pointer)> getFilters,
+        Func<ComSafeArrayHandle, IReadOnlyList<TFilter>> readFilters,
+        Func<TFilter, IntPtr, int> setName,
+        Func<TFilter, IntPtr, int> setVendorId,
+        Func<TFilter, IntPtr, int> setProductId,
+        Func<TFilter, IntPtr, int> setRevision,
+        Func<TFilter, IntPtr, int> setManufacturer,
+        Func<TFilter, IntPtr, int> setProduct,
+        Func<TFilter, IntPtr, int> setSerialNumber,
+        Func<TFilter, IntPtr, int> setPort,
+        Func<TFilter, IntPtr, int> setRemote,
+        Func<TFilter, int, int> setActive,
+        Func<TFilter, int, int> setAction,
+        Func<TFilter, uint, int> setMaskedInterfaces)
+        where TFilter : class
+    {
+        var response = getFilters(host);
+        if (response.Result < 0)
+        {
+            if (response.Pointer != IntPtr.Zero)
+                ComSafeArrayHandle.FromOwned(response.Pointer).Dispose();
+            HResult.ThrowIfFailed(response.Result, "IHost.USBDeviceFilters");
+        }
+        if (response.Pointer == IntPtr.Zero)
+            throw new InvalidOperationException("IHost.USBDeviceFilters succeeded without returning a SAFEARRAY.");
+
+        using var safeArray = ComSafeArrayHandle.FromOwned(response.Pointer);
+        var filters = readFilters(safeArray);
+        try
+        {
+            if (position >= (uint)filters.Count)
+                throw new ArgumentOutOfRangeException(nameof(position), position, "The host USB filter position is outside the current collection.");
+
+            var filter = filters[(int)position];
+            SetUsbFilterString(filter, options.Name, setName, "IUSBDeviceFilter.Name");
+            SetUsbFilterString(filter, options.VendorId, setVendorId, "IUSBDeviceFilter.VendorId");
+            SetUsbFilterString(filter, options.ProductId, setProductId, "IUSBDeviceFilter.ProductId");
+            SetUsbFilterString(filter, options.Revision, setRevision, "IUSBDeviceFilter.Revision");
+            SetUsbFilterString(filter, options.Manufacturer, setManufacturer, "IUSBDeviceFilter.Manufacturer");
+            SetUsbFilterString(filter, options.Product, setProduct, "IUSBDeviceFilter.Product");
+            SetUsbFilterString(filter, options.SerialNumber, setSerialNumber, "IUSBDeviceFilter.SerialNumber");
+            SetUsbFilterString(filter, options.Port, setPort, "IUSBDeviceFilter.Port");
+            SetUsbFilterString(filter, options.Remote, setRemote, "IUSBDeviceFilter.Remote");
+            HResult.ThrowIfFailed(setActive(filter, options.Active ? 1 : 0), "IUSBDeviceFilter.Active");
+            HResult.ThrowIfFailed(setAction(filter, (int)options.Action), "IHostUSBDeviceFilter.Action");
+            HResult.ThrowIfFailed(setMaskedInterfaces(filter, options.MaskedInterfaces), "IUSBDeviceFilter.MaskedInterfaces");
+        }
+        finally
+        {
+            foreach (var filter in filters)
+                ComObjectMarshaller.Release(filter);
+        }
+    }
+
+    private static void SetUsbFilterString<TFilter>(
+        TFilter filter,
+        string? value,
+        Func<TFilter, IntPtr, int> setter,
+        string operation)
+        where TFilter : class
+    {
+        if (value is null) return;
+        using var valueHandle = BStrHandle.Allocate(value);
+        HResult.ThrowIfFailed(setter(filter, valueHandle.DangerousGetHandle()), operation);
+    }
+
+    private IVirtualBoxRuntimeAdapter Adapter =>
+        Volatile.Read(ref _adapter) ?? throw new ObjectDisposedException(nameof(VirtualBoxConnection));
+}
