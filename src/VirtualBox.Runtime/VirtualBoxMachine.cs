@@ -228,17 +228,6 @@ public sealed partial class VirtualBoxMachine : IDisposable
         machine => HResult.ThrowIfFailed(machine.CPUHotPlugEnabled(enabled ? 1 : 0), "IMachine.CPUHotPlugEnabled (7.1)"),
         machine => HResult.ThrowIfFailed(machine.CPUHotPlugEnabled(enabled ? 1 : 0), "IMachine.CPUHotPlugEnabled (7.2)"));
 
-    /// <summary>Sets the maximum percentage of host CPU execution time available to the VM (1-100).</summary>
-    public void SetCPUExecutionCap(uint percentage)
-    {
-        if (percentage < 1 || percentage > 100) throw new ArgumentOutOfRangeException(nameof(percentage), "CPU execution cap must be between 1 and 100 percent.");
-        ExecuteWrite(
-            machine => HResult.ThrowIfFailed(machine.CPUExecutionCap(percentage), "IMachine.CPUExecutionCap (6.1)"),
-            machine => HResult.ThrowIfFailed(machine.CPUExecutionCap(percentage), "IMachine.CPUExecutionCap (7.0)"),
-            machine => HResult.ThrowIfFailed(machine.CPUExecutionCap(percentage), "IMachine.CPUExecutionCap (7.1)"),
-            machine => HResult.ThrowIfFailed(machine.CPUExecutionCap(percentage), "IMachine.CPUExecutionCap (7.2)"));
-    }
-
     /// <summary>Sets the guest memory balloon size in megabytes.</summary>
     public void SetMemoryBalloonSize(uint megabytes) => ExecuteWrite(
         machine => HResult.ThrowIfFailed(machine.MemoryBalloonSize(megabytes), "IMachine.MemoryBalloonSize (6.1)"),
