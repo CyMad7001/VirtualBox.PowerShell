@@ -882,6 +882,126 @@ public sealed class VirtualBoxConnection : IDisposable
         finally { Marshal.Release(pointer); }
     }
 
+    /// <summary>Gets immutable snapshots of configured cloud networks (VirtualBox 7.0 and later).</summary>
+    public IReadOnlyList<VirtualBoxCloudNetwork> GetCloudNetworks()
+    {
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4": throw new NotSupportedException("The IVirtualBox.CloudNetworks API is not available in VirtualBox 6.1.");
+            case "VirtualBox.Interop.V7_0_6": using (var root = GetRootInterface<VirtualBox.Interop.V7_0_6.IVirtualBox>()) return ReadCloudNetworks(root.Value, v => { var hr = v.CloudNetworks(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.ICloudNetwork>(p), n => { var hr = n.NetworkName(out var v); return (hr, v); }, n => { var hr = n.Enabled(out var v); return (hr, v); }, n => { var hr = n.Provider(out var v); return (hr, v); }, n => { var hr = n.Profile(out var v); return (hr, v); }, n => { var hr = n.NetworkId(out var v); return (hr, v); });
+            case "VirtualBox.Interop.V7_1_8": using (var root = GetRootInterface<VirtualBox.Interop.V7_1_8.IVirtualBox>()) return ReadCloudNetworks(root.Value, v => { var hr = v.CloudNetworks(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.ICloudNetwork>(p), n => { var hr = n.NetworkName(out var v); return (hr, v); }, n => { var hr = n.Enabled(out var v); return (hr, v); }, n => { var hr = n.Provider(out var v); return (hr, v); }, n => { var hr = n.Profile(out var v); return (hr, v); }, n => { var hr = n.NetworkId(out var v); return (hr, v); });
+            case "VirtualBox.Interop.V7_2_24": using (var root = GetRootInterface<VirtualBox.Interop.V7_2_24.IVirtualBox>()) return ReadCloudNetworks(root.Value, v => { var hr = v.CloudNetworks(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.ICloudNetwork>(p), n => { var hr = n.NetworkName(out var v); return (hr, v); }, n => { var hr = n.Enabled(out var v); return (hr, v); }, n => { var hr = n.Provider(out var v); return (hr, v); }, n => { var hr = n.Profile(out var v); return (hr, v); }, n => { var hr = n.NetworkId(out var v); return (hr, v); });
+            default: throw new NotSupportedException($"No cloud network adapter is registered for '{_profile.InteropNamespace}'.");
+        }
+    }
+
+    private static IReadOnlyList<VirtualBoxCloudNetwork> ReadCloudNetworks<THost, TNetwork>(THost host,
+        Func<THost, (int Result, IntPtr Pointer)> getNetworks, Func<IntPtr, TNetwork> createNetwork,
+        Func<TNetwork, (int Result, IntPtr Value)> getName, Func<TNetwork, (int Result, int Value)> getEnabled,
+        Func<TNetwork, (int Result, IntPtr Value)> getProvider, Func<TNetwork, (int Result, IntPtr Value)> getProfile,
+        Func<TNetwork, (int Result, IntPtr Value)> getNetworkId) where TNetwork : class
+    {
+        var result = getNetworks(host);
+        using var array = ComSafeArrayHandle.FromOwned(result.Pointer);
+        HResult.ThrowIfFailed(result.Result, "IVirtualBox.CloudNetworks");
+        var networks = ComSafeArrayMarshaller.ReadInterfaceArray<TNetwork>(array);
+        try
+        {
+            var snapshots = new List<VirtualBoxCloudNetwork>(networks.Count);
+            foreach (var network in networks)
+                snapshots.Add(new VirtualBoxCloudNetwork(ReadNatBstr(network, getName, "ICloudNetwork.NetworkName"),
+                    ReadNatBoolean(network, getEnabled, "ICloudNetwork.Enabled"),
+                    ReadNatBstr(network, getProvider, "ICloudNetwork.Provider"),
+                    ReadNatBstr(network, getProfile, "ICloudNetwork.Profile"),
+                    ReadNatBstr(network, getNetworkId, "ICloudNetwork.NetworkId")));
+            return snapshots.AsReadOnly();
+        }
+        finally { foreach (var network in networks) ComObjectMarshaller.Release(network); }
+    }
+
+    /// <summary>Creates a cloud network (VirtualBox 7.0 and later).</summary>
+    public void CreateCloudNetwork(string networkName)
+    {
+        ValidateCloudNetworkName(networkName);
+        using var name = BStrHandle.Allocate(networkName);
+        IntPtr network = IntPtr.Zero;
+        try
+        {
+            switch (_profile.InteropNamespace)
+            {
+                case "VirtualBox.Interop.V6_1_4": throw new NotSupportedException("CreateCloudNetwork is not available in VirtualBox 6.1.");
+                case "VirtualBox.Interop.V7_0_6": using (var root = GetRootInterface<VirtualBox.Interop.V7_0_6.IVirtualBox>()) HResult.ThrowIfFailed(root.Value.CreateCloudNetwork(name.DangerousGetHandle(), out network), "IVirtualBox.CreateCloudNetwork"); break;
+                case "VirtualBox.Interop.V7_1_8": using (var root = GetRootInterface<VirtualBox.Interop.V7_1_8.IVirtualBox>()) HResult.ThrowIfFailed(root.Value.CreateCloudNetwork(name.DangerousGetHandle(), out network), "IVirtualBox.CreateCloudNetwork"); break;
+                case "VirtualBox.Interop.V7_2_24": using (var root = GetRootInterface<VirtualBox.Interop.V7_2_24.IVirtualBox>()) HResult.ThrowIfFailed(root.Value.CreateCloudNetwork(name.DangerousGetHandle(), out network), "IVirtualBox.CreateCloudNetwork"); break;
+                default: throw new NotSupportedException($"No cloud network adapter is registered for '{_profile.InteropNamespace}'.");
+            }
+            if (network == IntPtr.Zero) throw new InvalidOperationException($"VirtualBox returned no cloud network after creating '{networkName}'.");
+        }
+        finally { if (network != IntPtr.Zero) Marshal.Release(network); }
+    }
+
+    /// <summary>Removes a cloud network by name (VirtualBox 7.0 and later).</summary>
+    public void RemoveCloudNetwork(string networkName)
+    {
+        ValidateCloudNetworkName(networkName);
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4": throw new NotSupportedException("RemoveCloudNetwork is not available in VirtualBox 6.1.");
+            case "VirtualBox.Interop.V7_0_6": using (var root = GetRootInterface<VirtualBox.Interop.V7_0_6.IVirtualBox>()) ExecuteCloudNetworkPointer(networkName, n => { var hr = root.Value.FindCloudNetworkByName(n, out var p); return (hr, p); }, p => HResult.ThrowIfFailed(root.Value.RemoveCloudNetwork(p), "IVirtualBox.RemoveCloudNetwork")); break;
+            case "VirtualBox.Interop.V7_1_8": using (var root = GetRootInterface<VirtualBox.Interop.V7_1_8.IVirtualBox>()) ExecuteCloudNetworkPointer(networkName, n => { var hr = root.Value.FindCloudNetworkByName(n, out var p); return (hr, p); }, p => HResult.ThrowIfFailed(root.Value.RemoveCloudNetwork(p), "IVirtualBox.RemoveCloudNetwork")); break;
+            case "VirtualBox.Interop.V7_2_24": using (var root = GetRootInterface<VirtualBox.Interop.V7_2_24.IVirtualBox>()) ExecuteCloudNetworkPointer(networkName, n => { var hr = root.Value.FindCloudNetworkByName(n, out var p); return (hr, p); }, p => HResult.ThrowIfFailed(root.Value.RemoveCloudNetwork(p), "IVirtualBox.RemoveCloudNetwork")); break;
+            default: throw new NotSupportedException($"No cloud network adapter is registered for '{_profile.InteropNamespace}'.");
+        }
+    }
+
+    /// <summary>Updates selected cloud network properties; null values leave existing settings unchanged.</summary>
+    public void SetCloudNetworkConfiguration(string networkName, bool? enabled = null, string? provider = null, string? profile = null, string? networkId = null)
+    {
+        ValidateCloudNetworkName(networkName);
+        if (!enabled.HasValue && provider is null && profile is null && networkId is null) throw new ArgumentException("Specify at least one cloud network setting to update.");
+        void Configure<T>(T network, Func<T, int, int> setEnabled, Func<T, IntPtr, int> setProvider, Func<T, IntPtr, int> setProfile, Func<T, IntPtr, int> setNetworkId)
+        {
+            if (enabled.HasValue) HResult.ThrowIfFailed(setEnabled(network, enabled.Value ? 1 : 0), "ICloudNetwork.Enabled");
+            if (provider is not null) { using var value = BStrHandle.Allocate(provider); HResult.ThrowIfFailed(setProvider(network, value.DangerousGetHandle()), "ICloudNetwork.Provider"); }
+            if (profile is not null) { using var value = BStrHandle.Allocate(profile); HResult.ThrowIfFailed(setProfile(network, value.DangerousGetHandle()), "ICloudNetwork.Profile"); }
+            if (networkId is not null) { using var value = BStrHandle.Allocate(networkId); HResult.ThrowIfFailed(setNetworkId(network, value.DangerousGetHandle()), "ICloudNetwork.NetworkId"); }
+        }
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4": throw new NotSupportedException("Cloud network configuration is not available in VirtualBox 6.1.");
+            case "VirtualBox.Interop.V7_0_6": using (var root = GetRootInterface<VirtualBox.Interop.V7_0_6.IVirtualBox>()) ExecuteCloudNetwork(networkName, n => { var hr = root.Value.FindCloudNetworkByName(n, out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.ICloudNetwork>(p), s => Configure(s, (x,v)=>x.Enabled(v), (x,v)=>x.Provider(v), (x,v)=>x.Profile(v), (x,v)=>x.NetworkId(v))); break;
+            case "VirtualBox.Interop.V7_1_8": using (var root = GetRootInterface<VirtualBox.Interop.V7_1_8.IVirtualBox>()) ExecuteCloudNetwork(networkName, n => { var hr = root.Value.FindCloudNetworkByName(n, out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.ICloudNetwork>(p), s => Configure(s, (x,v)=>x.Enabled(v), (x,v)=>x.Provider(v), (x,v)=>x.Profile(v), (x,v)=>x.NetworkId(v))); break;
+            case "VirtualBox.Interop.V7_2_24": using (var root = GetRootInterface<VirtualBox.Interop.V7_2_24.IVirtualBox>()) ExecuteCloudNetwork(networkName, n => { var hr = root.Value.FindCloudNetworkByName(n, out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.ICloudNetwork>(p), s => Configure(s, (x,v)=>x.Enabled(v), (x,v)=>x.Provider(v), (x,v)=>x.Profile(v), (x,v)=>x.NetworkId(v))); break;
+            default: throw new NotSupportedException($"No cloud network adapter is registered for '{_profile.InteropNamespace}'.");
+        }
+    }
+
+    private static void ValidateCloudNetworkName(string networkName)
+    {
+        if (string.IsNullOrWhiteSpace(networkName)) throw new ArgumentException("A cloud network name is required.", nameof(networkName));
+    }
+
+    private static void ExecuteCloudNetwork<TNetwork>(string networkName, Func<IntPtr, (int Result, IntPtr Pointer)> find, Func<IntPtr, TNetwork> marshal, Action<TNetwork> action) where TNetwork : class
+    {
+        using var name = BStrHandle.Allocate(networkName);
+        var (result, pointer) = find(name.DangerousGetHandle());
+        HResult.ThrowIfFailed(result, "IVirtualBox.FindCloudNetworkByName");
+        if (pointer == IntPtr.Zero) throw new InvalidOperationException($"VirtualBox returned no cloud network named '{networkName}'.");
+        var instance = marshal(pointer);
+        try { action(instance); }
+        finally { ComObjectMarshaller.Release(instance); }
+    }
+
+    private static void ExecuteCloudNetworkPointer(string networkName, Func<IntPtr, (int Result, IntPtr Pointer)> find, Action<IntPtr> action)
+    {
+        using var name = BStrHandle.Allocate(networkName);
+        var (result, pointer) = find(name.DangerousGetHandle());
+        HResult.ThrowIfFailed(result, "IVirtualBox.FindCloudNetworkByName");
+        if (pointer == IntPtr.Zero) throw new InvalidOperationException($"VirtualBox returned no cloud network named '{networkName}'.");
+        try { action(pointer); }
+        finally { Marshal.Release(pointer); }
+    }
+
     /// <summary>Gets immutable snapshots of all installed VirtualBox extension packs.</summary>
     public IReadOnlyList<VirtualBoxExtensionPack> GetExtensionPacks()
     {
