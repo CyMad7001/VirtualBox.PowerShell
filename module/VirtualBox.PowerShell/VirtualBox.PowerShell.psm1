@@ -781,6 +781,7 @@ function Get-VBoxHostNetworkInterface {
             [pscustomobject]@{
                 Name = $networkInterface.Name
                 ShortName = $networkInterface.ShortName
+                Id = $networkInterface.Id
                 NetworkName = $networkInterface.NetworkName
                 DHCPEnabled = $networkInterface.DHCPEnabled
                 IPAddress = $networkInterface.IPAddress
@@ -791,6 +792,7 @@ function Get-VBoxHostNetworkInterface {
                 HardwareAddress = $networkInterface.HardwareAddress
                 MediumType = $networkInterface.MediumType
                 Status = $networkInterface.Status
+                InterfaceType = $networkInterface.InterfaceType
                 Wireless = $networkInterface.Wireless
             }
         }

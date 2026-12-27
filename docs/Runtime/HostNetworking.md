@@ -1,6 +1,6 @@
 # Host network interfaces
 
-`VirtualBoxConnection.GetHostNetworkInterfaces()` returns an immutable, release-neutral inventory of host network interfaces reported by VirtualBox. Each entry includes name/short name, network name, DHCP state, IPv4 and IPv6 addressing, network mask/prefix length, hardware address, medium type, interface status and wireless state.
+`VirtualBoxConnection.GetHostNetworkInterfaces()` returns an immutable, release-neutral inventory of host network interfaces reported by VirtualBox. Each entry includes name/short name, stable VirtualBox interface ID, interface type (bridged, host-only or invalid/unknown), network name, DHCP state, IPv4 and IPv6 addressing, network mask/prefix length, hardware address, medium type, interface status and wireless state.
 
 The PowerShell module exposes the inventory through `Get-VBoxHostNetworkInterface`. The command is read-only: it does not create, enable, disable or reconfigure host adapters.
 
