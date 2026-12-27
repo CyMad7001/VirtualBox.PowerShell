@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -39,7 +38,7 @@ public sealed class VirtualBoxPowerShellExportContractTests
 
         var moduleExports = exportStatement.Groups["body"].Value
             .Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)
-            .Select(name => name.Trim().Trim('''', '"'))
+            .Select(name => name.Trim().Trim('\'', '"'))
             .Where(name => name.Length > 0)
             .ToArray();
 
