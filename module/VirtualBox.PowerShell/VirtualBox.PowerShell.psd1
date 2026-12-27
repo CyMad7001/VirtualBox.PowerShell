@@ -52,6 +52,7 @@
         'Start-VBoxDHCPServer',
         'Stop-VBoxDHCPServer',
         'Restart-VBoxDHCPServer',
+        'Get-VBoxNATNetwork',
         'Get-VBoxSnapshot',
         'Restore-VBoxSnapshot',
         'Get-VBoxHostUsbDevice',

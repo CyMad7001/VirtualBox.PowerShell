@@ -1,0 +1,78 @@
+using System;
+using System.Linq;
+using System.Reflection;
+using VirtualBox.Runtime;
+using Xunit;
+
+namespace VirtualBox.Generator.Tests;
+
+public sealed class VirtualBoxNatNetworkSurfaceTests
+{
+    [Fact]
+    public void ModelExposesImmutableNatNetworkMetadata()
+    {
+        var properties = typeof(VirtualBoxNatNetwork).GetProperties(BindingFlags.Public | BindingFlags.Instance);
+        Assert.Equal(new[] { "AdvertiseDefaultIPv6RouteEnabled", "Enabled", "Gateway", "IPv6Enabled", "IPv6Prefix", "Network", "NetworkName" },
+            properties.Select(property => property.Name).OrderBy(name => name, StringComparer.Ordinal).ToArray());
+        Assert.All(properties, property => Assert.False(property.CanWrite));
+    }
+
+    [Fact]
+    public void ConnectionExposesNatNetworkInventory()
+    {
+        var method = typeof(VirtualBoxConnection).GetMethod(nameof(VirtualBoxConnection.GetNatNetworks));
+        Assert.NotNull(method);
+        Assert.Equal(typeof(System.Collections.Generic.IReadOnlyList<VirtualBoxNatNetwork>), method!.ReturnType);
+        Assert.Empty(method.GetParameters());
+    }
+
+    [Fact]
+    public void NatNetworkModelPreservesAllSuppliedValues()
+    {
+        var network = new VirtualBoxNatNetwork("NatNetwork", true, "10.0.2.0/24", "10.0.2.1", true, "fd17:625c:f037:2::/64", true);
+        Assert.Equal("NatNetwork", network.NetworkName);
+        Assert.True(network.Enabled);
+        Assert.Equal("10.0.2.0/24", network.Network);
+        Assert.Equal("10.0.2.1", network.Gateway);
+        Assert.True(network.IPv6Enabled);
+        Assert.Equal("fd17:625c:f037:2::/64", network.IPv6Prefix);
+        Assert.True(network.AdvertiseDefaultIPv6RouteEnabled);
+    }
+    [Fact]
+    public void AllSupportedReleaseContractsExposeNatNetworkInventory()
+    {
+        AssertNatSurface(typeof(VirtualBox.Interop.V6_1_4.IVirtualBox), typeof(VirtualBox.Interop.V6_1_4.INATNetwork));
+        AssertNatSurface(typeof(VirtualBox.Interop.V7_0_6.IVirtualBox), typeof(VirtualBox.Interop.V7_0_6.INATNetwork));
+        AssertNatSurface(typeof(VirtualBox.Interop.V7_1_8.IVirtualBox), typeof(VirtualBox.Interop.V7_1_8.INATNetwork));
+        AssertNatSurface(typeof(VirtualBox.Interop.V7_2_24.IVirtualBox), typeof(VirtualBox.Interop.V7_2_24.INATNetwork));
+    }
+
+    private static void AssertNatSurface(Type virtualBoxType, Type natNetworkType)
+    {
+        AssertOutGetter(virtualBoxType, "NATNetworks", typeof(IntPtr));
+        AssertOutGetter(natNetworkType, "NetworkName", typeof(IntPtr));
+        AssertOutGetter(natNetworkType, "Enabled", typeof(int));
+        AssertOutGetter(natNetworkType, "Network", typeof(IntPtr));
+        AssertOutGetter(natNetworkType, "Gateway", typeof(IntPtr));
+        AssertOutGetter(natNetworkType, "IPv6Enabled", typeof(int));
+        AssertOutGetter(natNetworkType, "IPv6Prefix", typeof(IntPtr));
+        AssertOutGetter(natNetworkType, "AdvertiseDefaultIPv6RouteEnabled", typeof(int));
+    }
+
+    private static void AssertOutGetter(Type declaringType, string methodName, Type valueType)
+    {
+        var method = declaringType.GetMethod(methodName, new[] { valueType.MakeByRefType() });
+        Assert.NotNull(method);
+        Assert.Equal(typeof(int), method!.ReturnType);
+    }
+
+    [Fact]
+    public void ConnectionExposesNatNetworkInventory()
+    {
+        var method = typeof(VirtualBoxConnection).GetMethod(nameof(VirtualBoxConnection.GetNatNetworks));
+        Assert.NotNull(method);
+        Assert.Equal(typeof(System.Collections.Generic.IReadOnlyList<VirtualBoxNatNetwork>), method!.ReturnType);
+        Assert.Empty(method.GetParameters());
+    }
+
+}

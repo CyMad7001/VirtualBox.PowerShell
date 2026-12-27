@@ -479,6 +479,118 @@ public sealed class VirtualBoxConnection : IDisposable
     /// <summary>Gets immutable, release-neutral metadata for the host network interfaces.</summary>
     public IReadOnlyList<VirtualBoxHostNetworkInterface> GetHostNetworkInterfaces() => Adapter.GetHostNetworkInterfaces();
 
+    /// <summary>Gets immutable snapshots of all configured NAT networks.</summary>
+    public IReadOnlyList<VirtualBoxNatNetwork> GetNatNetworks()
+    {
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4":
+                using (var root = GetRootInterface<VirtualBox.Interop.V6_1_4.IVirtualBox>())
+                    return ReadNatNetworks(root.Value,
+                        item => { var hr = item.NATNetworks(out var pointer); return (hr, pointer); },
+                        pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.INATNetwork>(pointer),
+                        item => { var hr = item.NetworkName(out var value); return (hr, value); },
+                        item => { var hr = item.Enabled(out var value); return (hr, value); },
+                        item => { var hr = item.Network(out var value); return (hr, value); },
+                        item => { var hr = item.Gateway(out var value); return (hr, value); },
+                        item => { var hr = item.IPv6Enabled(out var value); return (hr, value); },
+                        item => { var hr = item.IPv6Prefix(out var value); return (hr, value); },
+                        item => { var hr = item.AdvertiseDefaultIPv6RouteEnabled(out var value); return (hr, value); });
+            case "VirtualBox.Interop.V7_0_6":
+                using (var root = GetRootInterface<VirtualBox.Interop.V7_0_6.IVirtualBox>())
+                    return ReadNatNetworks(root.Value,
+                        item => { var hr = item.NATNetworks(out var pointer); return (hr, pointer); },
+                        pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.INATNetwork>(pointer),
+                        item => { var hr = item.NetworkName(out var value); return (hr, value); },
+                        item => { var hr = item.Enabled(out var value); return (hr, value); },
+                        item => { var hr = item.Network(out var value); return (hr, value); },
+                        item => { var hr = item.Gateway(out var value); return (hr, value); },
+                        item => { var hr = item.IPv6Enabled(out var value); return (hr, value); },
+                        item => { var hr = item.IPv6Prefix(out var value); return (hr, value); },
+                        item => { var hr = item.AdvertiseDefaultIPv6RouteEnabled(out var value); return (hr, value); });
+            case "VirtualBox.Interop.V7_1_8":
+                using (var root = GetRootInterface<VirtualBox.Interop.V7_1_8.IVirtualBox>())
+                    return ReadNatNetworks(root.Value,
+                        item => { var hr = item.NATNetworks(out var pointer); return (hr, pointer); },
+                        pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.INATNetwork>(pointer),
+                        item => { var hr = item.NetworkName(out var value); return (hr, value); },
+                        item => { var hr = item.Enabled(out var value); return (hr, value); },
+                        item => { var hr = item.Network(out var value); return (hr, value); },
+                        item => { var hr = item.Gateway(out var value); return (hr, value); },
+                        item => { var hr = item.IPv6Enabled(out var value); return (hr, value); },
+                        item => { var hr = item.IPv6Prefix(out var value); return (hr, value); },
+                        item => { var hr = item.AdvertiseDefaultIPv6RouteEnabled(out var value); return (hr, value); });
+            case "VirtualBox.Interop.V7_2_24":
+                using (var root = GetRootInterface<VirtualBox.Interop.V7_2_24.IVirtualBox>())
+                    return ReadNatNetworks(root.Value,
+                        item => { var hr = item.NATNetworks(out var pointer); return (hr, pointer); },
+                        pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.INATNetwork>(pointer),
+                        item => { var hr = item.NetworkName(out var value); return (hr, value); },
+                        item => { var hr = item.Enabled(out var value); return (hr, value); },
+                        item => { var hr = item.Network(out var value); return (hr, value); },
+                        item => { var hr = item.Gateway(out var value); return (hr, value); },
+                        item => { var hr = item.IPv6Enabled(out var value); return (hr, value); },
+                        item => { var hr = item.IPv6Prefix(out var value); return (hr, value); },
+                        item => { var hr = item.AdvertiseDefaultIPv6RouteEnabled(out var value); return (hr, value); });
+            default:
+                throw new NotSupportedException($"No NAT-network adapter is registered for '{_profile.InteropNamespace}'.");
+        }
+    }
+
+    private static IReadOnlyList<VirtualBoxNatNetwork> ReadNatNetworks<TVirtualBox, TNatNetwork>(
+        TVirtualBox virtualBox,
+        Func<TVirtualBox, (int Result, IntPtr Pointer)> getNetworks,
+        Func<IntPtr, TNatNetwork> createNetwork,
+        Func<TNatNetwork, (int Result, IntPtr Value)> getName,
+        Func<TNatNetwork, (int Result, int Value)> getEnabled,
+        Func<TNatNetwork, (int Result, IntPtr Value)> getNetwork,
+        Func<TNatNetwork, (int Result, IntPtr Value)> getGateway,
+        Func<TNatNetwork, (int Result, int Value)> getIpv6Enabled,
+        Func<TNatNetwork, (int Result, IntPtr Value)> getIpv6Prefix,
+        Func<TNatNetwork, (int Result, int Value)> getAdvertiseDefaultIpv6Route)
+        where TNatNetwork : class
+    {
+        var result = getNetworks(virtualBox);
+        using var array = ComSafeArrayHandle.FromOwned(result.Pointer);
+        HResult.ThrowIfFailed(result.Result, "IVirtualBox.NATNetworks");
+        var networks = ComSafeArrayMarshaller.ReadInterfaceArray<TNatNetwork>(array);
+        try
+        {
+            var snapshots = new List<VirtualBoxNatNetwork>(networks.Count);
+            foreach (var network in networks)
+            {
+                snapshots.Add(new VirtualBoxNatNetwork(
+                    ReadNatBstr(network, getName, "INATNetwork.NetworkName"),
+                    ReadNatBoolean(network, getEnabled, "INATNetwork.Enabled"),
+                    ReadNatBstr(network, getNetwork, "INATNetwork.Network"),
+                    ReadNatBstr(network, getGateway, "INATNetwork.Gateway"),
+                    ReadNatBoolean(network, getIpv6Enabled, "INATNetwork.IPv6Enabled"),
+                    ReadNatBstr(network, getIpv6Prefix, "INATNetwork.IPv6Prefix"),
+                    ReadNatBoolean(network, getAdvertiseDefaultIpv6Route, "INATNetwork.AdvertiseDefaultIPv6RouteEnabled")));
+            }
+            return snapshots.AsReadOnly();
+        }
+        finally
+        {
+            foreach (var network in networks) ComObjectMarshaller.Release(network);
+        }
+    }
+
+    private static string ReadNatBstr<T>(T instance, Func<T, (int Result, IntPtr Value)> getter, string operation)
+    {
+        var result = getter(instance);
+        using var value = BStrHandle.FromOwned(result.Value);
+        HResult.ThrowIfFailed(result.Result, operation);
+        return value.ToManagedString();
+    }
+
+    private static bool ReadNatBoolean<T>(T instance, Func<T, (int Result, int Value)> getter, string operation)
+    {
+        var result = getter(instance);
+        HResult.ThrowIfFailed(result.Result, operation);
+        return result.Value != 0;
+    }
+
     /// <summary>Gets immutable snapshots of all registered DHCP servers.</summary>
     public IReadOnlyList<VirtualBoxDhcpServer> GetDhcpServers() => Adapter.GetDhcpServers();
 

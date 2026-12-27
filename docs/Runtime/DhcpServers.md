@@ -53,3 +53,18 @@ are passed to the COM `IDHCPServer.Start` method without guessing defaults.
 root `IVirtualBox` interface. Their generated signatures, together with
 `IDHCPServer.Start`, `Stop`, and `Restart`, match in the 6.1.4, 7.0.6, 7.1.8,
 and 7.2.24 generated COM contracts.
+
+
+## NAT network inventory
+
+`VirtualBoxConnection.GetNatNetworks()` and `Get-VBoxNATNetwork` expose a
+read-only snapshot of each configured NAT network: name, enabled state, IPv4
+network and gateway, IPv6 enabled state and prefix, and default IPv6 route
+advertisement. The `IVirtualBox.NATNetworks` SAFEARRAY and `INATNetwork` property
+signatures were verified in all four generated release contracts (6.1.4, 7.0.6,
+7.1.8, and 7.2.24). Returned COM interfaces and BSTR values are released after
+copying their values into managed immutable objects.
+
+```powershell
+Get-VBoxNATNetwork | Format-Table NetworkName, Enabled, Network, Gateway, IPv6Enabled
+```
