@@ -1022,6 +1022,58 @@ function Uninstall-VBoxExtensionPack {
     }
 }
 
+function Get-VBoxHostOnlyNetwork {
+    [CmdletBinding()]
+    param([Parameter()][VirtualBox.Runtime.VirtualBoxConnection]$Connection)
+    process {
+        if ($null -eq $Connection) { $Connection = Get-DefaultVirtualBoxConnection }
+        foreach ($network in $Connection.GetHostOnlyNetworks()) {
+            [pscustomobject]@{ NetworkName = $network.NetworkName; Enabled = $network.Enabled; NetworkMask = $network.NetworkMask }
+        }
+    }
+}
+
+function New-VBoxHostOnlyNetwork {
+    [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='High')]
+    param([Parameter(Mandatory=$true)][ValidateNotNullOrEmpty()][string]$NetworkName,
+          [Parameter()][VirtualBox.Runtime.VirtualBoxConnection]$Connection)
+    process {
+        if ($null -eq $Connection) { $Connection = Get-DefaultVirtualBoxConnection }
+        if ($PSCmdlet.ShouldProcess($NetworkName, 'Create host-only network')) {
+            $Connection.CreateHostOnlyNetwork($NetworkName)
+            Get-VBoxHostOnlyNetwork -Connection $Connection | Where-Object { $_.NetworkName -eq $NetworkName }
+        }
+    }
+}
+
+function Remove-VBoxHostOnlyNetwork {
+    [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='High')]
+    param([Parameter(Mandatory=$true)][ValidateNotNullOrEmpty()][string]$NetworkName,
+          [Parameter()][VirtualBox.Runtime.VirtualBoxConnection]$Connection)
+    process {
+        if ($null -eq $Connection) { $Connection = Get-DefaultVirtualBoxConnection }
+        if ($PSCmdlet.ShouldProcess($NetworkName, 'Remove host-only network')) { $Connection.RemoveHostOnlyNetwork($NetworkName) }
+    }
+}
+
+function Set-VBoxHostOnlyNetwork {
+    [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='High')]
+    param(
+        [Parameter(Mandatory=$true)][ValidateNotNullOrEmpty()][string]$NetworkName,
+        [Parameter()][Nullable[bool]]$Enabled,
+        [Parameter()][string]$NetworkMask,
+        [Parameter()][VirtualBox.Runtime.VirtualBoxConnection]$Connection
+    )
+    process {
+        if (-not ($PSBoundParameters.ContainsKey('Enabled') -or $PSBoundParameters.ContainsKey('NetworkMask'))) { throw 'Specify -Enabled or -NetworkMask.' }
+        if ($null -eq $Connection) { $Connection = Get-DefaultVirtualBoxConnection }
+        if ($PSCmdlet.ShouldProcess($NetworkName, 'Update host-only network settings')) {
+            $Connection.SetHostOnlyNetworkConfiguration($NetworkName, $Enabled, $NetworkMask)
+            Get-VBoxHostOnlyNetwork -Connection $Connection | Where-Object { $_.NetworkName -eq $NetworkName }
+        }
+    }
+}
+
 function Get-VBoxExtensionPack {
     [CmdletBinding()]
     param([Parameter()][VirtualBox.Runtime.VirtualBoxConnection]$Connection)
@@ -2319,4 +2371,4 @@ function Move-VBoxMedium {
     }
 }
 
-Export-ModuleMember -Function Connect-VirtualBox,Disconnect-VirtualBox,Get-VBoxVersion,Get-VBoxComInterface,Get-VBoxNetworkAdapter,Get-VBoxNetworkAdapterInterface,Get-VBoxMachine,New-VBoxMachine,Open-VBoxMachine,Register-VBoxMachine,Set-VBoxMachine,Remove-VBoxMachine,Get-VBoxStorageController,Get-VBoxStorageControllerInterface,Add-VBoxStorageController,Remove-VBoxStorageController,Set-VBoxStorageControllerPortCount,Set-VBoxStorageControllerType,Set-VBoxStorageControllerUseHostIOCache,Set-VBoxStorageControllerBootable,Get-VBoxMediumAttachment,Open-VBoxMedium,New-VBoxMedium,Get-VBoxMedium,Get-VBoxRegisteredMedium,ConvertTo-VBoxComInterface,Close-VBoxMedium,Add-VBoxMediumAttachment,Remove-VBoxMediumAttachment,Get-VBoxMachineSummary,Get-VBoxMachineAcpiStatus,Get-VBoxMachineConfiguration,Get-VBoxMachineExtraData,Set-VBoxMachineExtraData,Get-VBoxMachineGroups,Get-VBoxCurrentSnapshot,Get-VBoxSnapshot,Restore-VBoxSnapshot,Get-VBoxHostUsbDevice,Get-VBoxHostNetworkInterface,Get-VBoxDHCPServer,Set-VBoxDHCPServer,New-VBoxDHCPServer,Remove-VBoxDHCPServer,Start-VBoxDHCPServer,Stop-VBoxDHCPServer,Restart-VBoxDHCPServer,Get-VBoxExtensionPack,Install-VBoxExtensionPack,Uninstall-VBoxExtensionPack,Get-VBoxNATNetwork,New-VBoxNATNetwork,Remove-VBoxNATNetwork,Set-VBoxNATNetwork,Start-VBoxNATNetwork,Stop-VBoxNATNetwork,Add-VBoxNATPortForwardRule,Remove-VBoxNATPortForwardRule,Get-VBoxMachineGuestProperty,Get-VBoxMachineSharedFolder,Add-VBoxMachineSharedFolder,Remove-VBoxMachineSharedFolder,Get-VBoxMachineUsbController,Add-VBoxMachineUsbController,Get-VBoxMachineUsbControllerInterface,Get-VBoxMachineUsbControllerCount,Remove-VBoxMachineUsbController,Get-VBoxMachineUsbDeviceFilter,Add-VBoxMachineUsbDeviceFilter,Set-VBoxMachineUsbDeviceFilter,Remove-VBoxMachineUsbDeviceFilter,Get-VBoxHostUsbDeviceFilter,Add-VBoxHostUsbDeviceFilter,Set-VBoxHostUsbDeviceFilter,Remove-VBoxHostUsbDeviceFilter,Get-VBoxMachineNetworkAdapter,Set-VBoxMachineNetworkAdapter,Get-VBoxMachineNetworkAdapterProperty,Set-VBoxMachineNetworkAdapterProperty,Get-VBoxMachineNetworkAdapterNatEngine,Set-VBoxMachineNetworkAdapterNatEngine,Add-VBoxMachineNetworkAdapterNatRedirect,Remove-VBoxMachineNetworkAdapterNatRedirect,Get-VBoxMachineGuestProperties,Set-VBoxMachineGuestProperty,Remove-VBoxMachineGuestProperty,Get-VBoxHost,Get-VBoxSystemProperties,Get-VBoxHostInfo,Get-VBoxSystemPropertiesInfo,Start-VBoxMachine,Stop-VBoxMachine,Suspend-VBoxMachine,Resume-VBoxMachine,Reset-VBoxMachine,Send-VBoxPowerButton,Send-VBoxSleepButton,Save-VBoxMachineState,New-VBoxSnapshot,Remove-VBoxSnapshot,Wait-VBoxOperation,New-VBoxMediumStorage,New-VBoxDifferencingMediumStorage,Copy-VBoxMedium,Copy-VBoxMediumBase,Resize-VBoxMediumClone,Lock-VBoxMediumRead,Lock-VBoxMediumWrite,Unlock-VBoxMedium,Remove-VBoxMediumStorage,Resize-VBoxMedium,Compact-VBoxMedium,Move-VBoxMedium,Merge-VBoxMedium
+Export-ModuleMember -Function Connect-VirtualBox,Disconnect-VirtualBox,Get-VBoxVersion,Get-VBoxComInterface,Get-VBoxNetworkAdapter,Get-VBoxNetworkAdapterInterface,Get-VBoxMachine,New-VBoxMachine,Open-VBoxMachine,Register-VBoxMachine,Set-VBoxMachine,Remove-VBoxMachine,Get-VBoxStorageController,Get-VBoxStorageControllerInterface,Add-VBoxStorageController,Remove-VBoxStorageController,Set-VBoxStorageControllerPortCount,Set-VBoxStorageControllerType,Set-VBoxStorageControllerUseHostIOCache,Set-VBoxStorageControllerBootable,Get-VBoxMediumAttachment,Open-VBoxMedium,New-VBoxMedium,Get-VBoxMedium,Get-VBoxRegisteredMedium,ConvertTo-VBoxComInterface,Close-VBoxMedium,Add-VBoxMediumAttachment,Remove-VBoxMediumAttachment,Get-VBoxMachineSummary,Get-VBoxMachineAcpiStatus,Get-VBoxMachineConfiguration,Get-VBoxMachineExtraData,Set-VBoxMachineExtraData,Get-VBoxMachineGroups,Get-VBoxCurrentSnapshot,Get-VBoxSnapshot,Restore-VBoxSnapshot,Get-VBoxHostUsbDevice,Get-VBoxHostNetworkInterface,Get-VBoxDHCPServer,Set-VBoxDHCPServer,New-VBoxDHCPServer,Remove-VBoxDHCPServer,Start-VBoxDHCPServer,Stop-VBoxDHCPServer,Restart-VBoxDHCPServer,Get-VBoxHostOnlyNetwork,New-VBoxHostOnlyNetwork,Remove-VBoxHostOnlyNetwork,Set-VBoxHostOnlyNetwork,Get-VBoxExtensionPack,Install-VBoxExtensionPack,Uninstall-VBoxExtensionPack,Get-VBoxNATNetwork,New-VBoxNATNetwork,Remove-VBoxNATNetwork,Set-VBoxNATNetwork,Start-VBoxNATNetwork,Stop-VBoxNATNetwork,Add-VBoxNATPortForwardRule,Remove-VBoxNATPortForwardRule,Get-VBoxMachineGuestProperty,Get-VBoxMachineSharedFolder,Add-VBoxMachineSharedFolder,Remove-VBoxMachineSharedFolder,Get-VBoxMachineUsbController,Add-VBoxMachineUsbController,Get-VBoxMachineUsbControllerInterface,Get-VBoxMachineUsbControllerCount,Remove-VBoxMachineUsbController,Get-VBoxMachineUsbDeviceFilter,Add-VBoxMachineUsbDeviceFilter,Set-VBoxMachineUsbDeviceFilter,Remove-VBoxMachineUsbDeviceFilter,Get-VBoxHostUsbDeviceFilter,Add-VBoxHostUsbDeviceFilter,Set-VBoxHostUsbDeviceFilter,Remove-VBoxHostUsbDeviceFilter,Get-VBoxMachineNetworkAdapter,Set-VBoxMachineNetworkAdapter,Get-VBoxMachineNetworkAdapterProperty,Set-VBoxMachineNetworkAdapterProperty,Get-VBoxMachineNetworkAdapterNatEngine,Set-VBoxMachineNetworkAdapterNatEngine,Add-VBoxMachineNetworkAdapterNatRedirect,Remove-VBoxMachineNetworkAdapterNatRedirect,Get-VBoxMachineGuestProperties,Set-VBoxMachineGuestProperty,Remove-VBoxMachineGuestProperty,Get-VBoxHost,Get-VBoxSystemProperties,Get-VBoxHostInfo,Get-VBoxSystemPropertiesInfo,Start-VBoxMachine,Stop-VBoxMachine,Suspend-VBoxMachine,Resume-VBoxMachine,Reset-VBoxMachine,Send-VBoxPowerButton,Send-VBoxSleepButton,Save-VBoxMachineState,New-VBoxSnapshot,Remove-VBoxSnapshot,Wait-VBoxOperation,New-VBoxMediumStorage,New-VBoxDifferencingMediumStorage,Copy-VBoxMedium,Copy-VBoxMediumBase,Resize-VBoxMediumClone,Lock-VBoxMediumRead,Lock-VBoxMediumWrite,Unlock-VBoxMedium,Remove-VBoxMediumStorage,Resize-VBoxMedium,Compact-VBoxMedium,Move-VBoxMedium,Merge-VBoxMedium

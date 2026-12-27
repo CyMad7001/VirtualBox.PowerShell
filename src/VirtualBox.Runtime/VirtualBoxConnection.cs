@@ -674,9 +674,7 @@ public sealed class VirtualBoxConnection : IDisposable
             HResult.ThrowIfFailed(managerResult.Result, "IVirtualBox.ExtensionPackManager");
         }
         if (managerResult.Pointer == IntPtr.Zero) throw new InvalidOperationException("VirtualBox returned no extension pack manager.");
-        TManager manager;
-        try { manager = createManager(managerResult.Pointer); }
-        catch { Marshal.Release(managerResult.Pointer); throw; }
+        var manager = createManager(managerResult.Pointer);
         TFile? file = null;
         try
         {
@@ -688,8 +686,7 @@ public sealed class VirtualBoxConnection : IDisposable
                 HResult.ThrowIfFailed(openResult, "IExtPackManager.OpenExtPackFile");
             }
             if (filePointer == IntPtr.Zero) throw new InvalidOperationException("VirtualBox returned no extension pack file object.");
-            try { file = createFile(filePointer); }
-            catch { Marshal.Release(filePointer); throw; }
+            file = createFile(filePointer);
             using var display = BStrHandle.Allocate(displayInfo);
             var result = install(file, replace ? 1 : 0, display.DangerousGetHandle(), out var progressPointer);
             if (result < 0)
@@ -728,9 +725,7 @@ public sealed class VirtualBoxConnection : IDisposable
             HResult.ThrowIfFailed(managerResult.Result, "IVirtualBox.ExtensionPackManager");
         }
         if (managerResult.Pointer == IntPtr.Zero) throw new InvalidOperationException("VirtualBox returned no extension pack manager.");
-        TManager manager;
-        try { manager = createManager(managerResult.Pointer); }
-        catch { Marshal.Release(managerResult.Pointer); throw; }
+        var manager = createManager(managerResult.Pointer);
         try
         {
             using var packName = BStrHandle.Allocate(name);
@@ -760,10 +755,131 @@ public sealed class VirtualBoxConnection : IDisposable
         }
         catch
         {
-            if (progress is null) Marshal.Release(progressPointer);
-            else ComObjectMarshaller.Release(progress);
+            ComObjectMarshaller.Release(progress);
             throw;
         }
+    }
+
+    /// <summary>Gets immutable snapshots of host-only networks (VirtualBox 7.0 and later).</summary>
+    public IReadOnlyList<VirtualBoxHostOnlyNetwork> GetHostOnlyNetworks()
+    {
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4":
+                throw new NotSupportedException("The IVirtualBox.HostOnlyNetworks API is not available in VirtualBox 6.1. Use GetHostNetworkInterfaces() to enumerate host-only adapters.");
+            case "VirtualBox.Interop.V7_0_6":
+                using (var root = GetRootInterface<VirtualBox.Interop.V7_0_6.IVirtualBox>())
+                    return ReadHostOnlyNetworks(root.Value, v => { var hr = v.HostOnlyNetworks(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IHostOnlyNetwork>(p), n => { var hr = n.NetworkName(out var v); return (hr, v); }, n => { var hr = n.Enabled(out var v); return (hr, v); }, n => { var hr = n.NetworkMask(out var v); return (hr, v); });
+            case "VirtualBox.Interop.V7_1_8":
+                using (var root = GetRootInterface<VirtualBox.Interop.V7_1_8.IVirtualBox>())
+                    return ReadHostOnlyNetworks(root.Value, v => { var hr = v.HostOnlyNetworks(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IHostOnlyNetwork>(p), n => { var hr = n.NetworkName(out var v); return (hr, v); }, n => { var hr = n.Enabled(out var v); return (hr, v); }, n => { var hr = n.NetworkMask(out var v); return (hr, v); });
+            case "VirtualBox.Interop.V7_2_24":
+                using (var root = GetRootInterface<VirtualBox.Interop.V7_2_24.IVirtualBox>())
+                    return ReadHostOnlyNetworks(root.Value, v => { var hr = v.HostOnlyNetworks(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IHostOnlyNetwork>(p), n => { var hr = n.NetworkName(out var v); return (hr, v); }, n => { var hr = n.Enabled(out var v); return (hr, v); }, n => { var hr = n.NetworkMask(out var v); return (hr, v); });
+            default: throw new NotSupportedException($"No host-only network adapter is registered for '{_profile.InteropNamespace}'.");
+        }
+    }
+
+    private static IReadOnlyList<VirtualBoxHostOnlyNetwork> ReadHostOnlyNetworks<THost, TNetwork>(
+        THost host, Func<THost, (int Result, IntPtr Pointer)> getNetworks, Func<IntPtr, TNetwork> createNetwork,
+        Func<TNetwork, (int Result, IntPtr Value)> getName, Func<TNetwork, (int Result, int Value)> getEnabled,
+        Func<TNetwork, (int Result, IntPtr Value)> getMask) where TNetwork : class
+    {
+        var result = getNetworks(host);
+        using var array = ComSafeArrayHandle.FromOwned(result.Pointer);
+        HResult.ThrowIfFailed(result.Result, "IVirtualBox.HostOnlyNetworks");
+        var networks = ComSafeArrayMarshaller.ReadInterfaceArray<TNetwork>(array);
+        try
+        {
+            var snapshots = new List<VirtualBoxHostOnlyNetwork>(networks.Count);
+            foreach (var network in networks)
+                snapshots.Add(new VirtualBoxHostOnlyNetwork(ReadNatBstr(network, getName, "IHostOnlyNetwork.NetworkName"),
+                    ReadNatBoolean(network, getEnabled, "IHostOnlyNetwork.Enabled"),
+                    ReadNatBstr(network, getMask, "IHostOnlyNetwork.NetworkMask")));
+            return snapshots.AsReadOnly();
+        }
+        finally { foreach (var network in networks) ComObjectMarshaller.Release(network); }
+    }
+
+    /// <summary>Creates a named host-only network (VirtualBox 7.0 and later).</summary>
+    public void CreateHostOnlyNetwork(string networkName)
+    {
+        ValidateHostOnlyNetworkName(networkName);
+        using var name = BStrHandle.Allocate(networkName);
+        IntPtr network = IntPtr.Zero;
+        try
+        {
+            switch (_profile.InteropNamespace)
+            {
+                case "VirtualBox.Interop.V6_1_4": throw new NotSupportedException("CreateHostOnlyNetwork is not available in VirtualBox 6.1.");
+                case "VirtualBox.Interop.V7_0_6": using (var root = GetRootInterface<VirtualBox.Interop.V7_0_6.IVirtualBox>()) HResult.ThrowIfFailed(root.Value.CreateHostOnlyNetwork(name.DangerousGetHandle(), out network), "IVirtualBox.CreateHostOnlyNetwork"); break;
+                case "VirtualBox.Interop.V7_1_8": using (var root = GetRootInterface<VirtualBox.Interop.V7_1_8.IVirtualBox>()) HResult.ThrowIfFailed(root.Value.CreateHostOnlyNetwork(name.DangerousGetHandle(), out network), "IVirtualBox.CreateHostOnlyNetwork"); break;
+                case "VirtualBox.Interop.V7_2_24": using (var root = GetRootInterface<VirtualBox.Interop.V7_2_24.IVirtualBox>()) HResult.ThrowIfFailed(root.Value.CreateHostOnlyNetwork(name.DangerousGetHandle(), out network), "IVirtualBox.CreateHostOnlyNetwork"); break;
+                default: throw new NotSupportedException($"No host-only network adapter is registered for '{_profile.InteropNamespace}'.");
+            }
+            if (network == IntPtr.Zero) throw new InvalidOperationException($"VirtualBox returned no host-only network after creating '{networkName}'.");
+        }
+        finally { if (network != IntPtr.Zero) Marshal.Release(network); }
+    }
+
+    /// <summary>Removes a host-only network by name (VirtualBox 7.0 and later).</summary>
+    public void RemoveHostOnlyNetwork(string networkName)
+    {
+        ValidateHostOnlyNetworkName(networkName);
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4": throw new NotSupportedException("RemoveHostOnlyNetwork is not available in VirtualBox 6.1.");
+            case "VirtualBox.Interop.V7_0_6": using (var root = GetRootInterface<VirtualBox.Interop.V7_0_6.IVirtualBox>()) ExecuteHostOnlyNetworkPointer(networkName, n => { var hr = root.Value.FindHostOnlyNetworkByName(n, out var p); return (hr, p); }, p => HResult.ThrowIfFailed(root.Value.RemoveHostOnlyNetwork(p), "IVirtualBox.RemoveHostOnlyNetwork")); break;
+            case "VirtualBox.Interop.V7_1_8": using (var root = GetRootInterface<VirtualBox.Interop.V7_1_8.IVirtualBox>()) ExecuteHostOnlyNetworkPointer(networkName, n => { var hr = root.Value.FindHostOnlyNetworkByName(n, out var p); return (hr, p); }, p => HResult.ThrowIfFailed(root.Value.RemoveHostOnlyNetwork(p), "IVirtualBox.RemoveHostOnlyNetwork")); break;
+            case "VirtualBox.Interop.V7_2_24": using (var root = GetRootInterface<VirtualBox.Interop.V7_2_24.IVirtualBox>()) ExecuteHostOnlyNetworkPointer(networkName, n => { var hr = root.Value.FindHostOnlyNetworkByName(n, out var p); return (hr, p); }, p => HResult.ThrowIfFailed(root.Value.RemoveHostOnlyNetwork(p), "IVirtualBox.RemoveHostOnlyNetwork")); break;
+            default: throw new NotSupportedException($"No host-only network adapter is registered for '{_profile.InteropNamespace}'.");
+        }
+    }
+
+    /// <summary>Updates selected host-only network settings (VirtualBox 7.0 and later).</summary>
+    public void SetHostOnlyNetworkConfiguration(string networkName, bool? enabled = null, string? networkMask = null)
+    {
+        ValidateHostOnlyNetworkName(networkName);
+        if (!enabled.HasValue && networkMask is null) throw new ArgumentException("Specify at least one host-only network setting to update.");
+        void Configure<T>(T network, Func<T, int, int> setEnabled, Func<T, IntPtr, int> setMask)
+        {
+            if (enabled.HasValue) HResult.ThrowIfFailed(setEnabled(network, enabled.Value ? 1 : 0), "IHostOnlyNetwork.Enabled");
+            if (networkMask is not null) { using var mask = BStrHandle.Allocate(networkMask); HResult.ThrowIfFailed(setMask(network, mask.DangerousGetHandle()), "IHostOnlyNetwork.NetworkMask"); }
+        }
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4": throw new NotSupportedException("Host-only network configuration is not available through IVirtualBox in VirtualBox 6.1.");
+            case "VirtualBox.Interop.V7_0_6": using (var root = GetRootInterface<VirtualBox.Interop.V7_0_6.IVirtualBox>()) ExecuteHostOnlyNetwork(networkName, n => { var hr = root.Value.FindHostOnlyNetworkByName(n, out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IHostOnlyNetwork>(p), s => Configure(s, (x,v)=>x.Enabled(v), (x,v)=>x.NetworkMask(v))); break;
+            case "VirtualBox.Interop.V7_1_8": using (var root = GetRootInterface<VirtualBox.Interop.V7_1_8.IVirtualBox>()) ExecuteHostOnlyNetwork(networkName, n => { var hr = root.Value.FindHostOnlyNetworkByName(n, out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IHostOnlyNetwork>(p), s => Configure(s, (x,v)=>x.Enabled(v), (x,v)=>x.NetworkMask(v))); break;
+            case "VirtualBox.Interop.V7_2_24": using (var root = GetRootInterface<VirtualBox.Interop.V7_2_24.IVirtualBox>()) ExecuteHostOnlyNetwork(networkName, n => { var hr = root.Value.FindHostOnlyNetworkByName(n, out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IHostOnlyNetwork>(p), s => Configure(s, (x,v)=>x.Enabled(v), (x,v)=>x.NetworkMask(v))); break;
+            default: throw new NotSupportedException($"No host-only network adapter is registered for '{_profile.InteropNamespace}'.");
+        }
+    }
+
+    private static void ValidateHostOnlyNetworkName(string networkName)
+    {
+        if (string.IsNullOrWhiteSpace(networkName)) throw new ArgumentException("A host-only network name is required.", nameof(networkName));
+    }
+
+    private static void ExecuteHostOnlyNetwork<TNetwork>(string networkName, Func<IntPtr, (int Result, IntPtr Pointer)> find, Func<IntPtr, TNetwork> marshal, Action<TNetwork> action) where TNetwork : class
+    {
+        using var name = BStrHandle.Allocate(networkName);
+        var (result, pointer) = find(name.DangerousGetHandle());
+        HResult.ThrowIfFailed(result, "IVirtualBox.FindHostOnlyNetworkByName");
+        if (pointer == IntPtr.Zero) throw new InvalidOperationException($"VirtualBox returned no host-only network named '{networkName}'.");
+        var instance = marshal(pointer);
+        try { action(instance); }
+        finally { ComObjectMarshaller.Release(instance); }
+    }
+
+    private static void ExecuteHostOnlyNetworkPointer(string networkName, Func<IntPtr, (int Result, IntPtr Pointer)> find, Action<IntPtr> action)
+    {
+        using var name = BStrHandle.Allocate(networkName);
+        var (result, pointer) = find(name.DangerousGetHandle());
+        HResult.ThrowIfFailed(result, "IVirtualBox.FindHostOnlyNetworkByName");
+        if (pointer == IntPtr.Zero) throw new InvalidOperationException($"VirtualBox returned no host-only network named '{networkName}'.");
+        try { action(pointer); }
+        finally { Marshal.Release(pointer); }
     }
 
     /// <summary>Gets immutable snapshots of all installed VirtualBox extension packs.</summary>
