@@ -42,6 +42,13 @@ public sealed class VirtualBoxManagedHostSurfaceTests
         Assert.Equal(typeof(void), typeof(VirtualBoxMachine).GetMethod("SetNetworkAdapterProperty")!.ReturnType);
         Assert.Contains("GetUsbDeviceFilters", methods);
         Assert.Equal(typeof(IReadOnlyList<VirtualBoxUsbDeviceFilter>), typeof(VirtualBoxMachine).GetMethod("GetUsbDeviceFilters")!.ReturnType);
+        Assert.Contains("AddUsbDeviceFilter", methods);
+        Assert.Contains("UpdateUsbDeviceFilter", methods);
+        Assert.Contains("RemoveUsbDeviceFilter", methods);
+        Assert.Equal(typeof(void), typeof(VirtualBoxMachine).GetMethod("AddUsbDeviceFilter")!.ReturnType);
+        Assert.Equal(typeof(void), typeof(VirtualBoxMachine).GetMethod("UpdateUsbDeviceFilter")!.ReturnType);
+        Assert.Equal(typeof(void), typeof(VirtualBoxMachine).GetMethod("RemoveUsbDeviceFilter")!.ReturnType);
+        Assert.Equal(new[] { "Name", "Active", "VendorId", "ProductId", "Revision", "Manufacturer", "Product", "SerialNumber", "Port", "Remote", "MaskedInterfaces" }, typeof(VirtualBoxMachineUsbDeviceFilterOptions).GetProperties().Select(property => property.Name).ToArray());
         Assert.Equal(typeof(IReadOnlyList<VirtualBoxUsbDeviceFilter>), typeof(VirtualBoxConnection).GetMethod("GetHostUsbDeviceFilters")!.ReturnType);
         Assert.Equal(new[] { "Name", "Active", "VendorId", "ProductId", "Revision", "Manufacturer", "Product", "SerialNumber", "Port", "Remote", "MaskedInterfaces", "Action" }, typeof(VirtualBoxUsbDeviceFilter).GetProperties().Select(property => property.Name).ToArray());
         Assert.Equal(typeof(VirtualBoxNetworkAdapter), typeof(VirtualBoxMachine).GetMethod("GetNetworkAdapter")!.ReturnType);

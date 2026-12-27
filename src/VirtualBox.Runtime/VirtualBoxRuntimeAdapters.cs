@@ -2034,9 +2034,11 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V6_1_4.INetworkAdapter item, out IntPtr result) => item.TraceFile(out result),
                 (VirtualBox.Interop.V6_1_4.INetworkAdapter item, out uint result) => item.BootPriority(out result),
                 (VirtualBox.Interop.V6_1_4.INetworkAdapter item, out IntPtr result) => item.BandwidthGroup(out result)),
-            value => ReadUsbDeviceFilters(
+            value => ReadMachineUsbDeviceFilters(
                 value,
-                (VirtualBox.Interop.V6_1_4.IMachine item, out IntPtr result) => item.USBDeviceFilters(out result),
+                item => { var result = item.USBDeviceFilters(out var pointer); return (result, pointer); },
+                pointer => ComObjectMarshaller.FromOwnedIUnknown<VirtualBox.Interop.V6_1_4.IUSBDeviceFilters>(pointer),
+                (VirtualBox.Interop.V6_1_4.IUSBDeviceFilters filters, out IntPtr result) => filters.DeviceFilters(out result),
                 (VirtualBox.Interop.V6_1_4.IUSBDeviceFilter item, out IntPtr result) => item.Name(out result),
                 (VirtualBox.Interop.V6_1_4.IUSBDeviceFilter item, out int result) => item.Active(out result),
                 (VirtualBox.Interop.V6_1_4.IUSBDeviceFilter item, out IntPtr result) => item.VendorId(out result),
@@ -2343,9 +2345,11 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_0_6.INetworkAdapter item, out IntPtr result) => item.TraceFile(out result),
                 (VirtualBox.Interop.V7_0_6.INetworkAdapter item, out uint result) => item.BootPriority(out result),
                 (VirtualBox.Interop.V7_0_6.INetworkAdapter item, out IntPtr result) => item.BandwidthGroup(out result)),
-            value => ReadUsbDeviceFilters(
+            value => ReadMachineUsbDeviceFilters(
                 value,
-                (VirtualBox.Interop.V7_0_6.IMachine item, out IntPtr result) => item.USBDeviceFilters(out result),
+                item => { var result = item.USBDeviceFilters(out var pointer); return (result, pointer); },
+                pointer => ComObjectMarshaller.FromOwnedIUnknown<VirtualBox.Interop.V7_0_6.IUSBDeviceFilters>(pointer),
+                (VirtualBox.Interop.V7_0_6.IUSBDeviceFilters filters, out IntPtr result) => filters.DeviceFilters(out result),
                 (VirtualBox.Interop.V7_0_6.IUSBDeviceFilter item, out IntPtr result) => item.Name(out result),
                 (VirtualBox.Interop.V7_0_6.IUSBDeviceFilter item, out int result) => item.Active(out result),
                 (VirtualBox.Interop.V7_0_6.IUSBDeviceFilter item, out IntPtr result) => item.VendorId(out result),
@@ -2656,9 +2660,11 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_1_8.INetworkAdapter item, out IntPtr result) => item.TraceFile(out result),
                 (VirtualBox.Interop.V7_1_8.INetworkAdapter item, out uint result) => item.BootPriority(out result),
                 (VirtualBox.Interop.V7_1_8.INetworkAdapter item, out IntPtr result) => item.BandwidthGroup(out result)),
-            value => ReadUsbDeviceFilters(
+            value => ReadMachineUsbDeviceFilters(
                 value,
-                (VirtualBox.Interop.V7_1_8.IMachine item, out IntPtr result) => item.USBDeviceFilters(out result),
+                item => { var result = item.USBDeviceFilters(out var pointer); return (result, pointer); },
+                pointer => ComObjectMarshaller.FromOwnedIUnknown<VirtualBox.Interop.V7_1_8.IUSBDeviceFilters>(pointer),
+                (VirtualBox.Interop.V7_1_8.IUSBDeviceFilters filters, out IntPtr result) => filters.DeviceFilters(out result),
                 (VirtualBox.Interop.V7_1_8.IUSBDeviceFilter item, out IntPtr result) => item.Name(out result),
                 (VirtualBox.Interop.V7_1_8.IUSBDeviceFilter item, out int result) => item.Active(out result),
                 (VirtualBox.Interop.V7_1_8.IUSBDeviceFilter item, out IntPtr result) => item.VendorId(out result),
@@ -2969,9 +2975,11 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_2_24.INetworkAdapter item, out IntPtr result) => item.TraceFile(out result),
                 (VirtualBox.Interop.V7_2_24.INetworkAdapter item, out uint result) => item.BootPriority(out result),
                 (VirtualBox.Interop.V7_2_24.INetworkAdapter item, out IntPtr result) => item.BandwidthGroup(out result)),
-            value => ReadUsbDeviceFilters(
+            value => ReadMachineUsbDeviceFilters(
                 value,
-                (VirtualBox.Interop.V7_2_24.IMachine item, out IntPtr result) => item.USBDeviceFilters(out result),
+                item => { var result = item.USBDeviceFilters(out var pointer); return (result, pointer); },
+                pointer => ComObjectMarshaller.FromOwnedIUnknown<VirtualBox.Interop.V7_2_24.IUSBDeviceFilters>(pointer),
+                (VirtualBox.Interop.V7_2_24.IUSBDeviceFilters filters, out IntPtr result) => filters.DeviceFilters(out result),
                 (VirtualBox.Interop.V7_2_24.IUSBDeviceFilter item, out IntPtr result) => item.Name(out result),
                 (VirtualBox.Interop.V7_2_24.IUSBDeviceFilter item, out int result) => item.Active(out result),
                 (VirtualBox.Interop.V7_2_24.IUSBDeviceFilter item, out IntPtr result) => item.VendorId(out result),
@@ -3230,6 +3238,45 @@ internal static class VirtualBoxRuntimeAdapterFactory
         finally
         {
             ComObjectMarshaller.Release(adapter);
+        }
+    }
+
+    private static IReadOnlyList<VirtualBoxUsbDeviceFilter> ReadMachineUsbDeviceFilters<TMachine, TFilters, TFilter>(
+        TMachine machine,
+        Func<TMachine, (int Result, IntPtr Pointer)> getCollection,
+        Func<IntPtr, TFilters> createCollection,
+        SafeArrayGetter<TFilters> getFilters,
+        BstrGetter<TFilter> getName,
+        IntGetter<TFilter> getActive,
+        BstrGetter<TFilter> getVendorId,
+        BstrGetter<TFilter> getProductId,
+        BstrGetter<TFilter> getRevision,
+        BstrGetter<TFilter> getManufacturer,
+        BstrGetter<TFilter> getProduct,
+        BstrGetter<TFilter> getSerialNumber,
+        BstrGetter<TFilter> getPort,
+        BstrGetter<TFilter> getRemote,
+        UIntGetter<TFilter> getMaskedInterfaces)
+        where TFilters : class
+        where TFilter : class
+    {
+        var response = getCollection(machine);
+        if (response.Pointer == IntPtr.Zero)
+        {
+            HResult.ThrowIfFailed(response.Result, "IMachine.USBDeviceFilters");
+            throw new InvalidOperationException("IMachine.USBDeviceFilters succeeded without returning an IUSBDeviceFilters interface.");
+        }
+
+        var collection = createCollection(response.Pointer);
+
+        try
+        {
+            HResult.ThrowIfFailed(response.Result, "IMachine.USBDeviceFilters");
+            return ReadUsbDeviceFilters(collection, getFilters, getName, getActive, getVendorId, getProductId, getRevision, getManufacturer, getProduct, getSerialNumber, getPort, getRemote, getMaskedInterfaces);
+        }
+        finally
+        {
+            ComObjectMarshaller.Release(collection);
         }
     }
 
