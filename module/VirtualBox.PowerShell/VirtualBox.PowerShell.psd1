@@ -58,6 +58,8 @@
         'Set-VBoxNATNetwork',
         'Start-VBoxNATNetwork',
         'Stop-VBoxNATNetwork',
+        'Add-VBoxNATPortForwardRule',
+        'Remove-VBoxNATPortForwardRule',
         'Get-VBoxSnapshot',
         'Restore-VBoxSnapshot',
         'Get-VBoxHostUsbDevice',

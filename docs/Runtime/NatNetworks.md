@@ -22,3 +22,21 @@ Remove-VBoxNATNetwork -NetworkName 'NatNetwork' -WhatIf
 ```
 
 The `IVirtualBox.NATNetworks`, `CreateNATNetwork`, `FindNATNetworkByName`, and `RemoveNATNetwork` members and the `INATNetwork` properties/methods used by this implementation have matching signatures in the generated VirtualBox 6.1.4, 7.0.6, 7.1.8, and 7.2.24 contracts. SAFEARRAYs, BSTR values, and COM references are released after use.
+
+
+## NAT port forwarding
+
+`AddNatPortForwardRule` and `RemoveNatPortForwardRule` manage IPv4 and IPv6 rules.
+`VirtualBoxNatProtocol` maps the official VirtualBox enum values (`UDP = 0`,
+`TCP = 1`). PowerShell exposes `Add-VBoxNATPortForwardRule` and
+`Remove-VBoxNATPortForwardRule`, both with `-WhatIf` and `-Confirm`.
+
+```powershell
+Add-VBoxNATPortForwardRule -NetworkName 'NatNetwork' -RuleName 'web' -Protocol TCP -HostPort 8080 -GuestIP '10.0.2.15' -GuestPort 80 -WhatIf
+Remove-VBoxNATPortForwardRule -NetworkName 'NatNetwork' -RuleName 'web' -WhatIf
+```
+
+The generated `INATNetwork.AddPortForwardRule` and `RemovePortForwardRule`
+signatures and `NATProtocol` enum values are consistent across all four supported
+release contracts. Empty host/guest IP strings are preserved to allow VirtualBox
+default binding behavior; rule names and network names are required.

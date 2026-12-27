@@ -479,6 +479,40 @@ public sealed class VirtualBoxConnection : IDisposable
     /// <summary>Gets immutable, release-neutral metadata for the host network interfaces.</summary>
     public IReadOnlyList<VirtualBoxHostNetworkInterface> GetHostNetworkInterfaces() => Adapter.GetHostNetworkInterfaces();
 
+    /// <summary>Adds an IPv4 or IPv6 NAT port-forwarding rule.</summary>
+    public void AddNatPortForwardRule(string networkName, string ruleName, VirtualBoxNatProtocol protocol,
+        bool ipv6, string hostIP, ushort hostPort, string guestIP, ushort guestPort)
+    {
+        ValidateNatNetworkName(networkName);
+        if (string.IsNullOrWhiteSpace(ruleName)) throw new ArgumentException("A NAT port-forward rule name is required.", nameof(ruleName));
+        if (hostIP is null) throw new ArgumentNullException(nameof(hostIP));
+        if (guestIP is null) throw new ArgumentNullException(nameof(guestIP));
+        if (!Enum.IsDefined(typeof(VirtualBoxNatProtocol), protocol)) throw new ArgumentOutOfRangeException(nameof(protocol), protocol, "Unknown NAT protocol.");
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4": using (var root = GetRootInterface<VirtualBox.Interop.V6_1_4.IVirtualBox>()) ExecuteNatNetwork(networkName, n => { var hr = root.Value.FindNATNetworkByName(n, out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.INATNetwork>(p), s => { using var rule = BStrHandle.Allocate(ruleName); using var host = BStrHandle.Allocate(hostIP); using var guest = BStrHandle.Allocate(guestIP); HResult.ThrowIfFailed(s.AddPortForwardRule(ipv6 ? 1 : 0, rule.DangerousGetHandle(), (VirtualBox.Interop.V6_1_4.NATProtocol)(int)protocol, host.DangerousGetHandle(), hostPort, guest.DangerousGetHandle(), guestPort), "INATNetwork.AddPortForwardRule"); }); break;
+            case "VirtualBox.Interop.V7_0_6": using (var root = GetRootInterface<VirtualBox.Interop.V7_0_6.IVirtualBox>()) ExecuteNatNetwork(networkName, n => { var hr = root.Value.FindNATNetworkByName(n, out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.INATNetwork>(p), s => { using var rule = BStrHandle.Allocate(ruleName); using var host = BStrHandle.Allocate(hostIP); using var guest = BStrHandle.Allocate(guestIP); HResult.ThrowIfFailed(s.AddPortForwardRule(ipv6 ? 1 : 0, rule.DangerousGetHandle(), (VirtualBox.Interop.V7_0_6.NATProtocol)(int)protocol, host.DangerousGetHandle(), hostPort, guest.DangerousGetHandle(), guestPort), "INATNetwork.AddPortForwardRule"); }); break;
+            case "VirtualBox.Interop.V7_1_8": using (var root = GetRootInterface<VirtualBox.Interop.V7_1_8.IVirtualBox>()) ExecuteNatNetwork(networkName, n => { var hr = root.Value.FindNATNetworkByName(n, out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.INATNetwork>(p), s => { using var rule = BStrHandle.Allocate(ruleName); using var host = BStrHandle.Allocate(hostIP); using var guest = BStrHandle.Allocate(guestIP); HResult.ThrowIfFailed(s.AddPortForwardRule(ipv6 ? 1 : 0, rule.DangerousGetHandle(), (VirtualBox.Interop.V7_1_8.NATProtocol)(int)protocol, host.DangerousGetHandle(), hostPort, guest.DangerousGetHandle(), guestPort), "INATNetwork.AddPortForwardRule"); }); break;
+            case "VirtualBox.Interop.V7_2_24": using (var root = GetRootInterface<VirtualBox.Interop.V7_2_24.IVirtualBox>()) ExecuteNatNetwork(networkName, n => { var hr = root.Value.FindNATNetworkByName(n, out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.INATNetwork>(p), s => { using var rule = BStrHandle.Allocate(ruleName); using var host = BStrHandle.Allocate(hostIP); using var guest = BStrHandle.Allocate(guestIP); HResult.ThrowIfFailed(s.AddPortForwardRule(ipv6 ? 1 : 0, rule.DangerousGetHandle(), (VirtualBox.Interop.V7_2_24.NATProtocol)(int)protocol, host.DangerousGetHandle(), hostPort, guest.DangerousGetHandle(), guestPort), "INATNetwork.AddPortForwardRule"); }); break;
+            default: throw new NotSupportedException($"No NAT-network adapter is registered for '{_profile.InteropNamespace}'.");
+        }
+    }
+
+    /// <summary>Removes a NAT port-forwarding rule by name.</summary>
+    public void RemoveNatPortForwardRule(string networkName, string ruleName, bool ipv6)
+    {
+        ValidateNatNetworkName(networkName);
+        if (string.IsNullOrWhiteSpace(ruleName)) throw new ArgumentException("A NAT port-forward rule name is required.", nameof(ruleName));
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4": using (var root = GetRootInterface<VirtualBox.Interop.V6_1_4.IVirtualBox>()) ExecuteNatNetwork(networkName, n => { var hr = root.Value.FindNATNetworkByName(n, out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.INATNetwork>(p), s => { using var rule = BStrHandle.Allocate(ruleName); HResult.ThrowIfFailed(s.RemovePortForwardRule(ipv6 ? 1 : 0, rule.DangerousGetHandle()), "INATNetwork.RemovePortForwardRule"); }); break;
+            case "VirtualBox.Interop.V7_0_6": using (var root = GetRootInterface<VirtualBox.Interop.V7_0_6.IVirtualBox>()) ExecuteNatNetwork(networkName, n => { var hr = root.Value.FindNATNetworkByName(n, out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.INATNetwork>(p), s => { using var rule = BStrHandle.Allocate(ruleName); HResult.ThrowIfFailed(s.RemovePortForwardRule(ipv6 ? 1 : 0, rule.DangerousGetHandle()), "INATNetwork.RemovePortForwardRule"); }); break;
+            case "VirtualBox.Interop.V7_1_8": using (var root = GetRootInterface<VirtualBox.Interop.V7_1_8.IVirtualBox>()) ExecuteNatNetwork(networkName, n => { var hr = root.Value.FindNATNetworkByName(n, out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.INATNetwork>(p), s => { using var rule = BStrHandle.Allocate(ruleName); HResult.ThrowIfFailed(s.RemovePortForwardRule(ipv6 ? 1 : 0, rule.DangerousGetHandle()), "INATNetwork.RemovePortForwardRule"); }); break;
+            case "VirtualBox.Interop.V7_2_24": using (var root = GetRootInterface<VirtualBox.Interop.V7_2_24.IVirtualBox>()) ExecuteNatNetwork(networkName, n => { var hr = root.Value.FindNATNetworkByName(n, out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.INATNetwork>(p), s => { using var rule = BStrHandle.Allocate(ruleName); HResult.ThrowIfFailed(s.RemovePortForwardRule(ipv6 ? 1 : 0, rule.DangerousGetHandle()), "INATNetwork.RemovePortForwardRule"); }); break;
+            default: throw new NotSupportedException($"No NAT-network adapter is registered for '{_profile.InteropNamespace}'.");
+        }
+    }
+
     /// <summary>Creates a NAT network with the specified name.</summary>
     public void CreateNatNetwork(string networkName)
     {
