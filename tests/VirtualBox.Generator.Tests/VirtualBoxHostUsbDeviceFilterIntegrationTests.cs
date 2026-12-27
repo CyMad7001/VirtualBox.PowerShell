@@ -50,6 +50,24 @@ public sealed class VirtualBoxHostUsbDeviceFilterIntegrationTests
             Assert.Equal("65535", actual.Port);
             Assert.Equal("no", actual.Remote);
             Assert.Equal(0u, actual.MaskedInterfaces);
+
+            connection.UpdateHostUsbDeviceFilter(position, new VirtualBoxUsbDeviceFilterOptions
+            {
+                Name = name,
+                Active = false,
+                Action = VirtualBoxUsbDeviceFilterAction.Ignore,
+                Manufacturer = "Updated SDK integration manufacturer",
+                MaskedInterfaces = 1
+            });
+
+            var updated = Assert.Single(connection.GetHostUsbDeviceFilters(), item => item.Name == name);
+            Assert.False(updated.Active);
+            Assert.Equal(VirtualBoxUsbDeviceFilterAction.Ignore, updated.Action);
+            Assert.Equal("Updated SDK integration manufacturer", updated.Manufacturer);
+            Assert.Equal("FFFF", updated.VendorId);
+            Assert.Equal("FFFF", updated.ProductId);
+            Assert.Equal("no", updated.Remote);
+            Assert.Equal(1u, updated.MaskedInterfaces);
         }
         finally
         {

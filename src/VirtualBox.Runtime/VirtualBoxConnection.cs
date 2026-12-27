@@ -551,6 +551,80 @@ public sealed class VirtualBoxConnection : IDisposable
         }
     }
 
+    /// <summary>Updates an existing host USB-device filter at the specified zero-based position.</summary>
+    /// <remarks>Null optional match expressions leave their current values unchanged; empty strings clear a match expression.</remarks>
+    public void UpdateHostUsbDeviceFilter(uint position, VirtualBoxUsbDeviceFilterOptions options)
+    {
+        if (options is null) throw new ArgumentNullException(nameof(options));
+        options.Validate();
+
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4":
+            {
+                using var host = GetHostInterface<VirtualBox.Interop.V6_1_4.IHost>();
+                UpdateHostUsbDeviceFilterCore(host.Value, position, options,
+                    value => { var hr = value.USBDeviceFilters(out var pointer); return (hr, pointer); },
+                    array => ComSafeArrayMarshaller.ReadInterfaceArray<VirtualBox.Interop.V6_1_4.IHostUSBDeviceFilter>(array),
+                    (filter, value) => filter.Name(value), (filter, value) => filter.VendorId(value),
+                    (filter, value) => filter.ProductId(value), (filter, value) => filter.Revision(value),
+                    (filter, value) => filter.Manufacturer(value), (filter, value) => filter.Product(value),
+                    (filter, value) => filter.SerialNumber(value), (filter, value) => filter.Port(value),
+                    (filter, value) => filter.Remote(value), (filter, value) => filter.Active(value),
+                    (filter, value) => filter.Action((VirtualBox.Interop.V6_1_4.USBDeviceFilterAction)value),
+                    (filter, value) => filter.MaskedInterfaces(value));
+                break;
+            }
+            case "VirtualBox.Interop.V7_0_6":
+            {
+                using var host = GetHostInterface<VirtualBox.Interop.V7_0_6.IHost>();
+                UpdateHostUsbDeviceFilterCore(host.Value, position, options,
+                    value => { var hr = value.USBDeviceFilters(out var pointer); return (hr, pointer); },
+                    array => ComSafeArrayMarshaller.ReadInterfaceArray<VirtualBox.Interop.V7_0_6.IHostUSBDeviceFilter>(array),
+                    (filter, value) => filter.Name(value), (filter, value) => filter.VendorId(value),
+                    (filter, value) => filter.ProductId(value), (filter, value) => filter.Revision(value),
+                    (filter, value) => filter.Manufacturer(value), (filter, value) => filter.Product(value),
+                    (filter, value) => filter.SerialNumber(value), (filter, value) => filter.Port(value),
+                    (filter, value) => filter.Remote(value), (filter, value) => filter.Active(value),
+                    (filter, value) => filter.Action((VirtualBox.Interop.V7_0_6.USBDeviceFilterAction)value),
+                    (filter, value) => filter.MaskedInterfaces(value));
+                break;
+            }
+            case "VirtualBox.Interop.V7_1_8":
+            {
+                using var host = GetHostInterface<VirtualBox.Interop.V7_1_8.IHost>();
+                UpdateHostUsbDeviceFilterCore(host.Value, position, options,
+                    value => { var hr = value.USBDeviceFilters(out var pointer); return (hr, pointer); },
+                    array => ComSafeArrayMarshaller.ReadInterfaceArray<VirtualBox.Interop.V7_1_8.IHostUSBDeviceFilter>(array),
+                    (filter, value) => filter.Name(value), (filter, value) => filter.VendorId(value),
+                    (filter, value) => filter.ProductId(value), (filter, value) => filter.Revision(value),
+                    (filter, value) => filter.Manufacturer(value), (filter, value) => filter.Product(value),
+                    (filter, value) => filter.SerialNumber(value), (filter, value) => filter.Port(value),
+                    (filter, value) => filter.Remote(value), (filter, value) => filter.Active(value),
+                    (filter, value) => filter.Action((VirtualBox.Interop.V7_1_8.USBDeviceFilterAction)value),
+                    (filter, value) => filter.MaskedInterfaces(value));
+                break;
+            }
+            case "VirtualBox.Interop.V7_2_24":
+            {
+                using var host = GetHostInterface<VirtualBox.Interop.V7_2_24.IHost>();
+                UpdateHostUsbDeviceFilterCore(host.Value, position, options,
+                    value => { var hr = value.USBDeviceFilters(out var pointer); return (hr, pointer); },
+                    array => ComSafeArrayMarshaller.ReadInterfaceArray<VirtualBox.Interop.V7_2_24.IHostUSBDeviceFilter>(array),
+                    (filter, value) => filter.Name(value), (filter, value) => filter.VendorId(value),
+                    (filter, value) => filter.ProductId(value), (filter, value) => filter.Revision(value),
+                    (filter, value) => filter.Manufacturer(value), (filter, value) => filter.Product(value),
+                    (filter, value) => filter.SerialNumber(value), (filter, value) => filter.Port(value),
+                    (filter, value) => filter.Remote(value), (filter, value) => filter.Active(value),
+                    (filter, value) => filter.Action((VirtualBox.Interop.V7_2_24.USBDeviceFilterAction)value),
+                    (filter, value) => filter.MaskedInterfaces(value));
+                break;
+            }
+            default:
+                throw new NotSupportedException($"No host USB-filter adapter is registered for '{_profile.InteropNamespace}'.");
+        }
+    }
+
     /// <summary>Removes the host USB-device filter at the specified zero-based position.</summary>
     public void RemoveHostUsbDeviceFilter(uint position)
     {
@@ -682,6 +756,64 @@ public sealed class VirtualBoxConnection : IDisposable
         finally
         {
             ComObjectMarshaller.Release(filter);
+        }
+    }
+
+    private static void UpdateHostUsbDeviceFilterCore<THost, TFilter>(
+        THost host,
+        uint position,
+        VirtualBoxUsbDeviceFilterOptions options,
+        Func<THost, (int Result, IntPtr Pointer)> getFilters,
+        Func<ComSafeArrayHandle, IReadOnlyList<TFilter>> readFilters,
+        Func<TFilter, IntPtr, int> setName,
+        Func<TFilter, IntPtr, int> setVendorId,
+        Func<TFilter, IntPtr, int> setProductId,
+        Func<TFilter, IntPtr, int> setRevision,
+        Func<TFilter, IntPtr, int> setManufacturer,
+        Func<TFilter, IntPtr, int> setProduct,
+        Func<TFilter, IntPtr, int> setSerialNumber,
+        Func<TFilter, IntPtr, int> setPort,
+        Func<TFilter, IntPtr, int> setRemote,
+        Func<TFilter, int, int> setActive,
+        Func<TFilter, int, int> setAction,
+        Func<TFilter, uint, int> setMaskedInterfaces)
+        where TFilter : class
+    {
+        var response = getFilters(host);
+        if (response.Result < 0)
+        {
+            if (response.Pointer != IntPtr.Zero)
+                ComSafeArrayHandle.Adopt(response.Pointer).Dispose();
+            HResult.ThrowIfFailed(response.Result, "IHost.USBDeviceFilters");
+        }
+        if (response.Pointer == IntPtr.Zero)
+            throw new InvalidOperationException("IHost.USBDeviceFilters succeeded without returning a SAFEARRAY.");
+
+        using var safeArray = ComSafeArrayHandle.Adopt(response.Pointer);
+        var filters = readFilters(safeArray);
+        try
+        {
+            if (position >= (uint)filters.Count)
+                throw new ArgumentOutOfRangeException(nameof(position), position, "The host USB filter position is outside the current collection.");
+
+            var filter = filters[(int)position];
+            SetUsbFilterString(filter, options.Name, setName, "IUSBDeviceFilter.Name");
+            SetUsbFilterString(filter, options.VendorId, setVendorId, "IUSBDeviceFilter.VendorId");
+            SetUsbFilterString(filter, options.ProductId, setProductId, "IUSBDeviceFilter.ProductId");
+            SetUsbFilterString(filter, options.Revision, setRevision, "IUSBDeviceFilter.Revision");
+            SetUsbFilterString(filter, options.Manufacturer, setManufacturer, "IUSBDeviceFilter.Manufacturer");
+            SetUsbFilterString(filter, options.Product, setProduct, "IUSBDeviceFilter.Product");
+            SetUsbFilterString(filter, options.SerialNumber, setSerialNumber, "IUSBDeviceFilter.SerialNumber");
+            SetUsbFilterString(filter, options.Port, setPort, "IUSBDeviceFilter.Port");
+            SetUsbFilterString(filter, options.Remote, setRemote, "IUSBDeviceFilter.Remote");
+            HResult.ThrowIfFailed(setActive(filter, options.Active ? 1 : 0), "IUSBDeviceFilter.Active");
+            HResult.ThrowIfFailed(setAction(filter, (int)options.Action), "IHostUSBDeviceFilter.Action");
+            HResult.ThrowIfFailed(setMaskedInterfaces(filter, options.MaskedInterfaces), "IUSBDeviceFilter.MaskedInterfaces");
+        }
+        finally
+        {
+            foreach (var filter in filters)
+                ComObjectMarshaller.Release(filter);
         }
     }
 

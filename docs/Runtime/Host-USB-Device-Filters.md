@@ -1,6 +1,6 @@
 # Host USB-device filter management
 
-The managed connection API supports host USB-device filter creation and removal on VirtualBox 6.1, 7.0, 7.1 and 7.2. Creation uses the generated release-matched `IHost` and `IHostUSBDeviceFilter` interfaces, configures the filter before insertion, and releases temporary COM references deterministically. The host collection owns the filter after successful insertion.
+The managed connection API supports host USB-device filter creation, enumeration, update-in-place and removal on VirtualBox 6.1, 7.0, 7.1 and 7.2. Creation uses the generated release-matched `IHost` and `IHostUSBDeviceFilter` interfaces, configures the filter before insertion, and releases temporary COM references deterministically. The host collection owns the filter after successful insertion.
 
 ## Managed API
 
@@ -25,7 +25,7 @@ connection.AddHostUsbDeviceFilter(new VirtualBoxUsbDeviceFilterOptions
 connection.RemoveHostUsbDeviceFilter(position);
 ```
 
-`Name` is required. `Active` defaults to true and `Action` defaults to `Hold`; `Ignore` is also supported. Vendor ID, product ID, revision, manufacturer, product, serial number, port and remote are VirtualBox match expressions. Null leaves the VirtualBox-created default unchanged. `MaskedInterfaces` is passed as the API's unsigned bit field. The insertion and removal positions are zero-based; enumerate the host filters again before removing by position if other actors may change the collection.
+`Name` is required. `Active` defaults to true and `Action` defaults to `Hold`; `Ignore` is also supported. Vendor ID, product ID, revision, manufacturer, product, serial number, port and remote are VirtualBox match expressions. Null leaves the VirtualBox-created default unchanged. `MaskedInterfaces` is passed as the API's unsigned bit field. Insertion, update and removal positions are zero-based; enumerate the host filters again before removing by position if other actors may change the collection.
 
 ## PowerShell
 
@@ -45,6 +45,18 @@ if ($index -ge 0) {
 }
 ```
 
-Both mutation commands support `-WhatIf` and `-Confirm`. Removal has high confirmation impact because it changes host USB capture behavior. The PowerShell command returns the current filter snapshot after a successful change.
+All three mutation commands support `-WhatIf` and `-Confirm`. Removal has high confirmation impact because it changes host USB capture behavior. Each PowerShell mutation command returns the current filter snapshot after a successful change.
+
+Use `Set-VBoxHostUsbDeviceFilter` to update an existing filter by its current zero-based position. The managed `UpdateHostUsbDeviceFilter` method obtains the host filter SAFEARRAY, validates the index, updates the selected `IHostUSBDeviceFilter`, and releases every temporary interface reference. Null optional match expressions preserve their existing values; pass an empty string to clear one. `Name` is required. `Active`, `Action` and `MaskedInterfaces` are assigned on each update (their command defaults are true, Hold and zero respectively).
+
+```powershell
+$filters = @(Get-VBoxHostUsbDeviceFilter -Connection $connection)
+$position = [array]::FindIndex($filters, [Predicate[object]]{ param($filter) $filter.Name -eq 'Capture development board' })
+if ($position -ge 0) {
+    Set-VBoxHostUsbDeviceFilter -Connection $connection -Position ([uint32]$position) `
+        -Name 'Capture development board' -Active $false -Action Ignore `
+        -Manufacturer 'Updated vendor name' -MaskedInterfaces 1
+}
+```
 
 Host filter snapshots also report the host-specific `IHostUSBDeviceFilter.Action` as `VirtualBoxUsbDeviceFilterAction.Ignore` or `.Hold`. Machine USB filter snapshots leave `Action` null because the machine-side `IUSBDeviceFilter` contract does not define that member.

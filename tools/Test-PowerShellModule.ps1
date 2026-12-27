@@ -113,7 +113,7 @@ $expectedCommands = @(
     'Compact-VBoxMedium',
     'Move-VBoxMedium'
 )
-foreach ($commandName in @('Add-VBoxHostUsbDeviceFilter','Remove-VBoxHostUsbDeviceFilter')) {
+foreach ($commandName in @('Add-VBoxHostUsbDeviceFilter','Set-VBoxHostUsbDeviceFilter','Remove-VBoxHostUsbDeviceFilter')) {
     $command = Get-Command $commandName -Module $module.Name
     if (-not $command.Parameters.ContainsKey('WhatIf') -or -not $command.Parameters.ContainsKey('Confirm')) {
         throw "$commandName must support WhatIf and Confirm through ShouldProcess."
@@ -129,6 +129,9 @@ if (-not $addHostUsbFilterCommand.Parameters.ContainsKey('Action')) {
 }
 if ($null -ne (Add-VBoxHostUsbDeviceFilter -Name 'WhatIf filter' -Position 0 -WhatIf)) {
     throw 'Add-VBoxHostUsbDeviceFilter -WhatIf must not create a filter or return data.'
+}
+if ($null -ne (Set-VBoxHostUsbDeviceFilter -Position 0 -Name 'WhatIf filter' -WhatIf)) {
+    throw 'Set-VBoxHostUsbDeviceFilter -WhatIf must not update a filter or return data.'
 }
 if ($null -ne (Remove-VBoxHostUsbDeviceFilter -Position 0 -WhatIf)) {
     throw 'Remove-VBoxHostUsbDeviceFilter -WhatIf must not remove a filter or return data.'
