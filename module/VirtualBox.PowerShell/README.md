@@ -141,7 +141,7 @@ $systemInfo = Get-VBoxSystemPropertiesInfo
 $systemInfo | Format-List MinGuestRAM, MaxGuestRAM, MinGuestVRAM, MaxGuestVRAM, InfoVDSize, FreeDiskSpaceWarning, FreeDiskSpacePercentWarning, FreeDiskSpaceError, FreeDiskSpacePercentError, LogHistoryCount, MinGuestCPUCount, MaxGuestCPUCount, DefaultMachineFolder, DefaultHardDiskFormat, LoggingLevel, VRDEAuthLibrary, WebServiceAuthLibrary, DefaultVRDEExtPack, AutostartDatabasePath, DefaultAdditionsISO, DefaultFrontend, ProxyURL
 ```
 
-These snapshots are read-only and release-neutral across the supported 6.1, 7.0, 7.1 and 7.2 runtime adapters. `Get-VBoxHost` and `Get-VBoxSystemProperties` remain available for callers that need the underlying COM objects.
+These snapshots are read-only and release-neutral across the supported 6.1, 7.0, 7.1 and 7.2 runtime adapters. The four `FreeDiskSpace*` threshold properties are nullable: some VirtualBox COM servers expose the generated members but return `E_NOTIMPL`; those values are reported as `$null`, while other failing HRESULTs remain exceptions. `Get-VBoxHost` and `Get-VBoxSystemProperties` remain available for callers that need the underlying COM objects.
 
 ## Accessing generated Main API interfaces
 

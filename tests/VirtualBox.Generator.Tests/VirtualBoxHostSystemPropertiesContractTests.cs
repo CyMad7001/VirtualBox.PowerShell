@@ -68,6 +68,15 @@ public sealed class VirtualBoxHostSystemPropertiesContractTests
         AssertOutParameter(properties, "DefaultHardDiskFormat", typeof(IntPtr));
     }
 
+    [Fact]
+    public void UnsupportedDiskThresholdsAreRepresentedAsNullableValues()
+    {
+        Assert.Equal(typeof(long?), typeof(VirtualBox.Runtime.VirtualBoxSystemProperties).GetProperty("FreeDiskSpaceWarning")!.PropertyType);
+        Assert.Equal(typeof(uint?), typeof(VirtualBox.Runtime.VirtualBoxSystemProperties).GetProperty("FreeDiskSpacePercentWarning")!.PropertyType);
+        Assert.Equal(typeof(long?), typeof(VirtualBox.Runtime.VirtualBoxSystemProperties).GetProperty("FreeDiskSpaceError")!.PropertyType);
+        Assert.Equal(typeof(uint?), typeof(VirtualBox.Runtime.VirtualBoxSystemProperties).GetProperty("FreeDiskSpacePercentError")!.PropertyType);
+    }
+
     private static (Type Host, Type SystemProperties) GetContracts(string release) => release switch
     {
         "6.1.4" => (typeof(VirtualBox.Interop.V6_1_4.IHost), typeof(VirtualBox.Interop.V6_1_4.ISystemProperties)),

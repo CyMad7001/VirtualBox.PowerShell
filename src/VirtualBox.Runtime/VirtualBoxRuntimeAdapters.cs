@@ -457,6 +457,26 @@ internal static class MachineRuntimeOperations
         HResult.ThrowIfFailed(setter(value), operation);
     }
 
+    private const int ErrorNotImplemented = unchecked((int)0x80004001);
+
+    internal static long? ReadOptionalInt64(Func<(int Result, long Value)> getter, string operation)
+    {
+        if (getter is null) throw new ArgumentNullException(nameof(getter));
+        var result = getter();
+        if (result.Result == ErrorNotImplemented) return null;
+        HResult.ThrowIfFailed(result.Result, operation);
+        return result.Value;
+    }
+
+    internal static uint? ReadOptionalUInt32(Func<(int Result, uint Value)> getter, string operation)
+    {
+        if (getter is null) throw new ArgumentNullException(nameof(getter));
+        var result = getter();
+        if (result.Result == ErrorNotImplemented) return null;
+        HResult.ThrowIfFailed(result.Result, operation);
+        return result.Value;
+    }
+
     internal delegate int UnregisterMachine<TMachine>(TMachine machine, VirtualBoxMachineCleanupMode cleanupMode, out IntPtr media);
     internal delegate int DeleteMachineConfig<TMachine>(TMachine machine, IntPtr media, out IntPtr progress);
 
@@ -3748,10 +3768,10 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 ReadUInt(properties, minGuestVram, "ISystemProperties.MinGuestVRAM"),
                 ReadUInt(properties, maxGuestVram, "ISystemProperties.MaxGuestVRAM"),
                 ReadLong(properties, infoVDSize, "ISystemProperties.InfoVDSize"),
-                ReadLong(properties, freeDiskSpaceWarning, "ISystemProperties.FreeDiskSpaceWarning"),
-                ReadUInt(properties, freeDiskSpacePercentWarning, "ISystemProperties.FreeDiskSpacePercentWarning"),
-                ReadLong(properties, freeDiskSpaceError, "ISystemProperties.FreeDiskSpaceError"),
-                ReadUInt(properties, freeDiskSpacePercentError, "ISystemProperties.FreeDiskSpacePercentError"),
+                MachineRuntimeOperations.ReadOptionalInt64(() => { var result = freeDiskSpaceWarning(properties, out var value); return (result, value); }, "ISystemProperties.FreeDiskSpaceWarning"),
+                MachineRuntimeOperations.ReadOptionalUInt32(() => { var result = freeDiskSpacePercentWarning(properties, out var value); return (result, value); }, "ISystemProperties.FreeDiskSpacePercentWarning"),
+                MachineRuntimeOperations.ReadOptionalInt64(() => { var result = freeDiskSpaceError(properties, out var value); return (result, value); }, "ISystemProperties.FreeDiskSpaceError"),
+                MachineRuntimeOperations.ReadOptionalUInt32(() => { var result = freeDiskSpacePercentError(properties, out var value); return (result, value); }, "ISystemProperties.FreeDiskSpacePercentError"),
                 ReadUInt(properties, logHistoryCount, "ISystemProperties.LogHistoryCount"),
                 ReadUInt(properties, minGuestCpuCount, "ISystemProperties.MinGuestCPUCount"),
                 ReadUInt(properties, maxGuestCpuCount, "ISystemProperties.MaxGuestCPUCount"),

@@ -4,8 +4,8 @@ namespace VirtualBox.Runtime;
 public sealed class VirtualBoxSystemProperties
 {
     internal VirtualBoxSystemProperties(uint minGuestRam, uint maxGuestRam, uint minGuestVram, uint maxGuestVram,
-        long infoVDSize, long freeDiskSpaceWarning, uint freeDiskSpacePercentWarning, long freeDiskSpaceError,
-        uint freeDiskSpacePercentError, uint logHistoryCount, uint minGuestCpuCount, uint maxGuestCpuCount,
+        long infoVDSize, long? freeDiskSpaceWarning, uint? freeDiskSpacePercentWarning, long? freeDiskSpaceError,
+        uint? freeDiskSpacePercentError, uint logHistoryCount, uint minGuestCpuCount, uint maxGuestCpuCount,
         uint maxGuestMonitors, string defaultMachineFolder, string defaultHardDiskFormat, string loggingLevel,
         string vrdeAuthLibrary, string webServiceAuthLibrary, string defaultVrdeExtPack,
         string autostartDatabasePath, string defaultAdditionsIso, string defaultFrontend, string proxyUrl)
@@ -45,12 +45,14 @@ public sealed class VirtualBoxSystemProperties
     public uint MaxGuestVRAM { get; }
     /// <summary>Virtual disk information size reported by VirtualBox.</summary>
     public long InfoVDSize { get; }
-    /// <summary>Free disk-space warning threshold reported by VirtualBox.</summary>
-    public long FreeDiskSpaceWarning { get; }
-    public uint FreeDiskSpacePercentWarning { get; }
-    /// <summary>Free disk-space error threshold reported by VirtualBox.</summary>
-    public long FreeDiskSpaceError { get; }
-    public uint FreeDiskSpacePercentError { get; }
+    /// <summary>Free disk-space warning threshold reported by VirtualBox, or null when the runtime returns E_NOTIMPL.</summary>
+    public long? FreeDiskSpaceWarning { get; }
+    /// <summary>Free disk-space warning percentage, or null when the runtime returns E_NOTIMPL.</summary>
+    public uint? FreeDiskSpacePercentWarning { get; }
+    /// <summary>Free disk-space error threshold reported by VirtualBox, or null when the runtime returns E_NOTIMPL.</summary>
+    public long? FreeDiskSpaceError { get; }
+    /// <summary>Free disk-space error percentage, or null when the runtime returns E_NOTIMPL.</summary>
+    public uint? FreeDiskSpacePercentError { get; }
     public uint LogHistoryCount { get; }
     public uint MinGuestCPUCount { get; }
     public uint MaxGuestCPUCount { get; }
