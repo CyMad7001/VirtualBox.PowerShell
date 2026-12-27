@@ -141,6 +141,8 @@
         'Unlock-VBoxMedium',
         'Get-VBoxMachinePerformanceConfiguration',
         'Set-VBoxMachinePerformanceConfiguration',
+        'Get-VBoxMachineGraphicsConfiguration',
+        'Set-VBoxMachineGraphicsConfiguration'
     )
     CmdletsToExport = @()
     VariablesToExport = @()
