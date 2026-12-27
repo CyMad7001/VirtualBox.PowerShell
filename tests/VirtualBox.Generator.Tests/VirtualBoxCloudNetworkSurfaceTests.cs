@@ -32,10 +32,10 @@ public sealed class VirtualBoxCloudNetworkSurfaceTests
     [Fact]
     public void VirtualBox7ReleaseContractsExposeCloudNetworkSurface()
     {
+        AssertSurface(typeof(VirtualBox.Interop.V6_1_4.IVirtualBox), typeof(VirtualBox.Interop.V6_1_4.ICloudNetwork));
         AssertSurface(typeof(VirtualBox.Interop.V7_0_6.IVirtualBox), typeof(VirtualBox.Interop.V7_0_6.ICloudNetwork));
         AssertSurface(typeof(VirtualBox.Interop.V7_1_8.IVirtualBox), typeof(VirtualBox.Interop.V7_1_8.ICloudNetwork));
         AssertSurface(typeof(VirtualBox.Interop.V7_2_24.IVirtualBox), typeof(VirtualBox.Interop.V7_2_24.ICloudNetwork));
-        Assert.Null(typeof(VirtualBox.Interop.V6_1_4.IVirtualBox).GetMethod("CloudNetworks"));
     }
 
     [Fact]

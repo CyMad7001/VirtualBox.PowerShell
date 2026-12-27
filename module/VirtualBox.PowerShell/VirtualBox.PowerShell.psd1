@@ -52,6 +52,7 @@
         'Start-VBoxDHCPServer',
         'Stop-VBoxDHCPServer',
         'Restart-VBoxDHCPServer',
+        'Get-VBoxCloudProvider',
         'Get-VBoxCloudNetwork',
         'New-VBoxCloudNetwork',
         'Remove-VBoxCloudNetwork',

@@ -882,12 +882,89 @@ public sealed class VirtualBoxConnection : IDisposable
         finally { Marshal.Release(pointer); }
     }
 
+    /// <summary>Gets installed cloud providers and their profile/property capabilities (VirtualBox 7.0 and later).</summary>
+    public IReadOnlyList<VirtualBoxCloudProvider> GetCloudProviders()
+    {
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4":
+                using (var root = GetRootInterface<VirtualBox.Interop.V6_1_4.IVirtualBox>())
+                {
+                    HResult.ThrowIfFailed(root.Value.CloudProviderManager(out var pointer), "IVirtualBox.CloudProviderManager");
+                    if (pointer == IntPtr.Zero) throw new InvalidOperationException("VirtualBox returned no cloud provider manager.");
+                    var manager = ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.ICloudProviderManager>(pointer);
+                    try { return ReadCloudProviders(manager, m => { var hr = m.Providers(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.ICloudProvider>(p), x => { var hr = x.Name(out var v); return (hr, v); }, x => { var hr = x.ShortName(out var v); return (hr, v); }, x => { var hr = x.Id(out var v); return (hr, v); }, x => { var hr = x.ProfileNames(out var v); return (hr, v); }, x => { var hr = x.SupportedPropertyNames(out var v); return (hr, v); }); }
+                    finally { ComObjectMarshaller.Release(manager); }
+                }
+            case "VirtualBox.Interop.V7_0_6":
+                using (var root = GetRootInterface<VirtualBox.Interop.V7_0_6.IVirtualBox>())
+                {
+                    HResult.ThrowIfFailed(root.Value.CloudProviderManager(out var pointer), "IVirtualBox.CloudProviderManager");
+                    if (pointer == IntPtr.Zero) throw new InvalidOperationException("VirtualBox returned no cloud provider manager.");
+                    var manager = ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.ICloudProviderManager>(pointer);
+                    try { return ReadCloudProviders(manager, m => { var hr = m.Providers(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.ICloudProvider>(p), x => { var hr = x.Name(out var v); return (hr, v); }, x => { var hr = x.ShortName(out var v); return (hr, v); }, x => { var hr = x.Id(out var v); return (hr, v); }, x => { var hr = x.ProfileNames(out var v); return (hr, v); }, x => { var hr = x.SupportedPropertyNames(out var v); return (hr, v); }); }
+                    finally { ComObjectMarshaller.Release(manager); }
+                }
+            case "VirtualBox.Interop.V7_1_8":
+                using (var root = GetRootInterface<VirtualBox.Interop.V7_1_8.IVirtualBox>())
+                {
+                    HResult.ThrowIfFailed(root.Value.CloudProviderManager(out var pointer), "IVirtualBox.CloudProviderManager");
+                    if (pointer == IntPtr.Zero) throw new InvalidOperationException("VirtualBox returned no cloud provider manager.");
+                    var manager = ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.ICloudProviderManager>(pointer);
+                    try { return ReadCloudProviders(manager, m => { var hr = m.Providers(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.ICloudProvider>(p), x => { var hr = x.Name(out var v); return (hr, v); }, x => { var hr = x.ShortName(out var v); return (hr, v); }, x => { var hr = x.Id(out var v); return (hr, v); }, x => { var hr = x.ProfileNames(out var v); return (hr, v); }, x => { var hr = x.SupportedPropertyNames(out var v); return (hr, v); }); }
+                    finally { ComObjectMarshaller.Release(manager); }
+                }
+            case "VirtualBox.Interop.V7_2_24":
+                using (var root = GetRootInterface<VirtualBox.Interop.V7_2_24.IVirtualBox>())
+                {
+                    HResult.ThrowIfFailed(root.Value.CloudProviderManager(out var pointer), "IVirtualBox.CloudProviderManager");
+                    if (pointer == IntPtr.Zero) throw new InvalidOperationException("VirtualBox returned no cloud provider manager.");
+                    var manager = ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.ICloudProviderManager>(pointer);
+                    try { return ReadCloudProviders(manager, m => { var hr = m.Providers(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.ICloudProvider>(p), x => { var hr = x.Name(out var v); return (hr, v); }, x => { var hr = x.ShortName(out var v); return (hr, v); }, x => { var hr = x.Id(out var v); return (hr, v); }, x => { var hr = x.ProfileNames(out var v); return (hr, v); }, x => { var hr = x.SupportedPropertyNames(out var v); return (hr, v); }); }
+                    finally { ComObjectMarshaller.Release(manager); }
+                }
+            default: throw new NotSupportedException($"No cloud provider adapter is registered for '{_profile.InteropNamespace}'.");
+        }
+    }
+
+    private static IReadOnlyList<VirtualBoxCloudProvider> ReadCloudProviders<TManager, TProvider>(
+        TManager manager, Func<TManager, (int Result, IntPtr Pointer)> getProviders, Func<IntPtr, TProvider> createProvider,
+        Func<TProvider, (int Result, IntPtr Value)> getName, Func<TProvider, (int Result, IntPtr Value)> getShortName,
+        Func<TProvider, (int Result, IntPtr Value)> getId, Func<TProvider, (int Result, IntPtr Pointer)> getProfileNames,
+        Func<TProvider, (int Result, IntPtr Pointer)> getSupportedProperties) where TProvider : class
+    {
+        var result = getProviders(manager);
+        using var array = ComSafeArrayHandle.FromOwned(result.Pointer);
+        HResult.ThrowIfFailed(result.Result, "ICloudProviderManager.Providers");
+        var providers = ComSafeArrayMarshaller.ReadInterfaceArray<TProvider>(array);
+        try
+        {
+            var snapshots = new List<VirtualBoxCloudProvider>(providers.Count);
+            foreach (var provider in providers)
+                snapshots.Add(new VirtualBoxCloudProvider(ReadNatBstr(provider, getId, "ICloudProvider.Id"),
+                    ReadNatBstr(provider, getName, "ICloudProvider.Name"),
+                    ReadNatBstr(provider, getShortName, "ICloudProvider.ShortName"),
+                    ReadCloudBstrArray(provider, getProfileNames, "ICloudProvider.ProfileNames"),
+                    ReadCloudBstrArray(provider, getSupportedProperties, "ICloudProvider.SupportedPropertyNames")));
+            return snapshots.AsReadOnly();
+        }
+        finally { foreach (var provider in providers) ComObjectMarshaller.Release(provider); }
+    }
+
+    private static IReadOnlyList<string> ReadCloudBstrArray<T>(T instance, Func<T, (int Result, IntPtr Pointer)> getter, string operation)
+    {
+        var result = getter(instance);
+        using var array = ComSafeArrayHandle.FromOwned(result.Pointer);
+        HResult.ThrowIfFailed(result.Result, operation);
+        return ComSafeArrayMarshaller.ReadBstrArray(array);
+    }
+
     /// <summary>Gets immutable snapshots of configured cloud networks (VirtualBox 7.0 and later).</summary>
     public IReadOnlyList<VirtualBoxCloudNetwork> GetCloudNetworks()
     {
         switch (_profile.InteropNamespace)
         {
-            case "VirtualBox.Interop.V6_1_4": throw new NotSupportedException("The IVirtualBox.CloudNetworks API is not available in VirtualBox 6.1.");
+            case "VirtualBox.Interop.V6_1_4": using (var root = GetRootInterface<VirtualBox.Interop.V6_1_4.IVirtualBox>()) return ReadCloudNetworks(root.Value, v => { var hr = v.CloudNetworks(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.ICloudNetwork>(p), n => { var hr = n.NetworkName(out var v); return (hr, v); }, n => { var hr = n.Enabled(out var v); return (hr, v); }, n => { var hr = n.Provider(out var v); return (hr, v); }, n => { var hr = n.Profile(out var v); return (hr, v); }, n => { var hr = n.NetworkId(out var v); return (hr, v); });
             case "VirtualBox.Interop.V7_0_6": using (var root = GetRootInterface<VirtualBox.Interop.V7_0_6.IVirtualBox>()) return ReadCloudNetworks(root.Value, v => { var hr = v.CloudNetworks(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.ICloudNetwork>(p), n => { var hr = n.NetworkName(out var v); return (hr, v); }, n => { var hr = n.Enabled(out var v); return (hr, v); }, n => { var hr = n.Provider(out var v); return (hr, v); }, n => { var hr = n.Profile(out var v); return (hr, v); }, n => { var hr = n.NetworkId(out var v); return (hr, v); });
             case "VirtualBox.Interop.V7_1_8": using (var root = GetRootInterface<VirtualBox.Interop.V7_1_8.IVirtualBox>()) return ReadCloudNetworks(root.Value, v => { var hr = v.CloudNetworks(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.ICloudNetwork>(p), n => { var hr = n.NetworkName(out var v); return (hr, v); }, n => { var hr = n.Enabled(out var v); return (hr, v); }, n => { var hr = n.Provider(out var v); return (hr, v); }, n => { var hr = n.Profile(out var v); return (hr, v); }, n => { var hr = n.NetworkId(out var v); return (hr, v); });
             case "VirtualBox.Interop.V7_2_24": using (var root = GetRootInterface<VirtualBox.Interop.V7_2_24.IVirtualBox>()) return ReadCloudNetworks(root.Value, v => { var hr = v.CloudNetworks(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.ICloudNetwork>(p), n => { var hr = n.NetworkName(out var v); return (hr, v); }, n => { var hr = n.Enabled(out var v); return (hr, v); }, n => { var hr = n.Provider(out var v); return (hr, v); }, n => { var hr = n.Profile(out var v); return (hr, v); }, n => { var hr = n.NetworkId(out var v); return (hr, v); });
@@ -929,7 +1006,7 @@ public sealed class VirtualBoxConnection : IDisposable
         {
             switch (_profile.InteropNamespace)
             {
-                case "VirtualBox.Interop.V6_1_4": throw new NotSupportedException("CreateCloudNetwork is not available in VirtualBox 6.1.");
+                case "VirtualBox.Interop.V6_1_4": using (var root = GetRootInterface<VirtualBox.Interop.V6_1_4.IVirtualBox>()) HResult.ThrowIfFailed(root.Value.CreateCloudNetwork(name.DangerousGetHandle(), out network), "IVirtualBox.CreateCloudNetwork"); break;
                 case "VirtualBox.Interop.V7_0_6": using (var root = GetRootInterface<VirtualBox.Interop.V7_0_6.IVirtualBox>()) HResult.ThrowIfFailed(root.Value.CreateCloudNetwork(name.DangerousGetHandle(), out network), "IVirtualBox.CreateCloudNetwork"); break;
                 case "VirtualBox.Interop.V7_1_8": using (var root = GetRootInterface<VirtualBox.Interop.V7_1_8.IVirtualBox>()) HResult.ThrowIfFailed(root.Value.CreateCloudNetwork(name.DangerousGetHandle(), out network), "IVirtualBox.CreateCloudNetwork"); break;
                 case "VirtualBox.Interop.V7_2_24": using (var root = GetRootInterface<VirtualBox.Interop.V7_2_24.IVirtualBox>()) HResult.ThrowIfFailed(root.Value.CreateCloudNetwork(name.DangerousGetHandle(), out network), "IVirtualBox.CreateCloudNetwork"); break;
@@ -946,7 +1023,7 @@ public sealed class VirtualBoxConnection : IDisposable
         ValidateCloudNetworkName(networkName);
         switch (_profile.InteropNamespace)
         {
-            case "VirtualBox.Interop.V6_1_4": throw new NotSupportedException("RemoveCloudNetwork is not available in VirtualBox 6.1.");
+            case "VirtualBox.Interop.V6_1_4": using (var root = GetRootInterface<VirtualBox.Interop.V6_1_4.IVirtualBox>()) ExecuteCloudNetworkPointer(networkName, n => { var hr = root.Value.FindCloudNetworkByName(n, out var p); return (hr, p); }, p => HResult.ThrowIfFailed(root.Value.RemoveCloudNetwork(p), "IVirtualBox.RemoveCloudNetwork")); break;
             case "VirtualBox.Interop.V7_0_6": using (var root = GetRootInterface<VirtualBox.Interop.V7_0_6.IVirtualBox>()) ExecuteCloudNetworkPointer(networkName, n => { var hr = root.Value.FindCloudNetworkByName(n, out var p); return (hr, p); }, p => HResult.ThrowIfFailed(root.Value.RemoveCloudNetwork(p), "IVirtualBox.RemoveCloudNetwork")); break;
             case "VirtualBox.Interop.V7_1_8": using (var root = GetRootInterface<VirtualBox.Interop.V7_1_8.IVirtualBox>()) ExecuteCloudNetworkPointer(networkName, n => { var hr = root.Value.FindCloudNetworkByName(n, out var p); return (hr, p); }, p => HResult.ThrowIfFailed(root.Value.RemoveCloudNetwork(p), "IVirtualBox.RemoveCloudNetwork")); break;
             case "VirtualBox.Interop.V7_2_24": using (var root = GetRootInterface<VirtualBox.Interop.V7_2_24.IVirtualBox>()) ExecuteCloudNetworkPointer(networkName, n => { var hr = root.Value.FindCloudNetworkByName(n, out var p); return (hr, p); }, p => HResult.ThrowIfFailed(root.Value.RemoveCloudNetwork(p), "IVirtualBox.RemoveCloudNetwork")); break;
@@ -968,7 +1045,7 @@ public sealed class VirtualBoxConnection : IDisposable
         }
         switch (_profile.InteropNamespace)
         {
-            case "VirtualBox.Interop.V6_1_4": throw new NotSupportedException("Cloud network configuration is not available in VirtualBox 6.1.");
+            case "VirtualBox.Interop.V6_1_4": using (var root = GetRootInterface<VirtualBox.Interop.V6_1_4.IVirtualBox>()) ExecuteCloudNetwork(networkName, n => { var hr = root.Value.FindCloudNetworkByName(n, out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.ICloudNetwork>(p), s => Configure(s, (x,v)=>x.Enabled(v), (x,v)=>x.Provider(v), (x,v)=>x.Profile(v), (x,v)=>x.NetworkId(v))); break;
             case "VirtualBox.Interop.V7_0_6": using (var root = GetRootInterface<VirtualBox.Interop.V7_0_6.IVirtualBox>()) ExecuteCloudNetwork(networkName, n => { var hr = root.Value.FindCloudNetworkByName(n, out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.ICloudNetwork>(p), s => Configure(s, (x,v)=>x.Enabled(v), (x,v)=>x.Provider(v), (x,v)=>x.Profile(v), (x,v)=>x.NetworkId(v))); break;
             case "VirtualBox.Interop.V7_1_8": using (var root = GetRootInterface<VirtualBox.Interop.V7_1_8.IVirtualBox>()) ExecuteCloudNetwork(networkName, n => { var hr = root.Value.FindCloudNetworkByName(n, out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.ICloudNetwork>(p), s => Configure(s, (x,v)=>x.Enabled(v), (x,v)=>x.Provider(v), (x,v)=>x.Profile(v), (x,v)=>x.NetworkId(v))); break;
             case "VirtualBox.Interop.V7_2_24": using (var root = GetRootInterface<VirtualBox.Interop.V7_2_24.IVirtualBox>()) ExecuteCloudNetwork(networkName, n => { var hr = root.Value.FindCloudNetworkByName(n, out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.ICloudNetwork>(p), s => Configure(s, (x,v)=>x.Enabled(v), (x,v)=>x.Provider(v), (x,v)=>x.Profile(v), (x,v)=>x.NetworkId(v))); break;
