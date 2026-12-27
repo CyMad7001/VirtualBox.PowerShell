@@ -75,4 +75,38 @@ public sealed class VirtualBoxNatNetworkSurfaceTests
         Assert.Empty(method.GetParameters());
     }
 
+    [Fact]
+    public void NatNetworkLifecycleMethodsExposeExpectedSignatures()
+    {
+        AssertMethod(nameof(VirtualBoxConnection.CreateNatNetwork), typeof(string));
+        AssertMethod(nameof(VirtualBoxConnection.RemoveNatNetwork), typeof(string));
+        AssertMethod(nameof(VirtualBoxConnection.StartNatNetwork), typeof(string));
+        AssertMethod(nameof(VirtualBoxConnection.StopNatNetwork), typeof(string));
+        var configure = typeof(VirtualBoxConnection).GetMethod(nameof(VirtualBoxConnection.SetNatNetworkConfiguration));
+        Assert.NotNull(configure);
+        Assert.Equal(7, configure!.GetParameters().Length);
+        Assert.Equal(typeof(string), configure.GetParameters()[0].ParameterType);
+        Assert.All(configure.GetParameters().Skip(1).Where((_, index) => index is 0 or 2 or 4 or 5),
+            parameter => Assert.Equal(typeof(bool?), parameter.ParameterType));
+    }
+
+    [Fact]
+    public void NatNetworkLifecycleRejectsBlankNameBeforeComAccess()
+    {
+        var connection = (VirtualBoxConnection)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(VirtualBoxConnection));
+        Assert.Throws<ArgumentException>(() => connection.CreateNatNetwork(" "));
+        Assert.Throws<ArgumentException>(() => connection.RemoveNatNetwork(" "));
+        Assert.Throws<ArgumentException>(() => connection.StartNatNetwork(" "));
+        Assert.Throws<ArgumentException>(() => connection.StopNatNetwork(" "));
+        Assert.Throws<ArgumentException>(() => connection.SetNatNetworkConfiguration(" ", enabled: true));
+    }
+
+    private static void AssertMethod(string name, params Type[] parameterTypes)
+    {
+        var method = typeof(VirtualBoxConnection).GetMethod(name);
+        Assert.NotNull(method);
+        Assert.Equal(typeof(void), method!.ReturnType);
+        Assert.Equal(parameterTypes, method.GetParameters().Select(parameter => parameter.ParameterType));
+    }
+
 }

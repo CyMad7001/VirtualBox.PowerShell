@@ -479,6 +479,119 @@ public sealed class VirtualBoxConnection : IDisposable
     /// <summary>Gets immutable, release-neutral metadata for the host network interfaces.</summary>
     public IReadOnlyList<VirtualBoxHostNetworkInterface> GetHostNetworkInterfaces() => Adapter.GetHostNetworkInterfaces();
 
+    /// <summary>Creates a NAT network with the specified name.</summary>
+    public void CreateNatNetwork(string networkName)
+    {
+        ValidateNatNetworkName(networkName);
+        using var name = BStrHandle.Allocate(networkName);
+        IntPtr network = IntPtr.Zero;
+        try
+        {
+            switch (_profile.InteropNamespace)
+            {
+                case "VirtualBox.Interop.V6_1_4": using (var root = GetRootInterface<VirtualBox.Interop.V6_1_4.IVirtualBox>()) HResult.ThrowIfFailed(root.Value.CreateNATNetwork(name.DangerousGetHandle(), out network), "IVirtualBox.CreateNATNetwork"); break;
+                case "VirtualBox.Interop.V7_0_6": using (var root = GetRootInterface<VirtualBox.Interop.V7_0_6.IVirtualBox>()) HResult.ThrowIfFailed(root.Value.CreateNATNetwork(name.DangerousGetHandle(), out network), "IVirtualBox.CreateNATNetwork"); break;
+                case "VirtualBox.Interop.V7_1_8": using (var root = GetRootInterface<VirtualBox.Interop.V7_1_8.IVirtualBox>()) HResult.ThrowIfFailed(root.Value.CreateNATNetwork(name.DangerousGetHandle(), out network), "IVirtualBox.CreateNATNetwork"); break;
+                case "VirtualBox.Interop.V7_2_24": using (var root = GetRootInterface<VirtualBox.Interop.V7_2_24.IVirtualBox>()) HResult.ThrowIfFailed(root.Value.CreateNATNetwork(name.DangerousGetHandle(), out network), "IVirtualBox.CreateNATNetwork"); break;
+                default: throw new NotSupportedException($"No NAT-network adapter is registered for '{_profile.InteropNamespace}'.");
+            }
+            if (network == IntPtr.Zero) throw new InvalidOperationException($"VirtualBox returned no NAT network after creating '{networkName}'.");
+        }
+        finally { if (network != IntPtr.Zero) Marshal.Release(network); }
+    }
+
+    /// <summary>Removes a NAT network by name.</summary>
+    public void RemoveNatNetwork(string networkName)
+    {
+        ValidateNatNetworkName(networkName);
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4": using (var root = GetRootInterface<VirtualBox.Interop.V6_1_4.IVirtualBox>()) ExecuteNatNetworkPointer(networkName, name => { var hr = root.Value.FindNATNetworkByName(name, out var p); return (hr, p); }, p => HResult.ThrowIfFailed(root.Value.RemoveNATNetwork(p), "IVirtualBox.RemoveNATNetwork")); break;
+            case "VirtualBox.Interop.V7_0_6": using (var root = GetRootInterface<VirtualBox.Interop.V7_0_6.IVirtualBox>()) ExecuteNatNetworkPointer(networkName, name => { var hr = root.Value.FindNATNetworkByName(name, out var p); return (hr, p); }, p => HResult.ThrowIfFailed(root.Value.RemoveNATNetwork(p), "IVirtualBox.RemoveNATNetwork")); break;
+            case "VirtualBox.Interop.V7_1_8": using (var root = GetRootInterface<VirtualBox.Interop.V7_1_8.IVirtualBox>()) ExecuteNatNetworkPointer(networkName, name => { var hr = root.Value.FindNATNetworkByName(name, out var p); return (hr, p); }, p => HResult.ThrowIfFailed(root.Value.RemoveNATNetwork(p), "IVirtualBox.RemoveNATNetwork")); break;
+            case "VirtualBox.Interop.V7_2_24": using (var root = GetRootInterface<VirtualBox.Interop.V7_2_24.IVirtualBox>()) ExecuteNatNetworkPointer(networkName, name => { var hr = root.Value.FindNATNetworkByName(name, out var p); return (hr, p); }, p => HResult.ThrowIfFailed(root.Value.RemoveNATNetwork(p), "IVirtualBox.RemoveNATNetwork")); break;
+            default: throw new NotSupportedException($"No NAT-network adapter is registered for '{_profile.InteropNamespace}'.");
+        }
+    }
+
+    /// <summary>Updates selected NAT network properties; null values leave existing settings unchanged.</summary>
+    public void SetNatNetworkConfiguration(string networkName, bool? enabled = null, string? network = null,
+        bool? ipv6Enabled = null, string? ipv6Prefix = null, bool? advertiseDefaultIPv6RouteEnabled = null,
+        bool? needDhcpServer = null)
+    {
+        ValidateNatNetworkName(networkName);
+        if (!enabled.HasValue && network is null && !ipv6Enabled.HasValue && ipv6Prefix is null &&
+            !advertiseDefaultIPv6RouteEnabled.HasValue && !needDhcpServer.HasValue)
+            throw new ArgumentException("Specify at least one NAT network setting to update.");
+
+        void Configure<T>(T item, Func<T, int, int> setEnabled, Func<T, IntPtr, int> setNetwork,
+            Func<T, int, int> setIpv6Enabled, Func<T, IntPtr, int> setIpv6Prefix,
+            Func<T, int, int> setAdvertiseRoute, Func<T, int, int> setNeedDhcp)
+        {
+            if (enabled.HasValue) HResult.ThrowIfFailed(setEnabled(item, enabled.Value ? 1 : 0), "INATNetwork.Enabled");
+            if (network is not null) { using var value = BStrHandle.Allocate(network); HResult.ThrowIfFailed(setNetwork(item, value.DangerousGetHandle()), "INATNetwork.Network"); }
+            if (ipv6Enabled.HasValue) HResult.ThrowIfFailed(setIpv6Enabled(item, ipv6Enabled.Value ? 1 : 0), "INATNetwork.IPv6Enabled");
+            if (ipv6Prefix is not null) { using var value = BStrHandle.Allocate(ipv6Prefix); HResult.ThrowIfFailed(setIpv6Prefix(item, value.DangerousGetHandle()), "INATNetwork.IPv6Prefix"); }
+            if (advertiseDefaultIPv6RouteEnabled.HasValue) HResult.ThrowIfFailed(setAdvertiseRoute(item, advertiseDefaultIPv6RouteEnabled.Value ? 1 : 0), "INATNetwork.AdvertiseDefaultIPv6RouteEnabled");
+            if (needDhcpServer.HasValue) HResult.ThrowIfFailed(setNeedDhcp(item, needDhcpServer.Value ? 1 : 0), "INATNetwork.NeedDhcpServer");
+        }
+
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4": using (var root = GetRootInterface<VirtualBox.Interop.V6_1_4.IVirtualBox>()) ExecuteNatNetwork(networkName, n => { var hr = root.Value.FindNATNetworkByName(n, out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.INATNetwork>(p), s => Configure(s, (x,v)=>x.Enabled(v), (x,v)=>x.Network(v), (x,v)=>x.IPv6Enabled(v), (x,v)=>x.IPv6Prefix(v), (x,v)=>x.AdvertiseDefaultIPv6RouteEnabled(v), (x,v)=>x.NeedDhcpServer(v))); break;
+            case "VirtualBox.Interop.V7_0_6": using (var root = GetRootInterface<VirtualBox.Interop.V7_0_6.IVirtualBox>()) ExecuteNatNetwork(networkName, n => { var hr = root.Value.FindNATNetworkByName(n, out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.INATNetwork>(p), s => Configure(s, (x,v)=>x.Enabled(v), (x,v)=>x.Network(v), (x,v)=>x.IPv6Enabled(v), (x,v)=>x.IPv6Prefix(v), (x,v)=>x.AdvertiseDefaultIPv6RouteEnabled(v), (x,v)=>x.NeedDhcpServer(v))); break;
+            case "VirtualBox.Interop.V7_1_8": using (var root = GetRootInterface<VirtualBox.Interop.V7_1_8.IVirtualBox>()) ExecuteNatNetwork(networkName, n => { var hr = root.Value.FindNATNetworkByName(n, out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.INATNetwork>(p), s => Configure(s, (x,v)=>x.Enabled(v), (x,v)=>x.Network(v), (x,v)=>x.IPv6Enabled(v), (x,v)=>x.IPv6Prefix(v), (x,v)=>x.AdvertiseDefaultIPv6RouteEnabled(v), (x,v)=>x.NeedDhcpServer(v))); break;
+            case "VirtualBox.Interop.V7_2_24": using (var root = GetRootInterface<VirtualBox.Interop.V7_2_24.IVirtualBox>()) ExecuteNatNetwork(networkName, n => { var hr = root.Value.FindNATNetworkByName(n, out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.INATNetwork>(p), s => Configure(s, (x,v)=>x.Enabled(v), (x,v)=>x.Network(v), (x,v)=>x.IPv6Enabled(v), (x,v)=>x.IPv6Prefix(v), (x,v)=>x.AdvertiseDefaultIPv6RouteEnabled(v), (x,v)=>x.NeedDhcpServer(v))); break;
+            default: throw new NotSupportedException($"No NAT-network adapter is registered for '{_profile.InteropNamespace}'.");
+        }
+    }
+
+    /// <summary>Starts a configured NAT network.</summary>
+    public void StartNatNetwork(string networkName) => ExecuteNatNetworkOperation(networkName, "Start");
+
+    /// <summary>Stops a running NAT network.</summary>
+    public void StopNatNetwork(string networkName) => ExecuteNatNetworkOperation(networkName, "Stop");
+
+    private void ExecuteNatNetworkOperation(string networkName, string operation)
+    {
+        ValidateNatNetworkName(networkName);
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4": using (var root = GetRootInterface<VirtualBox.Interop.V6_1_4.IVirtualBox>()) ExecuteNatNetwork(networkName, n => { var hr = root.Value.FindNATNetworkByName(n, out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.INATNetwork>(p), s => HResult.ThrowIfFailed(operation == "Start" ? s.Start() : s.Stop(), "INATNetwork." + operation)); break;
+            case "VirtualBox.Interop.V7_0_6": using (var root = GetRootInterface<VirtualBox.Interop.V7_0_6.IVirtualBox>()) ExecuteNatNetwork(networkName, n => { var hr = root.Value.FindNATNetworkByName(n, out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.INATNetwork>(p), s => HResult.ThrowIfFailed(operation == "Start" ? s.Start() : s.Stop(), "INATNetwork." + operation)); break;
+            case "VirtualBox.Interop.V7_1_8": using (var root = GetRootInterface<VirtualBox.Interop.V7_1_8.IVirtualBox>()) ExecuteNatNetwork(networkName, n => { var hr = root.Value.FindNATNetworkByName(n, out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.INATNetwork>(p), s => HResult.ThrowIfFailed(operation == "Start" ? s.Start() : s.Stop(), "INATNetwork." + operation)); break;
+            case "VirtualBox.Interop.V7_2_24": using (var root = GetRootInterface<VirtualBox.Interop.V7_2_24.IVirtualBox>()) ExecuteNatNetwork(networkName, n => { var hr = root.Value.FindNATNetworkByName(n, out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.INATNetwork>(p), s => HResult.ThrowIfFailed(operation == "Start" ? s.Start() : s.Stop(), "INATNetwork." + operation)); break;
+            default: throw new NotSupportedException($"No NAT-network adapter is registered for '{_profile.InteropNamespace}'.");
+        }
+    }
+
+    private static void ValidateNatNetworkName(string networkName)
+    {
+        if (string.IsNullOrWhiteSpace(networkName)) throw new ArgumentException("A NAT network name is required.", nameof(networkName));
+    }
+
+    private static void ExecuteNatNetwork<TNetwork>(string networkName, Func<IntPtr, (int Result, IntPtr Pointer)> find,
+        Func<IntPtr, TNetwork> marshal, Action<TNetwork> action) where TNetwork : class
+    {
+        using var name = BStrHandle.Allocate(networkName);
+        var (result, pointer) = find(name.DangerousGetHandle());
+        HResult.ThrowIfFailed(result, "IVirtualBox.FindNATNetworkByName");
+        if (pointer == IntPtr.Zero) throw new InvalidOperationException($"VirtualBox returned no NAT network named '{networkName}'.");
+        var instance = marshal(pointer);
+        try { action(instance); }
+        finally { ComObjectMarshaller.Release(instance); }
+    }
+
+    private static void ExecuteNatNetworkPointer(string networkName, Func<IntPtr, (int Result, IntPtr Pointer)> find, Action<IntPtr> action)
+    {
+        using var name = BStrHandle.Allocate(networkName);
+        var (result, pointer) = find(name.DangerousGetHandle());
+        HResult.ThrowIfFailed(result, "IVirtualBox.FindNATNetworkByName");
+        if (pointer == IntPtr.Zero) throw new InvalidOperationException($"VirtualBox returned no NAT network named '{networkName}'.");
+        try { action(pointer); }
+        finally { Marshal.Release(pointer); }
+    }
+
     /// <summary>Gets immutable snapshots of all configured NAT networks.</summary>
     public IReadOnlyList<VirtualBoxNatNetwork> GetNatNetworks()
     {
