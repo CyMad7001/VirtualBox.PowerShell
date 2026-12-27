@@ -55,7 +55,7 @@ public sealed class VirtualBoxMachineUsbDeviceFilterIntegrationTests
             Assert.Equal("VirtualBox.PowerShell SDK", actual.Manufacturer);
             Assert.Equal("Machine filter integration test", actual.Product);
             Assert.Equal("SDK-" + id, actual.SerialNumber);
-            Assert.Equal("1", actual.Port);
+            Assert.Equal("0001", actual.Port);
             Assert.Equal("no", actual.Remote);
             Assert.Equal(0u, actual.MaskedInterfaces);
 
@@ -74,6 +74,7 @@ public sealed class VirtualBoxMachineUsbDeviceFilterIntegrationTests
             Assert.Equal("ffff", updated.VendorId);
             Assert.Equal("ffff", updated.ProductId);
             Assert.Equal("no", updated.Remote);
+            Assert.Equal("0001", updated.Port);
             Assert.Equal(1u, updated.MaskedInterfaces);
 
             machine.RemoveUsbDeviceFilter(position);
