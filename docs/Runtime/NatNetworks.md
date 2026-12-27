@@ -27,8 +27,8 @@ The `IVirtualBox.NATNetworks`, `CreateNATNetwork`, `FindNATNetworkByName`, and `
 ## NAT port forwarding
 
 `AddNatPortForwardRule` and `RemoveNatPortForwardRule` manage IPv4 and IPv6 rules.
-`VirtualBoxNatProtocol` maps the official VirtualBox enum values (`UDP = 0`,
-`TCP = 1`). PowerShell exposes `Add-VBoxNATPortForwardRule` and
+`VirtualBoxNatProtocol` maps the official VirtualBox enum values (`Udp = 0`,
+`Tcp = 1`). PowerShell exposes `Add-VBoxNATPortForwardRule` and
 `Remove-VBoxNATPortForwardRule`, both with `-WhatIf` and `-Confirm`.
 
 ```powershell

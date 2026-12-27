@@ -106,15 +106,15 @@ public sealed class VirtualBoxNatNetworkSurfaceTests
     {
         AssertMethod(nameof(VirtualBoxConnection.AddNatPortForwardRule), typeof(string), typeof(string), typeof(VirtualBoxNatProtocol), typeof(bool), typeof(string), typeof(ushort), typeof(string), typeof(ushort));
         AssertMethod(nameof(VirtualBoxConnection.RemoveNatPortForwardRule), typeof(string), typeof(string), typeof(bool));
-        Assert.Equal(0, (int)VirtualBoxNatProtocol.UDP);
-        Assert.Equal(1, (int)VirtualBoxNatProtocol.TCP);
+        Assert.Equal(0, (int)VirtualBoxNatProtocol.Udp);
+        Assert.Equal(1, (int)VirtualBoxNatProtocol.Tcp);
     }
 
     [Fact]
     public void NatPortForwardMethodsValidateRuleNameAndProtocolBeforeComAccess()
     {
         var connection = (VirtualBoxConnection)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(VirtualBoxConnection));
-        Assert.Throws<ArgumentException>(() => connection.AddNatPortForwardRule("NatNetwork", " ", VirtualBoxNatProtocol.TCP, false, "", 8080, "10.0.2.15", 80));
+        Assert.Throws<ArgumentException>(() => connection.AddNatPortForwardRule("NatNetwork", " ", VirtualBoxNatProtocol.Tcp, false, "", 8080, "10.0.2.15", 80));
         Assert.Throws<ArgumentOutOfRangeException>(() => connection.AddNatPortForwardRule("NatNetwork", "web", (VirtualBoxNatProtocol)99, false, "", 8080, "10.0.2.15", 80));
         Assert.Throws<ArgumentException>(() => connection.RemoveNatPortForwardRule("NatNetwork", " ", false));
     }
