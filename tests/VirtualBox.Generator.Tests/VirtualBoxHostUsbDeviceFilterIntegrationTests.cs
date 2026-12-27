@@ -38,7 +38,7 @@ public sealed class VirtualBoxHostUsbDeviceFilterIntegrationTests
             }, position);
             inserted = true;
 
-            var actual = Assert.Single(connection.GetHostUsbDeviceFilters().Where(item => item.Name == name));
+            var actual = Assert.Single(connection.GetHostUsbDeviceFilters(), item => item.Name == name);
             Assert.True(actual.Active);
             Assert.Equal(VirtualBoxUsbDeviceFilterAction.Hold, actual.Action);
             Assert.Equal("FFFF", actual.VendorId);
@@ -46,7 +46,7 @@ public sealed class VirtualBoxHostUsbDeviceFilterIntegrationTests
             Assert.Equal("0001", actual.Revision);
             Assert.Equal("VirtualBox.PowerShell SDK", actual.Manufacturer);
             Assert.Equal("Host filter integration test", actual.Product);
-            Assert.True(actual.SerialNumber.StartsWith("SDK-", StringComparison.Ordinal));
+            Assert.StartsWith("SDK-", actual.SerialNumber);
             Assert.Equal("65535", actual.Port);
             Assert.Equal("no", actual.Remote);
             Assert.Equal(0u, actual.MaskedInterfaces);
