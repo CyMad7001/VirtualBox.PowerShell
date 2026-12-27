@@ -1,0 +1,83 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using Xunit;
+
+namespace VirtualBox.Generator.Tests;
+
+public sealed class VirtualBoxPowerShellExportContractTests
+{
+    [Fact]
+    public void ManifestAndModuleExportListsStayInSync()
+    {
+        var moduleRoot = FindModuleRoot();
+        var manifest = File.ReadAllText(Path.Combine(moduleRoot, "VirtualBox.PowerShell.psd1"));
+        var module = File.ReadAllText(Path.Combine(moduleRoot, "VirtualBox.PowerShell.psm1"));
+
+        var manifestBlock = Regex.Match(
+            manifest,
+            @"FunctionsToExport\s*=\s*@\((?<body>.*?)\)",
+            RegexOptions.Singleline | RegexOptions.CultureInvariant);
+
+        Assert.True(manifestBlock.Success, "The module manifest must declare FunctionsToExport.");
+
+        var manifestFunctions = Regex.Matches(
+                manifestBlock.Groups["body"].Value,
+                @"['""](?<name>[A-Za-z][A-Za-z0-9-]*)['""]",
+                RegexOptions.CultureInvariant)
+            .Select(match => match.Groups["name"].Value)
+            .ToArray();
+
+        var exportStatement = Regex.Match(
+            module,
+            @"(?m)^\s*Export-ModuleMember\s+-Function\s+(?<body>.+?)\s*$",
+            RegexOptions.CultureInvariant);
+
+        Assert.True(exportStatement.Success, "The module must contain an explicit Export-ModuleMember -Function statement.");
+
+        var moduleExports = exportStatement.Groups["body"].Value
+            .Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)
+            .Select(name => name.Trim().Trim('''', '"'))
+            .Where(name => name.Length > 0)
+            .ToArray();
+
+        var declaredFunctions = Regex.Matches(
+                module,
+                @"(?m)^\s*function\s+(?<name>[A-Za-z][A-Za-z0-9-]*)\b",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
+            .Select(match => match.Groups["name"].Value)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        Assert.NotEmpty(manifestFunctions);
+        Assert.Equal(manifestFunctions.Length, manifestFunctions.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.Equal(moduleExports.Length, moduleExports.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.Equal(
+            manifestFunctions.OrderBy(name => name, StringComparer.OrdinalIgnoreCase),
+            moduleExports.OrderBy(name => name, StringComparer.OrdinalIgnoreCase));
+
+        foreach (var exportedFunction in moduleExports)
+        {
+            Assert.Contains(exportedFunction, declaredFunctions);
+        }
+    }
+
+    private static string FindModuleRoot()
+    {
+        for (var directory = new DirectoryInfo(AppContext.BaseDirectory);
+             directory is not null;
+             directory = directory.Parent)
+        {
+            var candidate = Path.Combine(directory.FullName, "module", "VirtualBox.PowerShell");
+            if (File.Exists(Path.Combine(candidate, "VirtualBox.PowerShell.psd1")) &&
+                File.Exists(Path.Combine(candidate, "VirtualBox.PowerShell.psm1")))
+            {
+                return candidate;
+            }
+        }
+
+        throw new DirectoryNotFoundException(
+            "Could not locate module/VirtualBox.PowerShell from the test output directory.");
+    }
+}
