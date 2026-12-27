@@ -1185,6 +1185,104 @@ public sealed class VirtualBoxConnection : IDisposable
         finally { foreach (var profile in profiles) ComObjectMarshaller.Release(profile); }
     }
 
+    /// <summary>Gets all global VirtualBox extra-data key/value pairs.</summary>
+    public IReadOnlyDictionary<string, string> GetGlobalExtraData()
+    {
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4": using (var root = GetRootInterface<VirtualBox.Interop.V6_1_4.IVirtualBox>()) return ReadExtraData(root.Value, v => { var hr = v.GetExtraDataKeys(out var p); return (hr, p); }, (v,k) => { var hr = v.GetExtraData(k, out var p); return (hr, p); }, "IVirtualBox");
+            case "VirtualBox.Interop.V7_0_6": using (var root = GetRootInterface<VirtualBox.Interop.V7_0_6.IVirtualBox>()) return ReadExtraData(root.Value, v => { var hr = v.GetExtraDataKeys(out var p); return (hr, p); }, (v,k) => { var hr = v.GetExtraData(k, out var p); return (hr, p); }, "IVirtualBox");
+            case "VirtualBox.Interop.V7_1_8": using (var root = GetRootInterface<VirtualBox.Interop.V7_1_8.IVirtualBox>()) return ReadExtraData(root.Value, v => { var hr = v.GetExtraDataKeys(out var p); return (hr, p); }, (v,k) => { var hr = v.GetExtraData(k, out var p); return (hr, p); }, "IVirtualBox");
+            case "VirtualBox.Interop.V7_2_24": using (var root = GetRootInterface<VirtualBox.Interop.V7_2_24.IVirtualBox>()) return ReadExtraData(root.Value, v => { var hr = v.GetExtraDataKeys(out var p); return (hr, p); }, (v,k) => { var hr = v.GetExtraData(k, out var p); return (hr, p); }, "IVirtualBox");
+            default: throw new NotSupportedException($"No extra-data adapter is registered for '{_profile.InteropNamespace}'.");
+        }
+    }
+
+    /// <summary>Sets a global extra-data value. An empty value removes the key.</summary>
+    public void SetGlobalExtraData(string key, string value)
+    {
+        ValidateExtraData(key, value);
+        using var keyHandle = BStrHandle.Allocate(key);
+        using var valueHandle = BStrHandle.Allocate(value);
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4": using (var root = GetRootInterface<VirtualBox.Interop.V6_1_4.IVirtualBox>()) HResult.ThrowIfFailed(root.Value.SetExtraData(keyHandle.DangerousGetHandle(), valueHandle.DangerousGetHandle()), "IVirtualBox.SetExtraData"); break;
+            case "VirtualBox.Interop.V7_0_6": using (var root = GetRootInterface<VirtualBox.Interop.V7_0_6.IVirtualBox>()) HResult.ThrowIfFailed(root.Value.SetExtraData(keyHandle.DangerousGetHandle(), valueHandle.DangerousGetHandle()), "IVirtualBox.SetExtraData"); break;
+            case "VirtualBox.Interop.V7_1_8": using (var root = GetRootInterface<VirtualBox.Interop.V7_1_8.IVirtualBox>()) HResult.ThrowIfFailed(root.Value.SetExtraData(keyHandle.DangerousGetHandle(), valueHandle.DangerousGetHandle()), "IVirtualBox.SetExtraData"); break;
+            case "VirtualBox.Interop.V7_2_24": using (var root = GetRootInterface<VirtualBox.Interop.V7_2_24.IVirtualBox>()) HResult.ThrowIfFailed(root.Value.SetExtraData(keyHandle.DangerousGetHandle(), valueHandle.DangerousGetHandle()), "IVirtualBox.SetExtraData"); break;
+            default: throw new NotSupportedException($"No extra-data adapter is registered for '{_profile.InteropNamespace}'.");
+        }
+    }
+
+    /// <summary>Gets all extra-data key/value pairs for a machine identified by name or UUID.</summary>
+    public IReadOnlyDictionary<string, string> GetMachineExtraData(string machineNameOrId)
+    {
+        ValidateMachineNameOrId(machineNameOrId);
+        IReadOnlyDictionary<string, string>? result = null;
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4": using (var root = GetRootInterface<VirtualBox.Interop.V6_1_4.IVirtualBox>()) ExecuteMachine(root.Value, n => { var hr = root.Value.FindMachine(n, out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IMachine>(p), machine => result = ReadExtraData(machine, m => { var hr = m.GetExtraDataKeys(out var p); return (hr, p); }, (m,k) => { var hr = m.GetExtraData(k, out var p); return (hr, p); }, "IMachine"), machineNameOrId); break;
+            case "VirtualBox.Interop.V7_0_6": using (var root = GetRootInterface<VirtualBox.Interop.V7_0_6.IVirtualBox>()) ExecuteMachine(root.Value, n => { var hr = root.Value.FindMachine(n, out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IMachine>(p), machine => result = ReadExtraData(machine, m => { var hr = m.GetExtraDataKeys(out var p); return (hr, p); }, (m,k) => { var hr = m.GetExtraData(k, out var p); return (hr, p); }, "IMachine"), machineNameOrId); break;
+            case "VirtualBox.Interop.V7_1_8": using (var root = GetRootInterface<VirtualBox.Interop.V7_1_8.IVirtualBox>()) ExecuteMachine(root.Value, n => { var hr = root.Value.FindMachine(n, out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IMachine>(p), machine => result = ReadExtraData(machine, m => { var hr = m.GetExtraDataKeys(out var p); return (hr, p); }, (m,k) => { var hr = m.GetExtraData(k, out var p); return (hr, p); }, "IMachine"), machineNameOrId); break;
+            case "VirtualBox.Interop.V7_2_24": using (var root = GetRootInterface<VirtualBox.Interop.V7_2_24.IVirtualBox>()) ExecuteMachine(root.Value, n => { var hr = root.Value.FindMachine(n, out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IMachine>(p), machine => result = ReadExtraData(machine, m => { var hr = m.GetExtraDataKeys(out var p); return (hr, p); }, (m,k) => { var hr = m.GetExtraData(k, out var p); return (hr, p); }, "IMachine"), machineNameOrId); break;
+            default: throw new NotSupportedException($"No machine extra-data adapter is registered for '{_profile.InteropNamespace}'.");
+        }
+        return result ?? new System.Collections.ObjectModel.ReadOnlyDictionary<string, string>(new Dictionary<string, string>());
+    }
+
+    /// <summary>Sets a machine extra-data value. An empty value removes the key.</summary>
+    public void SetMachineExtraData(string machineNameOrId, string key, string value)
+    {
+        ValidateMachineNameOrId(machineNameOrId);
+        ValidateExtraData(key, value);
+        using var keyHandle = BStrHandle.Allocate(key);
+        using var valueHandle = BStrHandle.Allocate(value);
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4": using (var root = GetRootInterface<VirtualBox.Interop.V6_1_4.IVirtualBox>()) ExecuteMachine(root.Value, n => { var hr = root.Value.FindMachine(n, out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IMachine>(p), machine => HResult.ThrowIfFailed(machine.SetExtraData(keyHandle.DangerousGetHandle(), valueHandle.DangerousGetHandle()), "IMachine.SetExtraData"), machineNameOrId); break;
+            case "VirtualBox.Interop.V7_0_6": using (var root = GetRootInterface<VirtualBox.Interop.V7_0_6.IVirtualBox>()) ExecuteMachine(root.Value, n => { var hr = root.Value.FindMachine(n, out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IMachine>(p), machine => HResult.ThrowIfFailed(machine.SetExtraData(keyHandle.DangerousGetHandle(), valueHandle.DangerousGetHandle()), "IMachine.SetExtraData"), machineNameOrId); break;
+            case "VirtualBox.Interop.V7_1_8": using (var root = GetRootInterface<VirtualBox.Interop.V7_1_8.IVirtualBox>()) ExecuteMachine(root.Value, n => { var hr = root.Value.FindMachine(n, out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IMachine>(p), machine => HResult.ThrowIfFailed(machine.SetExtraData(keyHandle.DangerousGetHandle(), valueHandle.DangerousGetHandle()), "IMachine.SetExtraData"), machineNameOrId); break;
+            case "VirtualBox.Interop.V7_2_24": using (var root = GetRootInterface<VirtualBox.Interop.V7_2_24.IVirtualBox>()) ExecuteMachine(root.Value, n => { var hr = root.Value.FindMachine(n, out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IMachine>(p), machine => HResult.ThrowIfFailed(machine.SetExtraData(keyHandle.DangerousGetHandle(), valueHandle.DangerousGetHandle()), "IMachine.SetExtraData"), machineNameOrId); break;
+            default: throw new NotSupportedException($"No machine extra-data adapter is registered for '{_profile.InteropNamespace}'.");
+        }
+    }
+
+    private static IReadOnlyDictionary<string, string> ReadExtraData<T>(T instance,
+        Func<T, (int Result, IntPtr Pointer)> getKeys, Func<T, IntPtr, (int Result, IntPtr Value)> getValue, string operation)
+    {
+        var keys = ReadCloudBstrArray(instance, getKeys, operation + ".GetExtraDataKeys");
+        var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var key in keys)
+        {
+            using var keyHandle = BStrHandle.Allocate(key);
+            values[key] = ReadNatBstr(instance, item => getValue(item, keyHandle.DangerousGetHandle()), operation + ".GetExtraData");
+        }
+        return new System.Collections.ObjectModel.ReadOnlyDictionary<string, string>(values);
+    }
+
+    private static void ExecuteMachine<TRoot, TMachine>(TRoot root, Func<IntPtr, (int Result, IntPtr Pointer)> find,
+        Func<IntPtr, TMachine> marshal, Action<TMachine> action, string machineNameOrId) where TMachine : class
+    {
+        using var name = BStrHandle.Allocate(machineNameOrId);
+        var (result, pointer) = find(name.DangerousGetHandle());
+        HResult.ThrowIfFailed(result, "IVirtualBox.FindMachine");
+        if (pointer == IntPtr.Zero) throw new InvalidOperationException($"VirtualBox returned no machine named or identified by '{machineNameOrId}'.");
+        var machine = marshal(pointer);
+        try { action(machine); }
+        finally { ComObjectMarshaller.Release(machine); }
+    }
+
+    private static void ValidateMachineNameOrId(string machineNameOrId)
+    {
+        if (string.IsNullOrWhiteSpace(machineNameOrId)) throw new ArgumentException("A machine name or UUID is required.", nameof(machineNameOrId));
+    }
+
+    private static void ValidateExtraData(string key, string value)
+    {
+        if (string.IsNullOrWhiteSpace(key)) throw new ArgumentException("An extra-data key is required.", nameof(key));
+        if (value is null) throw new ArgumentNullException(nameof(value));
+    }
+
     /// <summary>Gets immutable snapshots of configured cloud networks (VirtualBox 7.0 and later).</summary>
     public IReadOnlyList<VirtualBoxCloudNetwork> GetCloudNetworks()
     {

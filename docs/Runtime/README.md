@@ -16,6 +16,10 @@ This directory documents the version-neutral managed runtime and its PowerShell 
 
 - [Extension pack inventory, installation and removal](ExtensionPacks.md)
 
+## Metadata and settings
+
+- [Global and machine extra data](ExtraData.md)
+
 ## Other runtime areas
 
 - [COM marshalling and ownership](COM-Marshalling.md)
