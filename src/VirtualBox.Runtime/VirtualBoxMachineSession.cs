@@ -239,9 +239,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
         var result=create(session,executable.DangerousGetHandle(),argumentArray.DangerousGetHandle(),
             workingDirectoryValue?.DangerousGetHandle() ?? IntPtr.Zero,environmentArray.DangerousGetHandle(),
             flagsArray.DangerousGetHandle(),timeoutMilliseconds);
-        HResult.ThrowIfFailed(result.Result,"IGuestSession.ProcessCreate");
-        if(result.Pointer==IntPtr.Zero)throw new InvalidOperationException("IGuestSession.ProcessCreate succeeded but returned a null IProcess pointer.");
-        var lease=ComObjectLease<TProcess>.FromOwnedIUnknown(result.Pointer);
+        var lease=AdoptGuestInterface<TProcess>(result.Result,result.Pointer,"IGuestSession.ProcessCreate");
         try
         {
             var process=lease.Value;

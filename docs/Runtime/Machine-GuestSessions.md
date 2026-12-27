@@ -36,13 +36,14 @@ The session must remain open for the duration of the query. Disposing the guest 
 
 ## Guest process execution
 
-`VirtualBoxGuestSession.StartProcess()` launches a guest executable with an argument array (each argument is passed separately, not shell-concatenated) and returns an owned `VirtualBoxGuestProcess` handle. The handle exposes the guest PID, VirtualBox process status, exit code, `WaitForExit(timeoutMilliseconds)`, and `Terminate()`. Dispose the process handle when it is no longer needed.
+`VirtualBoxGuestSession.StartProcess()` launches a guest executable with an argument array (each argument is passed separately, not shell-concatenated) and returns an owned `VirtualBoxGuestProcess` handle. The handle exposes the guest PID, VirtualBox process status, exit code, `WaitForExit(timeoutMilliseconds)`, and `Terminate()`. Keep the guest session open while the process is active, and dispose the process handle when it is no longer needed.
 
 PowerShell exposes process creation as `Start-VBoxGuestProcess`, with `-WhatIf` and `-Confirm` support:
 
 ```powershell
 $process = Start-VBoxGuestProcess -Session $guestSession -ExecutablePath '/usr/bin/id' -ArgumentList @('-u') -TimeoutMilliseconds 30000
-if ($process.WaitForExit(30000)) { $process.ExitCode }
+if (Wait-VBoxGuestProcess -Process $process -TimeoutMilliseconds 30000) { $process.ExitCode }
+# If required: Stop-VBoxGuestProcess -Process $process -WhatIf
 $process.Dispose()
 ```
 
