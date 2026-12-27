@@ -45,6 +45,9 @@ public sealed class VirtualBoxHostSystemPropertiesContractTests
 
         AssertOutParameter(properties, "MinGuestRAM", typeof(uint));
         AssertOutParameter(properties, "MaxGuestRAM", typeof(uint));
+        AssertOutParameter(properties, "MinGuestVRAM", typeof(uint));
+        AssertOutParameter(properties, "MaxGuestVRAM", typeof(uint));
+        AssertOutParameter(properties, "InfoVDSize", typeof(long));
         AssertOutParameter(properties, "MinGuestCPUCount", typeof(uint));
         AssertOutParameter(properties, "MaxGuestCPUCount", typeof(uint));
         AssertOutParameter(properties, "MaxGuestMonitors", typeof(uint));

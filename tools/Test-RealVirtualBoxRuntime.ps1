@@ -240,6 +240,14 @@ try {
         }
         Write-Host "PASS: Connect-VirtualBox -ApiVersion selected VirtualBox $moduleReportedVersion."
 
+        $systemProperties = Get-VBoxSystemPropertiesInfo -Connection $moduleConnection
+        if ($systemProperties.MinGuestVRAM -le 0 -or
+            $systemProperties.MaxGuestVRAM -lt $systemProperties.MinGuestVRAM -or
+            $systemProperties.InfoVDSize -le 0) {
+            throw "Get-VBoxSystemPropertiesInfo returned invalid guest video-memory or virtual-disk limits: minVRAM=$($systemProperties.MinGuestVRAM), maxVRAM=$($systemProperties.MaxGuestVRAM), InfoVDSize=$($systemProperties.InfoVDSize)."
+        }
+        Write-Host "PASS: ISystemProperties MinGuestVRAM=$($systemProperties.MinGuestVRAM) MB, MaxGuestVRAM=$($systemProperties.MaxGuestVRAM) MB, InfoVDSize=$($systemProperties.InfoVDSize)."
+
         # Create a medium definition without allocating backing storage. This exercises
         # IVirtualBox.CreateMedium through the selected release's generated COM ABI.
         $createdMedium = $null
