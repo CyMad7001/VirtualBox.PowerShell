@@ -148,7 +148,9 @@
         'Get-VBoxMachineSerialPort',
         'Set-VBoxMachineSerialPort',
         'Get-VBoxMachineParallelPort',
-        'Set-VBoxMachineParallelPort'
+        'Set-VBoxMachineParallelPort',
+        'Get-VBoxMachineBootOrder',
+        'Set-VBoxMachineBootOrder'
     )
     CmdletsToExport = @()
     VariablesToExport = @()
