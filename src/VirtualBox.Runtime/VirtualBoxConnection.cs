@@ -959,6 +959,186 @@ public sealed class VirtualBoxConnection : IDisposable
         return ComSafeArrayMarshaller.ReadBstrArray(array);
     }
 
+    /// <summary>Creates a cloud profile and persists it with the selected provider.</summary>
+    public void CreateCloudProfile(string providerId, string profileName, IReadOnlyList<string> propertyNames, IReadOnlyList<string> propertyValues)
+    {
+        ValidateCloudProfileInputs(providerId, profileName, propertyNames, propertyValues);
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4": using (var root = GetRootInterface<VirtualBox.Interop.V6_1_4.IVirtualBox>()) ExecuteCloudProviderOperation(root.Value, v => { var hr = v.CloudProviderManager(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.ICloudProviderManager>(p), m => { var hr = m.Providers(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.ICloudProvider>(p), p => { var hr = p.Id(out var v); return (hr, v); }, provider => { using var name = BStrHandle.Allocate(profileName); using var names = ComSafeArrayMarshaller.CreateBstrArray(propertyNames); using var values = ComSafeArrayMarshaller.CreateBstrArray(propertyValues); HResult.ThrowIfFailed(provider.CreateProfile(name.DangerousGetHandle(), names.DangerousGetHandle(), values.DangerousGetHandle()), "ICloudProvider.CreateProfile"); HResult.ThrowIfFailed(provider.SaveProfiles(), "ICloudProvider.SaveProfiles"); }, providerId); break;
+            case "VirtualBox.Interop.V7_0_6": using (var root = GetRootInterface<VirtualBox.Interop.V7_0_6.IVirtualBox>()) ExecuteCloudProviderOperation(root.Value, v => { var hr = v.CloudProviderManager(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.ICloudProviderManager>(p), m => { var hr = m.Providers(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.ICloudProvider>(p), p => { var hr = p.Id(out var v); return (hr, v); }, provider => { using var name = BStrHandle.Allocate(profileName); using var names = ComSafeArrayMarshaller.CreateBstrArray(propertyNames); using var values = ComSafeArrayMarshaller.CreateBstrArray(propertyValues); HResult.ThrowIfFailed(provider.CreateProfile(name.DangerousGetHandle(), names.DangerousGetHandle(), values.DangerousGetHandle()), "ICloudProvider.CreateProfile"); HResult.ThrowIfFailed(provider.SaveProfiles(), "ICloudProvider.SaveProfiles"); }, providerId); break;
+            case "VirtualBox.Interop.V7_1_8": using (var root = GetRootInterface<VirtualBox.Interop.V7_1_8.IVirtualBox>()) ExecuteCloudProviderOperation(root.Value, v => { var hr = v.CloudProviderManager(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.ICloudProviderManager>(p), m => { var hr = m.Providers(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.ICloudProvider>(p), p => { var hr = p.Id(out var v); return (hr, v); }, provider => { using var name = BStrHandle.Allocate(profileName); using var names = ComSafeArrayMarshaller.CreateBstrArray(propertyNames); using var values = ComSafeArrayMarshaller.CreateBstrArray(propertyValues); HResult.ThrowIfFailed(provider.CreateProfile(name.DangerousGetHandle(), names.DangerousGetHandle(), values.DangerousGetHandle()), "ICloudProvider.CreateProfile"); HResult.ThrowIfFailed(provider.SaveProfiles(), "ICloudProvider.SaveProfiles"); }, providerId); break;
+            case "VirtualBox.Interop.V7_2_24": using (var root = GetRootInterface<VirtualBox.Interop.V7_2_24.IVirtualBox>()) ExecuteCloudProviderOperation(root.Value, v => { var hr = v.CloudProviderManager(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.ICloudProviderManager>(p), m => { var hr = m.Providers(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.ICloudProvider>(p), p => { var hr = p.Id(out var v); return (hr, v); }, provider => { using var name = BStrHandle.Allocate(profileName); using var names = ComSafeArrayMarshaller.CreateBstrArray(propertyNames); using var values = ComSafeArrayMarshaller.CreateBstrArray(propertyValues); HResult.ThrowIfFailed(provider.CreateProfile(name.DangerousGetHandle(), names.DangerousGetHandle(), values.DangerousGetHandle()), "ICloudProvider.CreateProfile"); HResult.ThrowIfFailed(provider.SaveProfiles(), "ICloudProvider.SaveProfiles"); }, providerId); break;
+            default: throw new NotSupportedException($"No cloud profile adapter is registered for '{_profile.InteropNamespace}'.");
+        }
+    }
+
+    /// <summary>Updates cloud profile properties and persists them with the selected provider.</summary>
+    public void SetCloudProfileProperties(string providerId, string profileName, IReadOnlyList<string> propertyNames, IReadOnlyList<string> propertyValues)
+    {
+        ValidateCloudProfileInputs(providerId, profileName, propertyNames, propertyValues);
+        if (propertyNames.Count == 0) throw new ArgumentException("At least one cloud profile property is required.", nameof(propertyNames));
+        void Update<TProvider, TProfile>(TProvider provider, Func<TProvider, IntPtr, (int Result, IntPtr Pointer)> getProfile, Func<IntPtr, TProfile> createProfile, Func<TProfile, IntPtr, IntPtr, int> setProperties, Func<TProvider, int> save)
+        {
+            using var name = BStrHandle.Allocate(profileName);
+            var result = getProfile(provider, name.DangerousGetHandle());
+            HResult.ThrowIfFailed(result.Result, "ICloudProvider.GetProfileByName");
+            if (result.Pointer == IntPtr.Zero) throw new InvalidOperationException($"Cloud profile '{profileName}' was not found for provider '{providerId}'.");
+            var profile = createProfile(result.Pointer);
+            try
+            {
+                using var names = ComSafeArrayMarshaller.CreateBstrArray(propertyNames);
+                using var values = ComSafeArrayMarshaller.CreateBstrArray(propertyValues);
+                HResult.ThrowIfFailed(setProperties(profile, names.DangerousGetHandle(), values.DangerousGetHandle()), "ICloudProfile.SetProperties");
+                HResult.ThrowIfFailed(save(provider), "ICloudProvider.SaveProfiles");
+            }
+            finally { ComObjectMarshaller.Release(profile); }
+        }
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4": using (var root = GetRootInterface<VirtualBox.Interop.V6_1_4.IVirtualBox>()) ExecuteCloudProviderOperation(root.Value, v => { var hr = v.CloudProviderManager(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.ICloudProviderManager>(p), m => { var hr = m.Providers(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.ICloudProvider>(p), p => { var hr = p.Id(out var v); return (hr, v); }, provider => Update(provider, (p,n) => { var hr = p.GetProfileByName(n, out var v); return (hr, v); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.ICloudProfile>(p), (p,n,v) => p.SetProperties(n,v), p => p.SaveProfiles()), providerId); break;
+            case "VirtualBox.Interop.V7_0_6": using (var root = GetRootInterface<VirtualBox.Interop.V7_0_6.IVirtualBox>()) ExecuteCloudProviderOperation(root.Value, v => { var hr = v.CloudProviderManager(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.ICloudProviderManager>(p), m => { var hr = m.Providers(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.ICloudProvider>(p), p => { var hr = p.Id(out var v); return (hr, v); }, provider => Update(provider, (p,n) => { var hr = p.GetProfileByName(n, out var v); return (hr, v); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.ICloudProfile>(p), (p,n,v) => p.SetProperties(n,v), p => p.SaveProfiles()), providerId); break;
+            case "VirtualBox.Interop.V7_1_8": using (var root = GetRootInterface<VirtualBox.Interop.V7_1_8.IVirtualBox>()) ExecuteCloudProviderOperation(root.Value, v => { var hr = v.CloudProviderManager(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.ICloudProviderManager>(p), m => { var hr = m.Providers(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.ICloudProvider>(p), p => { var hr = p.Id(out var v); return (hr, v); }, provider => Update(provider, (p,n) => { var hr = p.GetProfileByName(n, out var v); return (hr, v); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.ICloudProfile>(p), (p,n,v) => p.SetProperties(n,v), p => p.SaveProfiles()), providerId); break;
+            case "VirtualBox.Interop.V7_2_24": using (var root = GetRootInterface<VirtualBox.Interop.V7_2_24.IVirtualBox>()) ExecuteCloudProviderOperation(root.Value, v => { var hr = v.CloudProviderManager(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.ICloudProviderManager>(p), m => { var hr = m.Providers(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.ICloudProvider>(p), p => { var hr = p.Id(out var v); return (hr, v); }, provider => Update(provider, (p,n) => { var hr = p.GetProfileByName(n, out var v); return (hr, v); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.ICloudProfile>(p), (p,n,v) => p.SetProperties(n,v), p => p.SaveProfiles()), providerId); break;
+            default: throw new NotSupportedException($"No cloud profile adapter is registered for '{_profile.InteropNamespace}'.");
+        }
+    }
+
+    /// <summary>Removes a cloud profile and persists the provider's profile collection.</summary>
+    public void RemoveCloudProfile(string providerId, string profileName)
+    {
+        if (string.IsNullOrWhiteSpace(providerId)) throw new ArgumentException("A cloud provider ID is required.", nameof(providerId));
+        if (string.IsNullOrWhiteSpace(profileName)) throw new ArgumentException("A cloud profile name is required.", nameof(profileName));
+        void Remove<TProvider, TProfile>(TProvider provider, Func<TProvider, IntPtr, (int Result, IntPtr Pointer)> getProfile, Func<IntPtr, TProfile> createProfile, Func<TProfile, int> remove, Func<TProvider, int> save)
+        {
+            using var name = BStrHandle.Allocate(profileName);
+            var result = getProfile(provider, name.DangerousGetHandle());
+            HResult.ThrowIfFailed(result.Result, "ICloudProvider.GetProfileByName");
+            if (result.Pointer == IntPtr.Zero) throw new InvalidOperationException($"Cloud profile '{profileName}' was not found for provider '{providerId}'.");
+            var profile = createProfile(result.Pointer);
+            try { HResult.ThrowIfFailed(remove(profile), "ICloudProfile.Remove"); HResult.ThrowIfFailed(save(provider), "ICloudProvider.SaveProfiles"); }
+            finally { ComObjectMarshaller.Release(profile); }
+        }
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4": using (var root = GetRootInterface<VirtualBox.Interop.V6_1_4.IVirtualBox>()) ExecuteCloudProviderOperation(root.Value, v => { var hr = v.CloudProviderManager(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.ICloudProviderManager>(p), m => { var hr = m.Providers(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.ICloudProvider>(p), p => { var hr = p.Id(out var v); return (hr, v); }, provider => Remove(provider, (p,n) => { var hr = p.GetProfileByName(n, out var v); return (hr, v); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.ICloudProfile>(p), p => p.Remove(), p => p.SaveProfiles()), providerId); break;
+            case "VirtualBox.Interop.V7_0_6": using (var root = GetRootInterface<VirtualBox.Interop.V7_0_6.IVirtualBox>()) ExecuteCloudProviderOperation(root.Value, v => { var hr = v.CloudProviderManager(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.ICloudProviderManager>(p), m => { var hr = m.Providers(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.ICloudProvider>(p), p => { var hr = p.Id(out var v); return (hr, v); }, provider => Remove(provider, (p,n) => { var hr = p.GetProfileByName(n, out var v); return (hr, v); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.ICloudProfile>(p), p => p.Remove(), p => p.SaveProfiles()), providerId); break;
+            case "VirtualBox.Interop.V7_1_8": using (var root = GetRootInterface<VirtualBox.Interop.V7_1_8.IVirtualBox>()) ExecuteCloudProviderOperation(root.Value, v => { var hr = v.CloudProviderManager(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.ICloudProviderManager>(p), m => { var hr = m.Providers(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.ICloudProvider>(p), p => { var hr = p.Id(out var v); return (hr, v); }, provider => Remove(provider, (p,n) => { var hr = p.GetProfileByName(n, out var v); return (hr, v); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.ICloudProfile>(p), p => p.Remove(), p => p.SaveProfiles()), providerId); break;
+            case "VirtualBox.Interop.V7_2_24": using (var root = GetRootInterface<VirtualBox.Interop.V7_2_24.IVirtualBox>()) ExecuteCloudProviderOperation(root.Value, v => { var hr = v.CloudProviderManager(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.ICloudProviderManager>(p), m => { var hr = m.Providers(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.ICloudProvider>(p), p => { var hr = p.Id(out var v); return (hr, v); }, provider => Remove(provider, (p,n) => { var hr = p.GetProfileByName(n, out var v); return (hr, v); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.ICloudProfile>(p), p => p.Remove(), p => p.SaveProfiles()), providerId); break;
+            default: throw new NotSupportedException($"No cloud profile adapter is registered for '{_profile.InteropNamespace}'.");
+        }
+    }
+
+    private static void ValidateCloudProfileInputs(string providerId, string profileName, IReadOnlyList<string> propertyNames, IReadOnlyList<string> propertyValues)
+    {
+        if (string.IsNullOrWhiteSpace(providerId)) throw new ArgumentException("A cloud provider ID is required.", nameof(providerId));
+        if (string.IsNullOrWhiteSpace(profileName)) throw new ArgumentException("A cloud profile name is required.", nameof(profileName));
+        if (propertyNames is null) throw new ArgumentNullException(nameof(propertyNames));
+        if (propertyValues is null) throw new ArgumentNullException(nameof(propertyValues));
+        if (propertyNames.Count != propertyValues.Count) throw new ArgumentException("Cloud profile property names and values must have the same number of entries.");
+        if (propertyNames.Any(string.IsNullOrWhiteSpace)) throw new ArgumentException("Cloud profile property names cannot be blank.", nameof(propertyNames));
+        if (propertyNames.Distinct(StringComparer.OrdinalIgnoreCase).Count() != propertyNames.Count) throw new ArgumentException("Cloud profile property names must be unique.", nameof(propertyNames));
+    }
+
+    private static void ExecuteCloudProviderOperation<TVirtualBox, TManager, TProvider>(
+        TVirtualBox virtualBox, Func<TVirtualBox, (int Result, IntPtr Pointer)> getManager, Func<IntPtr, TManager> createManager,
+        Func<TManager, (int Result, IntPtr Pointer)> getProviders, Func<IntPtr, TProvider> createProvider,
+        Func<TProvider, (int Result, IntPtr Value)> getProviderId, Action<TProvider> action, string providerId)
+        where TManager : class where TProvider : class
+    {
+        var managerResult = getManager(virtualBox);
+        if (managerResult.Result < 0) { if (managerResult.Pointer != IntPtr.Zero) Marshal.Release(managerResult.Pointer); HResult.ThrowIfFailed(managerResult.Result, "IVirtualBox.CloudProviderManager"); }
+        if (managerResult.Pointer == IntPtr.Zero) throw new InvalidOperationException("VirtualBox returned no cloud provider manager.");
+        var manager = createManager(managerResult.Pointer);
+        try
+        {
+            var providerResult = getProviders(manager);
+            using var array = ComSafeArrayHandle.FromOwned(providerResult.Pointer);
+            HResult.ThrowIfFailed(providerResult.Result, "ICloudProviderManager.Providers");
+            var providers = ComSafeArrayMarshaller.ReadInterfaceArray<TProvider>(array);
+            TProvider? selected = null;
+            try
+            {
+                foreach (var provider in providers)
+                {
+                    if (string.Equals(ReadNatBstr(provider, getProviderId, "ICloudProvider.Id"), providerId, StringComparison.OrdinalIgnoreCase)) { selected = provider; break; }
+                }
+            }
+            finally { foreach (var provider in providers) if (!ReferenceEquals(provider, selected)) ComObjectMarshaller.Release(provider); }
+            if (selected is null) throw new KeyNotFoundException($"Cloud provider '{providerId}' was not found.");
+            try { action(selected); }
+            finally { ComObjectMarshaller.Release(selected); }
+        }
+        finally { ComObjectMarshaller.Release(manager); }
+    }
+
+    /// <summary>Gets profiles belonging to a cloud provider identified by its provider ID.</summary>
+    public IReadOnlyList<VirtualBoxCloudProfile> GetCloudProfiles(string providerId)
+    {
+        if (string.IsNullOrWhiteSpace(providerId)) throw new ArgumentException("A cloud provider ID is required.", nameof(providerId));
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4": using (var root = GetRootInterface<VirtualBox.Interop.V6_1_4.IVirtualBox>()) return GetCloudProfilesCore(root.Value, v => { var hr = v.CloudProviderManager(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.ICloudProviderManager>(p), m => { var hr = m.Providers(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.ICloudProvider>(p), p => { var hr = p.Id(out var v); return (hr, v); }, p => { var hr = p.Profiles(out var v); return (hr, v); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.ICloudProfile>(p), p => { var hr = p.Name(out var v); return (hr, v); }, p => { var hr = p.ProviderId(out var v); return (hr, v); }, providerId);
+            case "VirtualBox.Interop.V7_0_6": using (var root = GetRootInterface<VirtualBox.Interop.V7_0_6.IVirtualBox>()) return GetCloudProfilesCore(root.Value, v => { var hr = v.CloudProviderManager(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.ICloudProviderManager>(p), m => { var hr = m.Providers(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.ICloudProvider>(p), p => { var hr = p.Id(out var v); return (hr, v); }, p => { var hr = p.Profiles(out var v); return (hr, v); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.ICloudProfile>(p), p => { var hr = p.Name(out var v); return (hr, v); }, p => { var hr = p.ProviderId(out var v); return (hr, v); }, providerId);
+            case "VirtualBox.Interop.V7_1_8": using (var root = GetRootInterface<VirtualBox.Interop.V7_1_8.IVirtualBox>()) return GetCloudProfilesCore(root.Value, v => { var hr = v.CloudProviderManager(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.ICloudProviderManager>(p), m => { var hr = m.Providers(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.ICloudProvider>(p), p => { var hr = p.Id(out var v); return (hr, v); }, p => { var hr = p.Profiles(out var v); return (hr, v); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.ICloudProfile>(p), p => { var hr = p.Name(out var v); return (hr, v); }, p => { var hr = p.ProviderId(out var v); return (hr, v); }, providerId);
+            case "VirtualBox.Interop.V7_2_24": using (var root = GetRootInterface<VirtualBox.Interop.V7_2_24.IVirtualBox>()) return GetCloudProfilesCore(root.Value, v => { var hr = v.CloudProviderManager(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.ICloudProviderManager>(p), m => { var hr = m.Providers(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.ICloudProvider>(p), p => { var hr = p.Id(out var v); return (hr, v); }, p => { var hr = p.Profiles(out var v); return (hr, v); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.ICloudProfile>(p), p => { var hr = p.Name(out var v); return (hr, v); }, p => { var hr = p.ProviderId(out var v); return (hr, v); }, providerId);
+            default: throw new NotSupportedException($"No cloud profile adapter is registered for '{_profile.InteropNamespace}'.");
+        }
+    }
+
+    private static IReadOnlyList<VirtualBoxCloudProfile> GetCloudProfilesCore<TVirtualBox, TManager, TProvider, TProfile>(
+        TVirtualBox virtualBox, Func<TVirtualBox, (int Result, IntPtr Pointer)> getManager, Func<IntPtr, TManager> createManager,
+        Func<TManager, (int Result, IntPtr Pointer)> getProviders, Func<IntPtr, TProvider> createProvider,
+        Func<TProvider, (int Result, IntPtr Value)> getProviderId, Func<TProvider, (int Result, IntPtr Pointer)> getProfiles,
+        Func<IntPtr, TProfile> createProfile, Func<TProfile, (int Result, IntPtr Value)> getName,
+        Func<TProfile, (int Result, IntPtr Value)> getProfileProviderId, string providerId)
+        where TManager : class where TProvider : class where TProfile : class
+    {
+        var managerResult = getManager(virtualBox);
+        if (managerResult.Result < 0) { if (managerResult.Pointer != IntPtr.Zero) Marshal.Release(managerResult.Pointer); HResult.ThrowIfFailed(managerResult.Result, "IVirtualBox.CloudProviderManager"); }
+        if (managerResult.Pointer == IntPtr.Zero) throw new InvalidOperationException("VirtualBox returned no cloud provider manager.");
+        var manager = createManager(managerResult.Pointer);
+        try
+        {
+            var providerResult = getProviders(manager);
+            using var providerArray = ComSafeArrayHandle.FromOwned(providerResult.Pointer);
+            HResult.ThrowIfFailed(providerResult.Result, "ICloudProviderManager.Providers");
+            var providers = ComSafeArrayMarshaller.ReadInterfaceArray<TProvider>(providerArray);
+            try
+            {
+                foreach (var provider in providers)
+                {
+                    var id = ReadNatBstr(provider, getProviderId, "ICloudProvider.Id");
+                    if (string.Equals(id, providerId, StringComparison.OrdinalIgnoreCase))
+                        return ReadCloudProfiles(provider, getProfiles, createProfile, getName, getProfileProviderId);
+                }
+                throw new KeyNotFoundException($"Cloud provider '{providerId}' was not found.");
+            }
+            finally { foreach (var provider in providers) ComObjectMarshaller.Release(provider); }
+        }
+        finally { ComObjectMarshaller.Release(manager); }
+    }
+
+    private static IReadOnlyList<VirtualBoxCloudProfile> ReadCloudProfiles<TProvider, TProfile>(TProvider provider,
+        Func<TProvider, (int Result, IntPtr Pointer)> getProfiles, Func<IntPtr, TProfile> createProfile,
+        Func<TProfile, (int Result, IntPtr Value)> getName, Func<TProfile, (int Result, IntPtr Value)> getProviderId)
+        where TProfile : class
+    {
+        var result = getProfiles(provider);
+        using var array = ComSafeArrayHandle.FromOwned(result.Pointer);
+        HResult.ThrowIfFailed(result.Result, "ICloudProvider.Profiles");
+        var profiles = ComSafeArrayMarshaller.ReadInterfaceArray<TProfile>(array);
+        try
+        {
+            var snapshots = new List<VirtualBoxCloudProfile>(profiles.Count);
+            foreach (var profile in profiles)
+                snapshots.Add(new VirtualBoxCloudProfile(ReadNatBstr(profile, getName, "ICloudProfile.Name"),
+                    ReadNatBstr(profile, getProviderId, "ICloudProfile.ProviderId")));
+            return snapshots.AsReadOnly();
+        }
+        finally { foreach (var profile in profiles) ComObjectMarshaller.Release(profile); }
+    }
+
     /// <summary>Gets immutable snapshots of configured cloud networks (VirtualBox 7.0 and later).</summary>
     public IReadOnlyList<VirtualBoxCloudNetwork> GetCloudNetworks()
     {
