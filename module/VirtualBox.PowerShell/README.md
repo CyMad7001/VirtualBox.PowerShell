@@ -138,7 +138,7 @@ $hostInfo = Get-VBoxHostInfo
 $hostInfo | Format-List ProcessorCount, ProcessorCoreCount, ProcessorOnlineCoreCount, MemorySize, MemoryAvailable, OperatingSystem, OSVersion
 
 $systemInfo = Get-VBoxSystemPropertiesInfo
-$systemInfo | Format-List MinGuestRAM, MaxGuestRAM, MinGuestVRAM, MaxGuestVRAM, InfoVDSize, MinGuestCPUCount, MaxGuestCPUCount, DefaultMachineFolder, DefaultHardDiskFormat
+$systemInfo | Format-List MinGuestRAM, MaxGuestRAM, MinGuestVRAM, MaxGuestVRAM, InfoVDSize, FreeDiskSpaceWarning, FreeDiskSpacePercentWarning, FreeDiskSpaceError, FreeDiskSpacePercentError, LogHistoryCount, MinGuestCPUCount, MaxGuestCPUCount, DefaultMachineFolder, DefaultHardDiskFormat, LoggingLevel, VRDEAuthLibrary, WebServiceAuthLibrary, DefaultVRDEExtPack, AutostartDatabasePath, DefaultAdditionsISO, DefaultFrontend, ProxyURL
 ```
 
 These snapshots are read-only and release-neutral across the supported 6.1, 7.0, 7.1 and 7.2 runtime adapters. `Get-VBoxHost` and `Get-VBoxSystemProperties` remain available for callers that need the underlying COM objects.

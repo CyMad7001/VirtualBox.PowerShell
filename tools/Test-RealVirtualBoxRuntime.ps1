@@ -246,6 +246,8 @@ try {
             throw "Get-VBoxSystemPropertiesInfo returned invalid guest video-memory or virtual-disk limits: minVRAM=$($systemProperties.MinGuestVRAM), maxVRAM=$($systemProperties.MaxGuestVRAM), InfoVDSize=$($systemProperties.InfoVDSize)."
         }
         Write-Host "PASS: ISystemProperties MinGuestVRAM=$($systemProperties.MinGuestVRAM) MB, MaxGuestVRAM=$($systemProperties.MaxGuestVRAM) MB, InfoVDSize=$($systemProperties.InfoVDSize)."
+        Write-Host "PASS: ISystemProperties disk thresholds warning=$($systemProperties.FreeDiskSpaceWarning)/$($systemProperties.FreeDiskSpacePercentWarning)% error=$($systemProperties.FreeDiskSpaceError)/$($systemProperties.FreeDiskSpacePercentError)% and log history=$($systemProperties.LogHistoryCount)."
+        Write-Host "PASS: ISystemProperties defaults logging=$($systemProperties.LoggingLevel), VRDE auth=$($systemProperties.VRDEAuthLibrary), web-service auth=$($systemProperties.WebServiceAuthLibrary), VRDE pack=$($systemProperties.DefaultVRDEExtPack), autostart=$($systemProperties.AutostartDatabasePath), additions ISO=$($systemProperties.DefaultAdditionsISO), frontend=$($systemProperties.DefaultFrontend), proxy URL=$($systemProperties.ProxyURL)."
 
         # Create a medium definition without allocating backing storage. This exercises
         # IVirtualBox.CreateMedium through the selected release's generated COM ABI.
