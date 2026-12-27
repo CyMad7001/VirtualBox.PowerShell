@@ -129,7 +129,16 @@ public sealed class VirtualBoxMachineSession : IDisposable
             s=>{var hr=s.Timeout(out var v);return(hr,v);},s=>{var hr=s.Status(out var v);return(hr,v.ToString());},
             (s,path,follow)=>{var hr=s.FileExists(path,follow,out var exists);return(hr,exists);},
             (s,path,follow)=>{var hr=s.DirectoryExists(path,follow,out var exists);return(hr,exists);},
-            (s,path,follow)=>{var hr=s.FileQuerySize(path,follow,out var size);return(hr,size);});
+            (s,path,follow)=>{var hr=s.FileQuerySize(path,follow,out var size);return(hr,size);},
+            startProcess: (s,executable,args,workingDirectory,timeout)=>{
+                if (workingDirectory is not null) throw new NotSupportedException("Guest process working-directory selection requires VirtualBox 7.0 or later.");
+                return CreateGuestProcess<VirtualBox.Interop.V6_1_4.IGuestSession,VirtualBox.Interop.V6_1_4.IProcess>(s,(s,exe,args,cwd,env,flags,timeout)=>{var hr=s.ProcessCreate(exe,args,env,flags,timeout,out var process);return(hr,process);},executable,args,workingDirectory,timeout,
+                    p=>{var hr=p.PID(out var value);return(hr,value);},
+                    p=>{var hr=p.Status(out var value);return(hr,(int)value);},
+                    p=>{var hr=p.ExitCode(out var value);return(hr,value);},
+                    (p,waitFor,waitTimeout)=>{var hr=p.WaitFor(waitFor,waitTimeout,out var reason);return(hr,(int)reason);},
+                    p=>p.Terminate());
+            });
 
     private static VirtualBoxGuestSession CreateGuestSession(VirtualBox.Interop.V7_0_6.IGuest guest,string user,string password,string domain,string name) =>
         CreateGuestSessionCore<VirtualBox.Interop.V7_0_6.IGuest,VirtualBox.Interop.V7_0_6.IGuestSession>(guest,user,password,domain,name,
@@ -139,7 +148,16 @@ public sealed class VirtualBoxMachineSession : IDisposable
             (s,path,follow)=>{var hr=s.FileExists(path,follow,out var exists);return(hr,exists);},
             (s,path,follow)=>{var hr=s.DirectoryExists(path,follow,out var exists);return(hr,exists);},
             (s,path,follow)=>{var hr=s.FileQuerySize(path,follow,out var size);return(hr,size);},
-            (s,path)=>{var hr=s.FsQueryFreeSpace(path,out var freeSpace);return(hr,freeSpace);});
+            (s,path)=>{var hr=s.FsQueryFreeSpace(path,out var freeSpace);return(hr,freeSpace);},
+            (s,executable,args,workingDirectory,timeout)=>{
+                if (workingDirectory is not null) throw new NotSupportedException("Guest process working-directory selection requires VirtualBox 7.0 or later.");
+                return CreateGuestProcess<VirtualBox.Interop.V7_0_6.IGuestSession,VirtualBox.Interop.V7_0_6.IProcess>(s,(s,exe,args,cwd,env,flags,timeout)=>{var hr=s.ProcessCreate(exe,args,env,flags,timeout,out var process);return(hr,process);},executable,args,workingDirectory,timeout,
+                    p=>{var hr=p.PID(out var value);return(hr,value);},
+                    p=>{var hr=p.Status(out var value);return(hr,(int)value);},
+                    p=>{var hr=p.ExitCode(out var value);return(hr,value);},
+                    (p,waitFor,waitTimeout)=>{var hr=p.WaitFor(waitFor,waitTimeout,out var reason);return(hr,(int)reason);},
+                    p=>p.Terminate());
+            });
 
     private static VirtualBoxGuestSession CreateGuestSession(VirtualBox.Interop.V7_1_8.IGuest guest,string user,string password,string domain,string name) =>
         CreateGuestSessionCore<VirtualBox.Interop.V7_1_8.IGuest,VirtualBox.Interop.V7_1_8.IGuestSession>(guest,user,password,domain,name,
@@ -149,7 +167,16 @@ public sealed class VirtualBoxMachineSession : IDisposable
             (s,path,follow)=>{var hr=s.FileExists(path,follow,out var exists);return(hr,exists);},
             (s,path,follow)=>{var hr=s.DirectoryExists(path,follow,out var exists);return(hr,exists);},
             (s,path,follow)=>{var hr=s.FileQuerySize(path,follow,out var size);return(hr,size);},
-            (s,path)=>{var hr=s.FsQueryFreeSpace(path,out var freeSpace);return(hr,freeSpace);});
+            (s,path)=>{var hr=s.FsQueryFreeSpace(path,out var freeSpace);return(hr,freeSpace);},
+            (s,executable,args,workingDirectory,timeout)=>{
+                
+                return CreateGuestProcess<VirtualBox.Interop.V7_1_8.IGuestSession,VirtualBox.Interop.V7_1_8.IProcess>(s,(s,exe,args,cwd,env,flags,timeout)=>{var hr=s.ProcessCreate(exe,args,cwd,env,flags,timeout,out var process);return(hr,process);},executable,args,workingDirectory,timeout,
+                    p=>{var hr=p.PID(out var value);return(hr,value);},
+                    p=>{var hr=p.Status(out var value);return(hr,(int)value);},
+                    p=>{var hr=p.ExitCode(out var value);return(hr,value);},
+                    (p,waitFor,waitTimeout)=>{var hr=p.WaitFor(waitFor,waitTimeout,out var reason);return(hr,(int)reason);},
+                    p=>p.Terminate());
+            });
 
     private static VirtualBoxGuestSession CreateGuestSession(VirtualBox.Interop.V7_2_24.IGuest guest,string user,string password,string domain,string name) =>
         CreateGuestSessionCore<VirtualBox.Interop.V7_2_24.IGuest,VirtualBox.Interop.V7_2_24.IGuestSession>(guest,user,password,domain,name,
@@ -159,7 +186,16 @@ public sealed class VirtualBoxMachineSession : IDisposable
             (s,path,follow)=>{var hr=s.FileExists(path,follow,out var exists);return(hr,exists);},
             (s,path,follow)=>{var hr=s.DirectoryExists(path,follow,out var exists);return(hr,exists);},
             (s,path,follow)=>{var hr=s.FileQuerySize(path,follow,out var size);return(hr,size);},
-            (s,path)=>{var hr=s.FsQueryFreeSpace(path,out var freeSpace);return(hr,freeSpace);});
+            (s,path)=>{var hr=s.FsQueryFreeSpace(path,out var freeSpace);return(hr,freeSpace);},
+            (s,executable,args,workingDirectory,timeout)=>{
+                
+                return CreateGuestProcess<VirtualBox.Interop.V7_2_24.IGuestSession,VirtualBox.Interop.V7_2_24.IProcess>(s,(s,exe,args,cwd,env,flags,timeout)=>{var hr=s.ProcessCreate(exe,args,cwd,env,flags,timeout,out var process);return(hr,process);},executable,args,workingDirectory,timeout,
+                    p=>{var hr=p.PID(out var value);return(hr,value);},
+                    p=>{var hr=p.Status(out var value);return(hr,(int)value);},
+                    p=>{var hr=p.ExitCode(out var value);return(hr,value);},
+                    (p,waitFor,waitTimeout)=>{var hr=p.WaitFor(waitFor,waitTimeout,out var reason);return(hr,(int)reason);},
+                    p=>p.Terminate());
+            });
 
     private static VirtualBoxGuestSession CreateGuestSessionCore<TGuest,TGuestSession>(TGuest guest,string user,string password,string domain,string name,
         Func<TGuest,IntPtr,IntPtr,IntPtr,IntPtr,(int Result,IntPtr Pointer)> create,Func<TGuestSession,int> close,
@@ -169,7 +205,8 @@ public sealed class VirtualBoxMachineSession : IDisposable
         Func<TGuestSession,IntPtr,int,(int Result,int Exists)> fileExists,
         Func<TGuestSession,IntPtr,int,(int Result,int Exists)> directoryExists,
         Func<TGuestSession,IntPtr,int,(int Result,long Size)> fileQuerySize,
-        Func<TGuestSession,IntPtr,(int Result,long FreeSpace)>? queryFreeSpace = null) where TGuestSession:class
+        Func<TGuestSession,IntPtr,(int Result,long FreeSpace)>? queryFreeSpace = null,
+        Func<TGuestSession,string,string[],string?,uint,VirtualBoxGuestProcess>? startProcess = null) where TGuestSession:class
     {
         using var userValue=BStrHandle.Allocate(user);
         using var passwordValue=BStrHandle.Allocate(password);
@@ -183,7 +220,39 @@ public sealed class VirtualBoxMachineSession : IDisposable
             path=>QueryGuestPath(session.Value,path,fileExists,"IGuestSession.FileExists"),
             path=>QueryGuestPath(session.Value,path,directoryExists,"IGuestSession.DirectoryExists"),
             path=>QueryGuestFileSize(session.Value,path,fileQuerySize),
-            queryFreeSpace is null ? null : path=>QueryGuestFreeSpace(session.Value,path,queryFreeSpace));
+            queryFreeSpace is null ? null : path=>QueryGuestFreeSpace(session.Value,path,queryFreeSpace),
+            startProcess is null ? null : (executable,args,workingDirectory,timeout)=>startProcess(session.Value,executable,args,workingDirectory,timeout));
+    }
+
+    private static VirtualBoxGuestProcess CreateGuestProcess<TGuestSession,TProcess>(TGuestSession session,
+        Func<TGuestSession,IntPtr,IntPtr,IntPtr,IntPtr,IntPtr,uint,(int Result,IntPtr Pointer)> create,
+        string executablePath,string[] arguments,string? workingDirectory,uint timeoutMilliseconds,
+        Func<TProcess,(int Result,uint Value)> getProcessId,Func<TProcess,(int Result,int Value)> getStatus,
+        Func<TProcess,(int Result,int Value)> getExitCode,Func<TProcess,uint,uint,(int Result,int Reason)> waitFor,
+        Func<TProcess,int> terminate) where TProcess:class
+    {
+        using var executable=BStrHandle.Allocate(executablePath);
+        using var argumentArray=ComSafeArrayMarshaller.CreateBstrArray(arguments);
+        using var environmentArray=ComSafeArrayMarshaller.CreateBstrArray(Array.Empty<string>());
+        using var flagsArray=ComSafeArrayMarshaller.CreateBstrArray(Array.Empty<string>());
+        using var workingDirectoryValue=workingDirectory is null ? null : BStrHandle.Allocate(workingDirectory);
+        var result=create(session,executable.DangerousGetHandle(),argumentArray.DangerousGetHandle(),
+            workingDirectoryValue?.DangerousGetHandle() ?? IntPtr.Zero,environmentArray.DangerousGetHandle(),
+            flagsArray.DangerousGetHandle(),timeoutMilliseconds);
+        HResult.ThrowIfFailed(result.Result,"IGuestSession.ProcessCreate");
+        if(result.Pointer==IntPtr.Zero)throw new InvalidOperationException("IGuestSession.ProcessCreate succeeded but returned a null IProcess pointer.");
+        var lease=ComObjectLease<TProcess>.FromOwnedIUnknown(result.Pointer);
+        try
+        {
+            var process=lease.Value;
+            return new VirtualBoxGuestProcess(lease,
+                ()=>{var value=getProcessId(process);HResult.ThrowIfFailed(value.Result,"IProcess.PID");return value.Value;},
+                ()=>{var value=getStatus(process);HResult.ThrowIfFailed(value.Result,"IProcess.Status");return value.Value;},
+                ()=>{var value=getExitCode(process);HResult.ThrowIfFailed(value.Result,"IProcess.ExitCode");return value.Value;},
+                (waitForFlags,waitTimeout)=>{var value=waitFor(process,waitForFlags,waitTimeout);HResult.ThrowIfFailed(value.Result,"IProcess.WaitFor");return value.Reason;},
+                ()=>HResult.ThrowIfFailed(terminate(process),"IProcess.Terminate"));
+        }
+        catch { lease.Dispose(); throw; }
     }
 
     private static long QueryGuestFreeSpace<TGuestSession>(TGuestSession session,string path,

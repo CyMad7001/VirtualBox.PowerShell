@@ -33,3 +33,17 @@ Get-VBoxGuestFreeSpace -Session $guestSession -Path '/var/log'
 ```
 
 The session must remain open for the duration of the query. Disposing the guest session or its parent machine session prevents further queries. `IGuestSession.FileExists`, `DirectoryExists` and `FileQuerySize` ABI signatures are verified; `FsQueryFreeSpace` is verified for VirtualBox 7.0.6, 7.1.8 and 7.2.24 only for VirtualBox 6.1.4, 7.0.6, 7.1.8 and 7.2.24.
+
+## Guest process execution
+
+`VirtualBoxGuestSession.StartProcess()` launches a guest executable with an argument array (each argument is passed separately, not shell-concatenated) and returns an owned `VirtualBoxGuestProcess` handle. The handle exposes the guest PID, VirtualBox process status, exit code, `WaitForExit(timeoutMilliseconds)`, and `Terminate()`. Dispose the process handle when it is no longer needed.
+
+PowerShell exposes process creation as `Start-VBoxGuestProcess`, with `-WhatIf` and `-Confirm` support:
+
+```powershell
+$process = Start-VBoxGuestProcess -Session $guestSession -ExecutablePath '/usr/bin/id' -ArgumentList @('-u') -TimeoutMilliseconds 30000
+if ($process.WaitForExit(30000)) { $process.ExitCode }
+$process.Dispose()
+```
+
+VirtualBox 7.1 and later supports `-WorkingDirectory`. VirtualBox 6.1 and 7.0 do not expose the working-directory argument and reject it explicitly. Process creation uses empty environment-change and process-flag arrays by default; stdout/stderr capture and environment overrides are not enabled by this cmdlet yet.
