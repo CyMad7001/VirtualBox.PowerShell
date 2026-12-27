@@ -66,7 +66,7 @@ The generator requires a compatible reconciliation report and complete vtable la
 
 `tools/Test-RealVirtualBoxComInventory.ps1` uses the official VirtualBox 7.2.24 SDK type library to reconcile, generate and compile the complete 7.2.24 interop source on Windows. The checked-in generated interop surface includes release-specific interface namespaces for 6.1.4, 7.0.6, 7.1.8 and 7.2.24. The `VirtualBox.Interop` project builds for `netstandard2.0` (Windows PowerShell 5.1 compatibility) and `net8.0` (PowerShell 7.4+). CI regenerates the 7.2.24 source from the official SDK TLB and XIDL, compares it with the checked-in file, and compiles both target frameworks.
 
-The runtime adapter factory selects the matching COM interface family for VirtualBox 6.1, 7.0, 7.1 or 7.2; it does not cast one release's interface pointer to another release's IID/vtable. The Windows real-runtime workflow validates against pinned installations of VirtualBox 6.1.50, 7.0.20, 7.1.8 and 7.2.24. The current version-neutral runtime surface includes connection and machine discovery, host and system-property inspection, machine configuration/state, launch, power-down, pause, resume, reset, guest ACPI power/sleep button events and guest ACPI/power-button status queries, VM session/process diagnostics, save-state, snapshots and progress/session lifetime handling. This is not yet a complete managed projection of every Main API member.
+The runtime adapter factory selects the matching COM interface family for VirtualBox 6.1, 7.0, 7.1 or 7.2; it does not cast one release's interface pointer to another release's IID/vtable. The Windows real-runtime workflow validates against pinned installations of VirtualBox 6.1.50, 7.0.20, 7.1.8 and 7.2.24. The current version-neutral runtime surface includes connection and machine discovery, host and system-property inspection, machine configuration/state, launch, power-down, pause, resume, reset, guest ACPI power/sleep button events and guest ACPI/power-button status queries, VM session/process diagnostics, save-state, snapshots and progress/session lifetime handling. Network administration includes host interfaces, DHCP servers, NAT networks and port forwarding, plus VirtualBox 7+ host-only networks. Extension-pack inventory/install/removal and cloud network/provider/profile inventory and profile configuration are also exposed. This is not yet a complete managed projection of every Main API member.
 
 
 ### Accessing the full release-specific COM surface
@@ -119,6 +119,17 @@ using (var start = target.Launch("headless"))
 ```
 
 The runtime uses separate strongly typed adapters for the generated `VirtualBox.Interop.V6_1_4`, `V7_0_6`, `V7_1_8` and `V7_2_24` interface sets, while keeping the public machine/connection contracts version-neutral. Raw COM access remains available through the wrapper raw-object members for advanced scenarios. SAFEARRAY helpers currently support one-dimensional BSTR and interface arrays; other array shapes and element types remain explicit low-level work. The generated API catalog describes the wider Main API, but catalog entries are not automatically callable managed wrappers.
+
+## Runtime feature guides
+
+The version-neutral managed runtime and PowerShell cmdlets have focused guides:
+
+- [DHCP servers](docs/Runtime/DhcpServers.md)
+- [NAT networks and port forwarding](docs/Runtime/NatNetworks.md)
+- [Host networking](docs/Runtime/HostNetworking.md) and [host-only networks](docs/Runtime/HostOnlyNetworks.md)
+- [Extension packs](docs/Runtime/ExtensionPacks.md)
+- [Cloud networks](docs/Runtime/CloudNetworks.md), [cloud providers](docs/Runtime/CloudProviders.md), and [cloud profiles](docs/Runtime/CloudProfiles.md)
+- [All runtime guides](docs/Runtime/README.md)
 
 ## PowerShell module
 
