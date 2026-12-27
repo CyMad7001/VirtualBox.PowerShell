@@ -1,19 +1,20 @@
-# Live guest information and machine sessions
+# Authenticated guest sessions
 
-`VirtualBoxMachine.OpenSession()` acquires a shared lock on a running VM through the VirtualBoxClient session API, then obtains the console and guest interfaces. The returned `VirtualBoxMachineSession` owns the COM leases and unlocks the machine before releasing them when disposed.
+`VirtualBoxMachineSession.CreateGuestSession(user, password, domain, name)` creates an authenticated `IGuestSession` for the live guest. Credentials are marshalled as temporary BSTR values; the password is not retained in the returned object. `VirtualBoxGuestSession.GetInformation()` exposes the session user, domain, name, timeout and status.
 
-`VirtualBoxMachineSession.GetGuestInformation()` returns an immutable snapshot containing the guest OS type, Guest Additions version/revision and Additions run level. This is live console data, distinct from the persistent guest properties stored on a machine.
-
-PowerShell exposes `Open-VBoxMachineSession`, `Get-VBoxGuestInformation` and `Close-VBoxMachineSession`:
+PowerShell uses `PSCredential` so callers do not need to pass a plaintext password literal:
 
 ```powershell
 $machineSession = Open-VBoxMachineSession -Machine (Get-VBoxMachine -Name 'BuildAgent')
+$credential = Get-Credential
+$guestSession = New-VBoxGuestSession -MachineSession $machineSession -Credential $credential
 try {
-    Get-VBoxGuestInformation -Session $machineSession
+    Get-VBoxGuestSessionInformation -Session $guestSession
 }
 finally {
+    Close-VBoxGuestSession -Session $guestSession
     Close-VBoxMachineSession -Session $machineSession
 }
 ```
 
-VirtualBox 6.1, 7.0, 7.1 and 7.2 use the same client/session/console/guest method signatures. The runtime activates `VirtualBox.VirtualBoxClient`, locks the machine with `LockType.Shared`, and uses the release-matched `IVirtualBoxClient`, `ISession`, `IConsole` and `IGuest` interfaces. Session disposal is idempotent and releases all owned COM leases even if unlocking fails.
+Guest sessions are registered as children of the machine session. Disposing the machine session closes every child guest session before unlocking the VM, then releases the console and guest COM references. Both child and parent disposal are idempotent. The `IGuest.CreateSession` and `IGuestSession` signatures are verified for VirtualBox 6.1.4, 7.0.6, 7.1.8 and 7.2.24.

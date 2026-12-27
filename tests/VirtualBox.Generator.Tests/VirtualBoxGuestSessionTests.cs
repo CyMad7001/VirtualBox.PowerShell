@@ -1,0 +1,71 @@
+using System;
+using System.Collections.Generic;
+using VirtualBox.Runtime;
+using Xunit;
+
+namespace VirtualBox.Generator.Tests;
+
+public sealed class VirtualBoxGuestSessionTests
+{
+    [Fact]
+    public void GuestSessionInformationIsImmutable()
+    {
+        var value=new VirtualBoxGuestSessionInformation("builder","EXAMPLE","PowerShell",60000,"Started");
+        Assert.Equal("builder",value.User);Assert.Equal("EXAMPLE",value.Domain);Assert.Equal("PowerShell",value.Name);Assert.Equal((uint)60000,value.Timeout);Assert.Equal("Started",value.Status);
+        Assert.All(typeof(VirtualBoxGuestSessionInformation).GetProperties(),p=>Assert.False(p.CanWrite));
+    }
+
+    [Fact]
+    public void AllReleaseContractsExposeGuestSessionCreationAndStatus()
+    {
+        AssertRelease(typeof(VirtualBox.Interop.V6_1_4.IGuest),typeof(VirtualBox.Interop.V6_1_4.IGuestSession),typeof(VirtualBox.Interop.V6_1_4.GuestSessionStatus));
+        AssertRelease(typeof(VirtualBox.Interop.V7_0_6.IGuest),typeof(VirtualBox.Interop.V7_0_6.IGuestSession),typeof(VirtualBox.Interop.V7_0_6.GuestSessionStatus));
+        AssertRelease(typeof(VirtualBox.Interop.V7_1_8.IGuest),typeof(VirtualBox.Interop.V7_1_8.IGuestSession),typeof(VirtualBox.Interop.V7_1_8.GuestSessionStatus));
+        AssertRelease(typeof(VirtualBox.Interop.V7_2_24.IGuest),typeof(VirtualBox.Interop.V7_2_24.IGuestSession),typeof(VirtualBox.Interop.V7_2_24.GuestSessionStatus));
+    }
+    private static void AssertRelease(Type guest,Type session,Type status)
+    {
+        var create=guest.GetMethod("CreateSession",new[]{typeof(IntPtr),typeof(IntPtr),typeof(IntPtr),typeof(IntPtr),typeof(IntPtr).MakeByRefType()});
+        Assert.NotNull(create);Assert.Equal(typeof(int),create!.ReturnType);
+        var close=session.GetMethod("Close",Type.EmptyTypes);Assert.NotNull(close);Assert.Equal(typeof(int),close!.ReturnType);
+        AssertOut(session,"User",typeof(IntPtr));AssertOut(session,"Domain",typeof(IntPtr));AssertOut(session,"Name",typeof(IntPtr));
+        AssertOut(session,"Timeout",typeof(uint));AssertOut(session,"Status",status);
+    }
+    private static void AssertOut(Type type,string name,Type valueType)
+    {var method=type.GetMethod(name,new[]{valueType.MakeByRefType()});Assert.NotNull(method);Assert.Equal(typeof(int),method!.ReturnType);}
+
+    [Fact]
+    public void MachineSessionExposesGuestSessionCreation()
+    {var method=typeof(VirtualBoxMachineSession).GetMethod(nameof(VirtualBoxMachineSession.CreateGuestSession));Assert.NotNull(method);Assert.Equal(typeof(VirtualBoxGuestSession),method!.ReturnType);Assert.Equal(4,method.GetParameters().Length);}
+
+    [Fact]
+    public void GuestSessionDisposalClosesAndReleasesExactlyOnce()
+    {
+        var events=new List<string>();var lease=new DisposableProbe();
+        var child=new VirtualBoxGuestSession(lease,()=>events.Add("close"),()=>new VirtualBoxGuestSessionInformation("u","d","n",1,"Started"));
+        child.Dispose();child.Dispose();Assert.Equal(new[]{"close"},events);Assert.Equal(1,lease.DisposeCount);
+        Assert.Throws<ObjectDisposedException>(()=>child.GetInformation());
+    }
+
+    [Fact]
+    public void MachineSessionClosesChildGuestSessionsBeforeUnlocking()
+    {
+        var events=new List<string>();var parentLease=new DisposableProbe();var childLease=new DisposableProbe();
+        var child=new VirtualBoxGuestSession(childLease,()=>events.Add("guest-close"),()=>new VirtualBoxGuestSessionInformation("u","d","n",1,"Started"));
+        var parent=new VirtualBoxMachineSession(new IDisposable[]{parentLease},()=>events.Add("machine-unlock"),
+            ()=>new VirtualBoxGuestInformation("os","v",1,"Userland"),(_,_,_,_)=>child);
+        parent.CreateGuestSession("user","secret","domain","name");
+        parent.Dispose();parent.Dispose();
+        Assert.Equal(new[]{"guest-close","machine-unlock"},events);Assert.Equal(1,childLease.DisposeCount);Assert.Equal(1,parentLease.DisposeCount);
+    }
+
+    [Fact]
+    public void GuestSessionCreationRejectsMissingIdentityBeforeCallingFactory()
+    {
+        var called=false;var parent=new VirtualBoxMachineSession(new IDisposable[]{new DisposableProbe()},()=>{},
+            ()=>new VirtualBoxGuestInformation("os","v",1,"Userland"),(_,_,_,_)=>{called=true;throw new InvalidOperationException();});
+        Assert.Throws<ArgumentException>(()=>parent.CreateGuestSession(" ","p","d","n"));Assert.False(called);parent.Dispose();
+    }
+
+    private sealed class DisposableProbe:IDisposable{public int DisposeCount{get;private set;}public void Dispose()=>DisposeCount++;}
+}

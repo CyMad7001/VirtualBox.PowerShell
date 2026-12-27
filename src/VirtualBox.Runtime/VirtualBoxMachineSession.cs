@@ -11,9 +11,29 @@ public sealed class VirtualBoxMachineSession : IDisposable
     private IDisposable[]? _leases;
     private readonly Action _unlock;
     private readonly Func<VirtualBoxGuestInformation> _getGuestInformation;
+    private readonly Func<string,string,string,string,VirtualBoxGuestSession>? _createGuestSession;
+    private readonly HashSet<VirtualBoxGuestSession> _guestSessions=new HashSet<VirtualBoxGuestSession>();
 
-    internal VirtualBoxMachineSession(IDisposable[] leases,Action unlock,Func<VirtualBoxGuestInformation> getGuestInformation)
-    { _leases=leases??throw new ArgumentNullException(nameof(leases));_unlock=unlock??throw new ArgumentNullException(nameof(unlock));_getGuestInformation=getGuestInformation??throw new ArgumentNullException(nameof(getGuestInformation)); }
+    internal VirtualBoxMachineSession(IDisposable[] leases,Action unlock,Func<VirtualBoxGuestInformation> getGuestInformation,
+        Func<string,string,string,string,VirtualBoxGuestSession>? createGuestSession=null)
+    { _leases=leases??throw new ArgumentNullException(nameof(leases));_unlock=unlock??throw new ArgumentNullException(nameof(unlock));_getGuestInformation=getGuestInformation??throw new ArgumentNullException(nameof(getGuestInformation));_createGuestSession=createGuestSession; }
+
+    /// <summary>Creates an authenticated guest session. Its password is passed to COM and is not retained.</summary>
+    public VirtualBoxGuestSession CreateGuestSession(string user,string password,string? domain,string sessionName)
+    {
+        if(string.IsNullOrWhiteSpace(user))throw new ArgumentException("A guest user name is required.",nameof(user));
+        if(password is null)throw new ArgumentNullException(nameof(password));
+        if(string.IsNullOrWhiteSpace(sessionName))throw new ArgumentException("A guest session name is required.",nameof(sessionName));
+        lock(_sync)
+        {
+            if(_leases is null)throw new ObjectDisposedException(nameof(VirtualBoxMachineSession));
+            if(_createGuestSession is null)throw new NotSupportedException("Guest-session creation is not available for this machine session.");
+            var child=_createGuestSession(user,password,domain??string.Empty,sessionName);
+            child.AttachOnDisposed(()=>{lock(_sync){_guestSessions.Remove(child);}});
+            _guestSessions.Add(child);
+            return child;
+        }
+    }
 
     /// <summary>Reads the live guest OS and Guest Additions information.</summary>
     public VirtualBoxGuestInformation GetGuestInformation()
@@ -21,11 +41,19 @@ public sealed class VirtualBoxMachineSession : IDisposable
 
     public void Dispose()
     {
-        IDisposable[]? leases;
-        lock(_sync){leases=_leases;_leases=null;}
-        if(leases is null)return;
+        IDisposable[]? leases;VirtualBoxGuestSession[] children;
+        lock(_sync)
+        {
+            leases=_leases;
+            if(leases is null)return;
+            _leases=null;
+            children=new VirtualBoxGuestSession[_guestSessions.Count];
+            _guestSessions.CopyTo(children);
+            _guestSessions.Clear();
+        }
         Exception? failure=null;
-        try{_unlock();}catch(Exception ex){failure=ex;}
+        foreach(var child in children){try{child.Dispose();}catch(Exception ex){failure??=ex;}}
+        try{_unlock();}catch(Exception ex){failure??=ex;}
         for(var i=0;i<leases.Length;i++)
         { try{leases[i].Dispose();}catch(Exception ex){failure??=ex;} }
         if(failure is not null)System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
@@ -45,10 +73,10 @@ public sealed class VirtualBoxMachineSession : IDisposable
         };
         switch(interop)
         {
-            case "VirtualBox.Interop.V6_1_4":return OpenForRelease<VirtualBox.Interop.V6_1_4.IVirtualBoxClient,VirtualBox.Interop.V6_1_4.IMachine,VirtualBox.Interop.V6_1_4.ISession,VirtualBox.Interop.V6_1_4.IConsole,VirtualBox.Interop.V6_1_4.IGuest>(machine,version,c=>{var hr=c.Session(out var p);return(hr,p);},(m,p)=>m.LockMachine(p,VirtualBox.Interop.V6_1_4.LockType.Shared),s=>{var hr=s.Console(out var p);return(hr,p);},c=>{var hr=c.Guest(out var p);return(hr,p);},g=>ReadGuestInformation(g,x=>{var hr=x.OSTypeId(out var v);return(hr,v);},x=>{var hr=x.AdditionsVersion(out var v);return(hr,v);},x=>{var hr=x.AdditionsRevision(out var v);return(hr,v);},x=>{var hr=x.AdditionsRunLevel(out var v);return(hr,v.ToString());}),s=>s.UnlockMachine());
-            case "VirtualBox.Interop.V7_0_6":return OpenForRelease<VirtualBox.Interop.V7_0_6.IVirtualBoxClient,VirtualBox.Interop.V7_0_6.IMachine,VirtualBox.Interop.V7_0_6.ISession,VirtualBox.Interop.V7_0_6.IConsole,VirtualBox.Interop.V7_0_6.IGuest>(machine,version,c=>{var hr=c.Session(out var p);return(hr,p);},(m,p)=>m.LockMachine(p,VirtualBox.Interop.V7_0_6.LockType.Shared),s=>{var hr=s.Console(out var p);return(hr,p);},c=>{var hr=c.Guest(out var p);return(hr,p);},g=>ReadGuestInformation(g,x=>{var hr=x.OSTypeId(out var v);return(hr,v);},x=>{var hr=x.AdditionsVersion(out var v);return(hr,v);},x=>{var hr=x.AdditionsRevision(out var v);return(hr,v);},x=>{var hr=x.AdditionsRunLevel(out var v);return(hr,v.ToString());}),s=>s.UnlockMachine());
-            case "VirtualBox.Interop.V7_1_8":return OpenForRelease<VirtualBox.Interop.V7_1_8.IVirtualBoxClient,VirtualBox.Interop.V7_1_8.IMachine,VirtualBox.Interop.V7_1_8.ISession,VirtualBox.Interop.V7_1_8.IConsole,VirtualBox.Interop.V7_1_8.IGuest>(machine,version,c=>{var hr=c.Session(out var p);return(hr,p);},(m,p)=>m.LockMachine(p,VirtualBox.Interop.V7_1_8.LockType.Shared),s=>{var hr=s.Console(out var p);return(hr,p);},c=>{var hr=c.Guest(out var p);return(hr,p);},g=>ReadGuestInformation(g,x=>{var hr=x.OSTypeId(out var v);return(hr,v);},x=>{var hr=x.AdditionsVersion(out var v);return(hr,v);},x=>{var hr=x.AdditionsRevision(out var v);return(hr,v);},x=>{var hr=x.AdditionsRunLevel(out var v);return(hr,v.ToString());}),s=>s.UnlockMachine());
-            case "VirtualBox.Interop.V7_2_24":return OpenForRelease<VirtualBox.Interop.V7_2_24.IVirtualBoxClient,VirtualBox.Interop.V7_2_24.IMachine,VirtualBox.Interop.V7_2_24.ISession,VirtualBox.Interop.V7_2_24.IConsole,VirtualBox.Interop.V7_2_24.IGuest>(machine,version,c=>{var hr=c.Session(out var p);return(hr,p);},(m,p)=>m.LockMachine(p,VirtualBox.Interop.V7_2_24.LockType.Shared),s=>{var hr=s.Console(out var p);return(hr,p);},c=>{var hr=c.Guest(out var p);return(hr,p);},g=>ReadGuestInformation(g,x=>{var hr=x.OSTypeId(out var v);return(hr,v);},x=>{var hr=x.AdditionsVersion(out var v);return(hr,v);},x=>{var hr=x.AdditionsRevision(out var v);return(hr,v);},x=>{var hr=x.AdditionsRunLevel(out var v);return(hr,v.ToString());}),s=>s.UnlockMachine());
+            case "VirtualBox.Interop.V6_1_4":return OpenForRelease<VirtualBox.Interop.V6_1_4.IVirtualBoxClient,VirtualBox.Interop.V6_1_4.IMachine,VirtualBox.Interop.V6_1_4.ISession,VirtualBox.Interop.V6_1_4.IConsole,VirtualBox.Interop.V6_1_4.IGuest>(machine,version,c=>{var hr=c.Session(out var p);return(hr,p);},(m,p)=>m.LockMachine(p,VirtualBox.Interop.V6_1_4.LockType.Shared),s=>{var hr=s.Console(out var p);return(hr,p);},c=>{var hr=c.Guest(out var p);return(hr,p);},g=>ReadGuestInformation(g,x=>{var hr=x.OSTypeId(out var v);return(hr,v);},x=>{var hr=x.AdditionsVersion(out var v);return(hr,v);},x=>{var hr=x.AdditionsRevision(out var v);return(hr,v);},x=>{var hr=x.AdditionsRunLevel(out var v);return(hr,v.ToString());}),(g,u,p,d,n)=>CreateGuestSession(g,u,p,d,n),s=>s.UnlockMachine());
+            case "VirtualBox.Interop.V7_0_6":return OpenForRelease<VirtualBox.Interop.V7_0_6.IVirtualBoxClient,VirtualBox.Interop.V7_0_6.IMachine,VirtualBox.Interop.V7_0_6.ISession,VirtualBox.Interop.V7_0_6.IConsole,VirtualBox.Interop.V7_0_6.IGuest>(machine,version,c=>{var hr=c.Session(out var p);return(hr,p);},(m,p)=>m.LockMachine(p,VirtualBox.Interop.V7_0_6.LockType.Shared),s=>{var hr=s.Console(out var p);return(hr,p);},c=>{var hr=c.Guest(out var p);return(hr,p);},g=>ReadGuestInformation(g,x=>{var hr=x.OSTypeId(out var v);return(hr,v);},x=>{var hr=x.AdditionsVersion(out var v);return(hr,v);},x=>{var hr=x.AdditionsRevision(out var v);return(hr,v);},x=>{var hr=x.AdditionsRunLevel(out var v);return(hr,v.ToString());}),(g,u,p,d,n)=>CreateGuestSession(g,u,p,d,n),s=>s.UnlockMachine());
+            case "VirtualBox.Interop.V7_1_8":return OpenForRelease<VirtualBox.Interop.V7_1_8.IVirtualBoxClient,VirtualBox.Interop.V7_1_8.IMachine,VirtualBox.Interop.V7_1_8.ISession,VirtualBox.Interop.V7_1_8.IConsole,VirtualBox.Interop.V7_1_8.IGuest>(machine,version,c=>{var hr=c.Session(out var p);return(hr,p);},(m,p)=>m.LockMachine(p,VirtualBox.Interop.V7_1_8.LockType.Shared),s=>{var hr=s.Console(out var p);return(hr,p);},c=>{var hr=c.Guest(out var p);return(hr,p);},g=>ReadGuestInformation(g,x=>{var hr=x.OSTypeId(out var v);return(hr,v);},x=>{var hr=x.AdditionsVersion(out var v);return(hr,v);},x=>{var hr=x.AdditionsRevision(out var v);return(hr,v);},x=>{var hr=x.AdditionsRunLevel(out var v);return(hr,v.ToString());}),(g,u,p,d,n)=>CreateGuestSession(g,u,p,d,n),s=>s.UnlockMachine());
+            case "VirtualBox.Interop.V7_2_24":return OpenForRelease<VirtualBox.Interop.V7_2_24.IVirtualBoxClient,VirtualBox.Interop.V7_2_24.IMachine,VirtualBox.Interop.V7_2_24.ISession,VirtualBox.Interop.V7_2_24.IConsole,VirtualBox.Interop.V7_2_24.IGuest>(machine,version,c=>{var hr=c.Session(out var p);return(hr,p);},(m,p)=>m.LockMachine(p,VirtualBox.Interop.V7_2_24.LockType.Shared),s=>{var hr=s.Console(out var p);return(hr,p);},c=>{var hr=c.Guest(out var p);return(hr,p);},g=>ReadGuestInformation(g,x=>{var hr=x.OSTypeId(out var v);return(hr,v);},x=>{var hr=x.AdditionsVersion(out var v);return(hr,v);},x=>{var hr=x.AdditionsRevision(out var v);return(hr,v);},x=>{var hr=x.AdditionsRunLevel(out var v);return(hr,v.ToString());}),(g,u,p,d,n)=>CreateGuestSession(g,u,p,d,n),s=>s.UnlockMachine());
             default:throw new NotSupportedException($"No guest-session adapter is registered for '{interop}'.");
         }
     }
@@ -56,7 +84,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
     private static VirtualBoxMachineSession OpenForRelease<TClient,TMachine,TSession,TConsole,TGuest>(VirtualBoxMachine machine,string version,
         Func<TClient,(int Result,IntPtr Pointer)> getSession,Func<TMachine,IntPtr,int> lockMachine,
         Func<TSession,(int Result,IntPtr Pointer)> getConsole,Func<TConsole,(int Result,IntPtr Pointer)> getGuest,
-        Func<TGuest,VirtualBoxGuestInformation> readGuest,Func<TSession,int> unlock)
+        Func<TGuest,VirtualBoxGuestInformation> readGuest,Func<TGuest,string,string,string,string,VirtualBoxGuestSession> createGuestSession,Func<TSession,int> unlock)
         where TClient:class where TMachine:class where TSession:class where TConsole:class where TGuest:class
     {
         using var client=VirtualBoxComActivation.CreateVirtualBoxClient(version);
@@ -81,7 +109,8 @@ public sealed class VirtualBoxMachineSession : IDisposable
             var ownedGuest=guest!;var ownedConsole=console!;var ownedSession=session!;
             var wrapper=new VirtualBoxMachineSession(new IDisposable[]{ownedGuest,ownedConsole,ownedSession},
                 ()=>HResult.ThrowIfFailed(unlock(ownedSession.Value),"ISession.UnlockMachine"),
-                ()=>readGuest(ownedGuest.Value));
+                ()=>readGuest(ownedGuest.Value),
+                (user,password,domain,name)=>createGuestSession(ownedGuest.Value,user,password,domain,name));
             guest=null;console=null;session=null;locked=false;
             return wrapper;
         }
@@ -91,6 +120,60 @@ public sealed class VirtualBoxMachineSession : IDisposable
             guest?.Dispose();console?.Dispose();session?.Dispose();throw;
         }
         finally{if(sessionInterfacePointer!=IntPtr.Zero)Marshal.Release(sessionInterfacePointer);}
+    }
+
+    private static VirtualBoxGuestSession CreateGuestSession(VirtualBox.Interop.V6_1_4.IGuest guest,string user,string password,string domain,string name) =>
+        CreateGuestSessionCore<VirtualBox.Interop.V6_1_4.IGuest,VirtualBox.Interop.V6_1_4.IGuestSession>(guest,user,password,domain,name,
+            (g,u,p,d,n)=>{var hr=g.CreateSession(u,p,d,n,out var session);return(hr,session);},s=>s.Close(),
+            s=>{var hr=s.User(out var v);return(hr,v);},s=>{var hr=s.Domain(out var v);return(hr,v);},s=>{var hr=s.Name(out var v);return(hr,v);},
+            s=>{var hr=s.Timeout(out var v);return(hr,v);},s=>{var hr=s.Status(out var v);return(hr,v.ToString());});
+
+    private static VirtualBoxGuestSession CreateGuestSession(VirtualBox.Interop.V7_0_6.IGuest guest,string user,string password,string domain,string name) =>
+        CreateGuestSessionCore<VirtualBox.Interop.V7_0_6.IGuest,VirtualBox.Interop.V7_0_6.IGuestSession>(guest,user,password,domain,name,
+            (g,u,p,d,n)=>{var hr=g.CreateSession(u,p,d,n,out var session);return(hr,session);},s=>s.Close(),
+            s=>{var hr=s.User(out var v);return(hr,v);},s=>{var hr=s.Domain(out var v);return(hr,v);},s=>{var hr=s.Name(out var v);return(hr,v);},
+            s=>{var hr=s.Timeout(out var v);return(hr,v);},s=>{var hr=s.Status(out var v);return(hr,v.ToString());});
+
+    private static VirtualBoxGuestSession CreateGuestSession(VirtualBox.Interop.V7_1_8.IGuest guest,string user,string password,string domain,string name) =>
+        CreateGuestSessionCore<VirtualBox.Interop.V7_1_8.IGuest,VirtualBox.Interop.V7_1_8.IGuestSession>(guest,user,password,domain,name,
+            (g,u,p,d,n)=>{var hr=g.CreateSession(u,p,d,n,out var session);return(hr,session);},s=>s.Close(),
+            s=>{var hr=s.User(out var v);return(hr,v);},s=>{var hr=s.Domain(out var v);return(hr,v);},s=>{var hr=s.Name(out var v);return(hr,v);},
+            s=>{var hr=s.Timeout(out var v);return(hr,v);},s=>{var hr=s.Status(out var v);return(hr,v.ToString());});
+
+    private static VirtualBoxGuestSession CreateGuestSession(VirtualBox.Interop.V7_2_24.IGuest guest,string user,string password,string domain,string name) =>
+        CreateGuestSessionCore<VirtualBox.Interop.V7_2_24.IGuest,VirtualBox.Interop.V7_2_24.IGuestSession>(guest,user,password,domain,name,
+            (g,u,p,d,n)=>{var hr=g.CreateSession(u,p,d,n,out var session);return(hr,session);},s=>s.Close(),
+            s=>{var hr=s.User(out var v);return(hr,v);},s=>{var hr=s.Domain(out var v);return(hr,v);},s=>{var hr=s.Name(out var v);return(hr,v);},
+            s=>{var hr=s.Timeout(out var v);return(hr,v);},s=>{var hr=s.Status(out var v);return(hr,v.ToString());});
+
+    private static VirtualBoxGuestSession CreateGuestSessionCore<TGuest,TGuestSession>(TGuest guest,string user,string password,string domain,string name,
+        Func<TGuest,IntPtr,IntPtr,IntPtr,IntPtr,(int Result,IntPtr Pointer)> create,Func<TGuestSession,int> close,
+        Func<TGuestSession,(int Result,IntPtr Value)> getUser,Func<TGuestSession,(int Result,IntPtr Value)> getDomain,
+        Func<TGuestSession,(int Result,IntPtr Value)> getName,Func<TGuestSession,(int Result,uint Value)> getTimeout,
+        Func<TGuestSession,(int Result,string Value)> getStatus) where TGuestSession:class
+    {
+        using var userValue=BStrHandle.Allocate(user);
+        using var passwordValue=BStrHandle.Allocate(password);
+        using var domainValue=BStrHandle.Allocate(domain);
+        using var nameValue=BStrHandle.Allocate(name);
+        var result=create(guest,userValue.DangerousGetHandle(),passwordValue.DangerousGetHandle(),domainValue.DangerousGetHandle(),nameValue.DangerousGetHandle());
+        var session=AdoptGuestInterface<TGuestSession>(result.Result,result.Pointer,"IGuest.CreateSession");
+        return new VirtualBoxGuestSession(session,
+            ()=>HResult.ThrowIfFailed(close(session.Value),"IGuestSession.Close"),
+            ()=>ReadGuestSessionInformation(session.Value,getUser,getDomain,getName,getTimeout,getStatus));
+    }
+
+    private static VirtualBoxGuestSessionInformation ReadGuestSessionInformation<TGuestSession>(TGuestSession session,
+        Func<TGuestSession,(int Result,IntPtr Value)> getUser,Func<TGuestSession,(int Result,IntPtr Value)> getDomain,
+        Func<TGuestSession,(int Result,IntPtr Value)> getName,Func<TGuestSession,(int Result,uint Value)> getTimeout,
+        Func<TGuestSession,(int Result,string Value)> getStatus)
+    {
+        var user=getUser(session);using var userValue=BStrHandle.FromOwned(user.Value);HResult.ThrowIfFailed(user.Result,"IGuestSession.User");
+        var domain=getDomain(session);using var domainValue=BStrHandle.FromOwned(domain.Value);HResult.ThrowIfFailed(domain.Result,"IGuestSession.Domain");
+        var name=getName(session);using var nameValue=BStrHandle.FromOwned(name.Value);HResult.ThrowIfFailed(name.Result,"IGuestSession.Name");
+        var timeout=getTimeout(session);HResult.ThrowIfFailed(timeout.Result,"IGuestSession.Timeout");
+        var status=getStatus(session);HResult.ThrowIfFailed(status.Result,"IGuestSession.Status");
+        return new VirtualBoxGuestSessionInformation(userValue.ToManagedString(),domainValue.ToManagedString(),nameValue.ToManagedString(),timeout.Value,status.Value);
     }
 
     private static VirtualBoxGuestInformation ReadGuestInformation<TGuest>(TGuest guest,

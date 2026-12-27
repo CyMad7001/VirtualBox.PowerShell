@@ -155,7 +155,10 @@
         'Set-VBoxMachineFirmwareConfiguration',
         'Open-VBoxMachineSession',
         'Get-VBoxGuestInformation',
-        'Close-VBoxMachineSession'
+        'Close-VBoxMachineSession',
+        'New-VBoxGuestSession',
+        'Get-VBoxGuestSessionInformation',
+        'Close-VBoxGuestSession'
     )
     CmdletsToExport = @()
     VariablesToExport = @()
