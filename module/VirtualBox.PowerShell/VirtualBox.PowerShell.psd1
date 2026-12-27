@@ -45,6 +45,7 @@
         'Set-VBoxMachineExtraData',
         'Get-VBoxMachineGroups',
         'Get-VBoxCurrentSnapshot',
+        'Get-VBoxDHCPServer',
         'Get-VBoxSnapshot',
         'Restore-VBoxSnapshot',
         'Get-VBoxHostUsbDevice',
