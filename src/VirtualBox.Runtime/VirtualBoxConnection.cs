@@ -960,6 +960,51 @@ public sealed class VirtualBoxConnection : IDisposable
         return ComSafeArrayMarshaller.ReadBstrArray(array);
     }
 
+    /// <summary>Reads the configured property values for a named cloud profile.</summary>
+    public IReadOnlyDictionary<string, string> GetCloudProfileProperties(string providerId, string profileName)
+    {
+        if (string.IsNullOrWhiteSpace(providerId)) throw new ArgumentException("A cloud provider ID is required.", nameof(providerId));
+        if (string.IsNullOrWhiteSpace(profileName)) throw new ArgumentException("A cloud profile name is required.", nameof(profileName));
+        IReadOnlyDictionary<string, string>? result = null;
+        void Read<TProvider, TProfile>(TProvider provider, Func<TProvider, IntPtr, (int Result, IntPtr Pointer)> getProfile,
+            Func<IntPtr, TProfile> createProfile, Func<TProvider, (int Result, IntPtr Pointer)> getSupportedNames,
+            CloudProfileGetProperties<TProfile> getProperties) where TProfile : class
+        {
+            using var name = BStrHandle.Allocate(profileName);
+            var profileResult = getProfile(provider, name.DangerousGetHandle());
+            HResult.ThrowIfFailed(profileResult.Result, "ICloudProvider.GetProfileByName");
+            if (profileResult.Pointer == IntPtr.Zero) throw new InvalidOperationException($"Cloud profile '{profileName}' was not found for provider '{providerId}'.");
+            var profile = createProfile(profileResult.Pointer);
+            try
+            {
+                var supportedNames = ReadCloudBstrArray(provider, getSupportedNames, "ICloudProvider.SupportedPropertyNames");
+                using var requestedNames = ComSafeArrayMarshaller.CreateBstrArray(supportedNames);
+                var hr = getProperties(profile, requestedNames.DangerousGetHandle(), out var returnedNamesPointer, out var returnedValuesPointer);
+                using var returnedNames = ComSafeArrayHandle.FromOwned(returnedNamesPointer);
+                using var returnedValues = ComSafeArrayHandle.FromOwned(returnedValuesPointer);
+                HResult.ThrowIfFailed(hr, "ICloudProfile.GetProperties");
+                var keys = ComSafeArrayMarshaller.ReadBstrArray(returnedNames);
+                var values = ComSafeArrayMarshaller.ReadBstrArray(returnedValues);
+                if (keys.Count != values.Count) throw new InvalidOperationException("VirtualBox returned mismatched cloud profile property-name and value arrays.");
+                var dictionary = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                for (var index = 0; index < keys.Count; index++) dictionary[keys[index]] = values[index];
+                result = new System.Collections.ObjectModel.ReadOnlyDictionary<string, string>(dictionary);
+            }
+            finally { ComObjectMarshaller.Release(profile); }
+        }
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4": using (var root = GetRootInterface<VirtualBox.Interop.V6_1_4.IVirtualBox>()) ExecuteCloudProviderOperation(root.Value, v => { var hr = v.CloudProviderManager(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.ICloudProviderManager>(p), m => { var hr = m.Providers(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.ICloudProvider>(p), p => { var hr = p.Id(out var v); return (hr, v); }, provider => Read(provider, (p,n) => { var hr = p.GetProfileByName(n, out var v); return (hr, v); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.ICloudProfile>(p), p => { var hr = p.SupportedPropertyNames(out var v); return (hr, v); }, (VirtualBox.Interop.V6_1_4.ICloudProfile p, IntPtr n, out IntPtr names, out IntPtr values) => p.GetProperties(n,out names,out values)), providerId); break;
+            case "VirtualBox.Interop.V7_0_6": using (var root = GetRootInterface<VirtualBox.Interop.V7_0_6.IVirtualBox>()) ExecuteCloudProviderOperation(root.Value, v => { var hr = v.CloudProviderManager(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.ICloudProviderManager>(p), m => { var hr = m.Providers(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.ICloudProvider>(p), p => { var hr = p.Id(out var v); return (hr, v); }, provider => Read(provider, (p,n) => { var hr = p.GetProfileByName(n, out var v); return (hr, v); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.ICloudProfile>(p), p => { var hr = p.SupportedPropertyNames(out var v); return (hr, v); }, (VirtualBox.Interop.V7_0_6.ICloudProfile p, IntPtr n, out IntPtr names, out IntPtr values) => p.GetProperties(n,out names,out values)), providerId); break;
+            case "VirtualBox.Interop.V7_1_8": using (var root = GetRootInterface<VirtualBox.Interop.V7_1_8.IVirtualBox>()) ExecuteCloudProviderOperation(root.Value, v => { var hr = v.CloudProviderManager(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.ICloudProviderManager>(p), m => { var hr = m.Providers(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.ICloudProvider>(p), p => { var hr = p.Id(out var v); return (hr, v); }, provider => Read(provider, (p,n) => { var hr = p.GetProfileByName(n, out var v); return (hr, v); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.ICloudProfile>(p), p => { var hr = p.SupportedPropertyNames(out var v); return (hr, v); }, (VirtualBox.Interop.V7_1_8.ICloudProfile p, IntPtr n, out IntPtr names, out IntPtr values) => p.GetProperties(n,out names,out values)), providerId); break;
+            case "VirtualBox.Interop.V7_2_24": using (var root = GetRootInterface<VirtualBox.Interop.V7_2_24.IVirtualBox>()) ExecuteCloudProviderOperation(root.Value, v => { var hr = v.CloudProviderManager(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.ICloudProviderManager>(p), m => { var hr = m.Providers(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.ICloudProvider>(p), p => { var hr = p.Id(out var v); return (hr, v); }, provider => Read(provider, (p,n) => { var hr = p.GetProfileByName(n, out var v); return (hr, v); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.ICloudProfile>(p), p => { var hr = p.SupportedPropertyNames(out var v); return (hr, v); }, (VirtualBox.Interop.V7_2_24.ICloudProfile p, IntPtr n, out IntPtr names, out IntPtr values) => p.GetProperties(n,out names,out values)), providerId); break;
+            default: throw new NotSupportedException($"No cloud profile adapter is registered for '{_profile.InteropNamespace}'.");
+        }
+        return result ?? new System.Collections.ObjectModel.ReadOnlyDictionary<string, string>(new Dictionary<string, string>());
+    }
+
+    private delegate int CloudProfileGetProperties<TProfile>(TProfile profile, IntPtr names, out IntPtr returnedNames, out IntPtr returnedValues) where TProfile : class;
+
     /// <summary>Creates a cloud profile and persists it with the selected provider.</summary>
     public void CreateCloudProfile(string providerId, string profileName, IReadOnlyList<string> propertyNames, IReadOnlyList<string> propertyValues)
     {

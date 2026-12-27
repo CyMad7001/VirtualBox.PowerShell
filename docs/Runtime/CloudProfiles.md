@@ -29,3 +29,19 @@ Remove-VBoxCloudProfile -ProviderId 'OCI' -Name 'PRODUCTION' -WhatIf
 
 The create, lookup, property update, remove, and save method signatures are
 verified against all four supported release contracts.
+
+
+## Reading profile properties
+
+`GetCloudProfileProperties(providerId, profileName)` reads the provider's supported
+property names and retrieves the profile's corresponding values with
+`ICloudProfile.GetProperties`. It returns a read-only dictionary. PowerShell
+`Get-VBoxCloudProfileProperty -ProviderId <id> -ProfileName <name>` emits one
+object per property.
+
+```powershell
+Get-VBoxCloudProfileProperty -ProviderId 'OCI' -ProfileName 'PRODUCTION'
+```
+
+The input and output SAFEARRAY(BSTR) values are disposed after the dictionary is
+created; the four-release `GetProperties` ABI is covered by tests.

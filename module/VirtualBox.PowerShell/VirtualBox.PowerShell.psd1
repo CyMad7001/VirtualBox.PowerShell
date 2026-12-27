@@ -55,6 +55,7 @@
         'New-VBoxCloudProfile',
         'Set-VBoxCloudProfile',
         'Remove-VBoxCloudProfile',
+        'Get-VBoxCloudProfileProperty',
         'Get-VBoxCloudProfile',
         'Get-VBoxCloudProvider',
         'Get-VBoxCloudNetwork',
