@@ -48,3 +48,16 @@ $process.Dispose()
 ```
 
 VirtualBox 7.1 and later supports `-WorkingDirectory`. VirtualBox 6.1 and 7.0 do not expose the working-directory argument and reject it explicitly. Process creation uses empty environment-change and process-flag arrays by default; stdout/stderr capture and environment overrides are not enabled by this cmdlet yet.
+
+## Guest file transfer
+
+`CopyFileFromGuest(guestPath, hostPath)` copies a guest file to the host. `CopyFileToGuest(hostPath, guestPath)` copies a host file into the guest. Both operations wait for VirtualBox's progress object to complete and surface the operation's HRESULT on failure. They use the guest OS path syntax for guest paths and host OS path syntax for host paths. The default flags do not request overwrite; existing destinations are left to VirtualBox's default conflict handling.
+
+PowerShell commands `Copy-VBoxGuestFileFromGuest` and `Copy-VBoxGuestFileToGuest` support `-WhatIf` and `-Confirm`:
+
+```powershell
+Copy-VBoxGuestFileFromGuest -Session $guestSession -GuestPath '/var/log/app.log' -HostPath 'C:\Temp\app.log' -WhatIf
+Copy-VBoxGuestFileToGuest -Session $guestSession -HostPath 'C:\Temp\input.txt' -GuestPath '/tmp/input.txt' -WhatIf
+```
+
+File transfer is synchronous in this API surface: the command returns after the progress object reports completion or throws on failure. Keep the guest session open until the copy finishes.

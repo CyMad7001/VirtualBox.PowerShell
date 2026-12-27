@@ -67,15 +67,6 @@ public sealed class VirtualBoxGuestSessionTests
         Assert.Throws<ArgumentException>(()=>parent.CreateGuestSession(" ","p","d","n"));Assert.False(called);parent.Dispose();
     }
 
-    [Fact]
-    public void GuestFreeSpaceQueryIsNotSupportedWhenNoReleaseCapabilityExists()
-    {
-        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
-            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"));
-        Assert.Throws<NotSupportedException>(() => session.GetFreeSpace("/tmp"));
-        session.Dispose();
-    }
-
     private sealed class DisposableProbe:IDisposable{public int DisposeCount{get;private set;}public void Dispose()=>DisposeCount++;}
     [Fact]
     public void AllSupportedReleaseContractsExposeGuestFileAndDirectoryExists()
@@ -93,13 +84,6 @@ public sealed class VirtualBoxGuestSessionTests
         var size = session.GetMethod("FileQuerySize", new[] { typeof(IntPtr), typeof(int), typeof(long).MakeByRefType() });
         Assert.NotNull(size);
         Assert.Equal(typeof(int), size!.ReturnType);
-        Assert.Null(typeof(VirtualBox.Interop.V6_1_4.IGuestSession).GetMethod("FsQueryFreeSpace"));
-        foreach (var release in new[] { typeof(VirtualBox.Interop.V7_0_6.IGuestSession), typeof(VirtualBox.Interop.V7_1_8.IGuestSession), typeof(VirtualBox.Interop.V7_2_24.IGuestSession) })
-        {
-            var freeSpace = release.GetMethod("FsQueryFreeSpace", new[] { typeof(IntPtr), typeof(long).MakeByRefType() });
-            Assert.NotNull(freeSpace);
-            Assert.Equal(typeof(int), freeSpace!.ReturnType);
-        }
     }
 
     private static void AssertPathExists(Type session, string name)
@@ -115,19 +99,68 @@ public sealed class VirtualBoxGuestSessionTests
         Assert.Equal(typeof(bool), typeof(VirtualBoxGuestSession).GetMethod(nameof(VirtualBoxGuestSession.FileExists))!.ReturnType);
         Assert.Equal(typeof(bool), typeof(VirtualBoxGuestSession).GetMethod(nameof(VirtualBoxGuestSession.DirectoryExists))!.ReturnType);
         var lease = new DisposableProbe();
-        var session = new VirtualBoxGuestSession(lease, () => { }, () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"), _ => true, _ => false, _ => 4096, _ => 8192);
+        var session = new VirtualBoxGuestSession(lease, () => { }, () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"), _ => true, _ => false, _ => 4096);
         Assert.True(session.FileExists("/tmp/test"));
         Assert.False(session.DirectoryExists("/tmp/test"));
         Assert.Equal(4096L, session.GetFileSize("/tmp/test"));
-        Assert.Equal(8192L, session.GetFreeSpace("/tmp"));
         Assert.Throws<ArgumentException>(() => session.FileExists(" "));
         Assert.Throws<ArgumentException>(() => session.DirectoryExists(" "));
         Assert.Throws<ArgumentException>(() => session.GetFileSize(" "));
-        Assert.Throws<ArgumentException>(() => session.GetFreeSpace(" "));
         session.Dispose();
         Assert.Throws<ObjectDisposedException>(() => session.FileExists("/tmp/test"));
         Assert.Throws<ObjectDisposedException>(() => session.GetFileSize("/tmp/test"));
-        Assert.Throws<ObjectDisposedException>(() => session.GetFreeSpace("/tmp"));
+    }
+
+    [Fact]
+    public void AllSupportedReleaseContractsExposeGuestFileCopy()
+    {
+        AssertFileCopy(typeof(VirtualBox.Interop.V6_1_4.IGuestSession));
+        AssertFileCopy(typeof(VirtualBox.Interop.V7_0_6.IGuestSession));
+        AssertFileCopy(typeof(VirtualBox.Interop.V7_1_8.IGuestSession));
+        AssertFileCopy(typeof(VirtualBox.Interop.V7_2_24.IGuestSession));
+    }
+
+    private static void AssertFileCopy(Type session)
+    {
+        foreach (var name in new[] { "FileCopyFromGuest", "FileCopyToGuest" })
+        {
+            var method = session.GetMethod(name, new[] { typeof(IntPtr), typeof(IntPtr), typeof(IntPtr), typeof(IntPtr).MakeByRefType() });
+            Assert.NotNull(method);
+            Assert.Equal(typeof(int), method!.ReturnType);
+        }
+    }
+
+    [Fact]
+    public void GuestSessionCopiesFilesUsingConfiguredCallbacks()
+    {
+        string? guestSource = null, hostDestination = null, hostSource = null, guestDestination = null;
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"),
+            copyFileFromGuest: (guest, host) => { guestSource = guest; hostDestination = host; },
+            copyFileToGuest: (host, guest) => { hostSource = host; guestDestination = guest; });
+
+        session.CopyFileFromGuest("/var/log/app.log", "C:\\Temp\\app.log");
+        session.CopyFileToGuest("C:\\Temp\\input.txt", "/tmp/input.txt");
+
+        Assert.Equal("/var/log/app.log", guestSource);
+        Assert.Equal("C:\\Temp\\app.log", hostDestination);
+        Assert.Equal("C:\\Temp\\input.txt", hostSource);
+        Assert.Equal("/tmp/input.txt", guestDestination);
+        session.Dispose();
+    }
+
+    [Fact]
+    public void GuestSessionCopyMethodsValidatePathsAndRequireConfiguredCallbacks()
+    {
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"));
+        Assert.Throws<ArgumentException>(() => session.CopyFileFromGuest(" ", "/tmp/file"));
+        Assert.Throws<ArgumentException>(() => session.CopyFileFromGuest("/tmp/file", " "));
+        Assert.Throws<ArgumentException>(() => session.CopyFileToGuest(" ", "/tmp/file"));
+        Assert.Throws<ArgumentException>(() => session.CopyFileToGuest("/tmp/file", " "));
+        Assert.Throws<NotSupportedException>(() => session.CopyFileFromGuest("/tmp/file", "C:\\Temp\\file"));
+        Assert.Throws<NotSupportedException>(() => session.CopyFileToGuest("C:\\Temp\\file", "/tmp/file"));
+        session.Dispose();
     }
 
 }

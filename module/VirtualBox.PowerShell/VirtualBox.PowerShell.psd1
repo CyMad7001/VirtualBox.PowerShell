@@ -158,6 +158,8 @@
         'Close-VBoxMachineSession',
         'New-VBoxGuestSession',
         'Get-VBoxGuestSessionInformation',
+        'Copy-VBoxGuestFileFromGuest',
+        'Copy-VBoxGuestFileToGuest',
         'Start-VBoxGuestProcess',
         'Wait-VBoxGuestProcess',
         'Stop-VBoxGuestProcess',

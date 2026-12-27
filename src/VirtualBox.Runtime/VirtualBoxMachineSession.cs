@@ -138,7 +138,13 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     p=>{var hr=p.ExitCode(out var value);return(hr,value);},
                     (p,waitFor,waitTimeout)=>{var hr=p.WaitFor(waitFor,waitTimeout,out var reason);return(hr,(int)reason);},
                     p=>p.Terminate());
-            });
+            },
+            copyFileFromGuest: (s,guestPath,hostPath)=>ExecuteGuestFileCopy(s,
+                (session,source,destination,flags)=>{var hr=session.FileCopyFromGuest(source,destination,flags,out var progress);return(hr,progress);},
+                guestPath,hostPath,"IGuestSession.FileCopyFromGuest"),
+            copyFileToGuest: (s,hostPath,guestPath)=>ExecuteGuestFileCopy(s,
+                (session,source,destination,flags)=>{var hr=session.FileCopyToGuest(source,destination,flags,out var progress);return(hr,progress);},
+                hostPath,guestPath,"IGuestSession.FileCopyToGuest"));
 
     private static VirtualBoxGuestSession CreateGuestSession(VirtualBox.Interop.V7_0_6.IGuest guest,string user,string password,string domain,string name) =>
         CreateGuestSessionCore<VirtualBox.Interop.V7_0_6.IGuest,VirtualBox.Interop.V7_0_6.IGuestSession>(guest,user,password,domain,name,
@@ -157,7 +163,13 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     p=>{var hr=p.ExitCode(out var value);return(hr,value);},
                     (p,waitFor,waitTimeout)=>{var hr=p.WaitFor(waitFor,waitTimeout,out var reason);return(hr,(int)reason);},
                     p=>p.Terminate());
-            });
+            },
+            copyFileFromGuest: (s,guestPath,hostPath)=>ExecuteGuestFileCopy(s,
+                (session,source,destination,flags)=>{var hr=session.FileCopyFromGuest(source,destination,flags,out var progress);return(hr,progress);},
+                guestPath,hostPath,"IGuestSession.FileCopyFromGuest"),
+            copyFileToGuest: (s,hostPath,guestPath)=>ExecuteGuestFileCopy(s,
+                (session,source,destination,flags)=>{var hr=session.FileCopyToGuest(source,destination,flags,out var progress);return(hr,progress);},
+                hostPath,guestPath,"IGuestSession.FileCopyToGuest"));
 
     private static VirtualBoxGuestSession CreateGuestSession(VirtualBox.Interop.V7_1_8.IGuest guest,string user,string password,string domain,string name) =>
         CreateGuestSessionCore<VirtualBox.Interop.V7_1_8.IGuest,VirtualBox.Interop.V7_1_8.IGuestSession>(guest,user,password,domain,name,
@@ -176,7 +188,13 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     p=>{var hr=p.ExitCode(out var value);return(hr,value);},
                     (p,waitFor,waitTimeout)=>{var hr=p.WaitFor(waitFor,waitTimeout,out var reason);return(hr,(int)reason);},
                     p=>p.Terminate());
-            });
+            },
+            copyFileFromGuest: (s,guestPath,hostPath)=>ExecuteGuestFileCopy(s,
+                (session,source,destination,flags)=>{var hr=session.FileCopyFromGuest(source,destination,flags,out var progress);return(hr,progress);},
+                guestPath,hostPath,"IGuestSession.FileCopyFromGuest"),
+            copyFileToGuest: (s,hostPath,guestPath)=>ExecuteGuestFileCopy(s,
+                (session,source,destination,flags)=>{var hr=session.FileCopyToGuest(source,destination,flags,out var progress);return(hr,progress);},
+                hostPath,guestPath,"IGuestSession.FileCopyToGuest"));
 
     private static VirtualBoxGuestSession CreateGuestSession(VirtualBox.Interop.V7_2_24.IGuest guest,string user,string password,string domain,string name) =>
         CreateGuestSessionCore<VirtualBox.Interop.V7_2_24.IGuest,VirtualBox.Interop.V7_2_24.IGuestSession>(guest,user,password,domain,name,
@@ -195,7 +213,13 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     p=>{var hr=p.ExitCode(out var value);return(hr,value);},
                     (p,waitFor,waitTimeout)=>{var hr=p.WaitFor(waitFor,waitTimeout,out var reason);return(hr,(int)reason);},
                     p=>p.Terminate());
-            });
+            },
+            copyFileFromGuest: (s,guestPath,hostPath)=>ExecuteGuestFileCopy(s,
+                (session,source,destination,flags)=>{var hr=session.FileCopyFromGuest(source,destination,flags,out var progress);return(hr,progress);},
+                guestPath,hostPath,"IGuestSession.FileCopyFromGuest"),
+            copyFileToGuest: (s,hostPath,guestPath)=>ExecuteGuestFileCopy(s,
+                (session,source,destination,flags)=>{var hr=session.FileCopyToGuest(source,destination,flags,out var progress);return(hr,progress);},
+                hostPath,guestPath,"IGuestSession.FileCopyToGuest"));
 
     private static VirtualBoxGuestSession CreateGuestSessionCore<TGuest,TGuestSession>(TGuest guest,string user,string password,string domain,string name,
         Func<TGuest,IntPtr,IntPtr,IntPtr,IntPtr,(int Result,IntPtr Pointer)> create,Func<TGuestSession,int> close,
@@ -206,7 +230,9 @@ public sealed class VirtualBoxMachineSession : IDisposable
         Func<TGuestSession,IntPtr,int,(int Result,int Exists)> directoryExists,
         Func<TGuestSession,IntPtr,int,(int Result,long Size)> fileQuerySize,
         Func<TGuestSession,IntPtr,(int Result,long FreeSpace)>? queryFreeSpace = null,
-        Func<TGuestSession,string,string[],string?,uint,VirtualBoxGuestProcess>? startProcess = null) where TGuestSession:class
+        Func<TGuestSession,string,string[],string?,uint,VirtualBoxGuestProcess>? startProcess = null,
+        Action<TGuestSession,string,string>? copyFileFromGuest = null,
+        Action<TGuestSession,string,string>? copyFileToGuest = null) where TGuestSession:class
     {
         using var userValue=BStrHandle.Allocate(user);
         using var passwordValue=BStrHandle.Allocate(password);
@@ -221,7 +247,25 @@ public sealed class VirtualBoxMachineSession : IDisposable
             path=>QueryGuestPath(session.Value,path,directoryExists,"IGuestSession.DirectoryExists"),
             path=>QueryGuestFileSize(session.Value,path,fileQuerySize),
             queryFreeSpace is null ? null : path=>QueryGuestFreeSpace(session.Value,path,queryFreeSpace),
-            startProcess is null ? null : (executable,args,workingDirectory,timeout)=>startProcess(session.Value,executable,args,workingDirectory,timeout));
+            startProcess is null ? null : (executable,args,workingDirectory,timeout)=>startProcess(session.Value,executable,args,workingDirectory,timeout),
+            copyFileFromGuest is null ? null : (guestPath,hostPath)=>copyFileFromGuest(session.Value,guestPath,hostPath),
+            copyFileToGuest is null ? null : (hostPath,guestPath)=>copyFileToGuest(session.Value,hostPath,guestPath));
+    }
+
+    private static void ExecuteGuestFileCopy<TGuestSession>(TGuestSession session,
+        Func<TGuestSession,IntPtr,IntPtr,IntPtr,(int Result,IntPtr Progress)> copy,
+        string sourcePath,string destinationPath,string operation)
+    {
+        using var source=BStrHandle.Allocate(sourcePath);
+        using var destination=BStrHandle.Allocate(destinationPath);
+        using var flags=ComSafeArrayMarshaller.CreateBstrArray(Array.Empty<string>());
+        var result=copy(session,source.DangerousGetHandle(),destination.DangerousGetHandle(),flags.DangerousGetHandle());
+        using var progress=AdoptGuestInterface<VirtualBox.Interop.V7_2_24.IProgress>(result.Result,result.Progress,operation);
+        HResult.ThrowIfFailed(progress.Value.WaitForCompletion(-1),"IProgress.WaitForCompletion");
+        HResult.ThrowIfFailed(progress.Value.Completed(out var completed),"IProgress.Completed");
+        if(completed==0)throw new TimeoutException($"{operation} did not complete.");
+        HResult.ThrowIfFailed(progress.Value.ResultCode(out var resultCode),"IProgress.ResultCode");
+        HResult.ThrowIfFailed(resultCode,operation);
     }
 
     private static VirtualBoxGuestProcess CreateGuestProcess<TGuestSession,TProcess>(TGuestSession session,

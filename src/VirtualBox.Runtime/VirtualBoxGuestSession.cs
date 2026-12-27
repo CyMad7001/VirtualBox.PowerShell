@@ -16,12 +16,15 @@ public sealed class VirtualBoxGuestSession : IDisposable
     private readonly Func<string, long>? _getFileSize;
     private readonly Func<string, long>? _getFreeSpace;
     private readonly Func<string, string[], string?, uint, VirtualBoxGuestProcess>? _startProcess;
+    private readonly Action<string, string>? _copyFileFromGuest;
+    private readonly Action<string, string>? _copyFileToGuest;
     private Action? _onDisposed;
 
     internal VirtualBoxGuestSession(IDisposable lease, Action close,
         Func<VirtualBoxGuestSessionInformation> getInformation,
         Func<string, bool>? fileExists = null, Func<string, bool>? directoryExists = null, Func<string, long>? getFileSize = null, Func<string, long>? getFreeSpace = null,
-        Func<string, string[], string?, uint, VirtualBoxGuestProcess>? startProcess = null)
+        Func<string, string[], string?, uint, VirtualBoxGuestProcess>? startProcess = null,
+        Action<string, string>? copyFileFromGuest = null, Action<string, string>? copyFileToGuest = null)
     {
         _lease = lease ?? throw new ArgumentNullException(nameof(lease));
         _close = close ?? throw new ArgumentNullException(nameof(close));
@@ -31,6 +34,8 @@ public sealed class VirtualBoxGuestSession : IDisposable
         _getFileSize = getFileSize;
         _getFreeSpace = getFreeSpace;
         _startProcess = startProcess;
+        _copyFileFromGuest = copyFileFromGuest;
+        _copyFileToGuest = copyFileToGuest;
     }
 
     /// <summary>Reads the authenticated guest-session identity and status.</summary>
@@ -80,6 +85,22 @@ public sealed class VirtualBoxGuestSession : IDisposable
             return (_startProcess ?? throw new NotSupportedException("Guest process creation is unavailable for this session."))(
                 executablePath, argumentArray, workingDirectory, timeoutMilliseconds);
         }
+    }
+
+    /// <summary>Copies a file from the guest filesystem to a host filesystem path and waits for completion.</summary>
+    public void CopyFileFromGuest(string guestPath, string hostPath)
+    {
+        if (string.IsNullOrWhiteSpace(guestPath)) throw new ArgumentException("A guest source path is required.", nameof(guestPath));
+        if (string.IsNullOrWhiteSpace(hostPath)) throw new ArgumentException("A host destination path is required.", nameof(hostPath));
+        lock (_sync) { ThrowIfDisposed(); (_copyFileFromGuest ?? throw new NotSupportedException("Guest-to-host file copy is unavailable for this session."))(guestPath, hostPath); }
+    }
+
+    /// <summary>Copies a file from a host filesystem path to the guest filesystem and waits for completion.</summary>
+    public void CopyFileToGuest(string hostPath, string guestPath)
+    {
+        if (string.IsNullOrWhiteSpace(hostPath)) throw new ArgumentException("A host source path is required.", nameof(hostPath));
+        if (string.IsNullOrWhiteSpace(guestPath)) throw new ArgumentException("A guest destination path is required.", nameof(guestPath));
+        lock (_sync) { ThrowIfDisposed(); (_copyFileToGuest ?? throw new NotSupportedException("Host-to-guest file copy is unavailable for this session."))(hostPath, guestPath); }
     }
 
     private void ThrowIfDisposed()
