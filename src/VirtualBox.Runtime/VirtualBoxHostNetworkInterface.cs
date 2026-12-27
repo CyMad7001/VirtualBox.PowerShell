@@ -17,16 +17,26 @@ public enum VirtualBoxHostNetworkInterfaceStatus
     Down = 2
 }
 
+/// <summary>Release-neutral host network interface type.</summary>
+public enum VirtualBoxHostNetworkInterfaceType
+{
+    Invalid = 0,
+    Bridged = 1,
+    HostOnly = 2
+}
+
 /// <summary>Immutable metadata for a host network interface reported by VirtualBox.</summary>
 public sealed class VirtualBoxHostNetworkInterface
 {
     internal VirtualBoxHostNetworkInterface(
-        string name, string shortName, string networkName, bool dhcpEnabled, string ipAddress, string networkMask,
+        string name, string shortName, string id, string networkName, bool dhcpEnabled, string ipAddress, string networkMask,
         bool ipv6Supported, string ipv6Address, uint ipv6NetworkMaskPrefixLength, string hardwareAddress,
-        VirtualBoxHostNetworkInterfaceMediumType mediumType, VirtualBoxHostNetworkInterfaceStatus status, bool wireless)
+        VirtualBoxHostNetworkInterfaceMediumType mediumType, VirtualBoxHostNetworkInterfaceStatus status,
+        VirtualBoxHostNetworkInterfaceType interfaceType, bool wireless)
     {
         Name = name;
         ShortName = shortName;
+        Id = id;
         NetworkName = networkName;
         DHCPEnabled = dhcpEnabled;
         IPAddress = ipAddress;
@@ -37,11 +47,14 @@ public sealed class VirtualBoxHostNetworkInterface
         HardwareAddress = hardwareAddress;
         MediumType = mediumType;
         Status = status;
+        InterfaceType = interfaceType;
         Wireless = wireless;
     }
 
     public string Name { get; }
     public string ShortName { get; }
+    /// <summary>Stable VirtualBox identifier for this host network interface.</summary>
+    public string Id { get; }
     public string NetworkName { get; }
     public bool DHCPEnabled { get; }
     public string IPAddress { get; }
@@ -52,5 +65,6 @@ public sealed class VirtualBoxHostNetworkInterface
     public string HardwareAddress { get; }
     public VirtualBoxHostNetworkInterfaceMediumType MediumType { get; }
     public VirtualBoxHostNetworkInterfaceStatus Status { get; }
+    public VirtualBoxHostNetworkInterfaceType InterfaceType { get; }
     public bool Wireless { get; }
 }
