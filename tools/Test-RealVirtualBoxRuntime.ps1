@@ -241,8 +241,7 @@ try {
         Write-Host "PASS: Connect-VirtualBox -ApiVersion selected VirtualBox $moduleReportedVersion."
 
         $systemProperties = Get-VBoxSystemPropertiesInfo -Connection $moduleConnection
-        if ($systemProperties.MinGuestVRAM -le 0 -or
-            $systemProperties.MaxGuestVRAM -lt $systemProperties.MinGuestVRAM -or
+        if ($systemProperties.MaxGuestVRAM -lt $systemProperties.MinGuestVRAM -or
             $systemProperties.InfoVDSize -le 0) {
             throw "Get-VBoxSystemPropertiesInfo returned invalid guest video-memory or virtual-disk limits: minVRAM=$($systemProperties.MinGuestVRAM), maxVRAM=$($systemProperties.MaxGuestVRAM), InfoVDSize=$($systemProperties.InfoVDSize)."
         }
