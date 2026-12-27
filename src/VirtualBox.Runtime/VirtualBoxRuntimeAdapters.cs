@@ -22,6 +22,7 @@ internal interface IVirtualBoxRuntimeAdapter : IDisposable
     void RegisterMachine(VirtualBoxMachine machine);
     VirtualBoxHost GetHost();
     IReadOnlyList<VirtualBoxHostNetworkInterface> GetHostNetworkInterfaces();
+    IReadOnlyList<VirtualBoxDhcpServer> GetDhcpServers();
     IReadOnlyList<VirtualBoxHostUsbDevice> GetHostUsbDevices();
     IReadOnlyList<VirtualBoxUsbDeviceFilter> GetHostUsbDeviceFilters();
     VirtualBoxSystemProperties GetSystemProperties();
@@ -94,6 +95,7 @@ internal sealed class VirtualBoxRuntimeAdapter<TVirtualBox, TMachine> : IVirtual
     private readonly Func<TVirtualBox, string, TMachine> _findMachine;
     private readonly Func<TVirtualBox, VirtualBoxHost> _getHost;
     private readonly Func<TVirtualBox, IReadOnlyList<VirtualBoxHostNetworkInterface>> _getHostNetworkInterfaces;
+    private readonly Func<TVirtualBox, IReadOnlyList<VirtualBoxDhcpServer>> _getDhcpServers;
     private readonly Func<TVirtualBox, IReadOnlyList<VirtualBoxHostUsbDevice>> _getHostUsbDevices;
     private readonly Func<TVirtualBox, IReadOnlyList<VirtualBoxUsbDeviceFilter>> _getHostUsbDeviceFilters;
     private readonly Func<TVirtualBox, VirtualBoxSystemProperties> _getSystemProperties;
@@ -112,6 +114,7 @@ internal sealed class VirtualBoxRuntimeAdapter<TVirtualBox, TMachine> : IVirtual
         Func<TVirtualBox, string, TMachine> findMachine,
         Func<TVirtualBox, VirtualBoxHost> getHost,
         Func<TVirtualBox, IReadOnlyList<VirtualBoxHostNetworkInterface>> getHostNetworkInterfaces,
+        Func<TVirtualBox, IReadOnlyList<VirtualBoxDhcpServer>> getDhcpServers,
         Func<TVirtualBox, IReadOnlyList<VirtualBoxUsbDeviceFilter>> getHostUsbDeviceFilters,
         Func<TVirtualBox, IReadOnlyList<VirtualBoxHostUsbDevice>> getHostUsbDevices,
         Func<TVirtualBox, VirtualBoxSystemProperties> getSystemProperties,
@@ -129,6 +132,7 @@ internal sealed class VirtualBoxRuntimeAdapter<TVirtualBox, TMachine> : IVirtual
         _findMachine = findMachine ?? throw new ArgumentNullException(nameof(findMachine));
         _getHost = getHost ?? throw new ArgumentNullException(nameof(getHost));
         _getHostNetworkInterfaces = getHostNetworkInterfaces ?? throw new ArgumentNullException(nameof(getHostNetworkInterfaces));
+        _getDhcpServers = getDhcpServers ?? throw new ArgumentNullException(nameof(getDhcpServers));
         _getHostUsbDevices = getHostUsbDevices ?? throw new ArgumentNullException(nameof(getHostUsbDevices));
         _getHostUsbDeviceFilters = getHostUsbDeviceFilters ?? throw new ArgumentNullException(nameof(getHostUsbDeviceFilters));
         _getSystemProperties = getSystemProperties ?? throw new ArgumentNullException(nameof(getSystemProperties));
@@ -185,6 +189,7 @@ internal sealed class VirtualBoxRuntimeAdapter<TVirtualBox, TMachine> : IVirtual
 
     public VirtualBoxHost GetHost() => _getHost(Raw);
     public IReadOnlyList<VirtualBoxHostNetworkInterface> GetHostNetworkInterfaces() => _getHostNetworkInterfaces(Raw);
+    public IReadOnlyList<VirtualBoxDhcpServer> GetDhcpServers() => _getDhcpServers(Raw);
     public IReadOnlyList<VirtualBoxHostUsbDevice> GetHostUsbDevices() => _getHostUsbDevices(Raw);
     public IReadOnlyList<VirtualBoxUsbDeviceFilter> GetHostUsbDeviceFilters() => _getHostUsbDeviceFilters(Raw);
     public VirtualBoxSystemProperties GetSystemProperties() => _getSystemProperties(Raw);
@@ -1209,6 +1214,15 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V6_1_4.IHostNetworkInterface item, out VirtualBox.Interop.V6_1_4.HostNetworkInterfaceStatus result) => item.Status(out result),
                 (VirtualBox.Interop.V6_1_4.IHostNetworkInterface item, out VirtualBox.Interop.V6_1_4.HostNetworkInterfaceType result) => item.InterfaceType(out result),
                 (VirtualBox.Interop.V6_1_4.IHostNetworkInterface item, out int result) => item.Wireless(out result)),
+            virtualBox => ReadDhcpServers(
+                virtualBox,
+                (VirtualBox.Interop.V6_1_4.IVirtualBox item, out IntPtr result) => item.DHCPServers(out result),
+                (VirtualBox.Interop.V6_1_4.IDHCPServer item, out IntPtr result) => item.NetworkName(out result),
+                (VirtualBox.Interop.V6_1_4.IDHCPServer item, out int result) => item.Enabled(out result),
+                (VirtualBox.Interop.V6_1_4.IDHCPServer item, out IntPtr result) => item.IPAddress(out result),
+                (VirtualBox.Interop.V6_1_4.IDHCPServer item, out IntPtr result) => item.NetworkMask(out result),
+                (VirtualBox.Interop.V6_1_4.IDHCPServer item, out IntPtr result) => item.LowerIP(out result),
+                (VirtualBox.Interop.V6_1_4.IDHCPServer item, out IntPtr result) => item.UpperIP(out result)),
 
 
 
@@ -1338,6 +1352,15 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_0_6.IHostNetworkInterface item, out VirtualBox.Interop.V7_0_6.HostNetworkInterfaceStatus result) => item.Status(out result),
                 (VirtualBox.Interop.V7_0_6.IHostNetworkInterface item, out VirtualBox.Interop.V7_0_6.HostNetworkInterfaceType result) => item.InterfaceType(out result),
                 (VirtualBox.Interop.V7_0_6.IHostNetworkInterface item, out int result) => item.Wireless(out result)),
+            virtualBox => ReadDhcpServers(
+                virtualBox,
+                (VirtualBox.Interop.V7_0_6.IVirtualBox item, out IntPtr result) => item.DHCPServers(out result),
+                (VirtualBox.Interop.V7_0_6.IDHCPServer item, out IntPtr result) => item.NetworkName(out result),
+                (VirtualBox.Interop.V7_0_6.IDHCPServer item, out int result) => item.Enabled(out result),
+                (VirtualBox.Interop.V7_0_6.IDHCPServer item, out IntPtr result) => item.IPAddress(out result),
+                (VirtualBox.Interop.V7_0_6.IDHCPServer item, out IntPtr result) => item.NetworkMask(out result),
+                (VirtualBox.Interop.V7_0_6.IDHCPServer item, out IntPtr result) => item.LowerIP(out result),
+                (VirtualBox.Interop.V7_0_6.IDHCPServer item, out IntPtr result) => item.UpperIP(out result)),
             virtualBox => ReadHostUsbDeviceFilters(
                  virtualBox,
                  item => { var resultCode = item.Host(out var pointer); return (resultCode, pointer); },
@@ -1464,6 +1487,15 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_1_8.IHostNetworkInterface item, out VirtualBox.Interop.V7_1_8.HostNetworkInterfaceStatus result) => item.Status(out result),
                 (VirtualBox.Interop.V7_1_8.IHostNetworkInterface item, out VirtualBox.Interop.V7_1_8.HostNetworkInterfaceType result) => item.InterfaceType(out result),
                 (VirtualBox.Interop.V7_1_8.IHostNetworkInterface item, out int result) => item.Wireless(out result)),
+            virtualBox => ReadDhcpServers(
+                virtualBox,
+                (VirtualBox.Interop.V7_1_8.IVirtualBox item, out IntPtr result) => item.DHCPServers(out result),
+                (VirtualBox.Interop.V7_1_8.IDHCPServer item, out IntPtr result) => item.NetworkName(out result),
+                (VirtualBox.Interop.V7_1_8.IDHCPServer item, out int result) => item.Enabled(out result),
+                (VirtualBox.Interop.V7_1_8.IDHCPServer item, out IntPtr result) => item.IPAddress(out result),
+                (VirtualBox.Interop.V7_1_8.IDHCPServer item, out IntPtr result) => item.NetworkMask(out result),
+                (VirtualBox.Interop.V7_1_8.IDHCPServer item, out IntPtr result) => item.LowerIP(out result),
+                (VirtualBox.Interop.V7_1_8.IDHCPServer item, out IntPtr result) => item.UpperIP(out result)),
             virtualBox => ReadHostUsbDeviceFilters(
                  virtualBox,
                  item => { var resultCode = item.Host(out var pointer); return (resultCode, pointer); },
@@ -1590,6 +1622,15 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_2_24.IHostNetworkInterface item, out VirtualBox.Interop.V7_2_24.HostNetworkInterfaceStatus result) => item.Status(out result),
                 (VirtualBox.Interop.V7_2_24.IHostNetworkInterface item, out VirtualBox.Interop.V7_2_24.HostNetworkInterfaceType result) => item.InterfaceType(out result),
                 (VirtualBox.Interop.V7_2_24.IHostNetworkInterface item, out int result) => item.Wireless(out result)),
+            virtualBox => ReadDhcpServers(
+                virtualBox,
+                (VirtualBox.Interop.V7_2_24.IVirtualBox item, out IntPtr result) => item.DHCPServers(out result),
+                (VirtualBox.Interop.V7_2_24.IDHCPServer item, out IntPtr result) => item.NetworkName(out result),
+                (VirtualBox.Interop.V7_2_24.IDHCPServer item, out int result) => item.Enabled(out result),
+                (VirtualBox.Interop.V7_2_24.IDHCPServer item, out IntPtr result) => item.IPAddress(out result),
+                (VirtualBox.Interop.V7_2_24.IDHCPServer item, out IntPtr result) => item.NetworkMask(out result),
+                (VirtualBox.Interop.V7_2_24.IDHCPServer item, out IntPtr result) => item.LowerIP(out result),
+                (VirtualBox.Interop.V7_2_24.IDHCPServer item, out IntPtr result) => item.UpperIP(out result)),
             virtualBox => ReadHostUsbDeviceFilters(
                  virtualBox,
                  item => { var resultCode = item.Host(out var pointer); return (resultCode, pointer); },
@@ -3626,6 +3667,33 @@ internal static class VirtualBoxRuntimeAdapterFactory
         {
             ComObjectMarshaller.Release(host);
         }
+    }
+
+    private static IReadOnlyList<VirtualBoxDhcpServer> ReadDhcpServers<TVirtualBox, TDhcpServer>(
+        TVirtualBox virtualBox, SafeArrayGetter<TVirtualBox> getServers,
+        BstrGetter<TDhcpServer> getNetworkName, IntGetter<TDhcpServer> getEnabled,
+        BstrGetter<TDhcpServer> getIpAddress, BstrGetter<TDhcpServer> getNetworkMask,
+        BstrGetter<TDhcpServer> getLowerIp, BstrGetter<TDhcpServer> getUpperIp)
+        where TDhcpServer : class
+    {
+        var resultCode = getServers(virtualBox, out var arrayPointer);
+        using var array = ComSafeArrayHandle.FromOwned(arrayPointer);
+        HResult.ThrowIfFailed(resultCode, "IVirtualBox.DHCPServers");
+        var servers = ComSafeArrayMarshaller.ReadInterfaceArray<TDhcpServer>(array);
+        try
+        {
+            var results = new List<VirtualBoxDhcpServer>(servers.Count);
+            foreach (var server in servers)
+                results.Add(new VirtualBoxDhcpServer(
+                    ReadOwnedBstr(server, getNetworkName, "IDHCPServer.NetworkName"),
+                    ReadBoolean(server, getEnabled, "IDHCPServer.Enabled"),
+                    ReadOwnedBstr(server, getIpAddress, "IDHCPServer.IPAddress"),
+                    ReadOwnedBstr(server, getNetworkMask, "IDHCPServer.NetworkMask"),
+                    ReadOwnedBstr(server, getLowerIp, "IDHCPServer.LowerIP"),
+                    ReadOwnedBstr(server, getUpperIp, "IDHCPServer.UpperIP")));
+            return results.AsReadOnly();
+        }
+        finally { foreach (var server in servers) ComObjectMarshaller.Release(server); }
     }
 
     private static IReadOnlyList<VirtualBoxHostNetworkInterface> ReadHostNetworkInterfaces<TVirtualBox, THost, TInterface, TMedium, TStatus, TInterfaceType>(

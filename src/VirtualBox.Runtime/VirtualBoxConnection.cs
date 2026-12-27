@@ -478,6 +478,9 @@ public sealed class VirtualBoxConnection : IDisposable
 
     /// <summary>Gets immutable, release-neutral metadata for the host network interfaces.</summary>
     public IReadOnlyList<VirtualBoxHostNetworkInterface> GetHostNetworkInterfaces() => Adapter.GetHostNetworkInterfaces();
+
+    /// <summary>Gets immutable snapshots of all registered DHCP servers.</summary>
+    public IReadOnlyList<VirtualBoxDhcpServer> GetDhcpServers() => Adapter.GetDhcpServers();
     public IReadOnlyList<VirtualBoxHostUsbDevice> GetHostUsbDevices() => Adapter.GetHostUsbDevices();
     public IReadOnlyList<VirtualBoxUsbDeviceFilter> GetHostUsbDeviceFilters() => Adapter.GetHostUsbDeviceFilters();
 
