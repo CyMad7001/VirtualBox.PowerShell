@@ -626,6 +626,229 @@ public sealed class VirtualBoxConnection : IDisposable
         finally { Marshal.Release(pointer); }
     }
 
+    /// <summary>Installs an extension pack from a local archive and returns its asynchronous progress operation.</summary>
+    public VirtualBoxProgress InstallExtensionPack(string filePath, bool replace = false, string displayInfo = "")
+    {
+        if (string.IsNullOrWhiteSpace(filePath)) throw new ArgumentException("An extension-pack archive path is required.", nameof(filePath));
+        if (displayInfo is null) throw new ArgumentNullException(nameof(displayInfo));
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4": using (var root = GetRootInterface<VirtualBox.Interop.V6_1_4.IVirtualBox>()) return InstallExtensionPackCore(root.Value, v => { var hr = v.ExtensionPackManager(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IExtPackManager>(p), (VirtualBox.Interop.V6_1_4.IExtPackManager m, IntPtr path, out IntPtr f) => m.OpenExtPackFile(path, out f), p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IExtPackFile>(p), (VirtualBox.Interop.V6_1_4.IExtPackFile f, int r, IntPtr d, out IntPtr progress) => f.Install(r, d, out progress), filePath, replace, displayInfo);
+            case "VirtualBox.Interop.V7_0_6": using (var root = GetRootInterface<VirtualBox.Interop.V7_0_6.IVirtualBox>()) return InstallExtensionPackCore(root.Value, v => { var hr = v.ExtensionPackManager(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IExtPackManager>(p), (VirtualBox.Interop.V7_0_6.IExtPackManager m, IntPtr path, out IntPtr f) => m.OpenExtPackFile(path, out f), p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IExtPackFile>(p), (VirtualBox.Interop.V7_0_6.IExtPackFile f, int r, IntPtr d, out IntPtr progress) => f.Install(r, d, out progress), filePath, replace, displayInfo);
+            case "VirtualBox.Interop.V7_1_8": using (var root = GetRootInterface<VirtualBox.Interop.V7_1_8.IVirtualBox>()) return InstallExtensionPackCore(root.Value, v => { var hr = v.ExtensionPackManager(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IExtPackManager>(p), (VirtualBox.Interop.V7_1_8.IExtPackManager m, IntPtr path, out IntPtr f) => m.OpenExtPackFile(path, out f), p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IExtPackFile>(p), (VirtualBox.Interop.V7_1_8.IExtPackFile f, int r, IntPtr d, out IntPtr progress) => f.Install(r, d, out progress), filePath, replace, displayInfo);
+            case "VirtualBox.Interop.V7_2_24": using (var root = GetRootInterface<VirtualBox.Interop.V7_2_24.IVirtualBox>()) return InstallExtensionPackCore(root.Value, v => { var hr = v.ExtensionPackManager(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IExtPackManager>(p), (VirtualBox.Interop.V7_2_24.IExtPackManager m, IntPtr path, out IntPtr f) => m.OpenExtPackFile(path, out f), p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IExtPackFile>(p), (VirtualBox.Interop.V7_2_24.IExtPackFile f, int r, IntPtr d, out IntPtr progress) => f.Install(r, d, out progress), filePath, replace, displayInfo);
+            default: throw new NotSupportedException($"No extension-pack adapter is registered for '{_profile.InteropNamespace}'.");
+        }
+    }
+
+    /// <summary>Uninstalls an extension pack by name and returns its asynchronous progress operation.</summary>
+    public VirtualBoxProgress UninstallExtensionPack(string name, bool forcedRemoval = false, string displayInfo = "")
+    {
+        if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("An extension-pack name is required.", nameof(name));
+        if (displayInfo is null) throw new ArgumentNullException(nameof(displayInfo));
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4": using (var root = GetRootInterface<VirtualBox.Interop.V6_1_4.IVirtualBox>()) return UninstallExtensionPackCore(root.Value, v => { var hr = v.ExtensionPackManager(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IExtPackManager>(p), (VirtualBox.Interop.V6_1_4.IExtPackManager m, IntPtr n, int force, IntPtr d, out IntPtr progress) => m.Uninstall(n, force, d, out progress), name, forcedRemoval, displayInfo);
+            case "VirtualBox.Interop.V7_0_6": using (var root = GetRootInterface<VirtualBox.Interop.V7_0_6.IVirtualBox>()) return UninstallExtensionPackCore(root.Value, v => { var hr = v.ExtensionPackManager(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IExtPackManager>(p), (VirtualBox.Interop.V7_0_6.IExtPackManager m, IntPtr n, int force, IntPtr d, out IntPtr progress) => m.Uninstall(n, force, d, out progress), name, forcedRemoval, displayInfo);
+            case "VirtualBox.Interop.V7_1_8": using (var root = GetRootInterface<VirtualBox.Interop.V7_1_8.IVirtualBox>()) return UninstallExtensionPackCore(root.Value, v => { var hr = v.ExtensionPackManager(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IExtPackManager>(p), (VirtualBox.Interop.V7_1_8.IExtPackManager m, IntPtr n, int force, IntPtr d, out IntPtr progress) => m.Uninstall(n, force, d, out progress), name, forcedRemoval, displayInfo);
+            case "VirtualBox.Interop.V7_2_24": using (var root = GetRootInterface<VirtualBox.Interop.V7_2_24.IVirtualBox>()) return UninstallExtensionPackCore(root.Value, v => { var hr = v.ExtensionPackManager(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IExtPackManager>(p), (VirtualBox.Interop.V7_2_24.IExtPackManager m, IntPtr n, int force, IntPtr d, out IntPtr progress) => m.Uninstall(n, force, d, out progress), name, forcedRemoval, displayInfo);
+            default: throw new NotSupportedException($"No extension-pack adapter is registered for '{_profile.InteropNamespace}'.");
+        }
+    }
+
+    private delegate int OpenExtensionPackFile<TManager>(TManager manager, IntPtr path, out IntPtr file) where TManager : class;
+    private delegate int InstallExtensionPackFile<TFile>(TFile file, int replace, IntPtr displayInfo, out IntPtr progress) where TFile : class;
+    private delegate int UninstallExtensionPackFile<TManager>(TManager manager, IntPtr name, int forcedRemoval, IntPtr displayInfo, out IntPtr progress) where TManager : class;
+
+    private static VirtualBoxProgress InstallExtensionPackCore<TVirtualBox, TManager, TFile>(
+        TVirtualBox virtualBox, Func<TVirtualBox, (int Result, IntPtr Pointer)> getManager,
+        Func<IntPtr, TManager> createManager, OpenExtensionPackFile<TManager> openFile,
+        Func<IntPtr, TFile> createFile, InstallExtensionPackFile<TFile> install,
+        string filePath, bool replace, string displayInfo)
+        where TManager : class where TFile : class
+    {
+        var managerResult = getManager(virtualBox);
+        if (managerResult.Result < 0)
+        {
+            if (managerResult.Pointer != IntPtr.Zero) Marshal.Release(managerResult.Pointer);
+            HResult.ThrowIfFailed(managerResult.Result, "IVirtualBox.ExtensionPackManager");
+        }
+        if (managerResult.Pointer == IntPtr.Zero) throw new InvalidOperationException("VirtualBox returned no extension pack manager.");
+        TManager manager;
+        try { manager = createManager(managerResult.Pointer); }
+        catch { Marshal.Release(managerResult.Pointer); throw; }
+        TFile? file = null;
+        try
+        {
+            using var path = BStrHandle.Allocate(filePath);
+            var openResult = openFile(manager, path.DangerousGetHandle(), out var filePointer);
+            if (openResult < 0)
+            {
+                if (filePointer != IntPtr.Zero) Marshal.Release(filePointer);
+                HResult.ThrowIfFailed(openResult, "IExtPackManager.OpenExtPackFile");
+            }
+            if (filePointer == IntPtr.Zero) throw new InvalidOperationException("VirtualBox returned no extension pack file object.");
+            try { file = createFile(filePointer); }
+            catch { Marshal.Release(filePointer); throw; }
+            using var display = BStrHandle.Allocate(displayInfo);
+            var result = install(file, replace ? 1 : 0, display.DangerousGetHandle(), out var progressPointer);
+            if (result < 0)
+            {
+                if (progressPointer != IntPtr.Zero) Marshal.Release(progressPointer);
+                HResult.ThrowIfFailed(result, "IExtPackFile.Install");
+            }
+            if (progressPointer == IntPtr.Zero) throw new InvalidOperationException("IExtPackFile.Install succeeded without returning IProgress.");
+            var ownedManager = manager;
+            var ownedFile = file;
+            var progress = CreateExtensionPackProgress(progressPointer, () =>
+            {
+                ComObjectMarshaller.Release(ownedFile);
+                ComObjectMarshaller.Release(ownedManager);
+            });
+            manager = null!;
+            file = null;
+            return progress;
+        }
+        finally
+        {
+            ComObjectMarshaller.Release(file);
+            ComObjectMarshaller.Release(manager);
+        }
+    }
+
+    private static VirtualBoxProgress UninstallExtensionPackCore<TVirtualBox, TManager>(
+        TVirtualBox virtualBox, Func<TVirtualBox, (int Result, IntPtr Pointer)> getManager,
+        Func<IntPtr, TManager> createManager, UninstallExtensionPackFile<TManager> uninstall,
+        string name, bool forcedRemoval, string displayInfo) where TManager : class
+    {
+        var managerResult = getManager(virtualBox);
+        if (managerResult.Result < 0)
+        {
+            if (managerResult.Pointer != IntPtr.Zero) Marshal.Release(managerResult.Pointer);
+            HResult.ThrowIfFailed(managerResult.Result, "IVirtualBox.ExtensionPackManager");
+        }
+        if (managerResult.Pointer == IntPtr.Zero) throw new InvalidOperationException("VirtualBox returned no extension pack manager.");
+        TManager manager;
+        try { manager = createManager(managerResult.Pointer); }
+        catch { Marshal.Release(managerResult.Pointer); throw; }
+        try
+        {
+            using var packName = BStrHandle.Allocate(name);
+            using var display = BStrHandle.Allocate(displayInfo);
+            var result = uninstall(manager, packName.DangerousGetHandle(), forcedRemoval ? 1 : 0, display.DangerousGetHandle(), out var progressPointer);
+            if (result < 0)
+            {
+                if (progressPointer != IntPtr.Zero) Marshal.Release(progressPointer);
+                HResult.ThrowIfFailed(result, "IExtPackManager.Uninstall");
+            }
+            if (progressPointer == IntPtr.Zero) throw new InvalidOperationException("IExtPackManager.Uninstall succeeded without returning IProgress.");
+            var ownedManager = manager;
+            var progress = CreateExtensionPackProgress(progressPointer, () => ComObjectMarshaller.Release(ownedManager));
+            manager = null!;
+            return progress;
+        }
+        finally { ComObjectMarshaller.Release(manager); }
+    }
+
+    private static VirtualBoxProgress CreateExtensionPackProgress(IntPtr progressPointer, Action completionAction)
+    {
+        VirtualBox.Interop.V7_2_24.IProgress? progress = null;
+        try
+        {
+            progress = ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IProgress>(progressPointer);
+            return new VirtualBoxProgress(progress, completionAction: completionAction, waitForCompletionOnDispose: true);
+        }
+        catch
+        {
+            if (progress is null) Marshal.Release(progressPointer);
+            else ComObjectMarshaller.Release(progress);
+            throw;
+        }
+    }
+
+    /// <summary>Gets immutable snapshots of all installed VirtualBox extension packs.</summary>
+    public IReadOnlyList<VirtualBoxExtensionPack> GetExtensionPacks()
+    {
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4":
+                using (var root = GetRootInterface<VirtualBox.Interop.V6_1_4.IVirtualBox>())
+                {
+                    HResult.ThrowIfFailed(root.Value.ExtensionPackManager(out var pointer), "IVirtualBox.ExtensionPackManager");
+                    if (pointer == IntPtr.Zero) throw new InvalidOperationException("VirtualBox returned no extension pack manager.");
+                    var manager = ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IExtPackManager>(pointer);
+                    try { return ReadExtensionPacks(manager, m => { var hr = m.InstalledExtPacks(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IExtPackBase>(p), x => { var hr = x.Name(out var v); return (hr, v); }, x => { var hr = x.Description(out var v); return (hr, v); }, x => { var hr = x.Version(out var v); return (hr, v); }, x => { var hr = x.Revision(out var v); return (hr, v); }, x => { var hr = x.Edition(out var v); return (hr, v); }, x => { var hr = x.Usable(out var v); return (hr, v); }, x => { var hr = x.WhyUnusable(out var v); return (hr, v); }); }
+                    finally { ComObjectMarshaller.Release(manager); }
+                }
+            case "VirtualBox.Interop.V7_0_6":
+                using (var root = GetRootInterface<VirtualBox.Interop.V7_0_6.IVirtualBox>())
+                {
+                    HResult.ThrowIfFailed(root.Value.ExtensionPackManager(out var pointer), "IVirtualBox.ExtensionPackManager");
+                    if (pointer == IntPtr.Zero) throw new InvalidOperationException("VirtualBox returned no extension pack manager.");
+                    var manager = ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IExtPackManager>(pointer);
+                    try { return ReadExtensionPacks(manager, m => { var hr = m.InstalledExtPacks(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IExtPackBase>(p), x => { var hr = x.Name(out var v); return (hr, v); }, x => { var hr = x.Description(out var v); return (hr, v); }, x => { var hr = x.Version(out var v); return (hr, v); }, x => { var hr = x.Revision(out var v); return (hr, v); }, x => { var hr = x.Edition(out var v); return (hr, v); }, x => { var hr = x.Usable(out var v); return (hr, v); }, x => { var hr = x.WhyUnusable(out var v); return (hr, v); }); }
+                    finally { ComObjectMarshaller.Release(manager); }
+                }
+            case "VirtualBox.Interop.V7_1_8":
+                using (var root = GetRootInterface<VirtualBox.Interop.V7_1_8.IVirtualBox>())
+                {
+                    HResult.ThrowIfFailed(root.Value.ExtensionPackManager(out var pointer), "IVirtualBox.ExtensionPackManager");
+                    if (pointer == IntPtr.Zero) throw new InvalidOperationException("VirtualBox returned no extension pack manager.");
+                    var manager = ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IExtPackManager>(pointer);
+                    try { return ReadExtensionPacks(manager, m => { var hr = m.InstalledExtPacks(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IExtPackBase>(p), x => { var hr = x.Name(out var v); return (hr, v); }, x => { var hr = x.Description(out var v); return (hr, v); }, x => { var hr = x.Version(out var v); return (hr, v); }, x => { var hr = x.Revision(out var v); return (hr, v); }, x => { var hr = x.Edition(out var v); return (hr, v); }, x => { var hr = x.Usable(out var v); return (hr, v); }, x => { var hr = x.WhyUnusable(out var v); return (hr, v); }); }
+                    finally { ComObjectMarshaller.Release(manager); }
+                }
+            case "VirtualBox.Interop.V7_2_24":
+                using (var root = GetRootInterface<VirtualBox.Interop.V7_2_24.IVirtualBox>())
+                {
+                    HResult.ThrowIfFailed(root.Value.ExtensionPackManager(out var pointer), "IVirtualBox.ExtensionPackManager");
+                    if (pointer == IntPtr.Zero) throw new InvalidOperationException("VirtualBox returned no extension pack manager.");
+                    var manager = ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IExtPackManager>(pointer);
+                    try { return ReadExtensionPacks(manager, m => { var hr = m.InstalledExtPacks(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IExtPackBase>(p), x => { var hr = x.Name(out var v); return (hr, v); }, x => { var hr = x.Description(out var v); return (hr, v); }, x => { var hr = x.Version(out var v); return (hr, v); }, x => { var hr = x.Revision(out var v); return (hr, v); }, x => { var hr = x.Edition(out var v); return (hr, v); }, x => { var hr = x.Usable(out var v); return (hr, v); }, x => { var hr = x.WhyUnusable(out var v); return (hr, v); }); }
+                    finally { ComObjectMarshaller.Release(manager); }
+                }
+            default:
+                throw new NotSupportedException($"No extension-pack adapter is registered for '{_profile.InteropNamespace}'.");
+        }
+    }
+
+    private static IReadOnlyList<VirtualBoxExtensionPack> ReadExtensionPacks<TManager, TExtensionPack>(
+        TManager manager, Func<TManager, (int Result, IntPtr Pointer)> getPacks,
+        Func<IntPtr, TExtensionPack> createPack,
+        Func<TExtensionPack, (int Result, IntPtr Value)> getName,
+        Func<TExtensionPack, (int Result, IntPtr Value)> getDescription,
+        Func<TExtensionPack, (int Result, IntPtr Value)> getVersion,
+        Func<TExtensionPack, (int Result, uint Value)> getRevision,
+        Func<TExtensionPack, (int Result, IntPtr Value)> getEdition,
+        Func<TExtensionPack, (int Result, int Value)> getUsable,
+        Func<TExtensionPack, (int Result, IntPtr Value)> getWhyUnusable)
+        where TExtensionPack : class
+    {
+        var result = getPacks(manager);
+        using var array = ComSafeArrayHandle.FromOwned(result.Pointer);
+        HResult.ThrowIfFailed(result.Result, "IExtPackManager.InstalledExtPacks");
+        var packs = ComSafeArrayMarshaller.ReadInterfaceArray<TExtensionPack>(array);
+        try
+        {
+            var snapshots = new List<VirtualBoxExtensionPack>(packs.Count);
+            foreach (var pack in packs)
+            {
+                var revision = getRevision(pack);
+                HResult.ThrowIfFailed(revision.Result, "IExtPackBase.Revision");
+                snapshots.Add(new VirtualBoxExtensionPack(
+                    ReadNatBstr(pack, getName, "IExtPackBase.Name"),
+                    ReadNatBstr(pack, getDescription, "IExtPackBase.Description"),
+                    ReadNatBstr(pack, getVersion, "IExtPackBase.Version"),
+                    revision.Value,
+                    ReadNatBstr(pack, getEdition, "IExtPackBase.Edition"),
+                    ReadNatBoolean(pack, getUsable, "IExtPackBase.Usable"),
+                    ReadNatBstr(pack, getWhyUnusable, "IExtPackBase.WhyUnusable")));
+            }
+            return snapshots.AsReadOnly();
+        }
+        finally { foreach (var pack in packs) ComObjectMarshaller.Release(pack); }
+    }
+
     /// <summary>Gets immutable snapshots of all configured NAT networks.</summary>
     public IReadOnlyList<VirtualBoxNatNetwork> GetNatNetworks()
     {
