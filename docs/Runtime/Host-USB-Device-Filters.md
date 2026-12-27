@@ -47,4 +47,4 @@ if ($index -ge 0) {
 
 Both mutation commands support `-WhatIf` and `-Confirm`. Removal has high confirmation impact because it changes host USB capture behavior. The PowerShell command returns the current filter snapshot after a successful change.
 
-The current read-only snapshot reports the common `IUSBDeviceFilter` fields; exposing the host-specific `IHostUSBDeviceFilter.Action` value in that snapshot remains follow-up work. The action is nevertheless set explicitly during creation, and the managed options contract validates it.
+Host filter snapshots also report the host-specific `IHostUSBDeviceFilter.Action` as `VirtualBoxUsbDeviceFilterAction.Ignore` or `.Hold`. Machine USB filter snapshots leave `Action` null because the machine-side `IUSBDeviceFilter` contract does not define that member.

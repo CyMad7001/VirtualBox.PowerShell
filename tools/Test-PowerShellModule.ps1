@@ -134,6 +134,11 @@ if ($null -ne (Remove-VBoxHostUsbDeviceFilter -Position 0 -WhatIf)) {
     throw 'Remove-VBoxHostUsbDeviceFilter -WhatIf must not remove a filter or return data.'
 }
 
+$usbFilterActionProperty = [VirtualBox.Runtime.VirtualBoxUsbDeviceFilter].GetProperty('Action')
+if ($null -eq $usbFilterActionProperty) {
+    throw 'VirtualBoxUsbDeviceFilter must expose the host-only Action snapshot property.'
+}
+
 $actualCommands = @(Get-Command -Module $module.Name -CommandType Function | Select-Object -ExpandProperty Name)
 $missing = @($expectedCommands | Where-Object { $_ -notin $actualCommands })
 if ($missing.Count -gt 0) { throw "Module is missing expected exported functions: $($missing -join ', ')" }

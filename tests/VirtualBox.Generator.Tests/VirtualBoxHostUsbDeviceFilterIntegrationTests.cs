@@ -40,6 +40,7 @@ public sealed class VirtualBoxHostUsbDeviceFilterIntegrationTests
 
             var actual = Assert.Single(connection.GetHostUsbDeviceFilters().Where(item => item.Name == name));
             Assert.True(actual.Active);
+            Assert.Equal(VirtualBoxUsbDeviceFilterAction.Hold, actual.Action);
             Assert.Equal("FFFF", actual.VendorId);
             Assert.Equal("FFFF", actual.ProductId);
             Assert.Equal("0001", actual.Revision);

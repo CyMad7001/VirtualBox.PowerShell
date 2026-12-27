@@ -829,6 +829,7 @@ function Get-VBoxHostUsbDeviceFilter {
                 Name = $filter.Name
                 Active = $filter.Active
                 VendorId = $filter.VendorId
+                Action = $filter.Action
                 ProductId = $filter.ProductId
                 Revision = $filter.Revision
                 Manufacturer = $filter.Manufacturer
