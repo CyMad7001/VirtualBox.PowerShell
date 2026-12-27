@@ -114,7 +114,6 @@ public sealed class VirtualBoxMachineSession : IDisposable
 
 public sealed partial class VirtualBoxMachine
 {
-    internal string InteropNamespace => GetDispatchContext(Adapter).InteropNamespace;
     /// <summary>Opens a shared machine session for live guest and console operations.</summary>
     public VirtualBoxMachineSession OpenSession() => VirtualBoxMachineSession.Open(this);
 }
