@@ -34,7 +34,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
     internal static VirtualBoxMachineSession Open(VirtualBoxMachine machine)
     {
         if(machine is null)throw new ArgumentNullException(nameof(machine));
-        var interop=machine.InteropNamespace;
+        var interop=machine.SessionInteropNamespace;
         var version=interop switch
         {
             "VirtualBox.Interop.V6_1_4"=>"6.1.4",
@@ -114,6 +114,8 @@ public sealed class VirtualBoxMachineSession : IDisposable
 
 public sealed partial class VirtualBoxMachine
 {
+    internal string SessionInteropNamespace => GetDispatchContext(Adapter).InteropNamespace;
+
     /// <summary>Opens a shared machine session for live guest and console operations.</summary>
     public VirtualBoxMachineSession OpenSession() => VirtualBoxMachineSession.Open(this);
 }
