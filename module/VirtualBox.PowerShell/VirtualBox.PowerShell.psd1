@@ -57,8 +57,6 @@
         'Remove-VBoxCloudProfile',
         'Get-VBoxGlobalExtraData',
         'Set-VBoxGlobalExtraData',
-        'Get-VBoxMachineExtraData',
-        'Set-VBoxMachineExtraData',
         'Get-VBoxCloudProfileProperty',
         'Get-VBoxCloudProfile',
         'Get-VBoxCloudProvider',

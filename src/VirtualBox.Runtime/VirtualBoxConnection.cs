@@ -986,7 +986,7 @@ public sealed class VirtualBoxConnection : IDisposable
                 var keys = ComSafeArrayMarshaller.ReadBstrArray(returnedNames);
                 var values = ComSafeArrayMarshaller.ReadBstrArray(returnedValues);
                 if (keys.Count != values.Count) throw new InvalidOperationException("VirtualBox returned mismatched cloud profile property-name and value arrays.");
-                var dictionary = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                var dictionary = new Dictionary<string, string>(StringComparer.Ordinal);
                 for (var index = 0; index < keys.Count; index++) dictionary[keys[index]] = values[index];
                 result = new System.Collections.ObjectModel.ReadOnlyDictionary<string, string>(dictionary);
             }
@@ -1083,7 +1083,7 @@ public sealed class VirtualBoxConnection : IDisposable
         if (propertyValues is null) throw new ArgumentNullException(nameof(propertyValues));
         if (propertyNames.Count != propertyValues.Count) throw new ArgumentException("Cloud profile property names and values must have the same number of entries.");
         if (propertyNames.Any(string.IsNullOrWhiteSpace)) throw new ArgumentException("Cloud profile property names cannot be blank.", nameof(propertyNames));
-        if (propertyNames.Distinct(StringComparer.OrdinalIgnoreCase).Count() != propertyNames.Count) throw new ArgumentException("Cloud profile property names must be unique.", nameof(propertyNames));
+        if (propertyNames.Distinct(StringComparer.Ordinal).Count() != propertyNames.Count) throw new ArgumentException("Cloud profile property names must be unique.", nameof(propertyNames));
     }
 
     private static void ExecuteCloudProviderOperation<TVirtualBox, TManager, TProvider>(
@@ -1251,7 +1251,7 @@ public sealed class VirtualBoxConnection : IDisposable
         Func<T, (int Result, IntPtr Pointer)> getKeys, Func<T, IntPtr, (int Result, IntPtr Value)> getValue, string operation)
     {
         var keys = ReadCloudBstrArray(instance, getKeys, operation + ".GetExtraDataKeys");
-        var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var values = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var key in keys)
         {
             using var keyHandle = BStrHandle.Allocate(key);
