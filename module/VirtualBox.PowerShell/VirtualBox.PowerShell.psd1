@@ -152,7 +152,10 @@
         'Get-VBoxMachineBootOrder',
         'Set-VBoxMachineBootOrder',
         'Get-VBoxMachineFirmwareConfiguration',
-        'Set-VBoxMachineFirmwareConfiguration'
+        'Set-VBoxMachineFirmwareConfiguration',
+        'Open-VBoxMachineSession',
+        'Get-VBoxGuestInformation',
+        'Close-VBoxMachineSession'
     )
     CmdletsToExport = @()
     VariablesToExport = @()

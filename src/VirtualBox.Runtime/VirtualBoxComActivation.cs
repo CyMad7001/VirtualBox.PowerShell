@@ -21,8 +21,8 @@ public sealed class VirtualBoxComSession : IDisposable
     public VirtualBoxReleaseProfile Profile { get; }
 
     /// <summary>
-    /// Gets the generated, version-specific IVirtualBox COM interface.
-    /// Cast only to the interface in <see cref="Profile"/>.InteropNamespace.
+    /// Gets the owned COM object activated for the release profile.
+    /// Query only for interfaces in <see cref="Profile"/>.InteropNamespace.
     /// </summary>
     public object Raw => Volatile.Read(ref _instance)
         ?? throw new ObjectDisposedException(nameof(VirtualBoxComSession));
@@ -43,6 +43,30 @@ public sealed class VirtualBoxComSession : IDisposable
 /// </summary>
 public static class VirtualBoxComActivation
 {
+    /// <summary>Activates the version-matched VirtualBoxClient COM class used to obtain machine sessions.</summary>
+    public static VirtualBoxComSession CreateVirtualBoxClient(string version)
+    {
+        if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+            throw new PlatformNotSupportedException("VirtualBox COM automation is supported only on Windows.");
+
+        var profile = VirtualBoxReleaseProfile.Resolve(version);
+        var clientType = Type.GetTypeFromProgID("VirtualBox.VirtualBoxClient", throwOnError: true)
+            ?? throw new InvalidOperationException("The VirtualBox.VirtualBoxClient COM class is not registered.");
+        object instance;
+        try
+        {
+            instance = Activator.CreateInstance(clientType)
+                ?? throw new InvalidOperationException($"The VirtualBox {profile.Version} client activation returned null.");
+        }
+        catch (TargetInvocationException exception) when (exception.InnerException is not null)
+        {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(exception.InnerException).Throw();
+            throw;
+        }
+
+        return new VirtualBoxComSession(profile, instance);
+    }
+
     public static VirtualBoxComSession CreateVirtualBox(string version)
     {
         if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
