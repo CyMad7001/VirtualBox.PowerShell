@@ -239,13 +239,14 @@ function Set-VBoxMachine {
         [string]$OSTypeId,
         [uint32]$CPUCount,
         [uint32]$MemorySize,
+        [uint32]$VRAMSize,
         [ValidateRange(1,100)][uint32]$CPUExecutionCap,
         [AllowEmptyString()][string]$SnapshotFolder,
         [string[]]$Groups,
         [switch]$PassThru
     )
     process {
-        $changes = @('Name','Description','OSTypeId','CPUCount','MemorySize','CPUExecutionCap','SnapshotFolder','Groups') | Where-Object { $PSBoundParameters.ContainsKey($_) }
+        $changes = @('Name','Description','OSTypeId','CPUCount','MemorySize','VRAMSize','CPUExecutionCap','SnapshotFolder','Groups') | Where-Object { $PSBoundParameters.ContainsKey($_) }
         if ($changes.Count -eq 0) {
             if ($PassThru) { $Machine }
         }
@@ -257,6 +258,7 @@ function Set-VBoxMachine {
                 if ($PSBoundParameters.ContainsKey('OSTypeId')) { $Machine.SetOSTypeId($OSTypeId) }
                 if ($PSBoundParameters.ContainsKey('CPUCount')) { $Machine.SetCPUCount($CPUCount) }
                 if ($PSBoundParameters.ContainsKey('MemorySize')) { $Machine.SetMemorySize($MemorySize) }
+                if ($PSBoundParameters.ContainsKey('VRAMSize')) { $Machine.SetVRAMSize($VRAMSize) }
                 if ($PSBoundParameters.ContainsKey('CPUExecutionCap')) { $Machine.SetCPUExecutionCap($CPUExecutionCap) }
                 if ($PSBoundParameters.ContainsKey('SnapshotFolder')) { $Machine.SetSnapshotFolder($SnapshotFolder) }
                 if ($PSBoundParameters.ContainsKey('Groups')) { $Machine.SetGroups($Groups) }
@@ -1456,6 +1458,7 @@ function Get-VBoxMachineSummary {
             SessionProcessId = $Machine.SessionProcessId
             CPUCount = $Machine.CPUCount
             MemorySizeMB = $Machine.MemorySize
+            VRAMSizeMB = $Machine.VRAMSize
             CPUExecutionCap = $Machine.CPUExecutionCap
             SettingsFilePath = $Machine.SettingsFilePath
             SnapshotFolder = $Machine.SnapshotFolder

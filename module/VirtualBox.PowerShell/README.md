@@ -23,9 +23,9 @@ $connection = Connect-VirtualBox
 Get-VBoxVersion
 $machines = Get-VBoxMachine
 $machine = $machines | Select-Object -First 1
-# Managed machine properties include SettingsFilePath, SnapshotFolder and CPUExecutionCap.
-$machine | Format-List Name, SettingsFilePath, SnapshotFolder, CPUExecutionCap
-$machines | Format-Table Name, Id, State, CPUCount, MemorySize, CPUExecutionCap
+# Managed machine properties include SettingsFilePath, SnapshotFolder, CPUExecutionCap and VRAMSize (video memory in MB).
+$machine | Format-List Name, SettingsFilePath, SnapshotFolder, CPUExecutionCap, VRAMSize
+$machines | Format-Table Name, Id, State, CPUCount, MemorySizeMB, VRAMSizeMB, CPUExecutionCap
 
 # Look up a machine by its VirtualBox UUID (exact match).
 Get-VBoxMachine -Id '01234567-89ab-cdef-0123-456789abcdef'
@@ -439,7 +439,7 @@ Both commands support `-WhatIf` and `-Confirm`. `New-VBoxMachine` accepts `-Sett
 
 `Remove-VBoxMachine` supports `-WhatIf`/`-Confirm` and returns asynchronous cleanup progress. Its default `UnregisterOnly` mode preserves media; `-CleanupMode Full` is destructive and can delete attached media.
 
-Set-VBoxMachine batches the supplied configuration changes and calls SaveSettings() once; it supports -WhatIf, -Confirm and -PassThru.
+Set-VBoxMachine batches the supplied configuration changes (including -VRAMSize, in megabytes) and calls SaveSettings() once; it supports -WhatIf, -Confirm and -PassThru.
 
 ### Destructive medium merge
 

@@ -30,6 +30,7 @@ public sealed class VirtualBoxMachineRegisteredConfigurationTests
             var originalOsTypeId = machine.OSTypeId;
             var originalCpuCount = machine.CPUCount;
             var originalMemorySize = machine.MemorySize;
+            var originalVramSize = machine.VRAMSize;
             var originalGroups = machine.GetGroups();
 
             try
@@ -44,6 +45,7 @@ public sealed class VirtualBoxMachineRegisteredConfigurationTests
                 machine.SetGroups(updatedGroups);
                 machine.SetCPUCount(2);
                 machine.SetMemorySize(1024);
+                machine.SetVRAMSize(32);
 
                 Assert.Equal(updatedName, machine.Name);
                 Assert.Equal(updatedDescription, machine.Description);
@@ -51,6 +53,7 @@ public sealed class VirtualBoxMachineRegisteredConfigurationTests
                 Assert.Equal(updatedGroups, machine.GetGroups());
                 Assert.Equal(2u, machine.CPUCount);
                 Assert.Equal(1024u, machine.MemorySize);
+                Assert.Equal(32u, machine.VRAMSize);
             }
             finally
             {
@@ -60,6 +63,7 @@ public sealed class VirtualBoxMachineRegisteredConfigurationTests
                 machine.SetGroups(originalGroups);
                 machine.SetCPUCount(originalCpuCount);
                 machine.SetMemorySize(originalMemorySize);
+                machine.SetVRAMSize(originalVramSize);
             }
         }
         finally

@@ -99,7 +99,7 @@ Register-VBoxMachine -Machine $machine
 
 `VirtualBox.Runtime` targets `netstandard2.0` and `net8.0`. The `netstandard2.0` build is suitable for Windows PowerShell 5.1 and older PowerShell 7 hosts; `net8.0` is available for PowerShell 7.4 and later. It provides explicit ownership helpers for BSTRs, VARIANTs, SAFEARRAYs and COM interface pointers, and translates failing HRESULTs into `VirtualBoxComException` with the operation name and original code.
 
-`VirtualBoxMachine` exposes common identity/configuration/state properties, release-neutral setters for name, description, OS type, groups, CPU count and memory size, and lifecycle operations including launch, power-down, pause, resume, reset, save-state, snapshots and managed unregister/delete-config. Call `SaveSettings()` after batching configuration changes.
+`VirtualBoxMachine` exposes common identity/configuration/state properties, release-neutral setters for name, description, OS type, groups, CPU count, memory size and video-memory size (VRAMSize), and lifecycle operations including launch, power-down, pause, resume, reset, save-state, snapshots and managed unregister/delete-config. Call `SaveSettings()` after batching configuration changes.
 
 ```csharp
 using VirtualBox.Runtime;

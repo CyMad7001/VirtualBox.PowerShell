@@ -403,9 +403,16 @@ $registerMachineCommand = Get-Command Register-VBoxMachine -Module $module.Name
 if ($registerMachineCommand.Parameters['Connection'].ParameterType -ne [VirtualBox.Runtime.VirtualBoxConnection] -or $registerMachineCommand.Parameters['Machine'].ParameterType -ne [VirtualBox.Runtime.VirtualBoxMachine]) {
     throw 'Register-VBoxMachine must accept a VirtualBoxConnection and VirtualBoxMachine.'
 }
+$machineSummaryCommand = Get-Command Get-VBoxMachineSummary -Module $module.Name
+if ($machineSummaryCommand.ScriptBlock.ToString() -notmatch 'VRAMSizeMB\s*=\s*\$Machine\.VRAMSize') {
+    throw 'Get-VBoxMachineSummary must project VRAMSizeMB from VirtualBoxMachine.VRAMSize.'
+}
 $setMachineCommand = Get-Command Set-VBoxMachine -Module $module.Name
 if ($setMachineCommand.Parameters['Machine'].ParameterType -ne [VirtualBox.Runtime.VirtualBoxMachine]) {
     throw 'Set-VBoxMachine must accept a VirtualBoxMachine.'
+}
+if (-not $setMachineCommand.Parameters.ContainsKey('VRAMSize')) {
+    throw 'Set-VBoxMachine must expose the VRAMSize parameter.'
 }
 if (-not $setMachineCommand.Parameters.ContainsKey('WhatIf') -or -not $setMachineCommand.Parameters.ContainsKey('Confirm')) {
     throw 'Set-VBoxMachine must support WhatIf and Confirm through ShouldProcess.'
@@ -475,7 +482,7 @@ foreach ($parameterName in @('Machine', 'Slot', 'Name', 'Value')) {
 }
 
 $machineType = [VirtualBox.Runtime.VirtualBoxMachine]
-foreach ($propertyName in @('SettingsFilePath', 'SnapshotFolder', 'CPUExecutionCap')) {
+foreach ($propertyName in @('SettingsFilePath', 'SnapshotFolder', 'CPUExecutionCap', 'VRAMSize')) {
     if ($null -eq $machineType.GetProperty($propertyName)) {
         throw "VirtualBoxMachine must expose the '$propertyName' managed property."
     }
