@@ -10,4 +10,4 @@ Get-VBoxMachineSerialPort -Machine $machine -Slot 0
 Set-VBoxMachineSerialPort -Machine $machine -Slot 0 -Enabled $true -HostMode HostPipe -Path '\\.\pipe\vbox' -WhatIf
 ```
 
-The implementation uses `IMachine.GetSerialPort` and `ISerialPort` in all four supported releases. VirtualBox 6.1 exposes `IOBase`; VirtualBox 7.0, 7.1 and 7.2 expose the same I/O address setting as `IOAddress`. COM interface references and owned BSTR paths are released after use.
+The implementation uses `IMachine.GetSerialPort` and `ISerialPort` in all four supported releases. VirtualBox 6.1 and 7.0 expose `IOBase`; VirtualBox 7.1 and 7.2 expose the renamed setting as `IOAddress`. COM interface references and owned BSTR paths are released after use.

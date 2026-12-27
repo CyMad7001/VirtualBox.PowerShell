@@ -20,7 +20,7 @@ public sealed class VirtualBoxMachineSerialPortConfigurationTests
     public void AllReleaseContractsExposeSerialPortAccessAndConfiguration()
     {
         AssertRelease(typeof(VirtualBox.Interop.V6_1_4.IMachine),typeof(VirtualBox.Interop.V6_1_4.ISerialPort),typeof(VirtualBox.Interop.V6_1_4.PortMode),typeof(VirtualBox.Interop.V6_1_4.UartType),"IOBase");
-        AssertRelease(typeof(VirtualBox.Interop.V7_0_6.IMachine),typeof(VirtualBox.Interop.V7_0_6.ISerialPort),typeof(VirtualBox.Interop.V7_0_6.PortMode),typeof(VirtualBox.Interop.V7_0_6.UartType),"IOAddress");
+        AssertRelease(typeof(VirtualBox.Interop.V7_0_6.IMachine),typeof(VirtualBox.Interop.V7_0_6.ISerialPort),typeof(VirtualBox.Interop.V7_0_6.PortMode),typeof(VirtualBox.Interop.V7_0_6.UartType),"IOBase");
         AssertRelease(typeof(VirtualBox.Interop.V7_1_8.IMachine),typeof(VirtualBox.Interop.V7_1_8.ISerialPort),typeof(VirtualBox.Interop.V7_1_8.PortMode),typeof(VirtualBox.Interop.V7_1_8.UartType),"IOAddress");
         AssertRelease(typeof(VirtualBox.Interop.V7_2_24.IMachine),typeof(VirtualBox.Interop.V7_2_24.ISerialPort),typeof(VirtualBox.Interop.V7_2_24.PortMode),typeof(VirtualBox.Interop.V7_2_24.UartType),"IOAddress");
     }
