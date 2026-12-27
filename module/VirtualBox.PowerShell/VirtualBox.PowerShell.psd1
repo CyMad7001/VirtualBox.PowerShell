@@ -142,7 +142,9 @@
         'Get-VBoxMachinePerformanceConfiguration',
         'Set-VBoxMachinePerformanceConfiguration',
         'Get-VBoxMachineGraphicsConfiguration',
-        'Set-VBoxMachineGraphicsConfiguration'
+        'Set-VBoxMachineGraphicsConfiguration',
+        'Get-VBoxMachineAudioConfiguration',
+        'Set-VBoxMachineAudioConfiguration'
     )
     CmdletsToExport = @()
     VariablesToExport = @()
