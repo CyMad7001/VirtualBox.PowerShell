@@ -482,6 +482,141 @@ public sealed class VirtualBoxConnection : IDisposable
     /// <summary>Gets immutable snapshots of all registered DHCP servers.</summary>
     public IReadOnlyList<VirtualBoxDhcpServer> GetDhcpServers() => Adapter.GetDhcpServers();
 
+    /// <summary>Creates a DHCP server for the specified network name.</summary>
+    public void CreateDhcpServer(string networkName)
+    {
+        ValidateDhcpNetworkName(networkName);
+        using var name = BStrHandle.Allocate(networkName);
+        IntPtr server = IntPtr.Zero;
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4":
+                using (var root = GetRootInterface<VirtualBox.Interop.V6_1_4.IVirtualBox>())
+                    HResult.ThrowIfFailed(root.Value.CreateDHCPServer(name.DangerousGetHandle(), out server), "IVirtualBox.CreateDHCPServer");
+                break;
+            case "VirtualBox.Interop.V7_0_6":
+                using (var root = GetRootInterface<VirtualBox.Interop.V7_0_6.IVirtualBox>())
+                    HResult.ThrowIfFailed(root.Value.CreateDHCPServer(name.DangerousGetHandle(), out server), "IVirtualBox.CreateDHCPServer");
+                break;
+            case "VirtualBox.Interop.V7_1_8":
+                using (var root = GetRootInterface<VirtualBox.Interop.V7_1_8.IVirtualBox>())
+                    HResult.ThrowIfFailed(root.Value.CreateDHCPServer(name.DangerousGetHandle(), out server), "IVirtualBox.CreateDHCPServer");
+                break;
+            case "VirtualBox.Interop.V7_2_24":
+                using (var root = GetRootInterface<VirtualBox.Interop.V7_2_24.IVirtualBox>())
+                    HResult.ThrowIfFailed(root.Value.CreateDHCPServer(name.DangerousGetHandle(), out server), "IVirtualBox.CreateDHCPServer");
+                break;
+            default:
+                throw new NotSupportedException($"No DHCP-server adapter is registered for '{_profile.InteropNamespace}'.");
+        }
+        if (server == IntPtr.Zero) throw new InvalidOperationException($"VirtualBox returned no DHCP server after creating network '{networkName}'.");
+        Marshal.Release(server);
+    }
+
+    /// <summary>Removes a registered DHCP server by network name.</summary>
+    public void RemoveDhcpServer(string networkName)
+    {
+        ValidateDhcpNetworkName(networkName);
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4":
+                using (var root = GetRootInterface<VirtualBox.Interop.V6_1_4.IVirtualBox>())
+                    ExecuteDhcpServerPointer(networkName, name => { var hr = root.Value.FindDHCPServerByNetworkName(name, out var pointer); return (hr, pointer); },
+                        pointer => HResult.ThrowIfFailed(root.Value.RemoveDHCPServer(pointer), "IVirtualBox.RemoveDHCPServer"));
+                break;
+            case "VirtualBox.Interop.V7_0_6":
+                using (var root = GetRootInterface<VirtualBox.Interop.V7_0_6.IVirtualBox>())
+                    ExecuteDhcpServerPointer(networkName, name => { var hr = root.Value.FindDHCPServerByNetworkName(name, out var pointer); return (hr, pointer); },
+                        pointer => HResult.ThrowIfFailed(root.Value.RemoveDHCPServer(pointer), "IVirtualBox.RemoveDHCPServer"));
+                break;
+            case "VirtualBox.Interop.V7_1_8":
+                using (var root = GetRootInterface<VirtualBox.Interop.V7_1_8.IVirtualBox>())
+                    ExecuteDhcpServerPointer(networkName, name => { var hr = root.Value.FindDHCPServerByNetworkName(name, out var pointer); return (hr, pointer); },
+                        pointer => HResult.ThrowIfFailed(root.Value.RemoveDHCPServer(pointer), "IVirtualBox.RemoveDHCPServer"));
+                break;
+            case "VirtualBox.Interop.V7_2_24":
+                using (var root = GetRootInterface<VirtualBox.Interop.V7_2_24.IVirtualBox>())
+                    ExecuteDhcpServerPointer(networkName, name => { var hr = root.Value.FindDHCPServerByNetworkName(name, out var pointer); return (hr, pointer); },
+                        pointer => HResult.ThrowIfFailed(root.Value.RemoveDHCPServer(pointer), "IVirtualBox.RemoveDHCPServer"));
+                break;
+            default:
+                throw new NotSupportedException($"No DHCP-server adapter is registered for '{_profile.InteropNamespace}'.");
+        }
+    }
+
+    /// <summary>Starts a registered DHCP server on the specified trunk.</summary>
+    public void StartDhcpServer(string networkName, string trunkName, string trunkType)
+    {
+        ValidateDhcpNetworkName(networkName);
+        if (string.IsNullOrWhiteSpace(trunkName)) throw new ArgumentException("A DHCP trunk name is required.", nameof(trunkName));
+        if (string.IsNullOrWhiteSpace(trunkType)) throw new ArgumentException("A DHCP trunk type is required.", nameof(trunkType));
+        void Start<TServer>(TServer server, Func<TServer, IntPtr, IntPtr, int> start)
+        {
+            using var name = BStrHandle.Allocate(trunkName);
+            using var type = BStrHandle.Allocate(trunkType);
+            HResult.ThrowIfFailed(start(server, name.DangerousGetHandle(), type.DangerousGetHandle()), "IDHCPServer.Start");
+        }
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4":
+                using (var root = GetRootInterface<VirtualBox.Interop.V6_1_4.IVirtualBox>())
+                    ExecuteDhcpServer(networkName, name => { var hr = root.Value.FindDHCPServerByNetworkName(name, out var pointer); return (hr, pointer); }, pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IDHCPServer>(pointer), server => Start(server, (s, n, t) => s.Start(n, t)));
+                break;
+            case "VirtualBox.Interop.V7_0_6":
+                using (var root = GetRootInterface<VirtualBox.Interop.V7_0_6.IVirtualBox>())
+                    ExecuteDhcpServer(networkName, name => { var hr = root.Value.FindDHCPServerByNetworkName(name, out var pointer); return (hr, pointer); }, pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IDHCPServer>(pointer), server => Start(server, (s, n, t) => s.Start(n, t)));
+                break;
+            case "VirtualBox.Interop.V7_1_8":
+                using (var root = GetRootInterface<VirtualBox.Interop.V7_1_8.IVirtualBox>())
+                    ExecuteDhcpServer(networkName, name => { var hr = root.Value.FindDHCPServerByNetworkName(name, out var pointer); return (hr, pointer); }, pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IDHCPServer>(pointer), server => Start(server, (s, n, t) => s.Start(n, t)));
+                break;
+            case "VirtualBox.Interop.V7_2_24":
+                using (var root = GetRootInterface<VirtualBox.Interop.V7_2_24.IVirtualBox>())
+                    ExecuteDhcpServer(networkName, name => { var hr = root.Value.FindDHCPServerByNetworkName(name, out var pointer); return (hr, pointer); }, pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IDHCPServer>(pointer), server => Start(server, (s, n, t) => s.Start(n, t)));
+                break;
+            default:
+                throw new NotSupportedException($"No DHCP-server adapter is registered for '{_profile.InteropNamespace}'.");
+        }
+    }
+
+    /// <summary>Stops a registered DHCP server.</summary>
+    public void StopDhcpServer(string networkName)
+    {
+        ValidateDhcpNetworkName(networkName);
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4": using (var root = GetRootInterface<VirtualBox.Interop.V6_1_4.IVirtualBox>()) ExecuteDhcpServer(networkName, name => { var hr = root.Value.FindDHCPServerByNetworkName(name, out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IDHCPServer>(p), s => HResult.ThrowIfFailed(s.Stop(), "IDHCPServer.Stop")); break;
+            case "VirtualBox.Interop.V7_0_6": using (var root = GetRootInterface<VirtualBox.Interop.V7_0_6.IVirtualBox>()) ExecuteDhcpServer(networkName, name => { var hr = root.Value.FindDHCPServerByNetworkName(name, out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IDHCPServer>(p), s => HResult.ThrowIfFailed(s.Stop(), "IDHCPServer.Stop")); break;
+            case "VirtualBox.Interop.V7_1_8": using (var root = GetRootInterface<VirtualBox.Interop.V7_1_8.IVirtualBox>()) ExecuteDhcpServer(networkName, name => { var hr = root.Value.FindDHCPServerByNetworkName(name, out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IDHCPServer>(p), s => HResult.ThrowIfFailed(s.Stop(), "IDHCPServer.Stop")); break;
+            case "VirtualBox.Interop.V7_2_24": using (var root = GetRootInterface<VirtualBox.Interop.V7_2_24.IVirtualBox>()) ExecuteDhcpServer(networkName, name => { var hr = root.Value.FindDHCPServerByNetworkName(name, out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IDHCPServer>(p), s => HResult.ThrowIfFailed(s.Stop(), "IDHCPServer.Stop")); break;
+            default: throw new NotSupportedException($"No DHCP-server adapter is registered for '{_profile.InteropNamespace}'.");
+        }
+    }
+
+    /// <summary>Restarts a registered DHCP server.</summary>
+    public void RestartDhcpServer(string networkName)
+    {
+        ValidateDhcpNetworkName(networkName);
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4": using (var root = GetRootInterface<VirtualBox.Interop.V6_1_4.IVirtualBox>()) ExecuteDhcpServer(networkName, name => { var hr = root.Value.FindDHCPServerByNetworkName(name, out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IDHCPServer>(p), s => HResult.ThrowIfFailed(s.Restart(), "IDHCPServer.Restart")); break;
+            case "VirtualBox.Interop.V7_0_6": using (var root = GetRootInterface<VirtualBox.Interop.V7_0_6.IVirtualBox>()) ExecuteDhcpServer(networkName, name => { var hr = root.Value.FindDHCPServerByNetworkName(name, out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IDHCPServer>(p), s => HResult.ThrowIfFailed(s.Restart(), "IDHCPServer.Restart")); break;
+            case "VirtualBox.Interop.V7_1_8": using (var root = GetRootInterface<VirtualBox.Interop.V7_1_8.IVirtualBox>()) ExecuteDhcpServer(networkName, name => { var hr = root.Value.FindDHCPServerByNetworkName(name, out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IDHCPServer>(p), s => HResult.ThrowIfFailed(s.Restart(), "IDHCPServer.Restart")); break;
+            case "VirtualBox.Interop.V7_2_24": using (var root = GetRootInterface<VirtualBox.Interop.V7_2_24.IVirtualBox>()) ExecuteDhcpServer(networkName, name => { var hr = root.Value.FindDHCPServerByNetworkName(name, out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IDHCPServer>(p), s => HResult.ThrowIfFailed(s.Restart(), "IDHCPServer.Restart")); break;
+            default: throw new NotSupportedException($"No DHCP-server adapter is registered for '{_profile.InteropNamespace}'.");
+        }
+    }
+
+    private void ExecuteDhcpServerPointer(string networkName, Func<IntPtr, (int Result, IntPtr Pointer)> find, Action<IntPtr> action)
+    {
+        using var name = BStrHandle.Allocate(networkName);
+        var (result, pointer) = find(name.DangerousGetHandle());
+        HResult.ThrowIfFailed(result, "IVirtualBox.FindDHCPServerByNetworkName");
+        if (pointer == IntPtr.Zero) throw new InvalidOperationException($"VirtualBox returned no DHCP server for network '{networkName}'.");
+        try { action(pointer); }
+        finally { Marshal.Release(pointer); }
+    }
+
     /// <summary>Enables or disables a registered DHCP server.</summary>
     public void SetDhcpServerEnabled(string networkName, bool enabled)
     {

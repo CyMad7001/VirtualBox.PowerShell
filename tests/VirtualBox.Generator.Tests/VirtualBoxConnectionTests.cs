@@ -149,4 +149,47 @@ public sealed class VirtualBoxConnectionTests
         Assert.Throws<ArgumentException>(() => connection.SetDhcpServerConfiguration("HostOnlyNetwork", "", "255.255.255.0", "192.168.56.100", "192.168.56.200"));
     }
 
+    [Fact]
+    public void DhcpServerLifecycleMethodsExposeExpectedSignatures()
+    {
+        AssertMethod(nameof(VirtualBoxConnection.CreateDhcpServer), typeof(string));
+        AssertMethod(nameof(VirtualBoxConnection.RemoveDhcpServer), typeof(string));
+        AssertMethod(nameof(VirtualBoxConnection.StartDhcpServer), typeof(string), typeof(string), typeof(string));
+        AssertMethod(nameof(VirtualBoxConnection.StopDhcpServer), typeof(string));
+        AssertMethod(nameof(VirtualBoxConnection.RestartDhcpServer), typeof(string));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void DhcpServerLifecycleMethodsRejectBlankNetworkNameBeforeComAccess(string? networkName)
+    {
+        var connection = (VirtualBoxConnection)RuntimeHelpers.GetUninitializedObject(typeof(VirtualBoxConnection));
+        Assert.Throws<ArgumentException>(() => connection.CreateDhcpServer(networkName!));
+        Assert.Throws<ArgumentException>(() => connection.RemoveDhcpServer(networkName!));
+        Assert.Throws<ArgumentException>(() => connection.StartDhcpServer(networkName!, "host", "netflt"));
+        Assert.Throws<ArgumentException>(() => connection.StopDhcpServer(networkName!));
+        Assert.Throws<ArgumentException>(() => connection.RestartDhcpServer(networkName!));
+    }
+
+    [Theory]
+    [InlineData(null, "netflt")]
+    [InlineData("", "netflt")]
+    [InlineData("host", null)]
+    [InlineData("host", "")]
+    public void StartDhcpServerRejectsBlankTrunkValuesBeforeComAccess(string? trunkName, string? trunkType)
+    {
+        var connection = (VirtualBoxConnection)RuntimeHelpers.GetUninitializedObject(typeof(VirtualBoxConnection));
+        Assert.Throws<ArgumentException>(() => connection.StartDhcpServer("HostOnlyNetwork", trunkName!, trunkType!));
+    }
+
+    private static void AssertMethod(string name, params Type[] parameterTypes)
+    {
+        var method = typeof(VirtualBoxConnection).GetMethod(name);
+        Assert.NotNull(method);
+        Assert.Equal(typeof(void), method!.ReturnType);
+        Assert.Equal(parameterTypes, System.Linq.Enumerable.Select(method.GetParameters(), p => p.ParameterType));
+    }
+
 }

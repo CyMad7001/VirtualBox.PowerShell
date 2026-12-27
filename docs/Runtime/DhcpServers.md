@@ -29,3 +29,27 @@ The runtime resolves `IDHCPServer` through the active release's `IVirtualBox`
 interface. The `FindDHCPServerByNetworkName`, `Enabled`, and `SetConfiguration`
 COM signatures were verified against the generated 6.1.4, 7.0.6, 7.1.8, and
 7.2.24 release contracts. COM references are released after each operation.
+
+
+## DHCP server lifecycle
+
+The runtime also supports creating and removing DHCP servers and invoking the
+server lifecycle methods. The PowerShell cmdlets are `New-VBoxDHCPServer`,
+`Remove-VBoxDHCPServer`, `Start-VBoxDHCPServer`, `Stop-VBoxDHCPServer`, and
+`Restart-VBoxDHCPServer`. Each mutating cmdlet supports `-WhatIf` and `-Confirm`.
+
+```powershell
+New-VBoxDHCPServer -NetworkName 'HostOnlyNetwork' -WhatIf
+Set-VBoxDHCPServer -NetworkName 'HostOnlyNetwork' -Enabled $true -WhatIf
+Start-VBoxDHCPServer -NetworkName 'HostOnlyNetwork' -TrunkName 'vboxnet0' -TrunkType 'netflt' -WhatIf
+Stop-VBoxDHCPServer -NetworkName 'HostOnlyNetwork' -WhatIf
+Restart-VBoxDHCPServer -NetworkName 'HostOnlyNetwork' -WhatIf
+Remove-VBoxDHCPServer -NetworkName 'HostOnlyNetwork' -WhatIf
+```
+
+`Start-VBoxDHCPServer` requires the VirtualBox trunk name and trunk type; these
+are passed to the COM `IDHCPServer.Start` method without guessing defaults.
+`CreateDHCPServer`, `FindDHCPServerByNetworkName`, and `RemoveDHCPServer` use the
+root `IVirtualBox` interface. Their generated signatures, together with
+`IDHCPServer.Start`, `Stop`, and `Restart`, match in the 6.1.4, 7.0.6, 7.1.8,
+and 7.2.24 generated COM contracts.
