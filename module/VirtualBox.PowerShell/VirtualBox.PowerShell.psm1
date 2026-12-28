@@ -917,7 +917,7 @@ function Read-VBoxGuestProcessOutput {
         [Parameter(Mandatory=$true)][ValidateRange(1,[uint32]::MaxValue)][uint32]$BytesToRead,
         [Parameter()][uint32]$TimeoutMilliseconds = 30000
     )
-    process { $Process.ReadOutput($Stream, $BytesToRead, $TimeoutMilliseconds) }
+    process { Write-Output -NoEnumerate ($Process.ReadOutput($Stream, $BytesToRead, $TimeoutMilliseconds)) }
 }
 
 function Write-VBoxGuestProcessInput {

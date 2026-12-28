@@ -13,12 +13,12 @@ public sealed class VirtualBoxGuestProcess : IDisposable
     private readonly Func<uint, uint, int> _waitFor;
     private readonly Action _terminate;
     private readonly Func<VirtualBoxGuestProcessStreamHandle, uint, uint, byte[]>? _readOutput;
-    private readonly Func<byte[], bool, uint, uint, uint>? _writeInput;
+    private readonly Func<byte[], bool, uint, uint>? _writeInput;
 
     internal VirtualBoxGuestProcess(IDisposable lease, Func<uint> getProcessId,
         Func<int> getStatus, Func<int> getExitCode, Func<uint, uint, int> waitFor, Action terminate,
         Func<VirtualBoxGuestProcessStreamHandle, uint, uint, byte[]>? readOutput = null,
-        Func<byte[], bool, uint, uint, uint>? writeInput = null)
+        Func<byte[], bool, uint, uint>? writeInput = null)
     {
         _lease = lease ?? throw new ArgumentNullException(nameof(lease));
         _getProcessId = getProcessId ?? throw new ArgumentNullException(nameof(getProcessId));
@@ -59,7 +59,30 @@ public sealed class VirtualBoxGuestProcess : IDisposable
     {
         if (contents is null) throw new ArgumentNullException(nameof(contents));
         if (bufferSize == 0) throw new ArgumentOutOfRangeException(nameof(bufferSize), "The write buffer size must be greater than zero.");
-        lock (_sync) { ThrowIfDisposed(); return (_writeInput ?? throw new NotSupportedException("Guest process standard-input writes are unavailable for this process."))(contents, endOfFile, timeoutMilliseconds, bufferSize); }
+        lock (_sync)
+        {
+            ThrowIfDisposed();
+            var write = _writeInput ?? throw new NotSupportedException("Guest process standard-input writes are unavailable for this process.");
+            uint totalWritten = 0;
+            var offset = 0;
+            while (offset < contents.Length)
+            {
+                var count = (int)Math.Min((ulong)bufferSize, (ulong)(contents.Length - offset));
+                var chunk = new byte[count];
+                Buffer.BlockCopy(contents, offset, chunk, 0, count);
+                var written = write(chunk, false, timeoutMilliseconds);
+                if (written == 0) throw new InvalidOperationException("The guest process accepted zero bytes before the input buffer was fully written.");
+                if (written > (uint)count) throw new InvalidOperationException("The guest process reported more bytes written than were supplied.");
+                offset = checked(offset + (int)written);
+                totalWritten = checked(totalWritten + written);
+            }
+            if (endOfFile)
+            {
+                var written = write(Array.Empty<byte>(), true, timeoutMilliseconds);
+                if (written != 0) throw new InvalidOperationException("An EOF-only write unexpectedly reported data bytes written.");
+            }
+            return totalWritten;
+        }
     }
 
     /// <summary>Requests immediate termination of the guest process.</summary>

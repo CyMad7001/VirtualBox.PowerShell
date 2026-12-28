@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using VirtualBox.Runtime;
 using Xunit;
 
@@ -185,17 +186,27 @@ public sealed class VirtualBoxGuestProcessTests
     {
         var lease = new DisposableProbe();
         var lastStream = VirtualBoxGuestProcessStreamHandle.StandardOutput;
-        var lastInput = Array.Empty<byte>();
+        var writtenInput = new List<byte>();
         var lastEof = false;
+        var inputWriteCalls = 0;
         var process = new VirtualBoxGuestProcess(lease, () => 8, () => 100, () => 0,
             (_, _) => 2, () => { },
             (stream, count, timeout) => { lastStream = stream; Assert.Equal(64u, count); Assert.Equal(250u, timeout); return new byte[] { 1, 2, 3 }; },
-            (data, eof, timeout, bufferSize) => { lastInput = data; lastEof = eof; Assert.Equal(500u, timeout); Assert.Equal(2u, bufferSize); return (uint)data.Length; });
+            (data, eof, timeout) =>
+            {
+                Assert.Equal(500u, timeout);
+                inputWriteCalls++;
+                if (eof) { lastEof = true; Assert.Empty(data); return 0; }
+                var accepted = Math.Min(1, data.Length);
+                for (var index = 0; index < accepted; index++) writtenInput.Add(data[index]);
+                return (uint)accepted;
+            });
 
         Assert.Equal(new byte[] { 1, 2, 3 }, process.ReadOutput(VirtualBoxGuestProcessStreamHandle.StandardError, 64, 250));
         Assert.Equal(VirtualBoxGuestProcessStreamHandle.StandardError, lastStream);
         Assert.Equal(3u, process.WriteInput(new byte[] { 4, 5, 6 }, endOfFile: true, timeoutMilliseconds: 500, bufferSize: 2));
-        Assert.Equal(new byte[] { 4, 5, 6 }, lastInput);
+        Assert.Equal(new byte[] { 4, 5, 6 }, writtenInput);
+        Assert.Equal(4, inputWriteCalls);
         Assert.True(lastEof);
         Assert.Throws<ArgumentOutOfRangeException>(() => process.ReadOutput(VirtualBoxGuestProcessStreamHandle.StandardInput, 1));
         Assert.Throws<ArgumentOutOfRangeException>(() => process.WriteInput(Array.Empty<byte>(), bufferSize: 0));

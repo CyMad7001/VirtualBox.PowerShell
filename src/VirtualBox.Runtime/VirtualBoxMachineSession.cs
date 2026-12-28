@@ -131,7 +131,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
             (s,path,follow)=>{var hr=s.FileExists(path,follow,out var exists);return(hr,exists);},
             (s,path,follow)=>{var hr=s.DirectoryExists(path,follow,out var exists);return(hr,exists);},
             (s,path,follow)=>{var hr=s.FileQuerySize(path,follow,out var size);return(hr,size);},
-            startProcess: startProcessWithOptions: (s,executable,args,workingDirectory,timeout,outputOptions)=>{
+            startProcessWithOptions: (s,executable,args,workingDirectory,timeout,outputOptions)=>{
                 if (workingDirectory is not null) throw new NotSupportedException("Guest process working-directory selection requires VirtualBox 7.0 or later.");
                 return CreateGuestProcess<VirtualBox.Interop.V6_1_4.IGuestSession,VirtualBox.Interop.V6_1_4.IProcess>(s,(s,exe,args,cwd,env,flags,timeout)=>{var hr=s.ProcessCreate(exe,args,env,flags,timeout,out var process);return(hr,process);},executable,args,workingDirectory,timeout,outputOptions,
                     p=>{var hr=p.PID(out var value);return(hr,value);},
@@ -1525,7 +1525,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 (waitForFlags,waitTimeout)=>{var value=waitFor(process,waitForFlags,waitTimeout);HResult.ThrowIfFailed(value.Result,"IProcess.WaitFor");return value.Reason;},
                 ()=>HResult.ThrowIfFailed(terminate(process),"IProcess.Terminate"),
                 (stream,count,timeout)=>ReadGuestProcessOutput(process,readOutput,stream,count,timeout),
-                (contents,endOfFile,timeout,bufferSize)=>WriteGuestProcessInput(process,writeInput,contents,endOfFile,timeout,bufferSize));
+                (contents,endOfFile,timeout)=>WriteGuestProcessInput(process,writeInput,contents,endOfFile,timeout));
         }
         catch { lease.Dispose(); throw; }
     }
@@ -1542,35 +1542,16 @@ public sealed class VirtualBoxMachineSession : IDisposable
 
     private static uint WriteGuestProcessInput<TProcess>(TProcess process,
         Func<TProcess,uint,uint,IntPtr,uint,(int Result,uint Written)> write,
-        byte[] contents,bool endOfFile,uint timeoutMilliseconds,uint bufferSize) where TProcess:class
+        byte[] contents,bool endOfFile,uint timeoutMilliseconds) where TProcess:class
     {
-        if (bufferSize==0) throw new ArgumentOutOfRangeException(nameof(bufferSize));
-        uint totalWritten=0;
-        var offset=0;
-        while (offset<contents.Length)
-        {
-            var count=(int)Math.Min((ulong)bufferSize,(ulong)(contents.Length-offset));
-            var chunk=new byte[count];
-            Buffer.BlockCopy(contents,offset,chunk,0,count);
-            using var data=ComSafeArrayMarshaller.CreateByteArray(chunk);
-            var result=write(process,(uint)VirtualBoxGuestProcessStreamHandle.StandardInput,0,data.DangerousGetHandle(),timeoutMilliseconds);
-            HResult.ThrowIfFailed(result.Result,"IProcess.Write");
-            if (result.Written==0) throw new InvalidOperationException("The guest process accepted zero bytes before the input buffer was fully written.");
-            if (result.Written>(uint)count) throw new InvalidOperationException("IProcess.Write reported more bytes than were supplied.");
-            offset=checked(offset+(int)result.Written);
-            totalWritten=checked(totalWritten+result.Written);
-        }
-
-        // Send EOF as a separate zero-byte write so a partial data write cannot close stdin early.
-        if (endOfFile)
-        {
-            using var empty=ComSafeArrayMarshaller.CreateByteArray(Array.Empty<byte>());
-            var result=write(process,(uint)VirtualBoxGuestProcessStreamHandle.StandardInput,(uint)VirtualBoxGuestProcessInputOptions.EndOfFile,empty.DangerousGetHandle(),timeoutMilliseconds);
-            HResult.ThrowIfFailed(result.Result,"IProcess.Write(EndOfFile)");
-            if (result.Written!=0) throw new InvalidOperationException("IProcess.Write reported bytes for an EOF-only request.");
-        }
-        return totalWritten;
+        using var data=ComSafeArrayMarshaller.CreateByteArray(contents);
+        var flags=endOfFile ? (uint)VirtualBoxGuestProcessInputOptions.EndOfFile : (uint)VirtualBoxGuestProcessInputOptions.None;
+        var result=write(process,(uint)VirtualBoxGuestProcessStreamHandle.StandardInput,flags,data.DangerousGetHandle(),timeoutMilliseconds);
+        HResult.ThrowIfFailed(result.Result,"IProcess.Write");
+        if (result.Written>(uint)contents.Length) throw new InvalidOperationException("IProcess.Write reported more bytes than were supplied.");
+        return result.Written;
     }
+
 
     private static long QueryGuestFreeSpace<TGuestSession>(TGuestSession session,string path,
         Func<TGuestSession,IntPtr,(int Result,long FreeSpace)> query)
