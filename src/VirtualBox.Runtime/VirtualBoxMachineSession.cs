@@ -1070,7 +1070,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
         Func<TGuestSession,(int Result,IntPtr Value)>? getUserDocuments = null,
         Func<TGuestSession,(int Result,IntPtr Value)>? getMountPoints = null,
         Func<TGuestSession,(int Result,int Value)>? getPathStyle = null,
-        Func<TGuestSession,string,string[],string?,uint,VirtualBoxGuestProcessOutputOptions,VirtualBoxGuestProcess>? startProcessWithOptions = null,
+        Func<TGuestSession,string,string[],string?,uint,VirtualBoxGuestProcessOutputOptions,string[],VirtualBoxGuestProcess>? startProcessWithOptions = null,
         Func<TGuestSession,(int Result,IntPtr Value)>? getEnvironmentBase = null,
         Func<TGuestSession,(int Result,IntPtr Value)>? getEnvironmentChanges = null,
         Func<TGuestSession,IntPtr,int>? setEnvironmentChanges = null,
