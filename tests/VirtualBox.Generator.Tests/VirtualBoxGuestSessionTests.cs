@@ -265,9 +265,13 @@ public sealed class VirtualBoxGuestSessionTests
         AssertInfoGetter(info, "Name", typeof(IntPtr));
         var fsObjType = info.Assembly.GetType(info.Namespace + ".FsObjType")!;
         AssertInfoGetter(info, "Type", fsObjType);
-        var expectedTypes = new[] { "Unknown", "Fifo", "CharacterDevice", "Directory", "BlockDevice", "File", "SymbolicLink", "Socket", "WhiteOut" };
+        var expectedTypes = new[] { "Unknown", "Fifo", "DevChar", "Directory", "DevBlock", "File", "Symlink", "Socket", "WhiteOut" };
+        var managedTypes = new[] { "Unknown", "Fifo", "CharacterDevice", "Directory", "BlockDevice", "File", "SymbolicLink", "Socket", "WhiteOut" };
         for (var index = 0; index < expectedTypes.Length; index++)
+        {
             Assert.Equal(index + 1, Convert.ToInt32(Enum.Parse(fsObjType, expectedTypes[index])));
+            Assert.Equal(index + 1, Convert.ToInt32(Enum.Parse(typeof(VirtualBoxGuestFileSystemObjectType), managedTypes[index])));
+        }
         AssertInfoGetter(info, "FileAttributes", typeof(IntPtr));
         foreach (var name in new[] { "ObjectSize", "AllocatedSize", "AccessTime", "BirthTime", "ChangeTime", "ModificationTime", "NodeId" }) AssertInfoGetter(info, name, typeof(long));
         foreach (var name in new[] { "UID", "GID" }) AssertInfoGetter(info, name, typeof(int));
