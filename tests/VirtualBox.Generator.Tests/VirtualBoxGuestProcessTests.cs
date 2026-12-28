@@ -98,7 +98,7 @@ public sealed class VirtualBoxGuestProcessTests
     private static void AssertProcessCreate(Type session, bool hasWorkingDirectory)
     {
         var parameters = hasWorkingDirectory
-            ? new[] { typeof(IntPtr), typeof(IntPtr), typeof(IntPtr), typeof(IntPtr), typeof(IntPtr), typeof(IntPtr), typeof(uint), typeof(IntPtr).MakeByRefType() }
+            ? new[] { typeof(IntPtr), typeof(IntPtr), typeof(IntPtr), typeof(IntPtr), typeof(IntPtr), typeof(uint), typeof(IntPtr).MakeByRefType() }
             : new[] { typeof(IntPtr), typeof(IntPtr), typeof(IntPtr), typeof(IntPtr), typeof(uint), typeof(IntPtr).MakeByRefType() };
         var method = session.GetMethod("ProcessCreate", parameters);
         Assert.NotNull(method);
