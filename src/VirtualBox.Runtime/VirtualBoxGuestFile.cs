@@ -14,11 +14,12 @@ public sealed class VirtualBoxGuestFile : IDisposable
     private readonly Func<long> _getSize;
     private readonly Action<long> _setSize;
     private readonly Func<VirtualBoxGuestFileHandleInformation>? _getInformation;
+    private readonly Func<VirtualBoxGuestFileInformation>? _queryInfo;
     private Action? _onDisposed;
 
     internal VirtualBoxGuestFile(IDisposable lease, Action close, Func<uint, uint, byte[]> read,
         Func<byte[], uint, uint> write, Func<long, VirtualBoxGuestFileSeekOrigin, long> seek,
-        Func<long> getSize, Action<long> setSize, Func<VirtualBoxGuestFileHandleInformation>? getInformation = null)
+        Func<long> getSize, Action<long> setSize, Func<VirtualBoxGuestFileHandleInformation>? getInformation = null, Func<VirtualBoxGuestFileInformation>? queryInfo = null)
     {
         _lease = lease ?? throw new ArgumentNullException(nameof(lease));
         _close = close ?? throw new ArgumentNullException(nameof(close));
@@ -28,6 +29,7 @@ public sealed class VirtualBoxGuestFile : IDisposable
         _getSize = getSize ?? throw new ArgumentNullException(nameof(getSize));
         _setSize = setSize ?? throw new ArgumentNullException(nameof(setSize));
         _getInformation = getInformation;
+        _queryInfo = queryInfo;
     }
 
     /// <summary>Reads up to the requested number of bytes at the current file position.</summary>
@@ -70,6 +72,10 @@ public sealed class VirtualBoxGuestFile : IDisposable
     /// <summary>Gets a snapshot of the open guest-file handle metadata and lifecycle status.</summary>
     public VirtualBoxGuestFileHandleInformation GetInformation()
     { lock (_sync) { ThrowIfDisposed(); return (_getInformation ?? throw new NotSupportedException("Guest-file handle metadata is unavailable."))(); } }
+
+    /// <summary>Queries the guest filesystem metadata for the file represented by this handle.</summary>
+    public VirtualBoxGuestFileInformation QueryInfo()
+    { lock (_sync) { ThrowIfDisposed(); return (_queryInfo ?? throw new NotSupportedException("Guest-file object information is unavailable."))(); } }
 
     /// <summary>Gets the current length of the guest file in bytes.</summary>
     public long GetSize()

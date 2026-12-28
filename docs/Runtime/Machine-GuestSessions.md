@@ -175,3 +175,6 @@ PowerShell exposes these operations as `Set-VBoxGuestEnvironmentVariable`, `Remo
 
 
 `VirtualBoxGuestFile.GetInformation()` returns an immutable snapshot containing the COM handle ID, initial size, current byte offset, lifecycle status, guest filename, creation mode, open action and access mode. `Get-VBoxGuestFileHandleInformation` exposes the same snapshot in PowerShell.
+
+
+`VirtualBoxGuestFile.QueryInfo()` calls `IFile.QueryInfo` and returns the existing immutable `VirtualBoxGuestFileInformation` filesystem-object snapshot (type, attributes, size/allocation, timestamps, ownership and filesystem identifiers). `Get-VBoxGuestFileHandleObjectInformation` exposes this through PowerShell.
