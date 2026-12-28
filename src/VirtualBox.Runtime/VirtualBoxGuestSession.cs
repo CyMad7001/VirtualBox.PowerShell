@@ -29,6 +29,8 @@ public sealed class VirtualBoxGuestSession : IDisposable
     private readonly Func<string, bool>? _symbolicLinkExists;
     private readonly Func<string, string>? _readSymbolicLink;
     private readonly Action<string, string, bool>? _renameFileSystemObject;
+    private readonly Func<string, uint, uint, byte[]>? _readFile;
+    private readonly Func<string, byte[], uint, uint, uint, long>? _writeFile;
     private Action? _onDisposed;
 
     internal VirtualBoxGuestSession(IDisposable lease, Action close,
@@ -43,7 +45,9 @@ public sealed class VirtualBoxGuestSession : IDisposable
         Action<string, string, VirtualBoxGuestSymbolicLinkType>? createSymbolicLink = null,
         Func<string, bool>? symbolicLinkExists = null,
         Func<string, string>? readSymbolicLink = null,
-        Action<string, string, bool>? renameFileSystemObject = null)
+        Action<string, string, bool>? renameFileSystemObject = null,
+        Func<string, uint, uint, byte[]>? readFile = null,
+        Func<string, byte[], uint, uint, uint, long>? writeFile = null)
     {
         _lease = lease ?? throw new ArgumentNullException(nameof(lease));
         _close = close ?? throw new ArgumentNullException(nameof(close));
@@ -65,6 +69,8 @@ public sealed class VirtualBoxGuestSession : IDisposable
         _symbolicLinkExists = symbolicLinkExists;
         _readSymbolicLink = readSymbolicLink;
         _renameFileSystemObject = renameFileSystemObject;
+        _readFile = readFile;
+        _writeFile = writeFile;
     }
 
     /// <summary>Reads the authenticated guest-session identity and status.</summary>
@@ -206,6 +212,23 @@ public sealed class VirtualBoxGuestSession : IDisposable
         if (string.IsNullOrWhiteSpace(oldPath)) throw new ArgumentException("A guest source path is required.", nameof(oldPath));
         if (string.IsNullOrWhiteSpace(newPath)) throw new ArgumentException("A guest destination path is required.", nameof(newPath));
         lock (_sync) { ThrowIfDisposed(); (_renameFileSystemObject ?? throw new NotSupportedException("Guest filesystem-object rename is unavailable for this session."))(oldPath, newPath, replace); }
+    }
+
+    /// <summary>Reads the complete guest file into a byte array using bounded chunks.</summary>
+    public byte[] ReadFile(string path, uint bufferSize = 65536, uint timeoutMilliseconds = 30000)
+    {
+        if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("A guest file path is required.", nameof(path));
+        if (bufferSize == 0) throw new ArgumentOutOfRangeException(nameof(bufferSize));
+        lock (_sync) { ThrowIfDisposed(); return (_readFile ?? throw new NotSupportedException("Guest file reading is unavailable for this session."))(path, bufferSize, timeoutMilliseconds); }
+    }
+
+    /// <summary>Creates or replaces a guest file and writes all supplied bytes using bounded chunks.</summary>
+    public long WriteFile(string path, byte[] contents, uint creationMode = 0, uint bufferSize = 65536, uint timeoutMilliseconds = 30000)
+    {
+        if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("A guest file path is required.", nameof(path));
+        if (contents is null) throw new ArgumentNullException(nameof(contents));
+        if (bufferSize == 0) throw new ArgumentOutOfRangeException(nameof(bufferSize));
+        lock (_sync) { ThrowIfDisposed(); return (_writeFile ?? throw new NotSupportedException("Guest file writing is unavailable for this session."))(path, contents, creationMode, bufferSize, timeoutMilliseconds); }
     }
 
     private void ThrowIfDisposed()

@@ -444,4 +444,59 @@ public sealed class VirtualBoxGuestSessionTests
         Assert.Throws<ArgumentOutOfRangeException>(() => session.CreateSymbolicLink("/tmp/link", "/tmp/target", (VirtualBoxGuestSymbolicLinkType)99));
         session.Dispose();
     }
+
+    [Fact]
+    public void AllSupportedReleaseContractsExposeGuestFileReadAndWrite()
+    {
+        AssertGuestFileIo(typeof(VirtualBox.Interop.V6_1_4.IGuestSession), typeof(VirtualBox.Interop.V6_1_4.IGuestFile), typeof(VirtualBox.Interop.V6_1_4.IFile), typeof(VirtualBox.Interop.V6_1_4.FileAccessMode), typeof(VirtualBox.Interop.V6_1_4.FileOpenAction));
+        AssertGuestFileIo(typeof(VirtualBox.Interop.V7_0_6.IGuestSession), typeof(VirtualBox.Interop.V7_0_6.IGuestFile), typeof(VirtualBox.Interop.V7_0_6.IFile), typeof(VirtualBox.Interop.V7_0_6.FileAccessMode), typeof(VirtualBox.Interop.V7_0_6.FileOpenAction));
+        AssertGuestFileIo(typeof(VirtualBox.Interop.V7_1_8.IGuestSession), typeof(VirtualBox.Interop.V7_1_8.IGuestFile), typeof(VirtualBox.Interop.V7_1_8.IFile), typeof(VirtualBox.Interop.V7_1_8.FileAccessMode), typeof(VirtualBox.Interop.V7_1_8.FileOpenAction));
+        AssertGuestFileIo(typeof(VirtualBox.Interop.V7_2_24.IGuestSession), typeof(VirtualBox.Interop.V7_2_24.IGuestFile), typeof(VirtualBox.Interop.V7_2_24.IFile), typeof(VirtualBox.Interop.V7_2_24.FileAccessMode), typeof(VirtualBox.Interop.V7_2_24.FileOpenAction));
+    }
+
+    private static void AssertGuestFileIo(Type session, Type guestFile, Type file, Type accessMode, Type openAction)
+    {
+        Assert.True(guestFile.GetInterfaces().Contains(file));
+        AssertComMethod(session, "FileOpen", typeof(IntPtr), accessMode, openAction, typeof(uint), typeof(IntPtr).MakeByRefType());
+        AssertComMethod(file, "QuerySize", typeof(long).MakeByRefType());
+        AssertComMethod(file, "Read", typeof(uint), typeof(uint), typeof(IntPtr).MakeByRefType());
+        AssertComMethod(file, "Write", typeof(IntPtr), typeof(uint), typeof(uint).MakeByRefType());
+        AssertComMethod(file, "Close");
+    }
+
+    [Fact]
+    public void GuestSessionReadsAndWritesFilesThroughConfiguredCallbacks()
+    {
+        var expected = new byte[] { 0, 1, 127, 128, 254, 255 };
+        string? readPath = null, writePath = null;
+        uint readBuffer = 0, readTimeout = 0, creationMode = 0, writeBuffer = 0, writeTimeout = 0;
+        byte[]? writtenContents = null;
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"),
+            readFile: (path, buffer, timeout) => { readPath = path; readBuffer = buffer; readTimeout = timeout; return expected; },
+            writeFile: (path, contents, mode, buffer, timeout) => { writePath = path; writtenContents = contents; creationMode = mode; writeBuffer = buffer; writeTimeout = timeout; return contents.LongLength; });
+
+        Assert.Equal(expected, session.ReadFile("/tmp/source.bin", 2, 1234));
+        Assert.Equal("/tmp/source.bin", readPath); Assert.Equal((uint)2, readBuffer); Assert.Equal((uint)1234, readTimeout);
+        Assert.Equal(6L, session.WriteFile("/tmp/destination.bin", expected, 420, 3, 5678));
+        Assert.Equal("/tmp/destination.bin", writePath); Assert.Equal(expected, writtenContents);
+        Assert.Equal((uint)420, creationMode); Assert.Equal((uint)3, writeBuffer); Assert.Equal((uint)5678, writeTimeout);
+        Assert.Throws<ArgumentException>(() => session.ReadFile(" "));
+        Assert.Throws<ArgumentOutOfRangeException>(() => session.ReadFile("/tmp/file", 0));
+        Assert.Throws<ArgumentException>(() => session.WriteFile(" ", expected));
+        Assert.Throws<ArgumentNullException>(() => session.WriteFile("/tmp/file", null!));
+        Assert.Throws<ArgumentOutOfRangeException>(() => session.WriteFile("/tmp/file", expected, bufferSize: 0));
+        session.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => session.ReadFile("/tmp/source.bin"));
+    }
+
+    [Fact]
+    public void GuestFileTransfersRequireConfiguredCallbacks()
+    {
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"));
+        Assert.Throws<NotSupportedException>(() => session.ReadFile("/tmp/file"));
+        Assert.Throws<NotSupportedException>(() => session.WriteFile("/tmp/file", Array.Empty<byte>()));
+        session.Dispose();
+    }
 }

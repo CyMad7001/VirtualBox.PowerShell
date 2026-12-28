@@ -72,6 +72,37 @@ public static class ComSafeArrayMarshaller
         }
     }
 
+    /// <summary>Creates an owned SAFEARRAY(VT_UI1) for byte-oriented COM APIs.</summary>
+    public static ComSafeArrayHandle CreateByteArray(IEnumerable<byte> values)
+    {
+        if (values is null) throw new ArgumentNullException(nameof(values));
+        EnsureWindows();
+        var items = values.ToArray();
+        var pointer = OleAutomation.SafeArrayCreateVector((ushort)VarEnum.VT_UI1, 0, checked((uint)items.Length));
+        if (pointer == IntPtr.Zero) throw new OutOfMemoryException("SafeArrayCreateVector(VT_UI1) returned null.");
+        var handle = ComSafeArrayHandle.FromOwned(pointer);
+        IntPtr indexPointer = IntPtr.Zero;
+        IntPtr valuePointer = IntPtr.Zero;
+        try
+        {
+            indexPointer = Marshal.AllocHGlobal(sizeof(int));
+            valuePointer = Marshal.AllocHGlobal(sizeof(byte));
+            for (var index = 0; index < items.Length; index++)
+            {
+                Marshal.WriteInt32(indexPointer, index);
+                Marshal.WriteByte(valuePointer, items[index]);
+                HResult.ThrowIfFailed(OleAutomation.SafeArrayPutElement(pointer, indexPointer, valuePointer), "SafeArrayPutElement(VT_UI1)");
+            }
+            return handle;
+        }
+        catch { handle.Dispose(); throw; }
+        finally
+        {
+            if (valuePointer != IntPtr.Zero) Marshal.FreeHGlobal(valuePointer);
+            if (indexPointer != IntPtr.Zero) Marshal.FreeHGlobal(indexPointer);
+        }
+    }
+
     public static ComSafeArrayHandle CreateInt64Array(IEnumerable<long> values)
     {
         if (values is null) throw new ArgumentNullException(nameof(values));
@@ -214,6 +245,38 @@ public static class ComSafeArrayMarshaller
                 Marshal.WriteInt32(valuePointer, 0);
                 HResult.ThrowIfFailed(OleAutomation.SafeArrayGetElement(safeArray.DangerousGetHandle(), indexPointer, valuePointer), "SafeArrayGetElement(VT_I4)");
                 result.Add(Marshal.ReadInt32(valuePointer));
+            }
+        }
+        finally
+        {
+            if (valuePointer != IntPtr.Zero) Marshal.FreeHGlobal(valuePointer);
+            if (indexPointer != IntPtr.Zero) Marshal.FreeHGlobal(indexPointer);
+        }
+        return result;
+    }
+
+    /// <summary>Copies bytes from an owned or borrowed SAFEARRAY(VT_UI1).</summary>
+    public static byte[] ReadByteArray(ComSafeArrayHandle safeArray)
+    {
+        if (safeArray is null) throw new ArgumentNullException(nameof(safeArray));
+        EnsureWindows();
+        using var lease = new SafeHandleLease(safeArray);
+        if (lease.IsInvalid) return Array.Empty<byte>();
+        ValidateType(safeArray, VarEnum.VT_UI1);
+        var (lower, count) = GetBounds(safeArray);
+        var result = new byte[count];
+        IntPtr indexPointer = IntPtr.Zero;
+        IntPtr valuePointer = IntPtr.Zero;
+        try
+        {
+            indexPointer = Marshal.AllocHGlobal(sizeof(int));
+            valuePointer = Marshal.AllocHGlobal(sizeof(byte));
+            for (var offset = 0; offset < count; offset++)
+            {
+                Marshal.WriteInt32(indexPointer, lower + offset);
+                Marshal.WriteByte(valuePointer, 0);
+                HResult.ThrowIfFailed(OleAutomation.SafeArrayGetElement(safeArray.DangerousGetHandle(), indexPointer, valuePointer), "SafeArrayGetElement(VT_UI1)");
+                result[offset] = Marshal.ReadByte(valuePointer);
             }
         }
         finally

@@ -72,4 +72,25 @@ public sealed class ComSafeArrayMarshallerTests
         public TestComObject(string value) => Value = value;
         public string Value { get; }
     }
+
+    [Fact]
+    public void ByteArrayRoundTripsAllByteValues()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var source = new byte[] { 0, 1, 127, 128, 254, 255 };
+        using var safeArray = ComSafeArrayMarshaller.CreateByteArray(source);
+        Assert.Equal(source, ComSafeArrayMarshaller.ReadByteArray(safeArray));
+    }
+
+    [Fact]
+    public void CreateByteArrayRejectsNull()
+    {
+        Assert.Throws<ArgumentNullException>(() => ComSafeArrayMarshaller.CreateByteArray(null!));
+    }
+
+    [Fact]
+    public void ReadByteArrayRejectsNull()
+    {
+        Assert.Throws<ArgumentNullException>(() => ComSafeArrayMarshaller.ReadByteArray(null!));
+    }
 }

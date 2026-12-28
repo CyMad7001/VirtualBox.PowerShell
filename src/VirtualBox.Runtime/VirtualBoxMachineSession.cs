@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 
@@ -150,6 +151,14 @@ public sealed class VirtualBoxMachineSession : IDisposable
             removeDirectoryRecursive: (s,path)=>ExecuteGuestProgressOperation(s,
                 (session,p,flags)=>{var hr=session.DirectoryRemoveRecursive(p,flags,out var progress);return(hr,progress);},path,"IGuestSession.DirectoryRemoveRecursive"),
             removeFileSystemObject: (s,path)=>ExecuteGuestPath(s,(session,p)=>session.FsObjRemove(p),path,"IGuestSession.FsObjRemove"),
+            readFile: (s,path,bufferSize,timeout)=>ExecuteGuestFileRead<VirtualBox.Interop.V6_1_4.IGuestSession,VirtualBox.Interop.V6_1_4.IGuestFile>(s,
+                (session,p)=>{var hr=session.FileOpen(p,VirtualBox.Interop.V6_1_4.FileAccessMode.ReadOnly,VirtualBox.Interop.V6_1_4.FileOpenAction.OpenExisting,0,out var file);return(hr,file);},
+                file=>{var hr=file.QuerySize(out var size);return(hr,size);},
+                (file,count,wait)=>{var hr=file.Read(count,wait,out var data);return(hr,data);},file=>file.Close(),path,bufferSize,timeout),
+            writeFile: (s,path,contents,mode,bufferSize,timeout)=>ExecuteGuestFileWrite<VirtualBox.Interop.V6_1_4.IGuestSession,VirtualBox.Interop.V6_1_4.IGuestFile>(s,
+                (session,p,creationMode)=>{var hr=session.FileOpen(p,VirtualBox.Interop.V6_1_4.FileAccessMode.WriteOnly,VirtualBox.Interop.V6_1_4.FileOpenAction.CreateOrReplace,creationMode,out var file);return(hr,file);},
+                (file,data,wait)=>{var hr=file.Write(data,wait,out var written);return(hr,written);},file=>file.Close(),path,contents,mode,bufferSize,timeout),
+
             createSymbolicLink: (s,link,target,type)=>ExecuteGuestSymbolicLinkCreate(s,
                 (session,l,t,kind)=>session.SymlinkCreate(l,t,(VirtualBox.Interop.V6_1_4.SymlinkType)(int)kind),link,target,type),
             symbolicLinkExists: (s,path)=>QueryGuestPath(s,path,(session,p,follow)=>{var hr=session.SymlinkExists(p,out var exists);return(hr,exists);},"IGuestSession.SymlinkExists"),
@@ -215,6 +224,14 @@ public sealed class VirtualBoxMachineSession : IDisposable
             removeDirectoryRecursive: (s,path)=>ExecuteGuestProgressOperation(s,
                 (session,p,flags)=>{var hr=session.DirectoryRemoveRecursive(p,flags,out var progress);return(hr,progress);},path,"IGuestSession.DirectoryRemoveRecursive"),
             removeFileSystemObject: (s,path)=>ExecuteGuestPath(s,(session,p)=>session.FsObjRemove(p),path,"IGuestSession.FsObjRemove"),
+            readFile: (s,path,bufferSize,timeout)=>ExecuteGuestFileRead<VirtualBox.Interop.V7_0_6.IGuestSession,VirtualBox.Interop.V7_0_6.IGuestFile>(s,
+                (session,p)=>{var hr=session.FileOpen(p,VirtualBox.Interop.V7_0_6.FileAccessMode.ReadOnly,VirtualBox.Interop.V7_0_6.FileOpenAction.OpenExisting,0,out var file);return(hr,file);},
+                file=>{var hr=file.QuerySize(out var size);return(hr,size);},
+                (file,count,wait)=>{var hr=file.Read(count,wait,out var data);return(hr,data);},file=>file.Close(),path,bufferSize,timeout),
+            writeFile: (s,path,contents,mode,bufferSize,timeout)=>ExecuteGuestFileWrite<VirtualBox.Interop.V7_0_6.IGuestSession,VirtualBox.Interop.V7_0_6.IGuestFile>(s,
+                (session,p,creationMode)=>{var hr=session.FileOpen(p,VirtualBox.Interop.V7_0_6.FileAccessMode.WriteOnly,VirtualBox.Interop.V7_0_6.FileOpenAction.CreateOrReplace,creationMode,out var file);return(hr,file);},
+                (file,data,wait)=>{var hr=file.Write(data,wait,out var written);return(hr,written);},file=>file.Close(),path,contents,mode,bufferSize,timeout),
+
             createSymbolicLink: (s,link,target,type)=>ExecuteGuestSymbolicLinkCreate(s,
                 (session,l,t,kind)=>session.SymlinkCreate(l,t,(VirtualBox.Interop.V7_0_6.SymlinkType)(int)kind),link,target,type),
             symbolicLinkExists: (s,path)=>QueryGuestPath(s,path,(session,p,follow)=>{var hr=session.SymlinkExists(p,out var exists);return(hr,exists);},"IGuestSession.SymlinkExists"),
@@ -280,6 +297,14 @@ public sealed class VirtualBoxMachineSession : IDisposable
             removeDirectoryRecursive: (s,path)=>ExecuteGuestProgressOperation(s,
                 (session,p,flags)=>{var hr=session.DirectoryRemoveRecursive(p,flags,out var progress);return(hr,progress);},path,"IGuestSession.DirectoryRemoveRecursive"),
             removeFileSystemObject: (s,path)=>ExecuteGuestPath(s,(session,p)=>session.FsObjRemove(p),path,"IGuestSession.FsObjRemove"),
+            readFile: (s,path,bufferSize,timeout)=>ExecuteGuestFileRead<VirtualBox.Interop.V7_1_8.IGuestSession,VirtualBox.Interop.V7_1_8.IGuestFile>(s,
+                (session,p)=>{var hr=session.FileOpen(p,VirtualBox.Interop.V7_1_8.FileAccessMode.ReadOnly,VirtualBox.Interop.V7_1_8.FileOpenAction.OpenExisting,0,out var file);return(hr,file);},
+                file=>{var hr=file.QuerySize(out var size);return(hr,size);},
+                (file,count,wait)=>{var hr=file.Read(count,wait,out var data);return(hr,data);},file=>file.Close(),path,bufferSize,timeout),
+            writeFile: (s,path,contents,mode,bufferSize,timeout)=>ExecuteGuestFileWrite<VirtualBox.Interop.V7_1_8.IGuestSession,VirtualBox.Interop.V7_1_8.IGuestFile>(s,
+                (session,p,creationMode)=>{var hr=session.FileOpen(p,VirtualBox.Interop.V7_1_8.FileAccessMode.WriteOnly,VirtualBox.Interop.V7_1_8.FileOpenAction.CreateOrReplace,creationMode,out var file);return(hr,file);},
+                (file,data,wait)=>{var hr=file.Write(data,wait,out var written);return(hr,written);},file=>file.Close(),path,contents,mode,bufferSize,timeout),
+
             createSymbolicLink: (s,link,target,type)=>ExecuteGuestSymbolicLinkCreate(s,
                 (session,l,t,kind)=>session.SymlinkCreate(l,t,(VirtualBox.Interop.V7_1_8.SymlinkType)(int)kind),link,target,type),
             symbolicLinkExists: (s,path)=>QueryGuestPath(s,path,(session,p,follow)=>{var hr=session.SymlinkExists(p,out var exists);return(hr,exists);},"IGuestSession.SymlinkExists"),
@@ -345,6 +370,14 @@ public sealed class VirtualBoxMachineSession : IDisposable
             removeDirectoryRecursive: (s,path)=>ExecuteGuestProgressOperation(s,
                 (session,p,flags)=>{var hr=session.DirectoryRemoveRecursive(p,flags,out var progress);return(hr,progress);},path,"IGuestSession.DirectoryRemoveRecursive"),
             removeFileSystemObject: (s,path)=>ExecuteGuestPath(s,(session,p)=>session.FsObjRemove(p),path,"IGuestSession.FsObjRemove"),
+            readFile: (s,path,bufferSize,timeout)=>ExecuteGuestFileRead<VirtualBox.Interop.V7_2_24.IGuestSession,VirtualBox.Interop.V7_2_24.IGuestFile>(s,
+                (session,p)=>{var hr=session.FileOpen(p,VirtualBox.Interop.V7_2_24.FileAccessMode.ReadOnly,VirtualBox.Interop.V7_2_24.FileOpenAction.OpenExisting,0,out var file);return(hr,file);},
+                file=>{var hr=file.QuerySize(out var size);return(hr,size);},
+                (file,count,wait)=>{var hr=file.Read(count,wait,out var data);return(hr,data);},file=>file.Close(),path,bufferSize,timeout),
+            writeFile: (s,path,contents,mode,bufferSize,timeout)=>ExecuteGuestFileWrite<VirtualBox.Interop.V7_2_24.IGuestSession,VirtualBox.Interop.V7_2_24.IGuestFile>(s,
+                (session,p,creationMode)=>{var hr=session.FileOpen(p,VirtualBox.Interop.V7_2_24.FileAccessMode.WriteOnly,VirtualBox.Interop.V7_2_24.FileOpenAction.CreateOrReplace,creationMode,out var file);return(hr,file);},
+                (file,data,wait)=>{var hr=file.Write(data,wait,out var written);return(hr,written);},file=>file.Close(),path,contents,mode,bufferSize,timeout),
+
             createSymbolicLink: (s,link,target,type)=>ExecuteGuestSymbolicLinkCreate(s,
                 (session,l,t,kind)=>session.SymlinkCreate(l,t,(VirtualBox.Interop.V7_2_24.SymlinkType)(int)kind),link,target,type),
             symbolicLinkExists: (s,path)=>QueryGuestPath(s,path,(session,p,follow)=>{var hr=session.SymlinkExists(p,out var exists);return(hr,exists);},"IGuestSession.SymlinkExists"),
@@ -402,7 +435,9 @@ public sealed class VirtualBoxMachineSession : IDisposable
         Action<TGuestSession,string,string,VirtualBoxGuestSymbolicLinkType>? createSymbolicLink = null,
         Func<TGuestSession,string,bool>? symbolicLinkExists = null,
         Func<TGuestSession,string,string>? readSymbolicLink = null,
-        Action<TGuestSession,string,string,bool>? renameFileSystemObject = null) where TGuestSession:class
+        Action<TGuestSession,string,string,bool>? renameFileSystemObject = null,
+        Func<TGuestSession,string,uint,uint,byte[]>? readFile = null,
+        Func<TGuestSession,string,byte[],uint,uint,uint,long>? writeFile = null) where TGuestSession:class
     {
         using var userValue=BStrHandle.Allocate(user);
         using var passwordValue=BStrHandle.Allocate(password);
@@ -429,7 +464,9 @@ public sealed class VirtualBoxMachineSession : IDisposable
             createSymbolicLink is null ? null : (path,target,type)=>createSymbolicLink(session.Value,path,target,type),
             symbolicLinkExists is null ? null : path=>symbolicLinkExists(session.Value,path),
             readSymbolicLink is null ? null : path=>readSymbolicLink(session.Value,path),
-            renameFileSystemObject is null ? null : (oldPath,newPath,replace)=>renameFileSystemObject(session.Value,oldPath,newPath,replace));
+            renameFileSystemObject is null ? null : (oldPath,newPath,replace)=>renameFileSystemObject(session.Value,oldPath,newPath,replace),
+            readFile is null ? null : (path,bufferSize,timeout)=>readFile(session.Value,path,bufferSize,timeout),
+            writeFile is null ? null : (path,contents,mode,bufferSize,timeout)=>writeFile(session.Value,path,contents,mode,bufferSize,timeout));
     }
 
     private static VirtualBoxGuestFileInformation ExecuteGuestFileInformation<TGuestSession,TInfo>(TGuestSession session,
@@ -440,6 +477,81 @@ public sealed class VirtualBoxMachineSession : IDisposable
         var result=query(session,pathValue.DangerousGetHandle(),followSymlinks?1:0);
         using var info=AdoptGuestInterface<TInfo>(result.Result,result.Pointer,"IGuestSession.FsObjQueryInfo");
         return create(info.Value);
+    }
+
+    private static byte[] ExecuteGuestFileRead<TGuestSession,TFile>(TGuestSession session,
+        Func<TGuestSession,IntPtr,(int Result,IntPtr Pointer)> open,
+        Func<TFile,(int Result,long Size)> querySize,
+        Func<TFile,uint,uint,(int Result,IntPtr Data)> read,Func<TFile,int> close,
+        string path,uint bufferSize,uint timeoutMilliseconds) where TFile:class
+    {
+        using var pathValue=BStrHandle.Allocate(path);
+        var opened=open(session,pathValue.DangerousGetHandle());
+        using var file=AdoptGuestInterface<TFile>(opened.Result,opened.Pointer,"IGuestSession.FileOpen");
+        byte[] contents;
+        try
+        {
+            var sizeResult=querySize(file.Value);
+            HResult.ThrowIfFailed(sizeResult.Result,"IGuestFile.QuerySize");
+            if(sizeResult.Size<0 || sizeResult.Size>int.MaxValue)
+                throw new NotSupportedException($"Guest file size {sizeResult.Size} cannot be represented by a managed byte array.");
+            contents=new byte[(int)sizeResult.Size];
+            var offset=0;
+            while(offset<contents.Length)
+            {
+                var requested=(uint)Math.Min((long)bufferSize,contents.Length-offset);
+                var readResult=read(file.Value,requested,timeoutMilliseconds);
+                using var data=ComSafeArrayHandle.FromOwned(readResult.Data);
+                HResult.ThrowIfFailed(readResult.Result,"IGuestFile.Read");
+                var chunk=ComSafeArrayMarshaller.ReadByteArray(data);
+                if(chunk.Length==0) throw new EndOfStreamException("The guest file ended before its reported size was read.");
+                if(chunk.Length>requested) throw new InvalidOperationException("The guest file reader returned more bytes than requested.");
+                Array.Copy(chunk,0,contents,offset,chunk.Length);
+                offset+=chunk.Length;
+            }
+        }
+        catch { try { close(file.Value); } catch { } throw; }
+        HResult.ThrowIfFailed(close(file.Value),"IGuestFile.Close");
+        return contents;
+    }
+
+    private static long ExecuteGuestFileWrite<TGuestSession,TFile>(TGuestSession session,
+        Func<TGuestSession,IntPtr,uint,(int Result,IntPtr Pointer)> open,
+        Func<TFile,IntPtr,uint,(int Result,uint Written)> write,Func<TFile,int> close,
+        string path,byte[] contents,uint creationMode,uint bufferSize,uint timeoutMilliseconds) where TFile:class
+    {
+        using var pathValue=BStrHandle.Allocate(path);
+        var opened=open(session,pathValue.DangerousGetHandle(),creationMode);
+        using var file=AdoptGuestInterface<TFile>(opened.Result,opened.Pointer,"IGuestSession.FileOpen");
+        long totalWritten=0;
+        try
+        {
+            var maxChunk=(int)Math.Min((long)bufferSize,int.MaxValue);
+            var offset=0;
+            while(offset<contents.Length)
+            {
+                var count=Math.Min(maxChunk,contents.Length-offset);
+                var segment=new byte[count];
+                Array.Copy(contents,offset,segment,0,count);
+                var segmentOffset=0;
+                while(segmentOffset<segment.Length)
+                {
+                    var remaining=new byte[segment.Length-segmentOffset];
+                    Array.Copy(segment,segmentOffset,remaining,0,remaining.Length);
+                    using var data=ComSafeArrayMarshaller.CreateByteArray(remaining);
+                    var writeResult=write(file.Value,data.DangerousGetHandle(),timeoutMilliseconds);
+                    HResult.ThrowIfFailed(writeResult.Result,"IGuestFile.Write");
+                    if(writeResult.Written==0) throw new IOException("The guest file writer made no forward progress.");
+                    if(writeResult.Written>remaining.Length) throw new InvalidOperationException("The guest file writer reported more bytes than supplied.");
+                    segmentOffset+=checked((int)writeResult.Written);
+                    totalWritten+=writeResult.Written;
+                }
+                offset+=count;
+            }
+        }
+        catch { try { close(file.Value); } catch { } throw; }
+        HResult.ThrowIfFailed(close(file.Value),"IGuestFile.Close");
+        return totalWritten;
     }
 
     private static void ExecuteGuestSymbolicLinkCreate<TGuestSession>(TGuestSession session,

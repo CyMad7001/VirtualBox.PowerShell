@@ -111,3 +111,17 @@ Test-VBoxGuestSymbolicLink -Session $guestSession -Path '/tmp/current'
 Get-VBoxGuestSymbolicLinkTarget -Session $guestSession -Path '/tmp/current'
 Rename-VBoxGuestFileSystemObject -Session $guestSession -Path '/tmp/current' -NewPath '/tmp/previous' -WhatIf
 ```
+
+
+## Guest file byte transfers
+
+`VirtualBoxGuestSession.ReadFile(path, bufferSize, timeoutMilliseconds)` opens an existing guest file for read access, obtains its reported size, and reads it in bounded chunks. It returns a managed `byte[]` and rejects files larger than the maximum managed array size. `WriteFile(path, contents, creationMode, bufferSize, timeoutMilliseconds)` creates or replaces the destination and writes the supplied bytes in bounded chunks, handling partial writes and returning the number of bytes written. A zero timeout follows the VirtualBox API's infinite-wait convention; the defaults are a 64 KiB buffer and 30 seconds.
+
+The implementation uses `IGuestSession.FileOpen` and the inherited `IFile` read/write/query-size/close methods. Byte data is marshalled as `SAFEARRAY(VT_UI1)` and both the file COM object and every SAFEARRAY are released deterministically. `creationMode` is the guest OS's UNIX-style creation mask (ignored or interpreted on a best-effort basis by some guest OSes).
+
+PowerShell exposes byte-oriented operations through `Read-VBoxGuestFile` and `Write-VBoxGuestFile`:
+
+```powershell
+[byte[]]$bytes = Read-VBoxGuestFile -Session $guestSession -Path '/tmp/source.bin'
+Write-VBoxGuestFile -Session $guestSession -Path '/tmp/copy.bin' -Contents $bytes -WhatIf
+```
