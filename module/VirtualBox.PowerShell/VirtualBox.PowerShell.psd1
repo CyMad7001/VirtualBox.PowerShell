@@ -171,6 +171,7 @@
         'Read-VBoxGuestFileHandle',
         'Read-VBoxGuestFileHandleAt',
         'Rename-VBoxGuestFileSystemObject',
+        'Move-VBoxGuestFileSystemObject',
         'Test-VBoxGuestFileSystemObject',
         'Test-VBoxGuestSymbolicLink',
         'Write-VBoxGuestFileHandle',

@@ -143,6 +143,9 @@ jobs:
         run: dotnet restore VirtualBox.PowerShell.sln
       - name: Build integration test assemblies
         run: dotnet build VirtualBox.PowerShell.sln --configuration Release --no-restore
+      - name: Build PowerShell module payload
+        shell: pwsh
+        run: ./tools/Build-PowerShellModule.ps1 -Configuration Release
       - name: Install pinned VirtualBox and run live COM/runtime integration
         shell: pwsh
         env:

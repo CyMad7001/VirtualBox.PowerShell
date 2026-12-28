@@ -449,6 +449,60 @@ public sealed class VirtualBoxGuestSessionTests
         session.Dispose();
     }
 
+
+    [Fact]
+    public void GuestSessionMovesFilesystemObjectsWithValidatedOptions()
+    {
+        string? source = null, destination = null;
+        var received = VirtualBoxGuestFileSystemObjectMoveOptions.None;
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"),
+            moveFileSystemObject: (from, to, options) => { source = from; destination = to; received = options; });
+
+        var options = VirtualBoxGuestFileSystemObjectMoveOptions.Replace |
+            VirtualBoxGuestFileSystemObjectMoveOptions.FollowLinks |
+            VirtualBoxGuestFileSystemObjectMoveOptions.AllowDirectoryMoves;
+        session.MoveFileSystemObject("/tmp/source", "/tmp/destination", options);
+        Assert.Equal("/tmp/source", source);
+        Assert.Equal("/tmp/destination", destination);
+        Assert.Equal(options, received);
+        Assert.Throws<ArgumentException>(() => session.MoveFileSystemObject(" ", "/tmp/destination"));
+        Assert.Throws<ArgumentException>(() => session.MoveFileSystemObject("/tmp/source", " "));
+        Assert.Throws<ArgumentOutOfRangeException>(() => session.MoveFileSystemObject("/tmp/source", "/tmp/destination", (VirtualBoxGuestFileSystemObjectMoveOptions)8));
+        session.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => session.MoveFileSystemObject("/tmp/source", "/tmp/destination"));
+    }
+
+    [Fact]
+    public void GuestSessionMoveRequiresConfiguredCallback()
+    {
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"));
+        Assert.Throws<NotSupportedException>(() => session.MoveFileSystemObject("/tmp/source", "/tmp/destination"));
+        session.Dispose();
+    }
+
+    [Fact]
+    public void AllSupportedReleaseContractsExposeFilesystemObjectMove()
+    {
+        AssertMove(typeof(VirtualBox.Interop.V6_1_4.IGuestSession), typeof(VirtualBox.Interop.V6_1_4.FsObjMoveFlag));
+        AssertMove(typeof(VirtualBox.Interop.V7_0_6.IGuestSession), typeof(VirtualBox.Interop.V7_0_6.FsObjMoveFlag));
+        AssertMove(typeof(VirtualBox.Interop.V7_1_8.IGuestSession), typeof(VirtualBox.Interop.V7_1_8.FsObjMoveFlag));
+        AssertMove(typeof(VirtualBox.Interop.V7_2_24.IGuestSession), typeof(VirtualBox.Interop.V7_2_24.FsObjMoveFlag));
+    }
+
+    private static void AssertMove(Type session, Type flags)
+    {
+        var method = session.GetMethod("FsObjMove", new[] { typeof(IntPtr), typeof(IntPtr), typeof(IntPtr), typeof(IntPtr).MakeByRefType() });
+        Assert.NotNull(method);
+        Assert.Equal(typeof(int), method!.ReturnType);
+        Assert.True(flags.IsEnum);
+        Assert.Equal(0, Convert.ToInt32(Enum.Parse(flags, "None")));
+        Assert.Equal(1, Convert.ToInt32(Enum.Parse(flags, "Replace")));
+        Assert.Equal(2, Convert.ToInt32(Enum.Parse(flags, "FollowLinks")));
+        Assert.Equal(4, Convert.ToInt32(Enum.Parse(flags, "AllowDirectoryMoves")));
+    }
+
     [Fact]
     public void AllSupportedReleaseContractsExposeGuestFileReadAndWrite()
     {

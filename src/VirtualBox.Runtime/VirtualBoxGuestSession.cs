@@ -31,6 +31,7 @@ public sealed class VirtualBoxGuestSession : IDisposable
     private readonly Func<string, bool>? _symbolicLinkExists;
     private readonly Func<string, string>? _readSymbolicLink;
     private readonly Action<string, string, bool>? _renameFileSystemObject;
+    private readonly Action<string, string, VirtualBoxGuestFileSystemObjectMoveOptions>? _moveFileSystemObject;
     private readonly Func<string, uint, uint, byte[]>? _readFile;
     private readonly Func<string, byte[], uint, uint, uint, long>? _writeFile;
     private readonly Action<string, long>? _setFileSize;
@@ -93,6 +94,7 @@ public sealed class VirtualBoxGuestSession : IDisposable
         _symbolicLinkExists = symbolicLinkExists;
         _readSymbolicLink = readSymbolicLink;
         _renameFileSystemObject = renameFileSystemObject;
+        _moveFileSystemObject = moveFileSystemObject;
         _readFile = readFile;
         _writeFile = writeFile;
         _fileSystemObjectExists = fileSystemObjectExists;
@@ -247,6 +249,22 @@ public sealed class VirtualBoxGuestSession : IDisposable
         if (string.IsNullOrWhiteSpace(oldPath)) throw new ArgumentException("A guest source path is required.", nameof(oldPath));
         if (string.IsNullOrWhiteSpace(newPath)) throw new ArgumentException("A guest destination path is required.", nameof(newPath));
         lock (_sync) { ThrowIfDisposed(); (_renameFileSystemObject ?? throw new NotSupportedException("Guest filesystem-object rename is unavailable for this session."))(oldPath, newPath, replace); }
+    }
+
+    /// <summary>Moves a guest filesystem object, optionally replacing the destination, following links, or allowing directory moves.</summary>
+    public void MoveFileSystemObject(string sourcePath, string destinationPath,
+        VirtualBoxGuestFileSystemObjectMoveOptions options = VirtualBoxGuestFileSystemObjectMoveOptions.None)
+    {
+        if (string.IsNullOrWhiteSpace(sourcePath)) throw new ArgumentException("A guest source path is required.", nameof(sourcePath));
+        if (string.IsNullOrWhiteSpace(destinationPath)) throw new ArgumentException("A guest destination path is required.", nameof(destinationPath));
+        const VirtualBoxGuestFileSystemObjectMoveOptions all = VirtualBoxGuestFileSystemObjectMoveOptions.Replace |
+            VirtualBoxGuestFileSystemObjectMoveOptions.FollowLinks | VirtualBoxGuestFileSystemObjectMoveOptions.AllowDirectoryMoves;
+        if ((options & ~all) != 0) throw new ArgumentOutOfRangeException(nameof(options));
+        lock (_sync)
+        {
+            ThrowIfDisposed();
+            (_moveFileSystemObject ?? throw new NotSupportedException("Guest filesystem-object moves are unavailable for this session."))(sourcePath, destinationPath, options);
+        }
     }
 
     /// <summary>Reads the complete guest file into a byte array using bounded chunks.</summary>

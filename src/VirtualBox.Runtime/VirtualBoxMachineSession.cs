@@ -262,6 +262,9 @@ public sealed class VirtualBoxMachineSession : IDisposable
             readSymbolicLink: (s,path)=>ReadGuestSymbolicLink(s,(session,p,flags)=>{var hr=session.SymlinkRead(p,flags,out var target);return(hr,target);},path),
             renameFileSystemObject: (s,oldPath,newPath,replace)=>ExecuteGuestFileSystemObjectRename(s,
                 (session,oldValue,newValue,flags)=>session.FsObjRename(oldValue,newValue,flags),oldPath,newPath,replace),
+            moveFileSystemObject: (s,source,destination,options)=>ExecuteGuestFileSystemObjectMove(s,
+                (session,sourceValue,destinationValue,flags)=>{var hr=session.FsObjMove(sourceValue,destinationValue,flags,out var progress);return(hr,progress);},
+                source,destination,options),
             getDirectoryContents: (s,path,filter)=>ExecuteGuestDirectoryContents<VirtualBox.Interop.V6_1_4.IGuestSession,VirtualBox.Interop.V6_1_4.IGuestDirectory,VirtualBox.Interop.V6_1_4.IFsObjInfo>(s,
                 (session,p,f,flags)=>{var hr=session.DirectoryOpen(p,f,flags,out var directory);return(hr,directory);},
                 directory=>{var hr=directory.Read(out var info);return(hr,info);},
@@ -453,6 +456,9 @@ public sealed class VirtualBoxMachineSession : IDisposable
             readSymbolicLink: (s,path)=>ReadGuestSymbolicLink(s,(session,p,flags)=>{var hr=session.SymlinkRead(p,flags,out var target);return(hr,target);},path),
             renameFileSystemObject: (s,oldPath,newPath,replace)=>ExecuteGuestFileSystemObjectRename(s,
                 (session,oldValue,newValue,flags)=>session.FsObjRename(oldValue,newValue,flags),oldPath,newPath,replace),
+            moveFileSystemObject: (s,source,destination,options)=>ExecuteGuestFileSystemObjectMove(s,
+                (session,sourceValue,destinationValue,flags)=>{var hr=session.FsObjMove(sourceValue,destinationValue,flags,out var progress);return(hr,progress);},
+                source,destination,options),
             getDirectoryContents: (s,path,filter)=>ExecuteGuestDirectoryContents<VirtualBox.Interop.V7_0_6.IGuestSession,VirtualBox.Interop.V7_0_6.IGuestDirectory,VirtualBox.Interop.V7_0_6.IFsObjInfo>(s,
                 (session,p,f,flags)=>{var hr=session.DirectoryOpen(p,f,flags,out var directory);return(hr,directory);},
                 directory=>{var hr=directory.Read(out var info);return(hr,info);},
@@ -644,6 +650,9 @@ public sealed class VirtualBoxMachineSession : IDisposable
             readSymbolicLink: (s,path)=>ReadGuestSymbolicLink(s,(session,p,flags)=>{var hr=session.SymlinkRead(p,flags,out var target);return(hr,target);},path),
             renameFileSystemObject: (s,oldPath,newPath,replace)=>ExecuteGuestFileSystemObjectRename(s,
                 (session,oldValue,newValue,flags)=>session.FsObjRename(oldValue,newValue,flags),oldPath,newPath,replace),
+            moveFileSystemObject: (s,source,destination,options)=>ExecuteGuestFileSystemObjectMove(s,
+                (session,sourceValue,destinationValue,flags)=>{var hr=session.FsObjMove(sourceValue,destinationValue,flags,out var progress);return(hr,progress);},
+                source,destination,options),
             getDirectoryContents: (s,path,filter)=>ExecuteGuestDirectoryContents<VirtualBox.Interop.V7_1_8.IGuestSession,VirtualBox.Interop.V7_1_8.IGuestDirectory,VirtualBox.Interop.V7_1_8.IFsObjInfo>(s,
                 (session,p,f,flags)=>{var hr=session.DirectoryOpen(p,f,flags,out var directory);return(hr,directory);},
                 directory=>{var hr=directory.Read(out var info);return(hr,info);},
@@ -835,6 +844,9 @@ public sealed class VirtualBoxMachineSession : IDisposable
             readSymbolicLink: (s,path)=>ReadGuestSymbolicLink(s,(session,p,flags)=>{var hr=session.SymlinkRead(p,flags,out var target);return(hr,target);},path),
             renameFileSystemObject: (s,oldPath,newPath,replace)=>ExecuteGuestFileSystemObjectRename(s,
                 (session,oldValue,newValue,flags)=>session.FsObjRename(oldValue,newValue,flags),oldPath,newPath,replace),
+            moveFileSystemObject: (s,source,destination,options)=>ExecuteGuestFileSystemObjectMove(s,
+                (session,sourceValue,destinationValue,flags)=>{var hr=session.FsObjMove(sourceValue,destinationValue,flags,out var progress);return(hr,progress);},
+                source,destination,options),
             getDirectoryContents: (s,path,filter)=>ExecuteGuestDirectoryContents<VirtualBox.Interop.V7_2_24.IGuestSession,VirtualBox.Interop.V7_2_24.IGuestDirectory,VirtualBox.Interop.V7_2_24.IFsObjInfo>(s,
                 (session,p,f,flags)=>{var hr=session.DirectoryOpen(p,f,flags,out var directory);return(hr,directory);},
                 directory=>{var hr=directory.Read(out var info);return(hr,info);},
@@ -920,7 +932,8 @@ public sealed class VirtualBoxMachineSession : IDisposable
         Func<TGuestSession,string,long,uint,uint,byte[]>? readFileAt = null,
         Func<TGuestSession,string,long,byte[],uint,long>? writeFileAt = null,
         Func<TGuestSession,string,VirtualBoxGuestFileAccessMode,VirtualBoxGuestFileOpenAction,uint,VirtualBoxGuestFile>? openFile = null,
-        Func<TGuestSession,string,string,VirtualBoxGuestDirectory>? openDirectory = null) where TGuestSession:class
+        Func<TGuestSession,string,string,VirtualBoxGuestDirectory>? openDirectory = null,
+        Action<TGuestSession,string,string,VirtualBoxGuestFileSystemObjectMoveOptions>? moveFileSystemObject = null) where TGuestSession:class
     {
         using var userValue=BStrHandle.Allocate(user);
         using var passwordValue=BStrHandle.Allocate(password);
@@ -960,7 +973,9 @@ public sealed class VirtualBoxMachineSession : IDisposable
             readFileAt is null ? null : (path,offset,count,timeout)=>readFileAt(session.Value,path,offset,count,timeout),
             writeFileAt is null ? null : (path,offset,contents,timeout)=>writeFileAt(session.Value,path,offset,contents,timeout),
             openFile is null ? null : (path,access,action,mode)=>openFile(session.Value,path,access,action,mode),
-            openDirectory is null ? null : (path,filter)=>openDirectory(session.Value,path,filter));
+            openDirectory is null ? null : (path,filter)=>openDirectory(session.Value,path,filter)),
+            moveFileSystemObject: moveFileSystemObject is null ? null : (source,destination,options)=>moveFileSystemObject(session.Value,source,destination,options));
+             moveFileSystemObject: moveFileSystemObject is null ? null : (source,destination,options)=>moveFileSystemObject(session.Value,source,destination,options));
     }
 
     private static VirtualBoxGuestFileInformation ExecuteGuestFileInformation<TGuestSession,TInfo>(TGuestSession session,
@@ -1289,6 +1304,46 @@ public sealed class VirtualBoxMachineSession : IDisposable
         using var newValue=BStrHandle.Allocate(newPath);
         using var flags=ComSafeArrayMarshaller.CreateInt32Array(replace ? new[] { 1 } : Array.Empty<int>());
         HResult.ThrowIfFailed(rename(session,oldValue.DangerousGetHandle(),newValue.DangerousGetHandle(),flags.DangerousGetHandle()),"IGuestSession.FsObjRename");
+    }
+
+    private static void ExecuteGuestFileSystemObjectMove<TGuestSession>(TGuestSession session,
+        Func<TGuestSession,IntPtr,IntPtr,IntPtr,(int Result,IntPtr Progress)> move,
+        string sourcePath,string destinationPath,VirtualBoxGuestFileSystemObjectMoveOptions options)
+    {
+        using var source=BStrHandle.Allocate(sourcePath);
+        using var destination=BStrHandle.Allocate(destinationPath);
+        var optionValues=new List<int>();
+        if(options.HasFlag(VirtualBoxGuestFileSystemObjectMoveOptions.Replace)) optionValues.Add(1);
+        if(options.HasFlag(VirtualBoxGuestFileSystemObjectMoveOptions.FollowLinks)) optionValues.Add(2);
+        if(options.HasFlag(VirtualBoxGuestFileSystemObjectMoveOptions.AllowDirectoryMoves)) optionValues.Add(4);
+        using var flags=ComSafeArrayMarshaller.CreateInt32Array(optionValues.ToArray());
+        var result=move(session,source.DangerousGetHandle(),destination.DangerousGetHandle(),flags.DangerousGetHandle());
+        using var progress=AdoptGuestInterface<VirtualBox.Interop.V7_2_24.IProgress>(result.Result,result.Progress,"IGuestSession.FsObjMove");
+        HResult.ThrowIfFailed(progress.Value.WaitForCompletion(-1),"IProgress.WaitForCompletion");
+        HResult.ThrowIfFailed(progress.Value.Completed(out var completed),"IProgress.Completed");
+        if(completed==0)throw new TimeoutException("IGuestSession.FsObjMove did not complete.");
+        HResult.ThrowIfFailed(progress.Value.ResultCode(out var resultCode),"IProgress.ResultCode");
+        HResult.ThrowIfFailed(resultCode,"IGuestSession.FsObjMove");
+    }
+
+    private static void ExecuteGuestFileSystemObjectMove<TGuestSession>(TGuestSession session,
+        Func<TGuestSession,IntPtr,IntPtr,IntPtr,(int Result,IntPtr Progress)> move,
+        string sourcePath,string destinationPath,VirtualBoxGuestFileSystemObjectMoveOptions options)
+    {
+        using var source=BStrHandle.Allocate(sourcePath);
+        using var destination=BStrHandle.Allocate(destinationPath);
+        var optionValues=new List<int>();
+        if(options.HasFlag(VirtualBoxGuestFileSystemObjectMoveOptions.Replace)) optionValues.Add(1);
+        if(options.HasFlag(VirtualBoxGuestFileSystemObjectMoveOptions.FollowLinks)) optionValues.Add(2);
+        if(options.HasFlag(VirtualBoxGuestFileSystemObjectMoveOptions.AllowDirectoryMoves)) optionValues.Add(4);
+        using var flags=ComSafeArrayMarshaller.CreateInt32Array(optionValues.ToArray());
+        var result=move(session,source.DangerousGetHandle(),destination.DangerousGetHandle(),flags.DangerousGetHandle());
+        using var progress=AdoptGuestInterface<VirtualBox.Interop.V7_2_24.IProgress>(result.Result,result.Progress,"IGuestSession.FsObjMove");
+        HResult.ThrowIfFailed(progress.Value.WaitForCompletion(-1),"IProgress.WaitForCompletion");
+        HResult.ThrowIfFailed(progress.Value.Completed(out var completed),"IProgress.Completed");
+        if(completed==0)throw new TimeoutException("IGuestSession.FsObjMove did not complete.");
+        HResult.ThrowIfFailed(progress.Value.ResultCode(out var resultCode),"IProgress.ResultCode");
+        HResult.ThrowIfFailed(resultCode,"IGuestSession.FsObjMove");
     }
 
     private static VirtualBoxGuestDirectory CreateGuestDirectory<TGuestSession,TDirectory,TInfo>(

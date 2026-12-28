@@ -198,3 +198,14 @@ PowerShell exposes this through `Register-VBoxGuestFileEvent`, `Wait-VBoxGuestFi
 `VirtualBoxGuestSession.OpenDirectory(path, filter)` opens a reusable directory handle instead of materialising the complete result set. `VirtualBoxGuestDirectory.ReadNext()` returns one immutable `VirtualBoxGuestDirectoryEntry`, or null at end of enumeration. `Read(maximumEntries)` reads a bounded batch, and `Rewind()` resets the cursor to the first matching entry on VirtualBox 7.1.8 and later. VirtualBox 6.1.4 and 7.0.6 do not expose `IDirectory.Rewind`, so the method throws `NotSupportedException` on those releases. The handle exposes its requested `Path` and `Filter` and implements `IDisposable`/`Close()`.
 
 PowerShell provides `Open-VBoxGuestDirectory`, `Read-VBoxGuestDirectory`, `Reset-VBoxGuestDirectory`, and `Close-VBoxGuestDirectory`. The directory remains open between reads; callers should close it when finished. Its owning guest session tracks all open directory handles and disposes them before closing the session. The existing `GetDirectoryContents()` convenience method remains available for callers that prefer a fully materialised list.
+
+
+## Moving guest filesystem objects
+
+`VirtualBoxGuestSession.MoveFileSystemObject(sourcePath, destinationPath, options)` wraps `IGuestSession.FsObjMove` and waits for the returned VirtualBox progress object to complete. The operation is available through all four supported release adapters. Options map to the SDK's `FsObjMoveFlag` values:
+
+- `Replace`: replace an existing destination where the guest filesystem permits it.
+- `FollowLinks`: follow symbolic links while moving.
+- `AllowDirectoryMoves`: permit moving directories.
+
+PowerShell exposes the operation as `Move-VBoxGuestFileSystemObject`. It supports `-WhatIf` and `-Confirm`; use the explicit switches `-Replace`, `-FollowLinks`, and `-AllowDirectoryMoves` to opt into the corresponding guest-side behavior.
