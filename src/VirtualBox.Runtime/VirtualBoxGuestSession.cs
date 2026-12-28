@@ -31,6 +31,7 @@ public sealed class VirtualBoxGuestSession : IDisposable
     private readonly Action<string, string, bool>? _renameFileSystemObject;
     private readonly Func<string, uint, uint, byte[]>? _readFile;
     private readonly Func<string, byte[], uint, uint, uint, long>? _writeFile;
+    private readonly Action<string, long>? _setFileSize;
     private readonly Func<string, bool, bool>? _fileSystemObjectExists;
     private readonly Func<string, uint, string, bool, string>? _createTemporaryDirectory;
     private readonly Action<string, string>? _scheduleEnvironmentVariable;
@@ -59,7 +60,8 @@ public sealed class VirtualBoxGuestSession : IDisposable
         Action<string, string>? scheduleEnvironmentVariable = null,
         Action<string>? unscheduleEnvironmentVariable = null,
         Func<string, string>? getBaseEnvironmentVariable = null,
-        Func<string, bool>? baseEnvironmentVariableExists = null)
+        Func<string, bool>? baseEnvironmentVariableExists = null,
+        Action<string, long>? setFileSize = null)
     {
         _lease = lease ?? throw new ArgumentNullException(nameof(lease));
         _close = close ?? throw new ArgumentNullException(nameof(close));
@@ -89,6 +91,7 @@ public sealed class VirtualBoxGuestSession : IDisposable
         _unscheduleEnvironmentVariable = unscheduleEnvironmentVariable;
         _getBaseEnvironmentVariable = getBaseEnvironmentVariable;
         _baseEnvironmentVariableExists = baseEnvironmentVariableExists;
+        _setFileSize = setFileSize;
     }
 
     /// <summary>Reads the authenticated guest-session identity and status.</summary>
@@ -247,6 +250,14 @@ public sealed class VirtualBoxGuestSession : IDisposable
         if (contents is null) throw new ArgumentNullException(nameof(contents));
         if (bufferSize == 0) throw new ArgumentOutOfRangeException(nameof(bufferSize));
         lock (_sync) { ThrowIfDisposed(); return (_writeFile ?? throw new NotSupportedException("Guest file writing is unavailable for this session."))(path, contents, creationMode, bufferSize, timeoutMilliseconds); }
+    }
+
+    /// <summary>Changes the length of an existing guest file, truncating or extending it as required.</summary>
+    public void SetFileSize(string path, long size)
+    {
+        if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("A guest file path is required.", nameof(path));
+        if (size < 0) throw new ArgumentOutOfRangeException(nameof(size));
+        lock (_sync) { ThrowIfDisposed(); (_setFileSize ?? throw new NotSupportedException("Guest file resizing is unavailable for this session."))(path, size); }
     }
 
     /// <summary>Checks whether any guest filesystem object exists at the supplied path.</summary>

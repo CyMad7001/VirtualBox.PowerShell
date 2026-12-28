@@ -127,6 +127,17 @@ Write-VBoxGuestFile -Session $guestSession -Path '/tmp/copy.bin' -Contents $byte
 ```
 
 
+### Resizing an existing guest file
+
+`SetFileSize(path, size)` opens an existing guest file for write access and applies `IFile.SetSize`. A smaller size truncates the file; a larger size extends it according to the guest filesystem's semantics. The size is a non-negative 64-bit byte count. The operation does not create a missing file. PowerShell exposes it as `Set-VBoxGuestFileSize`, with `-WhatIf` and `-Confirm` support.
+
+```powershell
+Set-VBoxGuestFileSize -Session $guestSession -Path '/tmp/archive.bin' -Size 1048576 -WhatIf
+```
+
+The file handle is closed and its COM reference released deterministically, including when the resize operation fails. All four supported release contracts inherit the same `IFile.SetSize(Int64)` ABI.
+
+
 ## Generic guest filesystem-object existence
 
 `FileSystemObjectExists(path, followSymlinks)` checks for any filesystem object at a guest path, rather than limiting the query to regular files or directories. `followSymlinks` controls whether the final symbolic link is followed. PowerShell exposes this through `Test-VBoxGuestFileSystemObject` with an optional `-FollowSymlinks` switch.

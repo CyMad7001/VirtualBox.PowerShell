@@ -561,6 +561,39 @@ public sealed class VirtualBoxGuestSessionTests
     }
 
     [Fact]
+    public void AllSupportedReleaseContractsExposeGuestFileResize()
+    {
+        AssertComMethod(typeof(VirtualBox.Interop.V6_1_4.IGuestFile), "SetSize", typeof(long));
+        AssertComMethod(typeof(VirtualBox.Interop.V7_0_6.IGuestFile), "SetSize", typeof(long));
+        AssertComMethod(typeof(VirtualBox.Interop.V7_1_8.IGuestFile), "SetSize", typeof(long));
+        AssertComMethod(typeof(VirtualBox.Interop.V7_2_24.IGuestFile), "SetSize", typeof(long));
+    }
+
+    [Fact]
+    public void GuestFileResizeInvokesCallbackAndValidatesArguments()
+    {
+        string? actualPath = null; long? actualSize = null;
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"),
+            setFileSize: (path, size) => { actualPath = path; actualSize = size; });
+        session.SetFileSize("/tmp/archive.bin", 4096);
+        Assert.Equal("/tmp/archive.bin", actualPath); Assert.Equal(4096L, actualSize);
+        Assert.Throws<ArgumentException>(() => session.SetFileSize(" ", 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => session.SetFileSize("/tmp/file", -1));
+        session.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => session.SetFileSize("/tmp/file", 1));
+    }
+
+    [Fact]
+    public void GuestFileResizeRequiresConfiguredCallback()
+    {
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"));
+        Assert.Throws<NotSupportedException>(() => session.SetFileSize("/tmp/file", 1));
+        session.Dispose();
+    }
+
+    [Fact]
     public void AllSupportedReleaseContractsExposeGuestEnvironmentOperations()
     {
         AssertGuestEnvironmentAbi(typeof(VirtualBox.Interop.V6_1_4.IGuestSession));
