@@ -19,7 +19,7 @@ public sealed class VirtualBoxGuestSession : IDisposable
     private readonly Func<string, long>? _getFileSize;
     private readonly Func<string, long>? _getFreeSpace;
     private readonly Func<string, string[], string?, uint, VirtualBoxGuestProcess>? _startProcess;
-    private readonly Func<string, string[], string?, uint, VirtualBoxGuestProcessOutputOptions, VirtualBoxGuestProcess>? _startProcessWithOptions;
+    private readonly Func<string, string[], string?, uint, VirtualBoxGuestProcessOutputOptions, string[], VirtualBoxGuestProcess>? _startProcessWithOptions;
     private readonly Action<string, string>? _copyFileFromGuest;
     private readonly Action<string, string>? _copyFileToGuest;
     private readonly Action<string, uint, bool>? _createDirectory;
@@ -91,7 +91,7 @@ public sealed class VirtualBoxGuestSession : IDisposable
         Func<string>? getCurrentDirectory = null, Action<string>? setCurrentDirectory = null,
         Func<string>? getUserHome = null, Func<string>? getUserDocuments = null,
         Func<IReadOnlyList<string>>? getMountPoints = null, Func<VirtualBoxGuestPathStyle>? getPathStyle = null,
-        Func<string, string[], string?, uint, VirtualBoxGuestProcessOutputOptions, VirtualBoxGuestProcess>? startProcessWithOptions = null,
+        Func<string, string[], string?, uint, VirtualBoxGuestProcessOutputOptions, string[], VirtualBoxGuestProcess>? startProcessWithOptions = null,
         Func<IReadOnlyList<string>>? getEnvironmentBase = null,
         Func<IReadOnlyList<string>>? getEnvironmentChanges = null,
         Action<IReadOnlyList<string>>? setEnvironmentChanges = null,
@@ -236,23 +236,31 @@ public sealed class VirtualBoxGuestSession : IDisposable
     /// <summary>Starts a process in the guest operating system and returns an owned process handle.</summary>
     public VirtualBoxGuestProcess StartProcess(string executablePath, IEnumerable<string>? arguments = null,
         string? workingDirectory = null, uint timeoutMilliseconds = 30000,
-        VirtualBoxGuestProcessOutputOptions outputOptions = VirtualBoxGuestProcessOutputOptions.None)
+        VirtualBoxGuestProcessOutputOptions outputOptions = VirtualBoxGuestProcessOutputOptions.None,
+        IEnumerable<string>? environment = null)
     {
         if (string.IsNullOrWhiteSpace(executablePath)) throw new ArgumentException("A guest executable path is required.", nameof(executablePath));
         if (workingDirectory is not null && string.IsNullOrWhiteSpace(workingDirectory))
             throw new ArgumentException("A working directory must be null or a non-empty guest path.", nameof(workingDirectory));
         var argumentArray = arguments?.ToArray() ?? Array.Empty<string>();
         if (argumentArray.Any(argument => argument is null)) throw new ArgumentException("Guest process arguments cannot contain null values.", nameof(arguments));
+        var environmentArray = environment?.ToArray() ?? Array.Empty<string>();
+        for (var index = 0; index < environmentArray.Length; index++)
+        {
+            var entry = environmentArray[index];
+            if (entry is null || entry.IndexOf('\0') >= 0 || entry.IndexOf('=') <= 0)
+                throw new ArgumentException("Each guest process environment entry must use NAME=value format and contain no null characters.", nameof(environment));
+        }
         lock (_sync)
         {
             ThrowIfDisposed();
             const VirtualBoxGuestProcessOutputOptions validOutputOptions = VirtualBoxGuestProcessOutputOptions.CaptureStandardOutput | VirtualBoxGuestProcessOutputOptions.CaptureStandardError;
             if ((outputOptions & ~validOutputOptions) != 0) throw new ArgumentOutOfRangeException(nameof(outputOptions));
             var process = _startProcessWithOptions is not null
-                ? _startProcessWithOptions(executablePath, argumentArray, workingDirectory, timeoutMilliseconds, outputOptions)
-                : outputOptions == VirtualBoxGuestProcessOutputOptions.None
+                ? _startProcessWithOptions(executablePath, argumentArray, workingDirectory, timeoutMilliseconds, outputOptions, environmentArray)
+                : outputOptions == VirtualBoxGuestProcessOutputOptions.None && environmentArray.Length == 0
                     ? (_startProcess ?? throw new NotSupportedException("Guest process creation is unavailable for this session."))(executablePath, argumentArray, workingDirectory, timeoutMilliseconds)
-                    : throw new NotSupportedException("Guest process output capture is unavailable for this session.");
+                    : throw new NotSupportedException("Guest process creation with environment overrides or output capture is unavailable for this session.");
             _processes.Add(process);
             return process;
         }
