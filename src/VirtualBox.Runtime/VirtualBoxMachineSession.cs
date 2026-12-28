@@ -975,7 +975,6 @@ public sealed class VirtualBoxMachineSession : IDisposable
             openFile is null ? null : (path,access,action,mode)=>openFile(session.Value,path,access,action,mode),
             openDirectory is null ? null : (path,filter)=>openDirectory(session.Value,path,filter)),
             moveFileSystemObject: moveFileSystemObject is null ? null : (source,destination,options)=>moveFileSystemObject(session.Value,source,destination,options));
-             moveFileSystemObject: moveFileSystemObject is null ? null : (source,destination,options)=>moveFileSystemObject(session.Value,source,destination,options));
     }
 
     private static VirtualBoxGuestFileInformation ExecuteGuestFileInformation<TGuestSession,TInfo>(TGuestSession session,
