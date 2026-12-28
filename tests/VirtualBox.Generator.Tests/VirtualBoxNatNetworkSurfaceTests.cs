@@ -122,7 +122,10 @@ public sealed class VirtualBoxNatNetworkSurfaceTests
     [Fact]
     public void NatPortForwardInventoryExposesReleaseAwareArrayContracts()
     {
-        AssertMethod(nameof(VirtualBoxConnection.GetNatPortForwardRules), typeof(string));
+        var inventory = typeof(VirtualBoxConnection).GetMethod(nameof(VirtualBoxConnection.GetNatPortForwardRules));
+        Assert.NotNull(inventory);
+        Assert.Equal(typeof(System.Collections.Generic.IReadOnlyList<VirtualBoxNatPortForwardRule>), inventory!.ReturnType);
+        Assert.Equal(new[] { typeof(string) }, inventory.GetParameters().Select(parameter => parameter.ParameterType));
         foreach (var type in new[] { typeof(VirtualBox.Interop.V6_1_4.INATNetwork), typeof(VirtualBox.Interop.V7_0_6.INATNetwork), typeof(VirtualBox.Interop.V7_1_8.INATNetwork), typeof(VirtualBox.Interop.V7_2_24.INATNetwork) })
         {
             AssertOutGetter(type, "PortForwardRules4", typeof(IntPtr));
