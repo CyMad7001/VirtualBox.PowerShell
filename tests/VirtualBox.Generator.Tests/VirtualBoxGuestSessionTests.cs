@@ -499,4 +499,51 @@ public sealed class VirtualBoxGuestSessionTests
         Assert.Throws<NotSupportedException>(() => session.WriteFile("/tmp/file", Array.Empty<byte>()));
         session.Dispose();
     }
+
+    [Fact]
+    public void AllSupportedReleaseContractsExposeGenericFileSystemObjectExists()
+    {
+        AssertComMethod(typeof(VirtualBox.Interop.V6_1_4.IGuestSession), "FsObjExists", typeof(IntPtr), typeof(int), typeof(int).MakeByRefType());
+        AssertComMethod(typeof(VirtualBox.Interop.V7_0_6.IGuestSession), "FsObjExists", typeof(IntPtr), typeof(int), typeof(int).MakeByRefType());
+        AssertComMethod(typeof(VirtualBox.Interop.V7_1_8.IGuestSession), "FsObjExists", typeof(IntPtr), typeof(int), typeof(int).MakeByRefType());
+        AssertComMethod(typeof(VirtualBox.Interop.V7_2_24.IGuestSession), "FsObjExists", typeof(IntPtr), typeof(int), typeof(int).MakeByRefType());
+    }
+
+    [Fact]
+    public void GuestSessionChecksGenericFileSystemObjectExistence()
+    {
+        string? queriedPath = null; bool? follow = null;
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"),
+            fileSystemObjectExists: (path, followSymlinks) => { queriedPath = path; follow = followSymlinks; return true; });
+        Assert.True(session.FileSystemObjectExists("/tmp/link", followSymlinks: true));
+        Assert.Equal("/tmp/link", queriedPath); Assert.Equal(true, follow);
+        Assert.True(session.FileSystemObjectExists("/tmp/link", followSymlinks: false));
+        Assert.Equal(false, follow);
+        Assert.Throws<ArgumentException>(() => session.FileSystemObjectExists(" "));
+        session.Dispose(); Assert.Throws<ObjectDisposedException>(() => session.FileSystemObjectExists("/tmp/link"));
+    }
+
+    [Fact]
+    public void AllSupportedReleaseContractsExposeDirectoryCreateTemp()
+    {
+        AssertComMethod(typeof(VirtualBox.Interop.V6_1_4.IGuestSession), "DirectoryCreateTemp", typeof(IntPtr), typeof(uint), typeof(IntPtr), typeof(int), typeof(IntPtr).MakeByRefType());
+        AssertComMethod(typeof(VirtualBox.Interop.V7_0_6.IGuestSession), "DirectoryCreateTemp", typeof(IntPtr), typeof(uint), typeof(IntPtr), typeof(int), typeof(IntPtr).MakeByRefType());
+        AssertComMethod(typeof(VirtualBox.Interop.V7_1_8.IGuestSession), "DirectoryCreateTemp", typeof(IntPtr), typeof(uint), typeof(IntPtr), typeof(int), typeof(IntPtr).MakeByRefType());
+        AssertComMethod(typeof(VirtualBox.Interop.V7_2_24.IGuestSession), "DirectoryCreateTemp", typeof(IntPtr), typeof(uint), typeof(IntPtr), typeof(int), typeof(IntPtr).MakeByRefType());
+    }
+
+    [Fact]
+    public void GuestSessionCreatesTemporaryDirectoriesAndValidatesTemplates()
+    {
+        string? actualTemplate = null, actualPath = null; uint actualMode = 0; bool? actualSecure = null;
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"),
+            createTemporaryDirectory: (template, mode, path, secure) => { actualTemplate = template; actualMode = mode; actualPath = path; actualSecure = secure; return "/tmp/vbox-A1B2C3"; });
+        Assert.Equal("/tmp/vbox-A1B2C3", session.CreateTemporaryDirectory("vbox-XXXXXX", "/tmp", 448, secure: true));
+        Assert.Equal("vbox-XXXXXX", actualTemplate); Assert.Equal((uint)448, actualMode); Assert.Equal("/tmp", actualPath); Assert.Equal(true, actualSecure);
+        Assert.Throws<ArgumentException>(() => session.CreateTemporaryDirectory("temporary", "/tmp"));
+        Assert.Throws<ArgumentNullException>(() => session.CreateTemporaryDirectory("tmp-XXXX", null!));
+        session.Dispose(); Assert.Throws<ObjectDisposedException>(() => session.CreateTemporaryDirectory("tmp-XXXX"));
+    }
 }

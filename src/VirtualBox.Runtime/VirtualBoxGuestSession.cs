@@ -31,6 +31,8 @@ public sealed class VirtualBoxGuestSession : IDisposable
     private readonly Action<string, string, bool>? _renameFileSystemObject;
     private readonly Func<string, uint, uint, byte[]>? _readFile;
     private readonly Func<string, byte[], uint, uint, uint, long>? _writeFile;
+    private readonly Func<string, bool, bool>? _fileSystemObjectExists;
+    private readonly Func<string, uint, string, bool, string>? _createTemporaryDirectory;
     private Action? _onDisposed;
 
     internal VirtualBoxGuestSession(IDisposable lease, Action close,
@@ -47,7 +49,9 @@ public sealed class VirtualBoxGuestSession : IDisposable
         Func<string, string>? readSymbolicLink = null,
         Action<string, string, bool>? renameFileSystemObject = null,
         Func<string, uint, uint, byte[]>? readFile = null,
-        Func<string, byte[], uint, uint, uint, long>? writeFile = null)
+        Func<string, byte[], uint, uint, uint, long>? writeFile = null,
+        Func<string, bool, bool>? fileSystemObjectExists = null,
+        Func<string, uint, string, bool, string>? createTemporaryDirectory = null)
     {
         _lease = lease ?? throw new ArgumentNullException(nameof(lease));
         _close = close ?? throw new ArgumentNullException(nameof(close));
@@ -71,6 +75,8 @@ public sealed class VirtualBoxGuestSession : IDisposable
         _renameFileSystemObject = renameFileSystemObject;
         _readFile = readFile;
         _writeFile = writeFile;
+        _fileSystemObjectExists = fileSystemObjectExists;
+        _createTemporaryDirectory = createTemporaryDirectory;
     }
 
     /// <summary>Reads the authenticated guest-session identity and status.</summary>
@@ -229,6 +235,22 @@ public sealed class VirtualBoxGuestSession : IDisposable
         if (contents is null) throw new ArgumentNullException(nameof(contents));
         if (bufferSize == 0) throw new ArgumentOutOfRangeException(nameof(bufferSize));
         lock (_sync) { ThrowIfDisposed(); return (_writeFile ?? throw new NotSupportedException("Guest file writing is unavailable for this session."))(path, contents, creationMode, bufferSize, timeoutMilliseconds); }
+    }
+
+    /// <summary>Checks whether any guest filesystem object exists at the supplied path.</summary>
+    public bool FileSystemObjectExists(string path, bool followSymlinks = false)
+    {
+        if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("A guest filesystem-object path is required.", nameof(path));
+        lock (_sync) { ThrowIfDisposed(); return (_fileSystemObjectExists ?? throw new NotSupportedException("Generic guest filesystem-object queries are unavailable for this session."))(path, followSymlinks); }
+    }
+
+    /// <summary>Creates a uniquely named temporary directory in the guest and returns its full path.</summary>
+    public string CreateTemporaryDirectory(string templateName, string path = "", uint mode = 448, bool secure = false)
+    {
+        if (string.IsNullOrWhiteSpace(templateName) || templateName.IndexOf('X') < 0)
+            throw new ArgumentException("The temporary-directory template must contain at least one 'X'.", nameof(templateName));
+        if (path is null) throw new ArgumentNullException(nameof(path));
+        lock (_sync) { ThrowIfDisposed(); return (_createTemporaryDirectory ?? throw new NotSupportedException("Guest temporary-directory creation is unavailable for this session."))(templateName, mode, path, secure); }
     }
 
     private void ThrowIfDisposed()

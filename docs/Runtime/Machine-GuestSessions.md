@@ -125,3 +125,15 @@ PowerShell exposes byte-oriented operations through `Read-VBoxGuestFile` and `Wr
 [byte[]]$bytes = Read-VBoxGuestFile -Session $guestSession -Path '/tmp/source.bin'
 Write-VBoxGuestFile -Session $guestSession -Path '/tmp/copy.bin' -Contents $bytes -WhatIf
 ```
+
+
+## Generic guest filesystem-object existence
+
+`FileSystemObjectExists(path, followSymlinks)` checks for any filesystem object at a guest path, rather than limiting the query to regular files or directories. `followSymlinks` controls whether the final symbolic link is followed. PowerShell exposes this through `Test-VBoxGuestFileSystemObject` with an optional `-FollowSymlinks` switch.
+
+
+## Temporary guest directories
+
+`CreateTemporaryDirectory(templateName, path, mode, secure)` asks Guest Additions to create a unique temporary directory and returns its full guest path. The template must contain at least one `X`; the first consecutive run is replaced with random alphanumeric characters. The default mode is decimal 448 (octal `0700`), the recommended private-directory mode. `path` may be empty to use the guest's default temporary directory. With `secure: true`, creation fails if the requested secure ownership/path guarantees cannot be met; the mode is then ignored.
+
+PowerShell exposes this through `New-VBoxGuestTemporaryDirectory`, which supports `-WhatIf` and `-Confirm`.

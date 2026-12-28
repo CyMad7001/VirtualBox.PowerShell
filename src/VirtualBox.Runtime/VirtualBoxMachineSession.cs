@@ -151,6 +151,18 @@ public sealed class VirtualBoxMachineSession : IDisposable
             removeDirectoryRecursive: (s,path)=>ExecuteGuestProgressOperation(s,
                 (session,p,flags)=>{var hr=session.DirectoryRemoveRecursive(p,flags,out var progress);return(hr,progress);},path,"IGuestSession.DirectoryRemoveRecursive"),
             removeFileSystemObject: (s,path)=>ExecuteGuestPath(s,(session,p)=>session.FsObjRemove(p),path,"IGuestSession.FsObjRemove"),
+            createTemporaryDirectory: (s,templateName,mode,path,secure)=>ExecuteGuestDirectoryCreateTemp(s,
+                (session,template,creationMode,parent,isSecure)=>{var hr=session.DirectoryCreateTemp(template,creationMode,parent,isSecure?1:0,out var directory);return(hr,directory);},templateName,mode,path,secure),
+            createTemporaryDirectory: (s,templateName,mode,path,secure)=>ExecuteGuestDirectoryCreateTemp(s,
+                (session,template,creationMode,parent,isSecure)=>{var hr=session.DirectoryCreateTemp(template,creationMode,parent,isSecure?1:0,out var directory);return(hr,directory);},templateName,mode,path,secure),
+            createTemporaryDirectory: (s,templateName,mode,path,secure)=>ExecuteGuestDirectoryCreateTemp(s,
+                (session,template,creationMode,parent,isSecure)=>{var hr=session.DirectoryCreateTemp(template,creationMode,parent,isSecure?1:0,out var directory);return(hr,directory);},templateName,mode,path,secure),
+            createTemporaryDirectory: (s,templateName,mode,path,secure)=>ExecuteGuestDirectoryCreateTemp(s,
+                (session,template,creationMode,parent,isSecure)=>{var hr=session.DirectoryCreateTemp(template,creationMode,parent,isSecure?1:0,out var directory);return(hr,directory);},templateName,mode,path,secure),
+            fileSystemObjectExists: (s,path,follow)=>QueryGuestPath(s,path,(session,p,followFlag)=>{var hr=session.FsObjExists(p,followFlag,out var exists);return(hr,exists);},"IGuestSession.FsObjExists",follow),
+            fileSystemObjectExists: (s,path,follow)=>QueryGuestPath(s,path,(session,p,followFlag)=>{var hr=session.FsObjExists(p,followFlag,out var exists);return(hr,exists);},"IGuestSession.FsObjExists",follow),
+            fileSystemObjectExists: (s,path,follow)=>QueryGuestPath(s,path,(session,p,followFlag)=>{var hr=session.FsObjExists(p,followFlag,out var exists);return(hr,exists);},"IGuestSession.FsObjExists",follow),
+            fileSystemObjectExists: (s,path,follow)=>QueryGuestPath(s,path,(session,p,followFlag)=>{var hr=session.FsObjExists(p,followFlag,out var exists);return(hr,exists);},"IGuestSession.FsObjExists",follow),
             readFile: (s,path,bufferSize,timeout)=>ExecuteGuestFileRead<VirtualBox.Interop.V6_1_4.IGuestSession,VirtualBox.Interop.V6_1_4.IGuestFile>(s,
                 (session,p)=>{var hr=session.FileOpen(p,VirtualBox.Interop.V6_1_4.FileAccessMode.ReadOnly,VirtualBox.Interop.V6_1_4.FileOpenAction.OpenExisting,0,out var file);return(hr,file);},
                 file=>{var hr=file.QuerySize(out var size);return(hr,size);},
@@ -437,7 +449,9 @@ public sealed class VirtualBoxMachineSession : IDisposable
         Func<TGuestSession,string,string>? readSymbolicLink = null,
         Action<TGuestSession,string,string,bool>? renameFileSystemObject = null,
         Func<TGuestSession,string,uint,uint,byte[]>? readFile = null,
-        Func<TGuestSession,string,byte[],uint,uint,uint,long>? writeFile = null) where TGuestSession:class
+        Func<TGuestSession,string,byte[],uint,uint,uint,long>? writeFile = null,
+        Func<TGuestSession,string,bool,bool>? fileSystemObjectExists = null,
+        Func<TGuestSession,string,uint,string,bool,string>? createTemporaryDirectory = null) where TGuestSession:class
     {
         using var userValue=BStrHandle.Allocate(user);
         using var passwordValue=BStrHandle.Allocate(password);
@@ -466,7 +480,9 @@ public sealed class VirtualBoxMachineSession : IDisposable
             readSymbolicLink is null ? null : path=>readSymbolicLink(session.Value,path),
             renameFileSystemObject is null ? null : (oldPath,newPath,replace)=>renameFileSystemObject(session.Value,oldPath,newPath,replace),
             readFile is null ? null : (path,bufferSize,timeout)=>readFile(session.Value,path,bufferSize,timeout),
-            writeFile is null ? null : (path,contents,mode,bufferSize,timeout)=>writeFile(session.Value,path,contents,mode,bufferSize,timeout));
+            writeFile is null ? null : (path,contents,mode,bufferSize,timeout)=>writeFile(session.Value,path,contents,mode,bufferSize,timeout),
+            fileSystemObjectExists is null ? null : (path,follow)=>fileSystemObjectExists(session.Value,path,follow),
+            createTemporaryDirectory is null ? null : (templateName,mode,path,secure)=>createTemporaryDirectory(session.Value,templateName,mode,path,secure));
     }
 
     private static VirtualBoxGuestFileInformation ExecuteGuestFileInformation<TGuestSession,TInfo>(TGuestSession session,
@@ -720,11 +736,20 @@ public sealed class VirtualBoxMachineSession : IDisposable
         return result.Size;
     }
 
+    private static string ExecuteGuestDirectoryCreateTemp<TGuestSession>(TGuestSession session,
+        Func<TGuestSession,IntPtr,uint,IntPtr,int,(int Result,IntPtr Value)> create,
+        string templateName,uint mode,string path,bool secure)
+    {
+        using var templateValue=BStrHandle.Allocate(templateName);
+        using var pathValue=BStrHandle.Allocate(path);
+        return ReadGuestBStr(()=>create(session,templateValue.DangerousGetHandle(),mode,pathValue.DangerousGetHandle(),secure?1:0),"IGuestSession.DirectoryCreateTemp");
+    }
+
     private static bool QueryGuestPath<TGuestSession>(TGuestSession session,string path,
-        Func<TGuestSession,IntPtr,int,(int Result,int Exists)> query,string operation)
+        Func<TGuestSession,IntPtr,int,(int Result,int Exists)> query,string operation,bool followSymlinks = true)
     {
         using var pathValue=BStrHandle.Allocate(path);
-        var result=query(session,pathValue.DangerousGetHandle(),1);
+        var result=query(session,pathValue.DangerousGetHandle(),followSymlinks ? 1 : 0);
         HResult.ThrowIfFailed(result.Result,operation);
         return result.Exists!=0;
     }
