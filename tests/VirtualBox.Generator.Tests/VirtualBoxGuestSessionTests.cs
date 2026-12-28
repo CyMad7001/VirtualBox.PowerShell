@@ -570,6 +570,62 @@ public sealed class VirtualBoxGuestSessionTests
     }
 
     [Fact]
+    public void AllSupportedReleaseContractsExposeInheritedGuestFileOffsetIo()
+    {
+        AssertGuestFileOffsetIo(typeof(VirtualBox.Interop.V6_1_4.IFile));
+        AssertGuestFileOffsetIo(typeof(VirtualBox.Interop.V7_0_6.IFile));
+        AssertGuestFileOffsetIo(typeof(VirtualBox.Interop.V7_1_8.IFile));
+        AssertGuestFileOffsetIo(typeof(VirtualBox.Interop.V7_2_24.IFile));
+    }
+
+    private static void AssertGuestFileOffsetIo(Type file)
+    {
+        var readAt = file.GetMethod("ReadAt", new[] { typeof(long), typeof(uint), typeof(uint), typeof(IntPtr).MakeByRefType() });
+        var writeAt = file.GetMethod("WriteAt", new[] { typeof(long), typeof(IntPtr), typeof(uint), typeof(uint).MakeByRefType() });
+        var seekOrigin = file.Assembly.GetType(file.Namespace + ".FileSeekOrigin");
+        Assert.NotNull(readAt); Assert.NotNull(writeAt); Assert.NotNull(seekOrigin);
+        var seek = file.GetMethod("Seek", new[] { typeof(long), seekOrigin!, typeof(long).MakeByRefType() });
+        Assert.NotNull(seek);
+        Assert.Equal(typeof(int), readAt!.ReturnType);
+        Assert.Equal(typeof(int), writeAt!.ReturnType);
+        Assert.Equal(typeof(int), seek!.ReturnType);
+        Assert.Equal(0, Convert.ToInt32(Enum.Parse(seekOrigin!, "Begin")));
+        Assert.Equal(1, Convert.ToInt32(Enum.Parse(seekOrigin!, "Current")));
+        Assert.Equal(2, Convert.ToInt32(Enum.Parse(seekOrigin!, "End")));
+    }
+
+    [Fact]
+    public void GuestFileOffsetIoInvokesCallbacksAndValidatesArguments()
+    {
+        string? readPath = null, writePath = null; long readOffset = -1, writeOffset = -1;
+        byte[] payload = { 1, 2, 3 };
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"),
+            readFileAt: (path, offset, count, timeout) => { readPath = path; readOffset = offset; return payload; },
+            writeFileAt: (path, offset, contents, timeout) => { writePath = path; writeOffset = offset; return contents.LongLength; });
+        Assert.Equal(payload, session.ReadFileAt("/tmp/data", 12, 3));
+        Assert.Equal(3L, session.WriteFileAt("/tmp/data", 12, payload));
+        Assert.Equal("/tmp/data", readPath); Assert.Equal(12L, readOffset);
+        Assert.Equal("/tmp/data", writePath); Assert.Equal(12L, writeOffset);
+        Assert.Throws<ArgumentOutOfRangeException>(() => session.ReadFileAt("/tmp/data", -1, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => session.WriteFileAt("/tmp/data", -1, payload));
+        Assert.Throws<ArgumentNullException>(() => session.WriteFileAt("/tmp/data", 0, null!));
+        Assert.Throws<OverflowException>(() => session.WriteFileAt("/tmp/data", long.MaxValue, payload));
+        session.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => session.ReadFileAt("/tmp/data", 0, 1));
+    }
+
+    [Fact]
+    public void GuestFileOffsetIoRequiresConfiguredCallbacks()
+    {
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"));
+        Assert.Throws<NotSupportedException>(() => session.ReadFileAt("/tmp/data", 0, 1));
+        Assert.Throws<NotSupportedException>(() => session.WriteFileAt("/tmp/data", 0, new byte[] { 1 }));
+        session.Dispose();
+    }
+
+    [Fact]
     public void GuestFileResizeInvokesCallbackAndValidatesArguments()
     {
         string? actualPath = null; long? actualSize = null;

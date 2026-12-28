@@ -32,6 +32,8 @@ public sealed class VirtualBoxGuestSession : IDisposable
     private readonly Func<string, uint, uint, byte[]>? _readFile;
     private readonly Func<string, byte[], uint, uint, uint, long>? _writeFile;
     private readonly Action<string, long>? _setFileSize;
+    private readonly Func<string, long, uint, uint, byte[]>? _readFileAt;
+    private readonly Func<string, long, byte[], uint, long>? _writeFileAt;
     private readonly Func<string, bool, bool>? _fileSystemObjectExists;
     private readonly Func<string, uint, string, bool, string>? _createTemporaryDirectory;
     private readonly Action<string, string>? _scheduleEnvironmentVariable;
@@ -61,7 +63,9 @@ public sealed class VirtualBoxGuestSession : IDisposable
         Action<string>? unscheduleEnvironmentVariable = null,
         Func<string, string>? getBaseEnvironmentVariable = null,
         Func<string, bool>? baseEnvironmentVariableExists = null,
-        Action<string, long>? setFileSize = null)
+        Action<string, long>? setFileSize = null,
+        Func<string, long, uint, uint, byte[]>? readFileAt = null,
+        Func<string, long, byte[], uint, long>? writeFileAt = null)
     {
         _lease = lease ?? throw new ArgumentNullException(nameof(lease));
         _close = close ?? throw new ArgumentNullException(nameof(close));
@@ -92,6 +96,8 @@ public sealed class VirtualBoxGuestSession : IDisposable
         _getBaseEnvironmentVariable = getBaseEnvironmentVariable;
         _baseEnvironmentVariableExists = baseEnvironmentVariableExists;
         _setFileSize = setFileSize;
+        _readFileAt = readFileAt;
+        _writeFileAt = writeFileAt;
     }
 
     /// <summary>Reads the authenticated guest-session identity and status.</summary>
@@ -258,6 +264,25 @@ public sealed class VirtualBoxGuestSession : IDisposable
         if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("A guest file path is required.", nameof(path));
         if (size < 0) throw new ArgumentOutOfRangeException(nameof(size));
         lock (_sync) { ThrowIfDisposed(); (_setFileSize ?? throw new NotSupportedException("Guest file resizing is unavailable for this session."))(path, size); }
+    }
+
+    /// <summary>Reads up to <paramref name="count"/> bytes from an explicit 64-bit guest-file offset.</summary>
+    public byte[] ReadFileAt(string path, long offset, uint count, uint timeoutMilliseconds = 30000)
+    {
+        if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("A guest file path is required.", nameof(path));
+        if (offset < 0) throw new ArgumentOutOfRangeException(nameof(offset));
+        if (count > int.MaxValue) throw new ArgumentOutOfRangeException(nameof(count), "A single managed read cannot exceed Int32.MaxValue bytes.");
+        lock (_sync) { ThrowIfDisposed(); return (_readFileAt ?? throw new NotSupportedException("Offset-based guest file reading is unavailable for this session."))(path, offset, count, timeoutMilliseconds); }
+    }
+
+    /// <summary>Writes all supplied bytes at an explicit 64-bit guest-file offset without changing the file's shared seek position.</summary>
+    public long WriteFileAt(string path, long offset, byte[] contents, uint timeoutMilliseconds = 30000)
+    {
+        if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("A guest file path is required.", nameof(path));
+        if (offset < 0) throw new ArgumentOutOfRangeException(nameof(offset));
+        if (contents is null) throw new ArgumentNullException(nameof(contents));
+        _ = checked(offset + contents.LongLength);
+        lock (_sync) { ThrowIfDisposed(); return (_writeFileAt ?? throw new NotSupportedException("Offset-based guest file writing is unavailable for this session."))(path, offset, contents, timeoutMilliseconds); }
     }
 
     /// <summary>Checks whether any guest filesystem object exists at the supplied path.</summary>

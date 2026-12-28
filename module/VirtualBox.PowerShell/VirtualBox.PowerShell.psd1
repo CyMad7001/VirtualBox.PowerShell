@@ -184,6 +184,8 @@
         'Get-VBoxGuestFreeSpace',
         'Get-VBoxGuestFileSize',
         'Set-VBoxGuestFileSize',
+        'Read-VBoxGuestFileAt',
+        'Write-VBoxGuestFileAt',
         'Test-VBoxGuestFile',
         'Test-VBoxGuestDirectory',
         'Close-VBoxGuestSession'

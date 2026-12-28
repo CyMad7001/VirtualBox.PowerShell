@@ -162,3 +162,8 @@ Guest-session enum flag arrays are marshalled as `SAFEARRAY(VT_I4)` (directory c
 `ScheduleEnvironmentVariable(name, value)` and `UnscheduleEnvironmentVariable(name)` manage environment overrides for processes subsequently started in the guest session; they do not mutate the guest's global environment. `GetBaseEnvironmentVariable(name)` and `BaseEnvironmentVariableExists(name)` query the guest's base environment, before scheduled overrides.
 
 PowerShell exposes these operations as `Set-VBoxGuestEnvironmentVariable`, `Remove-VBoxGuestEnvironmentVariable`, `Get-VBoxGuestBaseEnvironmentVariable` and `Test-VBoxGuestBaseEnvironmentVariable`. Mutating cmdlets support `-WhatIf` and `-Confirm`.
+
+## Explicit-offset guest file I/O
+
+`VirtualBoxGuestSession.ReadFileAt(path, offset, count, timeoutMilliseconds)` reads up to the requested number of bytes from a 64-bit byte offset. `WriteFileAt(path, offset, contents, timeoutMilliseconds)` writes the complete byte array beginning at that offset and reports the number of bytes written. These operations use the inherited `IFile.ReadAt` and `IFile.WriteAt` methods, so they do not depend on or mutate the file handle's current seek position. The file must already exist; reads open it read-only and writes open it write-only with `OpenExisting`. Writes are sent in bounded 64 KiB chunks and retry partial progress. The PowerShell equivalents are `Read-VBoxGuestFileAt` and `Write-VBoxGuestFileAt`; the write cmdlet supports `-WhatIf` and `-Confirm`.
+

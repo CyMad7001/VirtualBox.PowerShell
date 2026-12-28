@@ -162,6 +162,12 @@ public sealed class VirtualBoxMachineSession : IDisposable
             setFileSize: (s,path,size)=>ExecuteGuestFileSetSize<VirtualBox.Interop.V6_1_4.IGuestSession,VirtualBox.Interop.V6_1_4.IGuestFile>(s,
                 (session,p)=>{var hr=session.FileOpen(p,VirtualBox.Interop.V6_1_4.FileAccessMode.WriteOnly,VirtualBox.Interop.V6_1_4.FileOpenAction.OpenExisting,0,out var file);return(hr,file);},
                 (file,length)=>file.SetSize(length),file=>file.Close(),path,size),
+            readFileAt: (s,path,offset,count,timeout)=>ExecuteGuestFileReadAt<VirtualBox.Interop.V6_1_4.IGuestSession,VirtualBox.Interop.V6_1_4.IGuestFile>(s,
+                (session,p)=>{var hr=session.FileOpen(p,VirtualBox.Interop.V6_1_4.FileAccessMode.ReadOnly,VirtualBox.Interop.V6_1_4.FileOpenAction.OpenExisting,0,out var file);return(hr,file);},
+                (file,position,length,wait)=>{var hr=file.ReadAt(position,length,wait,out var data);return(hr,data);},file=>file.Close(),path,offset,count,timeout),
+            writeFileAt: (s,path,offset,contents,timeout)=>ExecuteGuestFileWriteAt<VirtualBox.Interop.V6_1_4.IGuestSession,VirtualBox.Interop.V6_1_4.IGuestFile>(s,
+                (session,p)=>{var hr=session.FileOpen(p,VirtualBox.Interop.V6_1_4.FileAccessMode.WriteOnly,VirtualBox.Interop.V6_1_4.FileOpenAction.OpenExisting,0,out var file);return(hr,file);},
+                (file,position,data,wait)=>{var hr=file.WriteAt(position,data,wait,out var written);return(hr,written);},file=>file.Close(),path,offset,contents,timeout),
 
             scheduleEnvironmentVariable: (s,name,value)=>ExecuteGuestEnvironmentSet(s,(session,n,v)=>session.EnvironmentScheduleSet(n,v),name,value),
             unscheduleEnvironmentVariable: (s,name)=>ExecuteGuestEnvironmentUnset(s,(session,n)=>session.EnvironmentScheduleUnset(n),name),
@@ -245,6 +251,12 @@ public sealed class VirtualBoxMachineSession : IDisposable
             setFileSize: (s,path,size)=>ExecuteGuestFileSetSize<VirtualBox.Interop.V7_0_6.IGuestSession,VirtualBox.Interop.V7_0_6.IGuestFile>(s,
                 (session,p)=>{var hr=session.FileOpen(p,VirtualBox.Interop.V7_0_6.FileAccessMode.WriteOnly,VirtualBox.Interop.V7_0_6.FileOpenAction.OpenExisting,0,out var file);return(hr,file);},
                 (file,length)=>file.SetSize(length),file=>file.Close(),path,size),
+            readFileAt: (s,path,offset,count,timeout)=>ExecuteGuestFileReadAt<VirtualBox.Interop.V7_0_6.IGuestSession,VirtualBox.Interop.V7_0_6.IGuestFile>(s,
+                (session,p)=>{var hr=session.FileOpen(p,VirtualBox.Interop.V7_0_6.FileAccessMode.ReadOnly,VirtualBox.Interop.V7_0_6.FileOpenAction.OpenExisting,0,out var file);return(hr,file);},
+                (file,position,length,wait)=>{var hr=file.ReadAt(position,length,wait,out var data);return(hr,data);},file=>file.Close(),path,offset,count,timeout),
+            writeFileAt: (s,path,offset,contents,timeout)=>ExecuteGuestFileWriteAt<VirtualBox.Interop.V7_0_6.IGuestSession,VirtualBox.Interop.V7_0_6.IGuestFile>(s,
+                (session,p)=>{var hr=session.FileOpen(p,VirtualBox.Interop.V7_0_6.FileAccessMode.WriteOnly,VirtualBox.Interop.V7_0_6.FileOpenAction.OpenExisting,0,out var file);return(hr,file);},
+                (file,position,data,wait)=>{var hr=file.WriteAt(position,data,wait,out var written);return(hr,written);},file=>file.Close(),path,offset,contents,timeout),
 
             scheduleEnvironmentVariable: (s,name,value)=>ExecuteGuestEnvironmentSet(s,(session,n,v)=>session.EnvironmentScheduleSet(n,v),name,value),
             unscheduleEnvironmentVariable: (s,name)=>ExecuteGuestEnvironmentUnset(s,(session,n)=>session.EnvironmentScheduleUnset(n),name),
@@ -328,6 +340,12 @@ public sealed class VirtualBoxMachineSession : IDisposable
             setFileSize: (s,path,size)=>ExecuteGuestFileSetSize<VirtualBox.Interop.V7_1_8.IGuestSession,VirtualBox.Interop.V7_1_8.IGuestFile>(s,
                 (session,p)=>{var hr=session.FileOpen(p,VirtualBox.Interop.V7_1_8.FileAccessMode.WriteOnly,VirtualBox.Interop.V7_1_8.FileOpenAction.OpenExisting,0,out var file);return(hr,file);},
                 (file,length)=>file.SetSize(length),file=>file.Close(),path,size),
+            readFileAt: (s,path,offset,count,timeout)=>ExecuteGuestFileReadAt<VirtualBox.Interop.V7_1_8.IGuestSession,VirtualBox.Interop.V7_1_8.IGuestFile>(s,
+                (session,p)=>{var hr=session.FileOpen(p,VirtualBox.Interop.V7_1_8.FileAccessMode.ReadOnly,VirtualBox.Interop.V7_1_8.FileOpenAction.OpenExisting,0,out var file);return(hr,file);},
+                (file,position,length,wait)=>{var hr=file.ReadAt(position,length,wait,out var data);return(hr,data);},file=>file.Close(),path,offset,count,timeout),
+            writeFileAt: (s,path,offset,contents,timeout)=>ExecuteGuestFileWriteAt<VirtualBox.Interop.V7_1_8.IGuestSession,VirtualBox.Interop.V7_1_8.IGuestFile>(s,
+                (session,p)=>{var hr=session.FileOpen(p,VirtualBox.Interop.V7_1_8.FileAccessMode.WriteOnly,VirtualBox.Interop.V7_1_8.FileOpenAction.OpenExisting,0,out var file);return(hr,file);},
+                (file,position,data,wait)=>{var hr=file.WriteAt(position,data,wait,out var written);return(hr,written);},file=>file.Close(),path,offset,contents,timeout),
 
             scheduleEnvironmentVariable: (s,name,value)=>ExecuteGuestEnvironmentSet(s,(session,n,v)=>session.EnvironmentScheduleSet(n,v),name,value),
             unscheduleEnvironmentVariable: (s,name)=>ExecuteGuestEnvironmentUnset(s,(session,n)=>session.EnvironmentScheduleUnset(n),name),
@@ -411,6 +429,12 @@ public sealed class VirtualBoxMachineSession : IDisposable
             setFileSize: (s,path,size)=>ExecuteGuestFileSetSize<VirtualBox.Interop.V7_2_24.IGuestSession,VirtualBox.Interop.V7_2_24.IGuestFile>(s,
                 (session,p)=>{var hr=session.FileOpen(p,VirtualBox.Interop.V7_2_24.FileAccessMode.WriteOnly,VirtualBox.Interop.V7_2_24.FileOpenAction.OpenExisting,0,out var file);return(hr,file);},
                 (file,length)=>file.SetSize(length),file=>file.Close(),path,size),
+            readFileAt: (s,path,offset,count,timeout)=>ExecuteGuestFileReadAt<VirtualBox.Interop.V7_2_24.IGuestSession,VirtualBox.Interop.V7_2_24.IGuestFile>(s,
+                (session,p)=>{var hr=session.FileOpen(p,VirtualBox.Interop.V7_2_24.FileAccessMode.ReadOnly,VirtualBox.Interop.V7_2_24.FileOpenAction.OpenExisting,0,out var file);return(hr,file);},
+                (file,position,length,wait)=>{var hr=file.ReadAt(position,length,wait,out var data);return(hr,data);},file=>file.Close(),path,offset,count,timeout),
+            writeFileAt: (s,path,offset,contents,timeout)=>ExecuteGuestFileWriteAt<VirtualBox.Interop.V7_2_24.IGuestSession,VirtualBox.Interop.V7_2_24.IGuestFile>(s,
+                (session,p)=>{var hr=session.FileOpen(p,VirtualBox.Interop.V7_2_24.FileAccessMode.WriteOnly,VirtualBox.Interop.V7_2_24.FileOpenAction.OpenExisting,0,out var file);return(hr,file);},
+                (file,position,data,wait)=>{var hr=file.WriteAt(position,data,wait,out var written);return(hr,written);},file=>file.Close(),path,offset,contents,timeout),
 
             scheduleEnvironmentVariable: (s,name,value)=>ExecuteGuestEnvironmentSet(s,(session,n,v)=>session.EnvironmentScheduleSet(n,v),name,value),
             unscheduleEnvironmentVariable: (s,name)=>ExecuteGuestEnvironmentUnset(s,(session,n)=>session.EnvironmentScheduleUnset(n),name),
@@ -484,7 +508,9 @@ public sealed class VirtualBoxMachineSession : IDisposable
         Action<TGuestSession,string>? unscheduleEnvironmentVariable = null,
         Func<TGuestSession,string,string>? getBaseEnvironmentVariable = null,
         Func<TGuestSession,string,bool>? baseEnvironmentVariableExists = null,
-        Action<TGuestSession,string,long>? setFileSize = null) where TGuestSession:class
+        Action<TGuestSession,string,long>? setFileSize = null,
+        Func<TGuestSession,string,long,uint,uint,byte[]>? readFileAt = null,
+        Func<TGuestSession,string,long,byte[],uint,long>? writeFileAt = null) where TGuestSession:class
     {
         using var userValue=BStrHandle.Allocate(user);
         using var passwordValue=BStrHandle.Allocate(password);
@@ -520,7 +546,9 @@ public sealed class VirtualBoxMachineSession : IDisposable
             unscheduleEnvironmentVariable is null ? null : name=>unscheduleEnvironmentVariable(session.Value,name),
             getBaseEnvironmentVariable is null ? null : name=>getBaseEnvironmentVariable(session.Value,name),
             baseEnvironmentVariableExists is null ? null : name=>baseEnvironmentVariableExists(session.Value,name),
-            setFileSize is null ? null : (path,size)=>setFileSize(session.Value,path,size));
+            setFileSize is null ? null : (path,size)=>setFileSize(session.Value,path,size),
+            readFileAt is null ? null : (path,offset,count,timeout)=>readFileAt(session.Value,path,offset,count,timeout),
+            writeFileAt is null ? null : (path,offset,contents,timeout)=>writeFileAt(session.Value,path,offset,contents,timeout));
     }
 
     private static VirtualBoxGuestFileInformation ExecuteGuestFileInformation<TGuestSession,TInfo>(TGuestSession session,
@@ -618,6 +646,57 @@ public sealed class VirtualBoxMachineSession : IDisposable
         try { HResult.ThrowIfFailed(setSize(file.Value,size),"IGuestFile.SetSize"); }
         catch { try { close(file.Value); } catch { } throw; }
         HResult.ThrowIfFailed(close(file.Value),"IGuestFile.Close");
+    }
+
+    private static byte[] ExecuteGuestFileReadAt<TGuestSession,TFile>(TGuestSession session,
+        Func<TGuestSession,IntPtr,(int Result,IntPtr Pointer)> open,
+        Func<TFile,long,uint,uint,(int Result,IntPtr Data)> readAt,Func<TFile,int> close,
+        string path,long offset,uint count,uint timeoutMilliseconds) where TFile:class
+    {
+        using var pathValue=BStrHandle.Allocate(path);
+        var opened=open(session,pathValue.DangerousGetHandle());
+        using var file=AdoptGuestInterface<TFile>(opened.Result,opened.Pointer,"IGuestSession.FileOpen");
+        byte[] contents;
+        try
+        {
+            var result=readAt(file.Value,offset,count,timeoutMilliseconds);
+            using var data=ComSafeArrayHandle.FromOwned(result.Data);
+            HResult.ThrowIfFailed(result.Result,"IFile.ReadAt");
+            contents=ComSafeArrayMarshaller.ReadByteArray(data);
+            if(contents.Length>count) throw new InvalidOperationException("The guest file reader returned more bytes than requested.");
+        }
+        catch { try { close(file.Value); } catch { } throw; }
+        HResult.ThrowIfFailed(close(file.Value),"IFile.Close");
+        return contents;
+    }
+
+    private static long ExecuteGuestFileWriteAt<TGuestSession,TFile>(TGuestSession session,
+        Func<TGuestSession,IntPtr,(int Result,IntPtr Pointer)> open,
+        Func<TFile,long,IntPtr,uint,(int Result,uint Written)> writeAt,Func<TFile,int> close,
+        string path,long offset,byte[] contents,uint timeoutMilliseconds) where TFile:class
+    {
+        using var pathValue=BStrHandle.Allocate(path);
+        var opened=open(session,pathValue.DangerousGetHandle());
+        using var file=AdoptGuestInterface<TFile>(opened.Result,opened.Pointer,"IGuestSession.FileOpen");
+        long totalWritten=0;
+        try
+        {
+            while(totalWritten<contents.LongLength)
+            {
+                var count=(int)Math.Min(65536L,contents.LongLength-totalWritten);
+                var segment=new byte[count];
+                Array.Copy(contents,checked((int)totalWritten),segment,0,count);
+                using var data=ComSafeArrayMarshaller.CreateByteArray(segment);
+                var result=writeAt(file.Value,checked(offset+totalWritten),data.DangerousGetHandle(),timeoutMilliseconds);
+                HResult.ThrowIfFailed(result.Result,"IFile.WriteAt");
+                if(result.Written==0) throw new IOException("The guest file writer made no forward progress.");
+                if(result.Written>(uint)count) throw new InvalidOperationException("The guest file writer reported more bytes than supplied.");
+                totalWritten=checked(totalWritten+result.Written);
+            }
+        }
+        catch { try { close(file.Value); } catch { } throw; }
+        HResult.ThrowIfFailed(close(file.Value),"IFile.Close");
+        return totalWritten;
     }
 
     private static void ExecuteGuestSymbolicLinkCreate<TGuestSession>(TGuestSession session,
