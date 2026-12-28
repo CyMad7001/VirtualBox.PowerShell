@@ -156,10 +156,10 @@ public sealed class VirtualBoxGuestProcessTests
     [Fact]
     public void AllSupportedReleasesExposeGuestProcessStreamContractsAndCaptureFlags()
     {
-        AssertProcessStreamContract(typeof(VirtualBox.Interop.V6_1_4.IProcess), typeof(VirtualBox.Interop.V6_1_4.ProcessCreateFlag), typeof(VirtualBox.Interop.V6_1_4.ProcessInputFlag));
-        AssertProcessStreamContract(typeof(VirtualBox.Interop.V7_0_6.IProcess), typeof(VirtualBox.Interop.V7_0_6.ProcessCreateFlag), typeof(VirtualBox.Interop.V7_0_6.ProcessInputFlag));
-        AssertProcessStreamContract(typeof(VirtualBox.Interop.V7_1_8.IProcess), typeof(VirtualBox.Interop.V7_1_8.ProcessCreateFlag), typeof(VirtualBox.Interop.V7_1_8.ProcessInputFlag));
-        AssertProcessStreamContract(typeof(VirtualBox.Interop.V7_2_24.IProcess), typeof(VirtualBox.Interop.V7_2_24.ProcessCreateFlag), typeof(VirtualBox.Interop.V7_2_24.ProcessInputFlag));
+        AssertProcessStreamContract(typeof(VirtualBox.Interop.V6_1_4.IProcess), typeof(VirtualBox.Interop.V6_1_4.ProcessCreateFlag), typeof(VirtualBox.Interop.V6_1_4.ProcessInputFlag), typeof(VirtualBox.Interop.V6_1_4.ProcessWaitForFlag), typeof(VirtualBox.Interop.V6_1_4.ProcessWaitResult));
+        AssertProcessStreamContract(typeof(VirtualBox.Interop.V7_0_6.IProcess), typeof(VirtualBox.Interop.V7_0_6.ProcessCreateFlag), typeof(VirtualBox.Interop.V7_0_6.ProcessInputFlag), typeof(VirtualBox.Interop.V7_0_6.ProcessWaitForFlag), typeof(VirtualBox.Interop.V7_0_6.ProcessWaitResult));
+        AssertProcessStreamContract(typeof(VirtualBox.Interop.V7_1_8.IProcess), typeof(VirtualBox.Interop.V7_1_8.ProcessCreateFlag), typeof(VirtualBox.Interop.V7_1_8.ProcessInputFlag), typeof(VirtualBox.Interop.V7_1_8.ProcessWaitForFlag), typeof(VirtualBox.Interop.V7_1_8.ProcessWaitResult));
+        AssertProcessStreamContract(typeof(VirtualBox.Interop.V7_2_24.IProcess), typeof(VirtualBox.Interop.V7_2_24.ProcessCreateFlag), typeof(VirtualBox.Interop.V7_2_24.ProcessInputFlag), typeof(VirtualBox.Interop.V7_2_24.ProcessWaitForFlag), typeof(VirtualBox.Interop.V7_2_24.ProcessWaitResult));
         Assert.Equal(16, (int)VirtualBoxGuestProcessOutputOptions.CaptureStandardOutput);
         Assert.Equal(32, (int)VirtualBoxGuestProcessOutputOptions.CaptureStandardError);
         Assert.Equal(0, (int)VirtualBoxGuestProcessStreamHandle.StandardInput);
@@ -168,7 +168,7 @@ public sealed class VirtualBoxGuestProcessTests
         Assert.Equal(1, (int)VirtualBoxGuestProcessInputOptions.EndOfFile);
     }
 
-    private static void AssertProcessStreamContract(Type process, Type createFlags, Type inputFlags)
+    private static void AssertProcessStreamContract(Type process, Type createFlags, Type inputFlags, Type waitForFlags, Type waitResult)
     {
         var read = process.GetMethod("Read", new[] { typeof(uint), typeof(uint), typeof(uint), typeof(IntPtr).MakeByRefType() });
         Assert.NotNull(read);
@@ -185,6 +185,24 @@ public sealed class VirtualBoxGuestProcessTests
         Assert.Equal(16, Convert.ToInt32(Enum.Parse(createFlags, "WaitForStdOut")));
         Assert.Equal(32, Convert.ToInt32(Enum.Parse(createFlags, "WaitForStdErr")));
         Assert.Equal(1, Convert.ToInt32(Enum.Parse(inputFlags, "EndOfFile")));
+        var waitForArray = process.GetMethod("WaitForArray", new[] { typeof(IntPtr), typeof(uint), waitResult.MakeByRefType() });
+        Assert.NotNull(waitForArray);
+        Assert.Equal(typeof(int), waitForArray!.ReturnType);
+        Assert.Equal(1, Convert.ToInt32(Enum.Parse(waitForFlags, "Start")));
+        Assert.Equal(2, Convert.ToInt32(Enum.Parse(waitForFlags, "Terminate")));
+        Assert.Equal(4, Convert.ToInt32(Enum.Parse(waitForFlags, "StdIn")));
+        Assert.Equal(8, Convert.ToInt32(Enum.Parse(waitForFlags, "StdOut")));
+        Assert.Equal(16, Convert.ToInt32(Enum.Parse(waitForFlags, "StdErr")));
+        Assert.Equal(0, Convert.ToInt32(Enum.Parse(waitResult, "None")));
+        Assert.Equal(1, Convert.ToInt32(Enum.Parse(waitResult, "Start")));
+        Assert.Equal(2, Convert.ToInt32(Enum.Parse(waitResult, "Terminate")));
+        Assert.Equal(3, Convert.ToInt32(Enum.Parse(waitResult, "Status")));
+        Assert.Equal(4, Convert.ToInt32(Enum.Parse(waitResult, "Error")));
+        Assert.Equal(5, Convert.ToInt32(Enum.Parse(waitResult, "Timeout")));
+        Assert.Equal(6, Convert.ToInt32(Enum.Parse(waitResult, "StdIn")));
+        Assert.Equal(7, Convert.ToInt32(Enum.Parse(waitResult, "StdOut")));
+        Assert.Equal(8, Convert.ToInt32(Enum.Parse(waitResult, "StdErr")));
+        Assert.Equal(9, Convert.ToInt32(Enum.Parse(waitResult, "WaitFlagNotSupported")));
     }
 
     [Fact]
@@ -210,7 +228,13 @@ public sealed class VirtualBoxGuestProcessTests
             getExecutablePath: () => "/usr/bin/test-tool",
             getName: () => "test-tool",
             getArguments: () => new[] { "--version", "--quiet" },
-            getEnvironment: () => new[] { "LANG=C", "PATH=/usr/bin" });
+            getEnvironment: () => new[] { "LANG=C", "PATH=/usr/bin" },
+            waitForAny: (flags, timeout) =>
+            {
+                Assert.Equal(new[] { VirtualBoxGuestProcessWaitForFlag.Start, VirtualBoxGuestProcessWaitForFlag.StandardError }, flags);
+                Assert.Equal(125u, timeout);
+                return VirtualBoxGuestProcessWaitResult.StandardError;
+            });
 
         Assert.Equal(new byte[] { 1, 2, 3 }, process.ReadOutput(VirtualBoxGuestProcessStreamHandle.StandardError, 64, 250));
         Assert.Equal(VirtualBoxGuestProcessStreamHandle.StandardError, lastStream);
@@ -218,6 +242,10 @@ public sealed class VirtualBoxGuestProcessTests
         Assert.Equal("test-tool", process.Name);
         Assert.Equal(new[] { "--version", "--quiet" }, process.Arguments);
         Assert.Equal(new[] { "LANG=C", "PATH=/usr/bin" }, process.Environment);
+        Assert.Equal(VirtualBoxGuestProcessWaitResult.StandardError, process.WaitForAny(new[] { VirtualBoxGuestProcessWaitForFlag.Start, VirtualBoxGuestProcessWaitForFlag.StandardError, VirtualBoxGuestProcessWaitForFlag.Start }, 125));
+        Assert.Throws<ArgumentException>(() => process.WaitForAny(Array.Empty<VirtualBoxGuestProcessWaitForFlag>()));
+        Assert.Throws<ArgumentOutOfRangeException>(() => process.WaitForAny(new[] { VirtualBoxGuestProcessWaitForFlag.None }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => process.WaitForAny(new[] { (VirtualBoxGuestProcessWaitForFlag)99 }));
         Assert.Equal(3u, process.WriteInput(new byte[] { 4, 5, 6 }, endOfFile: true, timeoutMilliseconds: 500, bufferSize: 2));
         Assert.Equal(new byte[] { 4, 5, 6 }, writtenInput);
         Assert.Equal(4, inputWriteCalls);

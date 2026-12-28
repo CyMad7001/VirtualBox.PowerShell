@@ -234,3 +234,6 @@ PowerShell exposes `-OutputOptions` on `Start-VBoxGuestProcess`, `Read-VBoxGuest
 
 
 `VirtualBoxGuestSession.GetProcess(pid)` retrieves an owned process interface for a process associated with the session, including processes not created by the current wrapper instance. The session tracks the returned handle and disposes it with its other child process handles. PowerShell exposes this through `Get-VBoxGuestProcess -Session $session -ProcessId <pid>`.
+
+
+`VirtualBoxGuestProcess.WaitForAny` exposes `IProcess.WaitForArray` with typed `VirtualBoxGuestProcessWaitForFlag` values and a `VirtualBoxGuestProcessWaitResult`. Duplicate wait flags are removed; empty or undefined flag sets are rejected. PowerShell exposes the same operation as `Wait-VBoxGuestProcessAny`.

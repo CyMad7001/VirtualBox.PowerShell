@@ -138,6 +138,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     p=>{var hr=p.Status(out var value);return(hr,(int)value);},
                     p=>{var hr=p.ExitCode(out var value);return(hr,value);},
                     (p,waitFor,waitTimeout)=>{var hr=p.WaitFor(waitFor,waitTimeout,out var reason);return(hr,(int)reason);},
+                    (p,flags,timeout)=>{var values=new List<int>(flags.Count);foreach(var flag in flags)values.Add((int)flag);using var array=ComSafeArrayMarshaller.CreateInt32Array(values);var hr=p.WaitForArray(array.DangerousGetHandle(),timeout,out var reason);return(hr,(int)reason);},
                     p=>p.Terminate(),
                     p=>{var hr=p.ExecutablePath(out var value);return(hr,value);},
                     p=>{var hr=p.Name(out var value);return(hr,value);},
@@ -277,6 +278,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 p=>{var hr=p.Status(out var value);return(hr,(int)value);},
                 p=>{var hr=p.ExitCode(out var value);return(hr,value);},
                 (p,flags,timeout)=>{var hr=p.WaitFor(flags,timeout,out var reason);return(hr,(int)reason);},
+                (p,waitFlags,timeout)=>{var values=new List<int>(waitFlags.Count);foreach(var flag in waitFlags)values.Add((int)flag);using var array=ComSafeArrayMarshaller.CreateInt32Array(values);var hr=p.WaitForArray(array.DangerousGetHandle(),timeout,out var reason);return(hr,(int)reason);},
                 p=>p.Terminate(),
                 p=>{var hr=p.ExecutablePath(out var value);return(hr,value);},
                 p=>{var hr=p.Name(out var value);return(hr,value);},
@@ -359,6 +361,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     p=>{var hr=p.Status(out var value);return(hr,(int)value);},
                     p=>{var hr=p.ExitCode(out var value);return(hr,value);},
                     (p,waitFor,waitTimeout)=>{var hr=p.WaitFor(waitFor,waitTimeout,out var reason);return(hr,(int)reason);},
+                    (p,flags,timeout)=>{var values=new List<int>(flags.Count);foreach(var flag in flags)values.Add((int)flag);using var array=ComSafeArrayMarshaller.CreateInt32Array(values);var hr=p.WaitForArray(array.DangerousGetHandle(),timeout,out var reason);return(hr,(int)reason);},
                     p=>p.Terminate(),
                     p=>{var hr=p.ExecutablePath(out var value);return(hr,value);},
                     p=>{var hr=p.Name(out var value);return(hr,value);},
@@ -498,6 +501,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 p=>{var hr=p.Status(out var value);return(hr,(int)value);},
                 p=>{var hr=p.ExitCode(out var value);return(hr,value);},
                 (p,flags,timeout)=>{var hr=p.WaitFor(flags,timeout,out var reason);return(hr,(int)reason);},
+                (p,waitFlags,timeout)=>{var values=new List<int>(waitFlags.Count);foreach(var flag in waitFlags)values.Add((int)flag);using var array=ComSafeArrayMarshaller.CreateInt32Array(values);var hr=p.WaitForArray(array.DangerousGetHandle(),timeout,out var reason);return(hr,(int)reason);},
                 p=>p.Terminate(),
                 p=>{var hr=p.ExecutablePath(out var value);return(hr,value);},
                 p=>{var hr=p.Name(out var value);return(hr,value);},
@@ -580,6 +584,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     p=>{var hr=p.Status(out var value);return(hr,(int)value);},
                     p=>{var hr=p.ExitCode(out var value);return(hr,value);},
                     (p,waitFor,waitTimeout)=>{var hr=p.WaitFor(waitFor,waitTimeout,out var reason);return(hr,(int)reason);},
+                    (p,flags,timeout)=>{var values=new List<int>(flags.Count);foreach(var flag in flags)values.Add((int)flag);using var array=ComSafeArrayMarshaller.CreateInt32Array(values);var hr=p.WaitForArray(array.DangerousGetHandle(),timeout,out var reason);return(hr,(int)reason);},
                     p=>p.Terminate(),
                     p=>{var hr=p.ExecutablePath(out var value);return(hr,value);},
                     p=>{var hr=p.Name(out var value);return(hr,value);},
@@ -719,6 +724,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 p=>{var hr=p.Status(out var value);return(hr,(int)value);},
                 p=>{var hr=p.ExitCode(out var value);return(hr,value);},
                 (p,flags,timeout)=>{var hr=p.WaitFor(flags,timeout,out var reason);return(hr,(int)reason);},
+                (p,waitFlags,timeout)=>{var values=new List<int>(waitFlags.Count);foreach(var flag in waitFlags)values.Add((int)flag);using var array=ComSafeArrayMarshaller.CreateInt32Array(values);var hr=p.WaitForArray(array.DangerousGetHandle(),timeout,out var reason);return(hr,(int)reason);},
                 p=>p.Terminate(),
                 p=>{var hr=p.ExecutablePath(out var value);return(hr,value);},
                 p=>{var hr=p.Name(out var value);return(hr,value);},
@@ -802,6 +808,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     p=>{var hr=p.Status(out var value);return(hr,(int)value);},
                     p=>{var hr=p.ExitCode(out var value);return(hr,value);},
                     (p,waitFor,waitTimeout)=>{var hr=p.WaitFor(waitFor,waitTimeout,out var reason);return(hr,(int)reason);},
+                    (p,flags,timeout)=>{var values=new List<int>(flags.Count);foreach(var flag in flags)values.Add((int)flag);using var array=ComSafeArrayMarshaller.CreateInt32Array(values);var hr=p.WaitForArray(array.DangerousGetHandle(),timeout,out var reason);return(hr,(int)reason);},
                     p=>p.Terminate(),
                     p=>{var hr=p.ExecutablePath(out var value);return(hr,value);},
                     p=>{var hr=p.Name(out var value);return(hr,value);},
@@ -941,6 +948,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 p=>{var hr=p.Status(out var value);return(hr,(int)value);},
                 p=>{var hr=p.ExitCode(out var value);return(hr,value);},
                 (p,flags,timeout)=>{var hr=p.WaitFor(flags,timeout,out var reason);return(hr,(int)reason);},
+                (p,waitFlags,timeout)=>{var values=new List<int>(waitFlags.Count);foreach(var flag in waitFlags)values.Add((int)flag);using var array=ComSafeArrayMarshaller.CreateInt32Array(values);var hr=p.WaitForArray(array.DangerousGetHandle(),timeout,out var reason);return(hr,(int)reason);},
                 p=>p.Terminate(),
                 p=>{var hr=p.ExecutablePath(out var value);return(hr,value);},
                 p=>{var hr=p.Name(out var value);return(hr,value);},
@@ -1587,6 +1595,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
         string executablePath,string[] arguments,string? workingDirectory,uint timeoutMilliseconds,VirtualBoxGuestProcessOutputOptions outputOptions,
         Func<TProcess,(int Result,uint Value)> getProcessId,Func<TProcess,(int Result,int Value)> getStatus,
         Func<TProcess,(int Result,int Value)> getExitCode,Func<TProcess,uint,uint,(int Result,int Reason)> waitFor,
+        Func<TProcess,IReadOnlyList<VirtualBoxGuestProcessWaitForFlag>,uint,(int Result,int Reason)> waitForArray,
         Func<TProcess,int> terminate,
         Func<TProcess,(int Result,IntPtr Value)> getExecutablePath,
         Func<TProcess,(int Result,IntPtr Value)> getName,
@@ -1610,7 +1619,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
         try
         {
             return WrapGuestProcess(lease,lease.Value,
-                getProcessId,getStatus,getExitCode,waitFor,terminate,getExecutablePath,getName,getArguments,getEnvironment,readOutput,writeInput);
+                getProcessId,getStatus,getExitCode,waitFor,waitForArray,terminate,getExecutablePath,getName,getArguments,getEnvironment,readOutput,writeInput);
         }
         catch { lease.Dispose(); throw; }
     }
@@ -1618,6 +1627,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
     private static VirtualBoxGuestProcess WrapGuestProcess<TProcess>(IDisposable lease,TProcess process,
         Func<TProcess,(int Result,uint Value)> getProcessId,Func<TProcess,(int Result,int Value)> getStatus,
         Func<TProcess,(int Result,int Value)> getExitCode,Func<TProcess,uint,uint,(int Result,int Reason)> waitFor,
+        Func<TProcess,IReadOnlyList<VirtualBoxGuestProcessWaitForFlag>,uint,(int Result,int Reason)> waitForArray,
         Func<TProcess,int> terminate,Func<TProcess,(int Result,IntPtr Value)> getExecutablePath,
         Func<TProcess,(int Result,IntPtr Value)> getName,Func<TProcess,(int Result,IntPtr Value)> getArguments,
         Func<TProcess,(int Result,IntPtr Value)> getEnvironment,
@@ -1635,13 +1645,15 @@ public sealed class VirtualBoxMachineSession : IDisposable
             ()=>ReadGuestBStr(()=>getExecutablePath(process),"IProcess.ExecutablePath"),
             ()=>ReadGuestBStr(()=>getName(process),"IProcess.Name"),
             ()=>ReadGuestBstrArray(process,getArguments,"IProcess.Arguments"),
-            ()=>ReadGuestBstrArray(process,getEnvironment,"IProcess.Environment"));
+            ()=>ReadGuestBstrArray(process,getEnvironment,"IProcess.Environment"),
+            (flags,timeout)=>{var value=waitForArray(process,flags,timeout);HResult.ThrowIfFailed(value.Result,"IProcess.WaitForArray");return (VirtualBoxGuestProcessWaitResult)value.Reason;});
     }
 
     private static VirtualBoxGuestProcess GetGuestProcess<TGuestSession,TProcess>(TGuestSession session,uint processId,
         Func<TGuestSession,uint,(int Result,IntPtr Pointer)> get,
         Func<TProcess,(int Result,uint Value)> getProcessId,Func<TProcess,(int Result,int Value)> getStatus,
         Func<TProcess,(int Result,int Value)> getExitCode,Func<TProcess,uint,uint,(int Result,int Reason)> waitFor,
+        Func<TProcess,IReadOnlyList<VirtualBoxGuestProcessWaitForFlag>,uint,(int Result,int Reason)> waitForArray,
         Func<TProcess,int> terminate,Func<TProcess,(int Result,IntPtr Value)> getExecutablePath,
         Func<TProcess,(int Result,IntPtr Value)> getName,Func<TProcess,(int Result,IntPtr Value)> getArguments,
         Func<TProcess,(int Result,IntPtr Value)> getEnvironment,
@@ -1650,7 +1662,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
     {
         var result=get(session,processId);
         var lease=AdoptGuestInterface<TProcess>(result.Result,result.Pointer,"IGuestSession.ProcessGet");
-        try { return WrapGuestProcess(lease,lease.Value,getProcessId,getStatus,getExitCode,waitFor,terminate,
+        try { return WrapGuestProcess(lease,lease.Value,getProcessId,getStatus,getExitCode,waitFor,waitForArray,terminate,
             getExecutablePath,getName,getArguments,getEnvironment,readOutput,writeInput); }
         catch { lease.Dispose(); throw; }
     }

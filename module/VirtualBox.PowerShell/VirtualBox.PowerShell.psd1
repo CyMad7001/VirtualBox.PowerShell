@@ -190,6 +190,7 @@
         'Write-VBoxGuestProcessInput',
         'Get-VBoxGuestProcess',
         'Get-VBoxGuestProcessInformation',
+        'Wait-VBoxGuestProcessAny',
         'Wait-VBoxGuestProcess',
         'Stop-VBoxGuestProcess',
         'Get-VBoxGuestFreeSpace',

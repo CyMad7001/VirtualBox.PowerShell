@@ -19,13 +19,15 @@ public sealed class VirtualBoxGuestProcess : IDisposable
     private readonly Func<string>? _getName;
     private readonly Func<IReadOnlyList<string>>? _getArguments;
     private readonly Func<IReadOnlyList<string>>? _getEnvironment;
+    private readonly Func<IReadOnlyList<VirtualBoxGuestProcessWaitForFlag>, uint, VirtualBoxGuestProcessWaitResult>? _waitForAny;
 
     internal VirtualBoxGuestProcess(IDisposable lease, Func<uint> getProcessId,
         Func<int> getStatus, Func<int> getExitCode, Func<uint, uint, int> waitFor, Action terminate,
         Func<VirtualBoxGuestProcessStreamHandle, uint, uint, byte[]>? readOutput = null,
         Func<byte[], bool, uint, uint>? writeInput = null,
         Func<string>? getExecutablePath = null, Func<string>? getName = null,
-        Func<IReadOnlyList<string>>? getArguments = null, Func<IReadOnlyList<string>>? getEnvironment = null)
+        Func<IReadOnlyList<string>>? getArguments = null, Func<IReadOnlyList<string>>? getEnvironment = null,
+        Func<IReadOnlyList<VirtualBoxGuestProcessWaitForFlag>, uint, VirtualBoxGuestProcessWaitResult>? waitForAny = null)
     {
         _lease = lease ?? throw new ArgumentNullException(nameof(lease));
         _getProcessId = getProcessId ?? throw new ArgumentNullException(nameof(getProcessId));
@@ -39,6 +41,7 @@ public sealed class VirtualBoxGuestProcess : IDisposable
         _getName = getName;
         _getArguments = getArguments;
         _getEnvironment = getEnvironment;
+        _waitForAny = waitForAny;
     }
 
     /// <summary>Gets the process identifier assigned by the guest operating system.</summary>
@@ -54,6 +57,22 @@ public sealed class VirtualBoxGuestProcess : IDisposable
     public bool WaitForExit(uint timeoutMilliseconds = 30000)
     {
         lock (_sync) { ThrowIfDisposed(); return _waitFor(2, timeoutMilliseconds) == 2; }
+    }
+
+    /// <summary>Waits for any one of the requested process events using IProcess.WaitForArray.</summary>
+    public VirtualBoxGuestProcessWaitResult WaitForAny(IEnumerable<VirtualBoxGuestProcessWaitForFlag> waitForFlags, uint timeoutMilliseconds = 30000)
+    {
+        if (waitForFlags is null) throw new ArgumentNullException(nameof(waitForFlags));
+        var flags = new List<VirtualBoxGuestProcessWaitForFlag>();
+        var seen = new HashSet<VirtualBoxGuestProcessWaitForFlag>();
+        foreach (var flag in waitForFlags)
+        {
+            if (flag == VirtualBoxGuestProcessWaitForFlag.None || !Enum.IsDefined(typeof(VirtualBoxGuestProcessWaitForFlag), flag))
+                throw new ArgumentOutOfRangeException(nameof(waitForFlags), "Wait flags must be defined, non-zero values.");
+            if (seen.Add(flag)) flags.Add(flag);
+        }
+        if (flags.Count == 0) throw new ArgumentException("At least one process wait flag is required.", nameof(waitForFlags));
+        lock (_sync) { ThrowIfDisposed(); var snapshot = new VirtualBoxGuestProcessWaitForFlag[flags.Count]; flags.CopyTo(snapshot); return (_waitForAny ?? throw new NotSupportedException("Guest process wait-array operations are unavailable."))(Array.AsReadOnly(snapshot), timeoutMilliseconds); }
     }
 
     /// <summary>Gets the executable path supplied to the guest process.</summary>
