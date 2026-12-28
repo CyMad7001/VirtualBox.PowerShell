@@ -901,11 +901,12 @@ function Start-VBoxGuestProcess {
         [Parameter()][string]$WorkingDirectory,
         [Parameter()][uint32]$TimeoutMilliseconds = 30000,
         [Parameter()][VirtualBox.Runtime.VirtualBoxGuestProcessOutputOptions]$OutputOptions = [VirtualBox.Runtime.VirtualBoxGuestProcessOutputOptions]::None,
-        [Parameter()][AllowEmptyCollection()][string[]]$Environment = @()
+        [Parameter()][AllowEmptyCollection()][string[]]$Environment = @(),
+        [Parameter()][VirtualBox.Runtime.VirtualBoxGuestProcessCreationOptions]$CreationOptions = [VirtualBox.Runtime.VirtualBoxGuestProcessCreationOptions]::None
     )
     process {
         if ($PSCmdlet.ShouldProcess($ExecutablePath, 'Start guest process')) {
-            $Session.StartProcess($ExecutablePath, $ArgumentList, $WorkingDirectory, $TimeoutMilliseconds, $OutputOptions, $Environment)
+            $Session.StartProcess($ExecutablePath, $ArgumentList, $WorkingDirectory, $TimeoutMilliseconds, $OutputOptions, $Environment, $CreationOptions)
         }
     }
 }

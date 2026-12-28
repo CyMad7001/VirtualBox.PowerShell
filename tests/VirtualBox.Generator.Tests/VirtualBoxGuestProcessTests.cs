@@ -162,6 +162,14 @@ public sealed class VirtualBoxGuestProcessTests
         AssertProcessStreamContract(typeof(VirtualBox.Interop.V7_2_24.IProcess), typeof(VirtualBox.Interop.V7_2_24.ProcessCreateFlag), typeof(VirtualBox.Interop.V7_2_24.ProcessInputFlag), typeof(VirtualBox.Interop.V7_2_24.ProcessWaitForFlag), typeof(VirtualBox.Interop.V7_2_24.ProcessWaitResult));
         Assert.Equal(16, (int)VirtualBoxGuestProcessOutputOptions.CaptureStandardOutput);
         Assert.Equal(32, (int)VirtualBoxGuestProcessOutputOptions.CaptureStandardError);
+        Assert.Equal(1, (int)VirtualBoxGuestProcessCreationOptions.WaitForProcessStartOnly);
+        Assert.Equal(2, (int)VirtualBoxGuestProcessCreationOptions.IgnoreOrphanedProcesses);
+        Assert.Equal(4, (int)VirtualBoxGuestProcessCreationOptions.Hidden);
+        Assert.Equal(8, (int)VirtualBoxGuestProcessCreationOptions.Profile);
+        Assert.Equal(16, (int)VirtualBoxGuestProcessCreationOptions.WaitForStandardOutput);
+        Assert.Equal(32, (int)VirtualBoxGuestProcessCreationOptions.WaitForStandardError);
+        Assert.Equal(64, (int)VirtualBoxGuestProcessCreationOptions.ExpandArguments);
+        Assert.Equal(128, (int)VirtualBoxGuestProcessCreationOptions.UnquotedArguments);
         Assert.Equal(0, (int)VirtualBoxGuestProcessStreamHandle.StandardInput);
         Assert.Equal(1, (int)VirtualBoxGuestProcessStreamHandle.StandardOutput);
         Assert.Equal(2, (int)VirtualBoxGuestProcessStreamHandle.StandardError);
@@ -182,8 +190,14 @@ public sealed class VirtualBoxGuestProcessTests
             Assert.NotNull(getter);
             Assert.Equal(typeof(int), getter!.ReturnType);
         }
+        Assert.Equal(1, Convert.ToInt32(Enum.Parse(createFlags, "WaitForProcessStartOnly")));
+        Assert.Equal(2, Convert.ToInt32(Enum.Parse(createFlags, "IgnoreOrphanedProcesses")));
+        Assert.Equal(4, Convert.ToInt32(Enum.Parse(createFlags, "Hidden")));
+        Assert.Equal(8, Convert.ToInt32(Enum.Parse(createFlags, "Profile")));
         Assert.Equal(16, Convert.ToInt32(Enum.Parse(createFlags, "WaitForStdOut")));
         Assert.Equal(32, Convert.ToInt32(Enum.Parse(createFlags, "WaitForStdErr")));
+        Assert.Equal(64, Convert.ToInt32(Enum.Parse(createFlags, "ExpandArguments")));
+        Assert.Equal(128, Convert.ToInt32(Enum.Parse(createFlags, "UnquotedArguments")));
         Assert.Equal(1, Convert.ToInt32(Enum.Parse(inputFlags, "EndOfFile")));
         var waitForArray = process.GetMethod("WaitForArray", new[] { typeof(IntPtr), typeof(uint), waitResult.MakeByRefType() });
         Assert.NotNull(waitForArray);
@@ -203,6 +217,28 @@ public sealed class VirtualBoxGuestProcessTests
         Assert.Equal(7, Convert.ToInt32(Enum.Parse(waitResult, "StdOut")));
         Assert.Equal(8, Convert.ToInt32(Enum.Parse(waitResult, "StdErr")));
         Assert.Equal(9, Convert.ToInt32(Enum.Parse(waitResult, "WaitFlagNotSupported")));
+    }
+
+    [Fact]
+    public void ProcessCreationOptionsAreMarshalledAsDistinctSdkFlagsWithoutDuplicates()
+    {
+        var creation = VirtualBox.Runtime.VirtualBoxGuestProcessCreationOptions.WaitForProcessStartOnly |
+            VirtualBox.Runtime.VirtualBoxGuestProcessCreationOptions.Hidden |
+            VirtualBox.Runtime.VirtualBoxGuestProcessCreationOptions.ExpandArguments;
+        Assert.Equal(new[] { 1, 4, 64 }, VirtualBoxMachineSession.BuildGuestProcessCreateFlags(
+            VirtualBoxGuestProcessOutputOptions.None, creation));
+
+        Assert.Equal(new[] { 16, 32 }, VirtualBoxMachineSession.BuildGuestProcessCreateFlags(
+            VirtualBoxGuestProcessOutputOptions.CaptureStandardOutput | VirtualBoxGuestProcessOutputOptions.CaptureStandardError,
+            VirtualBox.Runtime.VirtualBoxGuestProcessCreationOptions.None));
+
+        Assert.Equal(new[] { 16, 32 }, VirtualBoxMachineSession.BuildGuestProcessCreateFlags(
+            VirtualBoxGuestProcessOutputOptions.CaptureStandardOutput | VirtualBoxGuestProcessOutputOptions.CaptureStandardError,
+            VirtualBox.Runtime.VirtualBoxGuestProcessCreationOptions.WaitForStandardOutput |
+                VirtualBox.Runtime.VirtualBoxGuestProcessCreationOptions.WaitForStandardError));
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => VirtualBoxMachineSession.BuildGuestProcessCreateFlags(
+            VirtualBoxGuestProcessOutputOptions.None, (VirtualBox.Runtime.VirtualBoxGuestProcessCreationOptions)256));
     }
 
     [Fact]

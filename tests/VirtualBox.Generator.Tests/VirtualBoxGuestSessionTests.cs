@@ -990,22 +990,28 @@ public sealed class VirtualBoxGuestSessionTests
         var expected = new VirtualBoxGuestProcess(new DisposableProbe(), () => 17, () => 100, () => 0, (_, _) => 2, () => { });
         var captured = VirtualBoxGuestProcessOutputOptions.None;
         string[]? capturedEnvironment = null;
+        VirtualBoxGuestProcessCreationOptions capturedCreationOptions = VirtualBoxGuestProcessCreationOptions.None;
         var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
             () => new VirtualBoxGuestSessionInformation("user", "", "session", 30, "Started"),
-            startProcessWithOptions: (executable, arguments, workingDirectory, timeout, options, environment) =>
+            startProcessWithOptions: (executable, arguments, workingDirectory, timeout, options, environment, creationOptions) =>
             {
                 Assert.Equal("/usr/bin/id", executable);
                 Assert.Equal(1000u, timeout);
                 captured = options;
                 capturedEnvironment = environment;
+                capturedCreationOptions = creationOptions;
                 return expected;
             });
 
         Assert.Same(expected, session.StartProcess("/usr/bin/id", timeoutMilliseconds: 1000,
             outputOptions: VirtualBoxGuestProcessOutputOptions.CaptureStandardOutput | VirtualBoxGuestProcessOutputOptions.CaptureStandardError,
-            environment: new[] { "LANG=en_GB.UTF-8", "TOKEN=a=b" }));
+            environment: new[] { "LANG=en_GB.UTF-8", "TOKEN=a=b" },
+            creationOptions: VirtualBoxGuestProcessCreationOptions.WaitForProcessStartOnly |
+                VirtualBoxGuestProcessCreationOptions.Hidden | VirtualBoxGuestProcessCreationOptions.ExpandArguments));
         Assert.Equal(VirtualBoxGuestProcessOutputOptions.CaptureStandardOutput | VirtualBoxGuestProcessOutputOptions.CaptureStandardError, captured);
         Assert.Equal(new[] { "LANG=en_GB.UTF-8", "TOKEN=a=b" }, capturedEnvironment);
+        Assert.Equal(VirtualBoxGuestProcessCreationOptions.WaitForProcessStartOnly |
+            VirtualBoxGuestProcessCreationOptions.Hidden | VirtualBoxGuestProcessCreationOptions.ExpandArguments, capturedCreationOptions);
         session.Dispose();
         Assert.Throws<ObjectDisposedException>(() => session.StartProcess("/usr/bin/id"));
     }
@@ -1024,6 +1030,7 @@ public sealed class VirtualBoxGuestSessionTests
             });
 
         Assert.Throws<NotSupportedException>(() => session.StartProcess("/usr/bin/env", environment: new[] { "LANG=C" }));
+        Assert.Throws<NotSupportedException>(() => session.StartProcess("/usr/bin/env", creationOptions: VirtualBoxGuestProcessCreationOptions.Hidden));
         Assert.False(called);
         session.Dispose();
     }
@@ -1034,7 +1041,7 @@ public sealed class VirtualBoxGuestSessionTests
         var called = false;
         var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
             () => new VirtualBoxGuestSessionInformation("user", "", "session", 30, "Started"),
-            startProcessWithOptions: (executable, arguments, workingDirectory, timeout, options, environment) =>
+            startProcessWithOptions: (executable, arguments, workingDirectory, timeout, options, environment, creationOptions) =>
             {
                 called = true;
                 return new VirtualBoxGuestProcess(new DisposableProbe(), () => 1, () => 0, () => 0, (_, _) => 0, () => { });
@@ -1043,6 +1050,7 @@ public sealed class VirtualBoxGuestSessionTests
         Assert.Throws<ArgumentException>(() => session.StartProcess("/usr/bin/env", environment: new[] { "MISSING_EQUALS" }));
         Assert.Throws<ArgumentException>(() => session.StartProcess("/usr/bin/env", environment: new[] { "=EMPTY_NAME" }));
         Assert.Throws<ArgumentException>(() => session.StartProcess("/usr/bin/env", environment: new[] { "BAD\0NAME=value" }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => session.StartProcess("/usr/bin/env", creationOptions: (VirtualBoxGuestProcessCreationOptions)256));
         Assert.False(called);
         session.Dispose();
     }

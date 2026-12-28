@@ -261,3 +261,17 @@ $process = Start-VBoxGuestProcess -Session $session `
 ```
 
 The process factory receives a defensive snapshot of the entries. Invalid entries (missing a non-empty name before the first `=`, or containing a null character) are rejected before COM is called. Legacy guest-session factories that do not expose the extended process-creation callback reject non-empty environment overrides rather than silently ignoring them.
+
+
+## Guest process creation flags
+
+`VirtualBoxGuestSession.StartProcess` and `Start-VBoxGuestProcess` expose `CreationOptions` for the Guest Control `ProcessCreateFlag` values: wait only for process start, ignore orphaned processes, hidden-window execution, user-profile loading, stdout/stderr wait support, argument expansion and unquoted arguments. The managed values are reconciled against the generated COM contracts for VirtualBox 6.1.4, 7.0.6, 7.1.8 and 7.2.24.
+
+```powershell
+$options = [VirtualBox.Runtime.VirtualBoxGuestProcessCreationOptions]::Hidden -bor `
+    [VirtualBox.Runtime.VirtualBoxGuestProcessCreationOptions]::WaitForProcessStartOnly
+$process = Start-VBoxGuestProcess -Session $session -ExecutablePath 'C:\Tools\worker.exe' `
+    -CreationOptions $options -Environment @('APP_MODE=worker')
+```
+
+The COM `ProcessCreate` flags argument is a SAFEARRAY of individual enum values, not a combined integer bitmask. The runtime therefore expands the managed flags into distinct SDK enum values and deduplicates stdout/stderr capture flags when the convenience `OutputOptions` and `CreationOptions` overlap.
