@@ -15,11 +15,12 @@ public sealed class VirtualBoxGuestFile : IDisposable
     private readonly Action<long> _setSize;
     private readonly Func<VirtualBoxGuestFileHandleInformation>? _getInformation;
     private readonly Func<VirtualBoxGuestFileInformation>? _queryInfo;
+    private readonly Action<string, uint>? _setAcl;
     private Action? _onDisposed;
 
     internal VirtualBoxGuestFile(IDisposable lease, Action close, Func<uint, uint, byte[]> read,
         Func<byte[], uint, uint> write, Func<long, VirtualBoxGuestFileSeekOrigin, long> seek,
-        Func<long> getSize, Action<long> setSize, Func<VirtualBoxGuestFileHandleInformation>? getInformation = null, Func<VirtualBoxGuestFileInformation>? queryInfo = null)
+        Func<long> getSize, Action<long> setSize, Func<VirtualBoxGuestFileHandleInformation>? getInformation = null, Func<VirtualBoxGuestFileInformation>? queryInfo = null, Action<string, uint>? setAcl = null)
     {
         _lease = lease ?? throw new ArgumentNullException(nameof(lease));
         _close = close ?? throw new ArgumentNullException(nameof(close));
@@ -30,6 +31,7 @@ public sealed class VirtualBoxGuestFile : IDisposable
         _setSize = setSize ?? throw new ArgumentNullException(nameof(setSize));
         _getInformation = getInformation;
         _queryInfo = queryInfo;
+        _setAcl = setAcl;
     }
 
     /// <summary>Reads up to the requested number of bytes at the current file position.</summary>
@@ -72,6 +74,13 @@ public sealed class VirtualBoxGuestFile : IDisposable
     /// <summary>Gets a snapshot of the open guest-file handle metadata and lifecycle status.</summary>
     public VirtualBoxGuestFileHandleInformation GetInformation()
     { lock (_sync) { ThrowIfDisposed(); return (_getInformation ?? throw new NotSupportedException("Guest-file handle metadata is unavailable."))(); } }
+
+    /// <summary>Sets the guest file ACL using the guest operating system's ACL representation.</summary>
+    public void SetAcl(string acl, uint mode)
+    {
+        if (string.IsNullOrWhiteSpace(acl)) throw new ArgumentException("A guest file ACL is required.", nameof(acl));
+        lock (_sync) { ThrowIfDisposed(); (_setAcl ?? throw new NotSupportedException("Setting ACLs through this guest-file handle is unavailable."))(acl, mode); }
+    }
 
     /// <summary>Queries the guest filesystem metadata for the file represented by this handle.</summary>
     public VirtualBoxGuestFileInformation QueryInfo()

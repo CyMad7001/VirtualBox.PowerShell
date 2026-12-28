@@ -189,6 +189,7 @@
         'Open-VBoxGuestFile',
         'Get-VBoxGuestFileHandleInformation',
         'Get-VBoxGuestFileHandleObjectInformation',
+        'Set-VBoxGuestFileAcl',
         'Read-VBoxGuestFile',
         'Write-VBoxGuestFile',
         'Seek-VBoxGuestFileHandle',

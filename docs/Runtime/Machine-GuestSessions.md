@@ -178,3 +178,6 @@ PowerShell exposes these operations as `Set-VBoxGuestEnvironmentVariable`, `Remo
 
 
 `VirtualBoxGuestFile.QueryInfo()` calls `IFile.QueryInfo` and returns the existing immutable `VirtualBoxGuestFileInformation` filesystem-object snapshot (type, attributes, size/allocation, timestamps, ownership and filesystem identifiers). `Get-VBoxGuestFileHandleObjectInformation` exposes this through PowerShell.
+
+
+`VirtualBoxGuestFile.SetAcl(acl, mode)` forwards the ACL string and numeric mode unchanged to `IFile.SetACL`; it does not reinterpret guest-OS ACL syntax. The PowerShell `Set-VBoxGuestFileAcl` cmdlet exposes the same operation and supports `-WhatIf`/`-Confirm`. Supply ACL syntax and mode values appropriate to the guest operating system and its VirtualBox guest additions.

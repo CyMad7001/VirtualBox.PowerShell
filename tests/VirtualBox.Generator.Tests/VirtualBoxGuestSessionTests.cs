@@ -646,10 +646,15 @@ public sealed class VirtualBoxGuestSessionTests
             "/tmp/data.bin", 420, VirtualBoxGuestFileOpenAction.OpenExisting, VirtualBoxGuestFileAccessMode.ReadWrite);
         var objectInformation = new VirtualBoxGuestFileInformation("data.bin", VirtualBoxGuestFileSystemObjectType.File,
             "-rw-r--r--", 128, 4096, 1, 2, 3, 4, 1000, "user", 1000, "group", 5, 6, 1, 0, 7, 0);
+        string? aclValue = null; uint aclMode = 0;
         var file = new VirtualBoxGuestFile(new DisposableProbe(), () => { }, (_, _) => Array.Empty<byte>(),
-            (_, _) => 0, (_, _) => 0, () => 128, _ => { }, () => information, () => objectInformation);
+            (_, _) => 0, (_, _) => 0, () => 128, _ => { }, () => information, () => objectInformation,
+            (acl, mode) => { aclValue = acl; aclMode = mode; });
         Assert.Same(information, file.GetInformation());
         Assert.Same(objectInformation, file.QueryInfo());
+        file.SetAcl("user::rw,group::r,other::", 7);
+        Assert.Equal("user::rw,group::r,other::", aclValue); Assert.Equal(7u, aclMode);
+        Assert.Throws<ArgumentException>(() => file.SetAcl(" ", 0));
         Assert.Equal(7u, information.Id); Assert.Equal(128L, information.InitialSize);
         Assert.Equal(16L, information.Offset); Assert.Equal(VirtualBoxGuestFileStatus.Open, information.Status);
         Assert.Equal("/tmp/data.bin", information.FileName); Assert.Equal(420u, information.CreationMode);
@@ -657,6 +662,16 @@ public sealed class VirtualBoxGuestSessionTests
         file.Dispose();
         Assert.Throws<ObjectDisposedException>(() => file.GetInformation());
         Assert.Throws<ObjectDisposedException>(() => file.QueryInfo());
+        Assert.Throws<ObjectDisposedException>(() => file.SetAcl("user::rw", 0));
+    }
+
+    [Fact]
+    public void GuestFileSetAclRequiresConfiguredCallback()
+    {
+        var file = new VirtualBoxGuestFile(new DisposableProbe(), () => { }, (_, _) => Array.Empty<byte>(),
+            (_, _) => 0, (_, _) => 0, () => 0, _ => { });
+        Assert.Throws<NotSupportedException>(() => file.SetAcl("user::rw", 0));
+        file.Dispose();
     }
 
     [Fact]
@@ -702,6 +717,7 @@ public sealed class VirtualBoxGuestSessionTests
         Assert.Equal(typeof(int), file.GetMethod("SetSize", new[] { typeof(long) })!.ReturnType);
         Assert.Equal(typeof(int), file.GetMethod("Close", Type.EmptyTypes)!.ReturnType);
         Assert.Equal(typeof(int), file.GetMethod("QueryInfo", new[] { typeof(IntPtr).MakeByRefType() })!.ReturnType);
+        Assert.Equal(typeof(int), file.GetMethod("SetACL", new[] { typeof(IntPtr), typeof(uint) })!.ReturnType);
         Assert.Equal(typeof(int), file.GetMethod("Id", new[] { typeof(uint).MakeByRefType() })!.ReturnType);
         Assert.Equal(typeof(int), file.GetMethod("InitialSize", new[] { typeof(long).MakeByRefType() })!.ReturnType);
         Assert.Equal(typeof(int), file.GetMethod("Offset", new[] { typeof(long).MakeByRefType() })!.ReturnType);

@@ -207,6 +207,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
                         ReadGuestValue(()=>{var hr=info.DeviceNumber(out var value);return(hr,value);},"IFsObjInfo.DeviceNumber"),
                         ReadGuestValue(()=>{var hr=info.GenerationId(out var value);return(hr,value);},"IFsObjInfo.GenerationId"),
                         ReadGuestValue(()=>{var hr=info.UserFlags(out var value);return(hr,value);},"IFsObjInfo.UserFlags")),"IFile.QueryInfo"),
+                (file,acl,aclMode)=>file.SetACL(acl,aclMode),
                 path,access,action,mode),
 
             scheduleEnvironmentVariable: (s,name,value)=>ExecuteGuestEnvironmentSet(s,(session,n,v)=>session.EnvironmentScheduleSet(n,v),name,value),
@@ -336,6 +337,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
                         ReadGuestValue(()=>{var hr=info.DeviceNumber(out var value);return(hr,value);},"IFsObjInfo.DeviceNumber"),
                         ReadGuestValue(()=>{var hr=info.GenerationId(out var value);return(hr,value);},"IFsObjInfo.GenerationId"),
                         ReadGuestValue(()=>{var hr=info.UserFlags(out var value);return(hr,value);},"IFsObjInfo.UserFlags")),"IFile.QueryInfo"),
+                (file,acl,aclMode)=>file.SetACL(acl,aclMode),
                 path,access,action,mode),
 
             scheduleEnvironmentVariable: (s,name,value)=>ExecuteGuestEnvironmentSet(s,(session,n,v)=>session.EnvironmentScheduleSet(n,v),name,value),
@@ -465,6 +467,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
                         ReadGuestValue(()=>{var hr=info.DeviceNumber(out var value);return(hr,value);},"IFsObjInfo.DeviceNumber"),
                         ReadGuestValue(()=>{var hr=info.GenerationId(out var value);return(hr,value);},"IFsObjInfo.GenerationId"),
                         ReadGuestValue(()=>{var hr=info.UserFlags(out var value);return(hr,value);},"IFsObjInfo.UserFlags")),"IFile.QueryInfo"),
+                (file,acl,aclMode)=>file.SetACL(acl,aclMode),
                 path,access,action,mode),
 
             scheduleEnvironmentVariable: (s,name,value)=>ExecuteGuestEnvironmentSet(s,(session,n,v)=>session.EnvironmentScheduleSet(n,v),name,value),
@@ -594,6 +597,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
                         ReadGuestValue(()=>{var hr=info.DeviceNumber(out var value);return(hr,value);},"IFsObjInfo.DeviceNumber"),
                         ReadGuestValue(()=>{var hr=info.GenerationId(out var value);return(hr,value);},"IFsObjInfo.GenerationId"),
                         ReadGuestValue(()=>{var hr=info.UserFlags(out var value);return(hr,value);},"IFsObjInfo.UserFlags")),"IFile.QueryInfo"),
+                (file,acl,aclMode)=>file.SetACL(acl,aclMode),
                 path,access,action,mode),
 
             scheduleEnvironmentVariable: (s,name,value)=>ExecuteGuestEnvironmentSet(s,(session,n,v)=>session.EnvironmentScheduleSet(n,v),name,value),
@@ -875,7 +879,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
         Func<TFile,long,VirtualBoxGuestFileSeekOrigin,(int Result,long Position)> seek,
         Func<TFile,(int Result,long Size)> querySize,Func<TFile,long,int> setSize,
         Func<TFile,VirtualBoxGuestFileHandleInformation> getInformation,
-        Func<TFile,VirtualBoxGuestFileInformation> queryInfo,
+        Func<TFile,VirtualBoxGuestFileInformation> queryInfo,Func<TFile,IntPtr,uint,int> setAcl,
         string path,VirtualBoxGuestFileAccessMode access,VirtualBoxGuestFileOpenAction action,uint creationMode) where TFile:class
     {
         using var pathValue=BStrHandle.Allocate(path);
@@ -915,7 +919,12 @@ public sealed class VirtualBoxMachineSession : IDisposable
             },
             size=>HResult.ThrowIfFailed(setSize(file.Value,size),"IFile.SetSize"),
             ()=>getInformation(file.Value),
-            ()=>queryInfo(file.Value));
+            ()=>queryInfo(file.Value),
+            (acl,mode)=>
+            {
+                using var aclValue=BStrHandle.Allocate(acl);
+                HResult.ThrowIfFailed(setAcl(file.Value,aclValue.DangerousGetHandle(),mode),"IFile.SetACL");
+            });
     }
 
     private static void ExecuteGuestSymbolicLinkCreate<TGuestSession>(TGuestSession session,
