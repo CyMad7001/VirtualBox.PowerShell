@@ -175,7 +175,17 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 (file,data,wait)=>{var hr=file.Write(data,wait,out var written);return(hr,written);},
                 (file,offset,origin)=>{var hr=file.Seek(offset,(VirtualBox.Interop.V6_1_4.FileSeekOrigin)(int)origin,out var position);return(hr,position);},
                 file=>{var hr=file.QuerySize(out var size);return(hr,size);},
-                (file,size)=>file.SetSize(size),path,access,action,mode),
+                (file,size)=>file.SetSize(size),
+                file=>new VirtualBoxGuestFileHandleInformation(
+                    ReadGuestValue(()=>{var hr=file.Id(out var value);return(hr,value);},"IFile.Id"),
+                    ReadGuestValue(()=>{var hr=file.InitialSize(out var value);return(hr,value);},"IFile.InitialSize"),
+                    ReadGuestValue(()=>{var hr=file.Offset(out var value);return(hr,value);},"IFile.Offset"),
+                    (VirtualBoxGuestFileStatus)ReadGuestValue(()=>{var hr=file.Status(out var value);return(hr,(int)value);},"IFile.Status"),
+                    ReadGuestBStr(()=>{var hr=file.Filename(out var value);return(hr,value);},"IFile.Filename"),
+                    ReadGuestValue(()=>{var hr=file.CreationMode(out var value);return(hr,value);},"IFile.CreationMode"),
+                    (VirtualBoxGuestFileOpenAction)ReadGuestValue(()=>{var hr=file.OpenAction(out var value);return(hr,(int)value);},"IFile.OpenAction"),
+                    (VirtualBoxGuestFileAccessMode)ReadGuestValue(()=>{var hr=file.AccessMode(out var value);return(hr,(int)value);},"IFile.AccessMode")),
+                path,access,action,mode),
 
             scheduleEnvironmentVariable: (s,name,value)=>ExecuteGuestEnvironmentSet(s,(session,n,v)=>session.EnvironmentScheduleSet(n,v),name,value),
             unscheduleEnvironmentVariable: (s,name)=>ExecuteGuestEnvironmentUnset(s,(session,n)=>session.EnvironmentScheduleUnset(n),name),
@@ -272,7 +282,17 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 (file,data,wait)=>{var hr=file.Write(data,wait,out var written);return(hr,written);},
                 (file,offset,origin)=>{var hr=file.Seek(offset,(VirtualBox.Interop.V7_0_6.FileSeekOrigin)(int)origin,out var position);return(hr,position);},
                 file=>{var hr=file.QuerySize(out var size);return(hr,size);},
-                (file,size)=>file.SetSize(size),path,access,action,mode),
+                (file,size)=>file.SetSize(size),
+                file=>new VirtualBoxGuestFileHandleInformation(
+                    ReadGuestValue(()=>{var hr=file.Id(out var value);return(hr,value);},"IFile.Id"),
+                    ReadGuestValue(()=>{var hr=file.InitialSize(out var value);return(hr,value);},"IFile.InitialSize"),
+                    ReadGuestValue(()=>{var hr=file.Offset(out var value);return(hr,value);},"IFile.Offset"),
+                    (VirtualBoxGuestFileStatus)ReadGuestValue(()=>{var hr=file.Status(out var value);return(hr,(int)value);},"IFile.Status"),
+                    ReadGuestBStr(()=>{var hr=file.Filename(out var value);return(hr,value);},"IFile.Filename"),
+                    ReadGuestValue(()=>{var hr=file.CreationMode(out var value);return(hr,value);},"IFile.CreationMode"),
+                    (VirtualBoxGuestFileOpenAction)ReadGuestValue(()=>{var hr=file.OpenAction(out var value);return(hr,(int)value);},"IFile.OpenAction"),
+                    (VirtualBoxGuestFileAccessMode)ReadGuestValue(()=>{var hr=file.AccessMode(out var value);return(hr,(int)value);},"IFile.AccessMode")),
+                path,access,action,mode),
 
             scheduleEnvironmentVariable: (s,name,value)=>ExecuteGuestEnvironmentSet(s,(session,n,v)=>session.EnvironmentScheduleSet(n,v),name,value),
             unscheduleEnvironmentVariable: (s,name)=>ExecuteGuestEnvironmentUnset(s,(session,n)=>session.EnvironmentScheduleUnset(n),name),
@@ -369,7 +389,17 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 (file,data,wait)=>{var hr=file.Write(data,wait,out var written);return(hr,written);},
                 (file,offset,origin)=>{var hr=file.Seek(offset,(VirtualBox.Interop.V7_1_8.FileSeekOrigin)(int)origin,out var position);return(hr,position);},
                 file=>{var hr=file.QuerySize(out var size);return(hr,size);},
-                (file,size)=>file.SetSize(size),path,access,action,mode),
+                (file,size)=>file.SetSize(size),
+                file=>new VirtualBoxGuestFileHandleInformation(
+                    ReadGuestValue(()=>{var hr=file.Id(out var value);return(hr,value);},"IFile.Id"),
+                    ReadGuestValue(()=>{var hr=file.InitialSize(out var value);return(hr,value);},"IFile.InitialSize"),
+                    ReadGuestValue(()=>{var hr=file.Offset(out var value);return(hr,value);},"IFile.Offset"),
+                    (VirtualBoxGuestFileStatus)ReadGuestValue(()=>{var hr=file.Status(out var value);return(hr,(int)value);},"IFile.Status"),
+                    ReadGuestBStr(()=>{var hr=file.Filename(out var value);return(hr,value);},"IFile.Filename"),
+                    ReadGuestValue(()=>{var hr=file.CreationMode(out var value);return(hr,value);},"IFile.CreationMode"),
+                    (VirtualBoxGuestFileOpenAction)ReadGuestValue(()=>{var hr=file.OpenAction(out var value);return(hr,(int)value);},"IFile.OpenAction"),
+                    (VirtualBoxGuestFileAccessMode)ReadGuestValue(()=>{var hr=file.AccessMode(out var value);return(hr,(int)value);},"IFile.AccessMode")),
+                path,access,action,mode),
 
             scheduleEnvironmentVariable: (s,name,value)=>ExecuteGuestEnvironmentSet(s,(session,n,v)=>session.EnvironmentScheduleSet(n,v),name,value),
             unscheduleEnvironmentVariable: (s,name)=>ExecuteGuestEnvironmentUnset(s,(session,n)=>session.EnvironmentScheduleUnset(n),name),
@@ -466,7 +496,17 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 (file,data,wait)=>{var hr=file.Write(data,wait,out var written);return(hr,written);},
                 (file,offset,origin)=>{var hr=file.Seek(offset,(VirtualBox.Interop.V7_2_24.FileSeekOrigin)(int)origin,out var position);return(hr,position);},
                 file=>{var hr=file.QuerySize(out var size);return(hr,size);},
-                (file,size)=>file.SetSize(size),path,access,action,mode),
+                (file,size)=>file.SetSize(size),
+                file=>new VirtualBoxGuestFileHandleInformation(
+                    ReadGuestValue(()=>{var hr=file.Id(out var value);return(hr,value);},"IFile.Id"),
+                    ReadGuestValue(()=>{var hr=file.InitialSize(out var value);return(hr,value);},"IFile.InitialSize"),
+                    ReadGuestValue(()=>{var hr=file.Offset(out var value);return(hr,value);},"IFile.Offset"),
+                    (VirtualBoxGuestFileStatus)ReadGuestValue(()=>{var hr=file.Status(out var value);return(hr,(int)value);},"IFile.Status"),
+                    ReadGuestBStr(()=>{var hr=file.Filename(out var value);return(hr,value);},"IFile.Filename"),
+                    ReadGuestValue(()=>{var hr=file.CreationMode(out var value);return(hr,value);},"IFile.CreationMode"),
+                    (VirtualBoxGuestFileOpenAction)ReadGuestValue(()=>{var hr=file.OpenAction(out var value);return(hr,(int)value);},"IFile.OpenAction"),
+                    (VirtualBoxGuestFileAccessMode)ReadGuestValue(()=>{var hr=file.AccessMode(out var value);return(hr,(int)value);},"IFile.AccessMode")),
+                path,access,action,mode),
 
             scheduleEnvironmentVariable: (s,name,value)=>ExecuteGuestEnvironmentSet(s,(session,n,v)=>session.EnvironmentScheduleSet(n,v),name,value),
             unscheduleEnvironmentVariable: (s,name)=>ExecuteGuestEnvironmentUnset(s,(session,n)=>session.EnvironmentScheduleUnset(n),name),
@@ -738,6 +778,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
         Func<TFile,uint,uint,(int Result,IntPtr Data)> read,Func<TFile,IntPtr,uint,(int Result,uint Written)> write,
         Func<TFile,long,VirtualBoxGuestFileSeekOrigin,(int Result,long Position)> seek,
         Func<TFile,(int Result,long Size)> querySize,Func<TFile,long,int> setSize,
+        Func<TFile,VirtualBoxGuestFileHandleInformation> getInformation,
         string path,VirtualBoxGuestFileAccessMode access,VirtualBoxGuestFileOpenAction action,uint creationMode) where TFile:class
     {
         using var pathValue=BStrHandle.Allocate(path);
@@ -775,7 +816,8 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 if(result.Size<0) throw new InvalidOperationException("The guest file reported a negative size.");
                 return result.Size;
             },
-            size=>HResult.ThrowIfFailed(setSize(file.Value,size),"IFile.SetSize"));
+            size=>HResult.ThrowIfFailed(setSize(file.Value,size),"IFile.SetSize"),
+            ()=>getInformation(file.Value));
     }
 
     private static void ExecuteGuestSymbolicLinkCreate<TGuestSession>(TGuestSession session,

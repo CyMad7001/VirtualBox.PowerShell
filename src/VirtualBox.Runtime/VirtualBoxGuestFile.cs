@@ -13,11 +13,12 @@ public sealed class VirtualBoxGuestFile : IDisposable
     private readonly Func<long, VirtualBoxGuestFileSeekOrigin, long> _seek;
     private readonly Func<long> _getSize;
     private readonly Action<long> _setSize;
+    private readonly Func<VirtualBoxGuestFileHandleInformation>? _getInformation;
     private Action? _onDisposed;
 
     internal VirtualBoxGuestFile(IDisposable lease, Action close, Func<uint, uint, byte[]> read,
         Func<byte[], uint, uint> write, Func<long, VirtualBoxGuestFileSeekOrigin, long> seek,
-        Func<long> getSize, Action<long> setSize)
+        Func<long> getSize, Action<long> setSize, Func<VirtualBoxGuestFileHandleInformation>? getInformation = null)
     {
         _lease = lease ?? throw new ArgumentNullException(nameof(lease));
         _close = close ?? throw new ArgumentNullException(nameof(close));
@@ -26,6 +27,7 @@ public sealed class VirtualBoxGuestFile : IDisposable
         _seek = seek ?? throw new ArgumentNullException(nameof(seek));
         _getSize = getSize ?? throw new ArgumentNullException(nameof(getSize));
         _setSize = setSize ?? throw new ArgumentNullException(nameof(setSize));
+        _getInformation = getInformation;
     }
 
     /// <summary>Reads up to the requested number of bytes at the current file position.</summary>
@@ -64,6 +66,10 @@ public sealed class VirtualBoxGuestFile : IDisposable
         if (!Enum.IsDefined(typeof(VirtualBoxGuestFileSeekOrigin), origin)) throw new ArgumentOutOfRangeException(nameof(origin));
         lock (_sync) { ThrowIfDisposed(); return _seek(offset, origin); }
     }
+
+    /// <summary>Gets a snapshot of the open guest-file handle metadata and lifecycle status.</summary>
+    public VirtualBoxGuestFileHandleInformation GetInformation()
+    { lock (_sync) { ThrowIfDisposed(); return (_getInformation ?? throw new NotSupportedException("Guest-file handle metadata is unavailable."))(); } }
 
     /// <summary>Gets the current length of the guest file in bytes.</summary>
     public long GetSize()

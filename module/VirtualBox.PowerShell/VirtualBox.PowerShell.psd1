@@ -187,6 +187,7 @@
         'Read-VBoxGuestFileAt',
         'Write-VBoxGuestFileAt',
         'Open-VBoxGuestFile',
+        'Get-VBoxGuestFileHandleInformation',
         'Read-VBoxGuestFile',
         'Write-VBoxGuestFile',
         'Seek-VBoxGuestFileHandle',

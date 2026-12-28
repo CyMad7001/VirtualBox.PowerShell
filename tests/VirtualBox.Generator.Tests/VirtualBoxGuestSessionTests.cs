@@ -640,6 +640,22 @@ public sealed class VirtualBoxGuestSessionTests
     }
 
     [Fact]
+    public void GuestFileHandleInformationIsImmutableAndReturnedByHandle()
+    {
+        var information = new VirtualBoxGuestFileHandleInformation(7, 128, 16, VirtualBoxGuestFileStatus.Open,
+            "/tmp/data.bin", 420, VirtualBoxGuestFileOpenAction.OpenExisting, VirtualBoxGuestFileAccessMode.ReadWrite);
+        var file = new VirtualBoxGuestFile(new DisposableProbe(), () => { }, (_, _) => Array.Empty<byte>(),
+            (_, _) => 0, (_, _) => 0, () => 128, _ => { }, () => information);
+        Assert.Same(information, file.GetInformation());
+        Assert.Equal(7u, information.Id); Assert.Equal(128L, information.InitialSize);
+        Assert.Equal(16L, information.Offset); Assert.Equal(VirtualBoxGuestFileStatus.Open, information.Status);
+        Assert.Equal("/tmp/data.bin", information.FileName); Assert.Equal(420u, information.CreationMode);
+        Assert.All(typeof(VirtualBoxGuestFileHandleInformation).GetProperties(), property => Assert.False(property.CanWrite));
+        file.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => file.GetInformation());
+    }
+
+    [Fact]
     public void GuestSessionClosesOpenFileHandlesBeforeClosingGuestSession()
     {
         var events = new List<string>(); var lease = new DisposableProbe();
@@ -664,13 +680,13 @@ public sealed class VirtualBoxGuestSessionTests
     [Fact]
     public void PersistentGuestFileOpenAndIoContractsMatchAllSupportedReleases()
     {
-        AssertGuestFileContract(typeof(VirtualBox.Interop.V6_1_4.IGuestSession), typeof(VirtualBox.Interop.V6_1_4.IGuestFile), typeof(VirtualBox.Interop.V6_1_4.IFile), typeof(VirtualBox.Interop.V6_1_4.FileAccessMode), typeof(VirtualBox.Interop.V6_1_4.FileOpenAction), typeof(VirtualBox.Interop.V6_1_4.FileSeekOrigin));
-        AssertGuestFileContract(typeof(VirtualBox.Interop.V7_0_6.IGuestSession), typeof(VirtualBox.Interop.V7_0_6.IGuestFile), typeof(VirtualBox.Interop.V7_0_6.IFile), typeof(VirtualBox.Interop.V7_0_6.FileAccessMode), typeof(VirtualBox.Interop.V7_0_6.FileOpenAction), typeof(VirtualBox.Interop.V7_0_6.FileSeekOrigin));
-        AssertGuestFileContract(typeof(VirtualBox.Interop.V7_1_8.IGuestSession), typeof(VirtualBox.Interop.V7_1_8.IGuestFile), typeof(VirtualBox.Interop.V7_1_8.IFile), typeof(VirtualBox.Interop.V7_1_8.FileAccessMode), typeof(VirtualBox.Interop.V7_1_8.FileOpenAction), typeof(VirtualBox.Interop.V7_1_8.FileSeekOrigin));
-        AssertGuestFileContract(typeof(VirtualBox.Interop.V7_2_24.IGuestSession), typeof(VirtualBox.Interop.V7_2_24.IGuestFile), typeof(VirtualBox.Interop.V7_2_24.IFile), typeof(VirtualBox.Interop.V7_2_24.FileAccessMode), typeof(VirtualBox.Interop.V7_2_24.FileOpenAction), typeof(VirtualBox.Interop.V7_2_24.FileSeekOrigin));
+        AssertGuestFileContract(typeof(VirtualBox.Interop.V6_1_4.IGuestSession), typeof(VirtualBox.Interop.V6_1_4.IGuestFile), typeof(VirtualBox.Interop.V6_1_4.IFile), typeof(VirtualBox.Interop.V6_1_4.FileAccessMode), typeof(VirtualBox.Interop.V6_1_4.FileOpenAction), typeof(VirtualBox.Interop.V6_1_4.FileSeekOrigin), typeof(VirtualBox.Interop.V6_1_4.FileStatus));
+        AssertGuestFileContract(typeof(VirtualBox.Interop.V7_0_6.IGuestSession), typeof(VirtualBox.Interop.V7_0_6.IGuestFile), typeof(VirtualBox.Interop.V7_0_6.IFile), typeof(VirtualBox.Interop.V7_0_6.FileAccessMode), typeof(VirtualBox.Interop.V7_0_6.FileOpenAction), typeof(VirtualBox.Interop.V7_0_6.FileSeekOrigin), typeof(VirtualBox.Interop.V7_0_6.FileStatus));
+        AssertGuestFileContract(typeof(VirtualBox.Interop.V7_1_8.IGuestSession), typeof(VirtualBox.Interop.V7_1_8.IGuestFile), typeof(VirtualBox.Interop.V7_1_8.IFile), typeof(VirtualBox.Interop.V7_1_8.FileAccessMode), typeof(VirtualBox.Interop.V7_1_8.FileOpenAction), typeof(VirtualBox.Interop.V7_1_8.FileSeekOrigin), typeof(VirtualBox.Interop.V7_1_8.FileStatus));
+        AssertGuestFileContract(typeof(VirtualBox.Interop.V7_2_24.IGuestSession), typeof(VirtualBox.Interop.V7_2_24.IGuestFile), typeof(VirtualBox.Interop.V7_2_24.IFile), typeof(VirtualBox.Interop.V7_2_24.FileAccessMode), typeof(VirtualBox.Interop.V7_2_24.FileOpenAction), typeof(VirtualBox.Interop.V7_2_24.FileSeekOrigin), typeof(VirtualBox.Interop.V7_2_24.FileStatus));
     }
 
-    private static void AssertGuestFileContract(Type session, Type guestFile, Type file, Type access, Type action, Type origin)
+    private static void AssertGuestFileContract(Type session, Type guestFile, Type file, Type access, Type action, Type origin, Type status)
     {
         Assert.Contains(file, guestFile.GetInterfaces());
         var open = session.GetMethod("FileOpen", new[] { typeof(IntPtr), access, action, typeof(uint), typeof(IntPtr).MakeByRefType() });
@@ -681,6 +697,15 @@ public sealed class VirtualBoxGuestSessionTests
         Assert.Equal(typeof(int), file.GetMethod("QuerySize", new[] { typeof(long).MakeByRefType() })!.ReturnType);
         Assert.Equal(typeof(int), file.GetMethod("SetSize", new[] { typeof(long) })!.ReturnType);
         Assert.Equal(typeof(int), file.GetMethod("Close", Type.EmptyTypes)!.ReturnType);
+        Assert.Equal(typeof(int), file.GetMethod("Id", new[] { typeof(uint).MakeByRefType() })!.ReturnType);
+        Assert.Equal(typeof(int), file.GetMethod("InitialSize", new[] { typeof(long).MakeByRefType() })!.ReturnType);
+        Assert.Equal(typeof(int), file.GetMethod("Offset", new[] { typeof(long).MakeByRefType() })!.ReturnType);
+        Assert.Equal(typeof(int), file.GetMethod("Status", new[] { status.MakeByRefType() })!.ReturnType);
+        Assert.Equal(typeof(int), file.GetMethod("Filename", new[] { typeof(IntPtr).MakeByRefType() })!.ReturnType);
+        Assert.Equal(typeof(int), file.GetMethod("CreationMode", new[] { typeof(uint).MakeByRefType() })!.ReturnType);
+        Assert.Equal(typeof(int), file.GetMethod("OpenAction", new[] { action.MakeByRefType() })!.ReturnType);
+        Assert.Equal(typeof(int), file.GetMethod("AccessMode", new[] { access.MakeByRefType() })!.ReturnType);
+        Assert.Equal(100, Convert.ToInt32(Enum.Parse(status, "Open")));
         Assert.Equal(1, Convert.ToInt32(Enum.Parse(access, "ReadOnly")));
         Assert.Equal(5, Convert.ToInt32(Enum.Parse(action, "OpenExistingTruncated")));
         Assert.Equal(2, Convert.ToInt32(Enum.Parse(origin, "End")));
