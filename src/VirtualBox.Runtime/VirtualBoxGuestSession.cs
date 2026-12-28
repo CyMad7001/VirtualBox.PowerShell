@@ -10,6 +10,7 @@ public sealed class VirtualBoxGuestSession : IDisposable
     private readonly object _sync = new object();
     private readonly List<VirtualBoxGuestProcess> _processes = new List<VirtualBoxGuestProcess>();
     private readonly List<VirtualBoxGuestFile> _files = new List<VirtualBoxGuestFile>();
+    private readonly List<VirtualBoxGuestDirectory> _directories = new List<VirtualBoxGuestDirectory>();
     private IDisposable? _lease;
     private readonly Action _close;
     private readonly Func<VirtualBoxGuestSessionInformation> _getInformation;
@@ -36,6 +37,7 @@ public sealed class VirtualBoxGuestSession : IDisposable
     private readonly Func<string, long, uint, uint, byte[]>? _readFileAt;
     private readonly Func<string, long, byte[], uint, long>? _writeFileAt;
     private readonly Func<string, VirtualBoxGuestFileAccessMode, VirtualBoxGuestFileOpenAction, uint, VirtualBoxGuestFile>? _openFile;
+    private readonly Func<string, string, VirtualBoxGuestDirectory>? _openDirectory;
     private readonly Func<string, bool, bool>? _fileSystemObjectExists;
     private readonly Func<string, uint, string, bool, string>? _createTemporaryDirectory;
     private readonly Action<string, string>? _scheduleEnvironmentVariable;
@@ -68,7 +70,8 @@ public sealed class VirtualBoxGuestSession : IDisposable
         Action<string, long>? setFileSize = null,
         Func<string, long, uint, uint, byte[]>? readFileAt = null,
         Func<string, long, byte[], uint, long>? writeFileAt = null,
-        Func<string, VirtualBoxGuestFileAccessMode, VirtualBoxGuestFileOpenAction, uint, VirtualBoxGuestFile>? openFile = null)
+        Func<string, VirtualBoxGuestFileAccessMode, VirtualBoxGuestFileOpenAction, uint, VirtualBoxGuestFile>? openFile = null,
+        Func<string, string, VirtualBoxGuestDirectory>? openDirectory = null)
     {
         _lease = lease ?? throw new ArgumentNullException(nameof(lease));
         _close = close ?? throw new ArgumentNullException(nameof(close));
@@ -102,6 +105,7 @@ public sealed class VirtualBoxGuestSession : IDisposable
         _readFileAt = readFileAt;
         _writeFileAt = writeFileAt;
         _openFile = openFile;
+        _openDirectory = openDirectory;
     }
 
     /// <summary>Reads the authenticated guest-session identity and status.</summary>
@@ -305,6 +309,20 @@ public sealed class VirtualBoxGuestSession : IDisposable
         }
     }
 
+    /// <summary>Opens a persistent guest-directory handle for incremental enumeration.</summary>
+    public VirtualBoxGuestDirectory OpenDirectory(string path, string filter = "*")
+    {
+        if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("A guest directory path is required.", nameof(path));
+        if (filter is null) throw new ArgumentNullException(nameof(filter));
+        lock (_sync)
+        {
+            ThrowIfDisposed();
+            var directory = (_openDirectory ?? throw new NotSupportedException("Persistent guest-directory handles are unavailable for this session."))(path, filter);
+            try { directory.AttachOnDisposed(() => { lock (_sync) _directories.Remove(directory); }); _directories.Add(directory); return directory; }
+            catch { directory.Dispose(); throw; }
+        }
+    }
+
     /// <summary>Checks whether any guest filesystem object exists at the supplied path.</summary>
     public bool FileSystemObjectExists(string path, bool followSymlinks = false)
     {
@@ -360,15 +378,20 @@ public sealed class VirtualBoxGuestSession : IDisposable
 
     public void Dispose()
     {
-        IDisposable? lease; Action? callback; VirtualBoxGuestProcess[] processes; VirtualBoxGuestFile[] files;
+        IDisposable? lease; Action? callback; VirtualBoxGuestProcess[] processes; VirtualBoxGuestFile[] files; VirtualBoxGuestDirectory[] directories;
         lock (_sync)
         {
             lease = _lease; _lease = null; callback = _onDisposed; _onDisposed = null;
             processes = _processes.ToArray(); _processes.Clear();
             files = _files.ToArray(); _files.Clear();
+            directories = _directories.ToArray(); _directories.Clear();
         }
         if (lease is null) return;
         Exception? failure = null;
+        foreach (var directory in directories)
+        {
+            try { directory.Dispose(); } catch (Exception ex) { failure ??= ex; }
+        }
         foreach (var file in files)
         {
             try { file.Dispose(); } catch (Exception ex) { failure ??= ex; }

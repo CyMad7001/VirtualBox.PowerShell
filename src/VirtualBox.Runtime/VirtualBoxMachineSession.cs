@@ -221,6 +221,13 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     eventObject=>{var hr=eventObject.Type(out var type);return(hr,(int)type);},
                     eventTypes),
                 path,access,action,mode),
+            openDirectory: (s,path,filter)=>CreateGuestDirectory<VirtualBox.Interop.V6_1_4.IGuestSession,VirtualBox.Interop.V6_1_4.IGuestDirectory,VirtualBox.Interop.V6_1_4.IFsObjInfo>(s,
+                (session,p,f,flags)=>{var hr=session.DirectoryOpen(p,f,flags,out var directory);return(hr,directory);},
+                directory=>{var hr=directory.Read(out var info);return(hr,info);},
+                directory=>directory.Rewind(),directory=>directory.Close(),path,filter,
+                info=>new VirtualBoxGuestDirectoryEntry(
+                    ReadGuestBStr(()=>{var hr=info.Name(out var v);return(hr,v);},"IFsObjInfo.Name"),
+                    (VirtualBoxGuestFileSystemObjectType)ReadGuestValue(()=>{var hr=info.Type(out var v);return(hr,(int)v);},"IFsObjInfo.Type"))),
 
             scheduleEnvironmentVariable: (s,name,value)=>ExecuteGuestEnvironmentSet(s,(session,n,v)=>session.EnvironmentScheduleSet(n,v),name,value),
             unscheduleEnvironmentVariable: (s,name)=>ExecuteGuestEnvironmentUnset(s,(session,n)=>session.EnvironmentScheduleUnset(n),name),
@@ -363,6 +370,13 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     eventObject=>{var hr=eventObject.Type(out var type);return(hr,(int)type);},
                     eventTypes),
                 path,access,action,mode),
+            openDirectory: (s,path,filter)=>CreateGuestDirectory<VirtualBox.Interop.V7_0_6.IGuestSession,VirtualBox.Interop.V7_0_6.IGuestDirectory,VirtualBox.Interop.V7_0_6.IFsObjInfo>(s,
+                (session,p,f,flags)=>{var hr=session.DirectoryOpen(p,f,flags,out var directory);return(hr,directory);},
+                directory=>{var hr=directory.Read(out var info);return(hr,info);},
+                directory=>directory.Rewind(),directory=>directory.Close(),path,filter,
+                info=>new VirtualBoxGuestDirectoryEntry(
+                    ReadGuestBStr(()=>{var hr=info.Name(out var v);return(hr,v);},"IFsObjInfo.Name"),
+                    (VirtualBoxGuestFileSystemObjectType)ReadGuestValue(()=>{var hr=info.Type(out var v);return(hr,(int)v);},"IFsObjInfo.Type"))),
 
             scheduleEnvironmentVariable: (s,name,value)=>ExecuteGuestEnvironmentSet(s,(session,n,v)=>session.EnvironmentScheduleSet(n,v),name,value),
             unscheduleEnvironmentVariable: (s,name)=>ExecuteGuestEnvironmentUnset(s,(session,n)=>session.EnvironmentScheduleUnset(n),name),
@@ -505,6 +519,13 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     eventObject=>{var hr=eventObject.Type(out var type);return(hr,(int)type);},
                     eventTypes),
                 path,access,action,mode),
+            openDirectory: (s,path,filter)=>CreateGuestDirectory<VirtualBox.Interop.V7_1_8.IGuestSession,VirtualBox.Interop.V7_1_8.IGuestDirectory,VirtualBox.Interop.V7_1_8.IFsObjInfo>(s,
+                (session,p,f,flags)=>{var hr=session.DirectoryOpen(p,f,flags,out var directory);return(hr,directory);},
+                directory=>{var hr=directory.Read(out var info);return(hr,info);},
+                directory=>directory.Rewind(),directory=>directory.Close(),path,filter,
+                info=>new VirtualBoxGuestDirectoryEntry(
+                    ReadGuestBStr(()=>{var hr=info.Name(out var v);return(hr,v);},"IFsObjInfo.Name"),
+                    (VirtualBoxGuestFileSystemObjectType)ReadGuestValue(()=>{var hr=info.Type(out var v);return(hr,(int)v);},"IFsObjInfo.Type"))),
 
             scheduleEnvironmentVariable: (s,name,value)=>ExecuteGuestEnvironmentSet(s,(session,n,v)=>session.EnvironmentScheduleSet(n,v),name,value),
             unscheduleEnvironmentVariable: (s,name)=>ExecuteGuestEnvironmentUnset(s,(session,n)=>session.EnvironmentScheduleUnset(n),name),
@@ -647,6 +668,13 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     eventObject=>{var hr=eventObject.Type(out var type);return(hr,(int)type);},
                     eventTypes),
                 path,access,action,mode),
+            openDirectory: (s,path,filter)=>CreateGuestDirectory<VirtualBox.Interop.V7_2_24.IGuestSession,VirtualBox.Interop.V7_2_24.IGuestDirectory,VirtualBox.Interop.V7_2_24.IFsObjInfo>(s,
+                (session,p,f,flags)=>{var hr=session.DirectoryOpen(p,f,flags,out var directory);return(hr,directory);},
+                directory=>{var hr=directory.Read(out var info);return(hr,info);},
+                directory=>directory.Rewind(),directory=>directory.Close(),path,filter,
+                info=>new VirtualBoxGuestDirectoryEntry(
+                    ReadGuestBStr(()=>{var hr=info.Name(out var v);return(hr,v);},"IFsObjInfo.Name"),
+                    (VirtualBoxGuestFileSystemObjectType)ReadGuestValue(()=>{var hr=info.Type(out var v);return(hr,(int)v);},"IFsObjInfo.Type"))),
 
             scheduleEnvironmentVariable: (s,name,value)=>ExecuteGuestEnvironmentSet(s,(session,n,v)=>session.EnvironmentScheduleSet(n,v),name,value),
             unscheduleEnvironmentVariable: (s,name)=>ExecuteGuestEnvironmentUnset(s,(session,n)=>session.EnvironmentScheduleUnset(n),name),
@@ -723,7 +751,8 @@ public sealed class VirtualBoxMachineSession : IDisposable
         Action<TGuestSession,string,long>? setFileSize = null,
         Func<TGuestSession,string,long,uint,uint,byte[]>? readFileAt = null,
         Func<TGuestSession,string,long,byte[],uint,long>? writeFileAt = null,
-        Func<TGuestSession,string,VirtualBoxGuestFileAccessMode,VirtualBoxGuestFileOpenAction,uint,VirtualBoxGuestFile>? openFile = null) where TGuestSession:class
+        Func<TGuestSession,string,VirtualBoxGuestFileAccessMode,VirtualBoxGuestFileOpenAction,uint,VirtualBoxGuestFile>? openFile = null,
+        Func<TGuestSession,string,string,VirtualBoxGuestDirectory>? openDirectory = null) where TGuestSession:class
     {
         using var userValue=BStrHandle.Allocate(user);
         using var passwordValue=BStrHandle.Allocate(password);
@@ -762,7 +791,8 @@ public sealed class VirtualBoxMachineSession : IDisposable
             setFileSize is null ? null : (path,size)=>setFileSize(session.Value,path,size),
             readFileAt is null ? null : (path,offset,count,timeout)=>readFileAt(session.Value,path,offset,count,timeout),
             writeFileAt is null ? null : (path,offset,contents,timeout)=>writeFileAt(session.Value,path,offset,contents,timeout),
-            openFile is null ? null : (path,access,action,mode)=>openFile(session.Value,path,access,action,mode));
+            openFile is null ? null : (path,access,action,mode)=>openFile(session.Value,path,access,action,mode),
+            openDirectory is null ? null : (path,filter)=>openDirectory(session.Value,path,filter));
     }
 
     private static VirtualBoxGuestFileInformation ExecuteGuestFileInformation<TGuestSession,TInfo>(TGuestSession session,
@@ -1091,6 +1121,37 @@ public sealed class VirtualBoxMachineSession : IDisposable
         using var newValue=BStrHandle.Allocate(newPath);
         using var flags=ComSafeArrayMarshaller.CreateInt32Array(replace ? new[] { 1 } : Array.Empty<int>());
         HResult.ThrowIfFailed(rename(session,oldValue.DangerousGetHandle(),newValue.DangerousGetHandle(),flags.DangerousGetHandle()),"IGuestSession.FsObjRename");
+    }
+
+    private static VirtualBoxGuestDirectory CreateGuestDirectory<TGuestSession,TDirectory,TInfo>(
+        TGuestSession session, Func<TGuestSession,IntPtr,IntPtr,IntPtr,(int Result,IntPtr Pointer)> open,
+        Func<TDirectory,(int Result,IntPtr Pointer)> read, Func<TDirectory,int> rewind, Func<TDirectory,int> close,
+        string path, string filter, Func<TInfo,VirtualBoxGuestDirectoryEntry> create)
+        where TDirectory:class where TInfo:class
+    {
+        using var pathValue=BStrHandle.Allocate(path);
+        using var filterValue=BStrHandle.Allocate(filter);
+        using var flags=ComSafeArrayMarshaller.CreateInt32Array(Array.Empty<int>());
+        var opened=open(session,pathValue.DangerousGetHandle(),filterValue.DangerousGetHandle(),flags.DangerousGetHandle());
+        var directory=AdoptGuestInterface<TDirectory>(opened.Result,opened.Pointer,"IGuestSession.DirectoryOpen");
+        try
+        {
+            return new VirtualBoxGuestDirectory(directory,path,filter,
+                () =>
+                {
+                    var next=read(directory.Value);
+                    if(next.Result==unchecked((int)0x80BB0001))
+                    {
+                        if(next.Pointer!=IntPtr.Zero) using(var endOfDirectory=ComObjectLease<TInfo>.FromOwnedIUnknown(next.Pointer)) { }
+                        return null;
+                    }
+                    using var info=AdoptGuestInterface<TInfo>(next.Result,next.Pointer,"IDirectory.Read");
+                    return create(info.Value);
+                },
+                () => HResult.ThrowIfFailed(rewind(directory.Value),"IDirectory.Rewind"),
+                () => HResult.ThrowIfFailed(close(directory.Value),"IDirectory.Close"));
+        }
+        catch { directory.Dispose(); throw; }
     }
 
     private static IReadOnlyList<VirtualBoxGuestDirectoryEntry> ExecuteGuestDirectoryContents<TGuestSession,TDirectory,TInfo>(

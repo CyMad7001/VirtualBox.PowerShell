@@ -191,3 +191,10 @@ PowerShell exposes these operations as `Set-VBoxGuestEnvironmentVariable`, `Remo
 `VirtualBoxGuestFile.SubscribeEvents()` registers a listener with the open file's `IFile.EventSource`. By default it subscribes to `OnGuestFileStateChanged`, `OnGuestFileOffsetChanged`, `OnGuestFileRead`, `OnGuestFileWrite`, and `OnGuestFileSizeChanged`; callers may provide a non-empty, duplicate-free subset. `WaitForEvent(timeoutMilliseconds)` waits for one notification and returns an immutable `VirtualBoxGuestFileEvent` containing its event type, or null when the wait expires. The runtime acknowledges each received event with `IEventSource.EventProcessed` before returning the snapshot; detailed event payloads are not exposed by this initial notification surface.
 
 PowerShell exposes this through `Register-VBoxGuestFileEvent`, `Wait-VBoxGuestFileEvent`, and `Unregister-VBoxGuestFileEvent`. Dispose the subscription when finished. The owning `VirtualBoxGuestFile` also tracks subscriptions and unregisters/releases them before closing the underlying file handle, including when the parent guest session is disposed.
+
+
+## Persistent guest-directory handles
+
+`VirtualBoxGuestSession.OpenDirectory(path, filter)` opens a reusable directory handle instead of materialising the complete result set. `VirtualBoxGuestDirectory.ReadNext()` returns one immutable `VirtualBoxGuestDirectoryEntry`, or null at end of enumeration. `Read(maximumEntries)` reads a bounded batch, and `Rewind()` resets the cursor to the first matching entry. The handle exposes its requested `Path` and `Filter` and implements `IDisposable`/`Close()`.
+
+PowerShell provides `Open-VBoxGuestDirectory`, `Read-VBoxGuestDirectory`, `Reset-VBoxGuestDirectory`, and `Close-VBoxGuestDirectory`. The directory remains open between reads; callers should close it when finished. Its owning guest session tracks all open directory handles and disposes them before closing the session. The existing `GetDirectoryContents()` convenience method remains available for callers that prefer a fully materialised list.
