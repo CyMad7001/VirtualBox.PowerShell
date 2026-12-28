@@ -1543,7 +1543,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
         var result=get(session);
         using var values=ComSafeArrayHandle.FromOwned(result.Value);
         HResult.ThrowIfFailed(result.Result,"IGuestSession.MountPoints");
-        return ComSafeArrayMarshaller.ReadBstrArray(values).ToArray();
+        return new List<string>(ComSafeArrayMarshaller.ReadBstrArray(values));
     }
 
     private static VirtualBoxGuestPathStyle ReadGuestPathStyle<TGuestSession>(TGuestSession session,
