@@ -107,10 +107,6 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && runner.os == 'Windows' && inputs.release_family == '7.2'
         shell: pwsh
         run: ./tools/Test-RealVirtualBoxComInventory.ps1
-      - name: Verify runtime adapters against installed VirtualBox ${{ inputs.release_family }} family
-        if: github.event_name == 'workflow_dispatch' && runner.os == 'Windows'
-        shell: pwsh
-        run: ./tools/Test-RealVirtualBoxRuntime.ps1 -ReleaseFamily '${{ inputs.release_family }}'
       - name: Upload multi-version COM reconciliation evidence
         if: always() && runner.os == 'Windows'
         uses: actions/upload-artifact@v4
@@ -124,6 +120,41 @@ jobs:
             ${{ runner.temp }}/virtualbox-7.2.24-com-report.json
             ${{ runner.temp }}/virtualbox-7.2.24-com-inventory.json
             ${{ runner.temp }}/virtualbox-7.2.24-com-interop.g.cs
+            ${{ runner.temp }}/virtualbox-runtime-integration.trx
+            ${{ runner.temp }}/virtualbox-runtime-processes.json
+            ${{ runner.temp }}/virtualbox-runtime-machine-info.txt
+            ${{ runner.temp }}/virtualbox-runtime-vm-logs/**
+          if-no-files-found: ignore
+          retention-days: 14
+
+  virtualbox-runtime-integration:
+    name: Live VirtualBox runtime integration (Windows)
+    needs: build-and-test
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Restore
+        run: dotnet restore VirtualBox.PowerShell.sln
+      - name: Build integration test assemblies
+        run: dotnet build VirtualBox.PowerShell.sln --configuration Release --no-restore
+      - name: Install pinned VirtualBox and run live COM/runtime integration
+        shell: pwsh
+        env:
+          VIRTUALBOX_RELEASE_FAMILY: ${{ inputs.release_family || '7.2' }}
+        run: ./tools/Test-RealVirtualBoxRuntime.ps1 -ReleaseFamily $env:VIRTUALBOX_RELEASE_FAMILY
+      - name: Upload VirtualBox runtime diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: virtualbox-runtime-integration-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/virtualbox-msi-install.log
             ${{ runner.temp }}/virtualbox-runtime-integration.trx
             ${{ runner.temp }}/virtualbox-runtime-processes.json
             ${{ runner.temp }}/virtualbox-runtime-machine-info.txt
