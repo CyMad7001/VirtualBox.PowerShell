@@ -240,3 +240,11 @@ PowerShell exposes `-OutputOptions` on `Start-VBoxGuestProcess`, `Read-VBoxGuest
 
 
 `VirtualBoxGuestSession.WaitForAny` exposes `IGuestSession.WaitForArray` with typed `VirtualBoxGuestSessionWaitForFlag` values and a `VirtualBoxGuestSessionWaitResult`. Duplicate flags are removed; empty or undefined flag sets are rejected. PowerShell exposes this as `Wait-VBoxGuestSessionAny`.
+
+
+`VirtualBoxGuestSession.Id` and `ProtocolVersion` expose the session identifier and negotiated Guest Control protocol version. PowerShell surfaces these alongside the existing session snapshot through `Get-VBoxGuestSessionInformation`.
+
+
+### Guest-session identity
+
+`VirtualBoxGuestSession.Id` exposes the VirtualBox guest-session identifier, and `VirtualBoxGuestSession.ProtocolVersion` exposes the negotiated Guest Additions protocol version. Both are queried from the live session through the version-specific Main API adapter; access after disposal throws `ObjectDisposedException`.

@@ -44,6 +44,8 @@ public sealed class VirtualBoxGuestSession : IDisposable
     private readonly Action<IReadOnlyList<string>>? _setEnvironmentChanges;
     private readonly Func<uint, VirtualBoxGuestProcess>? _getProcess;
     private readonly Func<IReadOnlyList<VirtualBoxGuestSessionWaitForFlag>, uint, VirtualBoxGuestSessionWaitResult>? _waitForAny;
+    private readonly Func<uint>? _getId;
+    private readonly Func<uint>? _getProtocolVersion;
     private readonly Func<string, uint, uint, byte[]>? _readFile;
     private readonly Func<string, byte[], uint, uint, uint, long>? _writeFile;
     private readonly Action<string, long>? _setFileSize;
@@ -94,7 +96,8 @@ public sealed class VirtualBoxGuestSession : IDisposable
         Func<IReadOnlyList<string>>? getEnvironmentChanges = null,
         Action<IReadOnlyList<string>>? setEnvironmentChanges = null,
         Func<uint, VirtualBoxGuestProcess>? getProcess = null,
-        Func<IReadOnlyList<VirtualBoxGuestSessionWaitForFlag>, uint, VirtualBoxGuestSessionWaitResult>? waitForAny = null)
+        Func<IReadOnlyList<VirtualBoxGuestSessionWaitForFlag>, uint, VirtualBoxGuestSessionWaitResult>? waitForAny = null,
+        Func<uint>? getId = null, Func<uint>? getProtocolVersion = null)
     {
         _lease = lease ?? throw new ArgumentNullException(nameof(lease));
         _close = close ?? throw new ArgumentNullException(nameof(close));
@@ -129,6 +132,8 @@ public sealed class VirtualBoxGuestSession : IDisposable
         _setEnvironmentChanges = setEnvironmentChanges;
         _getProcess = getProcess;
         _waitForAny = waitForAny;
+        _getId = getId;
+        _getProtocolVersion = getProtocolVersion;
         _readFile = readFile;
         _writeFile = writeFile;
         _fileSystemObjectExists = fileSystemObjectExists;
@@ -187,6 +192,14 @@ public sealed class VirtualBoxGuestSession : IDisposable
     /// <summary>Gets the guest operating system path style.</summary>
     public VirtualBoxGuestPathStyle PathStyle
     { get { lock (_sync) { ThrowIfDisposed(); return (_getPathStyle ?? throw new NotSupportedException("Guest path-style queries are unavailable for this session."))(); } } }
+
+    /// <summary>Gets the VirtualBox identifier of this authenticated guest session.</summary>
+    public uint Id
+    { get { lock (_sync) { ThrowIfDisposed(); return (_getId ?? throw new NotSupportedException("Guest-session identifiers are unavailable for this session."))(); } } }
+
+    /// <summary>Gets the guest additions protocol version negotiated by this session.</summary>
+    public uint ProtocolVersion
+    { get { lock (_sync) { ThrowIfDisposed(); return (_getProtocolVersion ?? throw new NotSupportedException("Guest-session protocol versions are unavailable for this session."))(); } } }
 
     /// <summary>Reads the authenticated guest-session identity and status.</summary>
     public VirtualBoxGuestSessionInformation GetInformation()

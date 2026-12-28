@@ -1064,4 +1064,30 @@ public sealed class VirtualBoxGuestSessionTests
         Assert.Throws<ObjectDisposedException>(() => session.WaitForAny(new[] { VirtualBoxGuestSessionWaitForFlag.Start }));
     }
 
+
+    [Fact]
+    public void GuestSessionExposesIdAndProtocolVersionFromConfiguredCallbacks()
+    {
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("user", "", "session", 30, "Started"),
+            getId: () => 42, getProtocolVersion: () => 7);
+
+        Assert.Equal(42u, session.Id);
+        Assert.Equal(7u, session.ProtocolVersion);
+        session.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => _ = session.Id);
+        Assert.Throws<ObjectDisposedException>(() => _ = session.ProtocolVersion);
+    }
+
+    [Fact]
+    public void GuestSessionIdentityPropertiesRequireConfiguredCallbacks()
+    {
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("user", "", "session", 30, "Started"));
+
+        Assert.Throws<NotSupportedException>(() => _ = session.Id);
+        Assert.Throws<NotSupportedException>(() => _ = session.ProtocolVersion);
+        session.Dispose();
+    }
+
 }
