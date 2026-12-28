@@ -973,7 +973,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
             readFileAt is null ? null : (path,offset,count,timeout)=>readFileAt(session.Value,path,offset,count,timeout),
             writeFileAt is null ? null : (path,offset,contents,timeout)=>writeFileAt(session.Value,path,offset,contents,timeout),
             openFile is null ? null : (path,access,action,mode)=>openFile(session.Value,path,access,action,mode),
-            openDirectory is null ? null : (path,filter)=>openDirectory(session.Value,path,filter)),
+            openDirectory is null ? null : (path,filter)=>openDirectory(session.Value,path,filter),
             moveFileSystemObject: moveFileSystemObject is null ? null : (source,destination,options)=>moveFileSystemObject(session.Value,source,destination,options));
     }
 
