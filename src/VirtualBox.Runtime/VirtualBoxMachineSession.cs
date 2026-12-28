@@ -737,7 +737,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
     }
 
     private static string ExecuteGuestDirectoryCreateTemp<TGuestSession>(TGuestSession session,
-        Func<TGuestSession,IntPtr,uint,IntPtr,bool,(int Result,IntPtr Value)> create,
+        Func<TGuestSession,IntPtr,uint,IntPtr,int,(int Result,IntPtr Value)> create,
         string templateName,uint mode,string path,bool secure)
     {
         using var templateValue=BStrHandle.Allocate(templateName);
