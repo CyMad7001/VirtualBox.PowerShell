@@ -927,8 +927,8 @@ function Read-VBoxGuestFileAt {
         [Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxGuestSession]$Session,
         [Parameter(Mandatory=$true)][ValidateNotNullOrEmpty()][string]$Path,
         [Parameter(Mandatory=$true)][ValidateRange(0,[long]::MaxValue)][long]$Offset,
-        [Parameter(Mandatory=$true)][ValidateRange(0,[int]::MaxValue)][uint32]$Count,
-        [ValidateRange(0,[uint]::MaxValue)][uint32]$TimeoutMilliseconds = 30000
+        [Parameter(Mandatory=$true)][ValidateRange(0,2147483647)][uint32]$Count,
+        [ValidateRange(0,4294967295)][uint32]$TimeoutMilliseconds = 30000
     )
     process { $Session.ReadFileAt($Path, $Offset, $Count, $TimeoutMilliseconds) }
 }
@@ -940,7 +940,7 @@ function Write-VBoxGuestFileAt {
         [Parameter(Mandatory=$true)][ValidateNotNullOrEmpty()][string]$Path,
         [Parameter(Mandatory=$true)][ValidateRange(0,[long]::MaxValue)][long]$Offset,
         [Parameter(Mandatory=$true)][AllowEmptyCollection()][byte[]]$Contents,
-        [ValidateRange(0,[uint]::MaxValue)][uint32]$TimeoutMilliseconds = 30000
+        [ValidateRange(0,4294967295)][uint32]$TimeoutMilliseconds = 30000
     )
     process {
         if ($PSCmdlet.ShouldProcess($Path, "Write $($Contents.Length) bytes at offset $Offset")) {
