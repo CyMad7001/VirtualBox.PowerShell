@@ -212,7 +212,7 @@ public sealed class VirtualBoxGuestSessionTests
     public void GuestSessionCreatesAndRemovesDirectoriesAndFilesystemObjects()
     {
         string? created = null, removedDirectory = null, removedRecursive = null, removedObject = null;
-        uint createdMode = 0;
+        uint createdMode = 0; bool? createParents = null;
         var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
             () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"),
             createDirectory: (path, mode, parents) => { created = path; createdMode = mode; createParents = parents; },
@@ -222,7 +222,7 @@ public sealed class VirtualBoxGuestSessionTests
 
         session.CreateDirectory("/tmp/new");
         Assert.Equal("/tmp/new", created);
-        Assert.Equal(511u, createdMode);
+        Assert.Equal(511u, createdMode); Assert.Equal(false, createParents);
         session.CreateDirectory("/tmp/private", 448, createParents: true);
         Assert.Equal(true, createParents);
         Assert.Equal(448u, createdMode);
