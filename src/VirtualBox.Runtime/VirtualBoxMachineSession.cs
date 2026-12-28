@@ -149,7 +149,29 @@ public sealed class VirtualBoxMachineSession : IDisposable
             removeDirectory: (s,path)=>ExecuteGuestPath(s,(session,p)=>session.DirectoryRemove(p),path,"IGuestSession.DirectoryRemove"),
             removeDirectoryRecursive: (s,path)=>ExecuteGuestProgressOperation(s,
                 (session,p,flags)=>{var hr=session.DirectoryRemoveRecursive(p,flags,out var progress);return(hr,progress);},path,"IGuestSession.DirectoryRemoveRecursive"),
-            removeFileSystemObject: (s,path)=>ExecuteGuestPath(s,(session,p)=>session.FsObjRemove(p),path,"IGuestSession.FsObjRemove"));
+            removeFileSystemObject: (s,path)=>ExecuteGuestPath(s,(session,p)=>session.FsObjRemove(p),path,"IGuestSession.FsObjRemove"),
+            getFileInformation: (s,path,follow)=>ExecuteGuestFileInformation<VirtualBox.Interop.V6_1_4.IGuestSession,VirtualBox.Interop.V6_1_4.IFsObjInfo>(s,
+                (session,p,f)=>{var hr=session.FsObjQueryInfo(p,f,out var info);return(hr,info);},path,follow,
+                info=>new VirtualBoxGuestFileInformation(
+                    ReadGuestBStr(()=>{var hr=info.Name(out var v);return(hr,v);},"IFsObjInfo.Name"),
+                    (VirtualBoxGuestFileSystemObjectType)ReadGuestValue(()=>{var hr=info.Type(out var v);return(hr,(int)v);},"IFsObjInfo.Type"),
+                    ReadGuestBStr(()=>{var hr=info.FileAttributes(out var v);return(hr,v);},"IFsObjInfo.FileAttributes"),
+                    ReadGuestValue(()=>{var hr=info.ObjectSize(out var v);return(hr,v);},"IFsObjInfo.ObjectSize"),
+                    ReadGuestValue(()=>{var hr=info.AllocatedSize(out var v);return(hr,v);},"IFsObjInfo.AllocatedSize"),
+                    ReadGuestValue(()=>{var hr=info.AccessTime(out var v);return(hr,v);},"IFsObjInfo.AccessTime"),
+                    ReadGuestValue(()=>{var hr=info.BirthTime(out var v);return(hr,v);},"IFsObjInfo.BirthTime"),
+                    ReadGuestValue(()=>{var hr=info.ChangeTime(out var v);return(hr,v);},"IFsObjInfo.ChangeTime"),
+                    ReadGuestValue(()=>{var hr=info.ModificationTime(out var v);return(hr,v);},"IFsObjInfo.ModificationTime"),
+                    ReadGuestValue(()=>{var hr=info.UID(out var v);return(hr,v);},"IFsObjInfo.UID"),
+                    ReadGuestBStr(()=>{var hr=info.UserName(out var v);return(hr,v);},"IFsObjInfo.UserName"),
+                    ReadGuestValue(()=>{var hr=info.GID(out var v);return(hr,v);},"IFsObjInfo.GID"),
+                    ReadGuestBStr(()=>{var hr=info.GroupName(out var v);return(hr,v);},"IFsObjInfo.GroupName"),
+                    ReadGuestValue(()=>{var hr=info.NodeId(out var v);return(hr,v);},"IFsObjInfo.NodeId"),
+                    ReadGuestValue(()=>{var hr=info.NodeIdDevice(out var v);return(hr,v);},"IFsObjInfo.NodeIdDevice"),
+                    ReadGuestValue(()=>{var hr=info.HardLinks(out var v);return(hr,v);},"IFsObjInfo.HardLinks"),
+                    ReadGuestValue(()=>{var hr=info.DeviceNumber(out var v);return(hr,v);},"IFsObjInfo.DeviceNumber"),
+                    ReadGuestValue(()=>{var hr=info.GenerationId(out var v);return(hr,v);},"IFsObjInfo.GenerationId"),
+                    ReadGuestValue(()=>{var hr=info.UserFlags(out var v);return(hr,v);},"IFsObjInfo.UserFlags"))););
 
     private static VirtualBoxGuestSession CreateGuestSession(VirtualBox.Interop.V7_0_6.IGuest guest,string user,string password,string domain,string name) =>
         CreateGuestSessionCore<VirtualBox.Interop.V7_0_6.IGuest,VirtualBox.Interop.V7_0_6.IGuestSession>(guest,user,password,domain,name,
@@ -179,7 +201,29 @@ public sealed class VirtualBoxMachineSession : IDisposable
             removeDirectory: (s,path)=>ExecuteGuestPath(s,(session,p)=>session.DirectoryRemove(p),path,"IGuestSession.DirectoryRemove"),
             removeDirectoryRecursive: (s,path)=>ExecuteGuestProgressOperation(s,
                 (session,p,flags)=>{var hr=session.DirectoryRemoveRecursive(p,flags,out var progress);return(hr,progress);},path,"IGuestSession.DirectoryRemoveRecursive"),
-            removeFileSystemObject: (s,path)=>ExecuteGuestPath(s,(session,p)=>session.FsObjRemove(p),path,"IGuestSession.FsObjRemove"));
+            removeFileSystemObject: (s,path)=>ExecuteGuestPath(s,(session,p)=>session.FsObjRemove(p),path,"IGuestSession.FsObjRemove"),
+            getFileInformation: (s,path,follow)=>ExecuteGuestFileInformation<VirtualBox.Interop.V7_0_6.IGuestSession,VirtualBox.Interop.V7_0_6.IFsObjInfo>(s,
+                (session,p,f)=>{var hr=session.FsObjQueryInfo(p,f,out var info);return(hr,info);},path,follow,
+                info=>new VirtualBoxGuestFileInformation(
+                    ReadGuestBStr(()=>{var hr=info.Name(out var v);return(hr,v);},"IFsObjInfo.Name"),
+                    (VirtualBoxGuestFileSystemObjectType)ReadGuestValue(()=>{var hr=info.Type(out var v);return(hr,(int)v);},"IFsObjInfo.Type"),
+                    ReadGuestBStr(()=>{var hr=info.FileAttributes(out var v);return(hr,v);},"IFsObjInfo.FileAttributes"),
+                    ReadGuestValue(()=>{var hr=info.ObjectSize(out var v);return(hr,v);},"IFsObjInfo.ObjectSize"),
+                    ReadGuestValue(()=>{var hr=info.AllocatedSize(out var v);return(hr,v);},"IFsObjInfo.AllocatedSize"),
+                    ReadGuestValue(()=>{var hr=info.AccessTime(out var v);return(hr,v);},"IFsObjInfo.AccessTime"),
+                    ReadGuestValue(()=>{var hr=info.BirthTime(out var v);return(hr,v);},"IFsObjInfo.BirthTime"),
+                    ReadGuestValue(()=>{var hr=info.ChangeTime(out var v);return(hr,v);},"IFsObjInfo.ChangeTime"),
+                    ReadGuestValue(()=>{var hr=info.ModificationTime(out var v);return(hr,v);},"IFsObjInfo.ModificationTime"),
+                    ReadGuestValue(()=>{var hr=info.UID(out var v);return(hr,v);},"IFsObjInfo.UID"),
+                    ReadGuestBStr(()=>{var hr=info.UserName(out var v);return(hr,v);},"IFsObjInfo.UserName"),
+                    ReadGuestValue(()=>{var hr=info.GID(out var v);return(hr,v);},"IFsObjInfo.GID"),
+                    ReadGuestBStr(()=>{var hr=info.GroupName(out var v);return(hr,v);},"IFsObjInfo.GroupName"),
+                    ReadGuestValue(()=>{var hr=info.NodeId(out var v);return(hr,v);},"IFsObjInfo.NodeId"),
+                    ReadGuestValue(()=>{var hr=info.NodeIdDevice(out var v);return(hr,v);},"IFsObjInfo.NodeIdDevice"),
+                    ReadGuestValue(()=>{var hr=info.HardLinks(out var v);return(hr,v);},"IFsObjInfo.HardLinks"),
+                    ReadGuestValue(()=>{var hr=info.DeviceNumber(out var v);return(hr,v);},"IFsObjInfo.DeviceNumber"),
+                    ReadGuestValue(()=>{var hr=info.GenerationId(out var v);return(hr,v);},"IFsObjInfo.GenerationId"),
+                    ReadGuestValue(()=>{var hr=info.UserFlags(out var v);return(hr,v);},"IFsObjInfo.UserFlags"))););
 
     private static VirtualBoxGuestSession CreateGuestSession(VirtualBox.Interop.V7_1_8.IGuest guest,string user,string password,string domain,string name) =>
         CreateGuestSessionCore<VirtualBox.Interop.V7_1_8.IGuest,VirtualBox.Interop.V7_1_8.IGuestSession>(guest,user,password,domain,name,
@@ -209,7 +253,29 @@ public sealed class VirtualBoxMachineSession : IDisposable
             removeDirectory: (s,path)=>ExecuteGuestPath(s,(session,p)=>session.DirectoryRemove(p),path,"IGuestSession.DirectoryRemove"),
             removeDirectoryRecursive: (s,path)=>ExecuteGuestProgressOperation(s,
                 (session,p,flags)=>{var hr=session.DirectoryRemoveRecursive(p,flags,out var progress);return(hr,progress);},path,"IGuestSession.DirectoryRemoveRecursive"),
-            removeFileSystemObject: (s,path)=>ExecuteGuestPath(s,(session,p)=>session.FsObjRemove(p),path,"IGuestSession.FsObjRemove"));
+            removeFileSystemObject: (s,path)=>ExecuteGuestPath(s,(session,p)=>session.FsObjRemove(p),path,"IGuestSession.FsObjRemove"),
+            getFileInformation: (s,path,follow)=>ExecuteGuestFileInformation<VirtualBox.Interop.V7_1_8.IGuestSession,VirtualBox.Interop.V7_1_8.IFsObjInfo>(s,
+                (session,p,f)=>{var hr=session.FsObjQueryInfo(p,f,out var info);return(hr,info);},path,follow,
+                info=>new VirtualBoxGuestFileInformation(
+                    ReadGuestBStr(()=>{var hr=info.Name(out var v);return(hr,v);},"IFsObjInfo.Name"),
+                    (VirtualBoxGuestFileSystemObjectType)ReadGuestValue(()=>{var hr=info.Type(out var v);return(hr,(int)v);},"IFsObjInfo.Type"),
+                    ReadGuestBStr(()=>{var hr=info.FileAttributes(out var v);return(hr,v);},"IFsObjInfo.FileAttributes"),
+                    ReadGuestValue(()=>{var hr=info.ObjectSize(out var v);return(hr,v);},"IFsObjInfo.ObjectSize"),
+                    ReadGuestValue(()=>{var hr=info.AllocatedSize(out var v);return(hr,v);},"IFsObjInfo.AllocatedSize"),
+                    ReadGuestValue(()=>{var hr=info.AccessTime(out var v);return(hr,v);},"IFsObjInfo.AccessTime"),
+                    ReadGuestValue(()=>{var hr=info.BirthTime(out var v);return(hr,v);},"IFsObjInfo.BirthTime"),
+                    ReadGuestValue(()=>{var hr=info.ChangeTime(out var v);return(hr,v);},"IFsObjInfo.ChangeTime"),
+                    ReadGuestValue(()=>{var hr=info.ModificationTime(out var v);return(hr,v);},"IFsObjInfo.ModificationTime"),
+                    ReadGuestValue(()=>{var hr=info.UID(out var v);return(hr,v);},"IFsObjInfo.UID"),
+                    ReadGuestBStr(()=>{var hr=info.UserName(out var v);return(hr,v);},"IFsObjInfo.UserName"),
+                    ReadGuestValue(()=>{var hr=info.GID(out var v);return(hr,v);},"IFsObjInfo.GID"),
+                    ReadGuestBStr(()=>{var hr=info.GroupName(out var v);return(hr,v);},"IFsObjInfo.GroupName"),
+                    ReadGuestValue(()=>{var hr=info.NodeId(out var v);return(hr,v);},"IFsObjInfo.NodeId"),
+                    ReadGuestValue(()=>{var hr=info.NodeIdDevice(out var v);return(hr,v);},"IFsObjInfo.NodeIdDevice"),
+                    ReadGuestValue(()=>{var hr=info.HardLinks(out var v);return(hr,v);},"IFsObjInfo.HardLinks"),
+                    ReadGuestValue(()=>{var hr=info.DeviceNumber(out var v);return(hr,v);},"IFsObjInfo.DeviceNumber"),
+                    ReadGuestValue(()=>{var hr=info.GenerationId(out var v);return(hr,v);},"IFsObjInfo.GenerationId"),
+                    ReadGuestValue(()=>{var hr=info.UserFlags(out var v);return(hr,v);},"IFsObjInfo.UserFlags"))););
 
     private static VirtualBoxGuestSession CreateGuestSession(VirtualBox.Interop.V7_2_24.IGuest guest,string user,string password,string domain,string name) =>
         CreateGuestSessionCore<VirtualBox.Interop.V7_2_24.IGuest,VirtualBox.Interop.V7_2_24.IGuestSession>(guest,user,password,domain,name,
@@ -239,7 +305,29 @@ public sealed class VirtualBoxMachineSession : IDisposable
             removeDirectory: (s,path)=>ExecuteGuestPath(s,(session,p)=>session.DirectoryRemove(p),path,"IGuestSession.DirectoryRemove"),
             removeDirectoryRecursive: (s,path)=>ExecuteGuestProgressOperation(s,
                 (session,p,flags)=>{var hr=session.DirectoryRemoveRecursive(p,flags,out var progress);return(hr,progress);},path,"IGuestSession.DirectoryRemoveRecursive"),
-            removeFileSystemObject: (s,path)=>ExecuteGuestPath(s,(session,p)=>session.FsObjRemove(p),path,"IGuestSession.FsObjRemove"));
+            removeFileSystemObject: (s,path)=>ExecuteGuestPath(s,(session,p)=>session.FsObjRemove(p),path,"IGuestSession.FsObjRemove"),
+            getFileInformation: (s,path,follow)=>ExecuteGuestFileInformation<VirtualBox.Interop.V7_2_24.IGuestSession,VirtualBox.Interop.V7_2_24.IFsObjInfo>(s,
+                (session,p,f)=>{var hr=session.FsObjQueryInfo(p,f,out var info);return(hr,info);},path,follow,
+                info=>new VirtualBoxGuestFileInformation(
+                    ReadGuestBStr(()=>{var hr=info.Name(out var v);return(hr,v);},"IFsObjInfo.Name"),
+                    (VirtualBoxGuestFileSystemObjectType)ReadGuestValue(()=>{var hr=info.Type(out var v);return(hr,(int)v);},"IFsObjInfo.Type"),
+                    ReadGuestBStr(()=>{var hr=info.FileAttributes(out var v);return(hr,v);},"IFsObjInfo.FileAttributes"),
+                    ReadGuestValue(()=>{var hr=info.ObjectSize(out var v);return(hr,v);},"IFsObjInfo.ObjectSize"),
+                    ReadGuestValue(()=>{var hr=info.AllocatedSize(out var v);return(hr,v);},"IFsObjInfo.AllocatedSize"),
+                    ReadGuestValue(()=>{var hr=info.AccessTime(out var v);return(hr,v);},"IFsObjInfo.AccessTime"),
+                    ReadGuestValue(()=>{var hr=info.BirthTime(out var v);return(hr,v);},"IFsObjInfo.BirthTime"),
+                    ReadGuestValue(()=>{var hr=info.ChangeTime(out var v);return(hr,v);},"IFsObjInfo.ChangeTime"),
+                    ReadGuestValue(()=>{var hr=info.ModificationTime(out var v);return(hr,v);},"IFsObjInfo.ModificationTime"),
+                    ReadGuestValue(()=>{var hr=info.UID(out var v);return(hr,v);},"IFsObjInfo.UID"),
+                    ReadGuestBStr(()=>{var hr=info.UserName(out var v);return(hr,v);},"IFsObjInfo.UserName"),
+                    ReadGuestValue(()=>{var hr=info.GID(out var v);return(hr,v);},"IFsObjInfo.GID"),
+                    ReadGuestBStr(()=>{var hr=info.GroupName(out var v);return(hr,v);},"IFsObjInfo.GroupName"),
+                    ReadGuestValue(()=>{var hr=info.NodeId(out var v);return(hr,v);},"IFsObjInfo.NodeId"),
+                    ReadGuestValue(()=>{var hr=info.NodeIdDevice(out var v);return(hr,v);},"IFsObjInfo.NodeIdDevice"),
+                    ReadGuestValue(()=>{var hr=info.HardLinks(out var v);return(hr,v);},"IFsObjInfo.HardLinks"),
+                    ReadGuestValue(()=>{var hr=info.DeviceNumber(out var v);return(hr,v);},"IFsObjInfo.DeviceNumber"),
+                    ReadGuestValue(()=>{var hr=info.GenerationId(out var v);return(hr,v);},"IFsObjInfo.GenerationId"),
+                    ReadGuestValue(()=>{var hr=info.UserFlags(out var v);return(hr,v);},"IFsObjInfo.UserFlags"))););
 
     private static VirtualBoxGuestSession CreateGuestSessionCore<TGuest,TGuestSession>(TGuest guest,string user,string password,string domain,string name,
         Func<TGuest,IntPtr,IntPtr,IntPtr,IntPtr,(int Result,IntPtr Pointer)> create,Func<TGuestSession,int> close,
@@ -256,7 +344,8 @@ public sealed class VirtualBoxMachineSession : IDisposable
         Action<TGuestSession,string,uint>? createDirectory = null,
         Action<TGuestSession,string>? removeDirectory = null,
         Action<TGuestSession,string>? removeDirectoryRecursive = null,
-        Action<TGuestSession,string>? removeFileSystemObject = null) where TGuestSession:class
+        Action<TGuestSession,string>? removeFileSystemObject = null,
+        Func<TGuestSession,string,bool,VirtualBoxGuestFileInformation>? getFileInformation = null) where TGuestSession:class
     {
         using var userValue=BStrHandle.Allocate(user);
         using var passwordValue=BStrHandle.Allocate(password);
@@ -277,7 +366,33 @@ public sealed class VirtualBoxMachineSession : IDisposable
             createDirectory is null ? null : (path,mode)=>createDirectory(session.Value,path,mode),
             removeDirectory is null ? null : path=>removeDirectory(session.Value,path),
             removeDirectoryRecursive is null ? null : path=>removeDirectoryRecursive(session.Value,path),
-            removeFileSystemObject is null ? null : path=>removeFileSystemObject(session.Value,path));
+            removeFileSystemObject is null ? null : path=>removeFileSystemObject(session.Value,path),
+            getFileInformation is null ? null : (path,follow)=>getFileInformation(session.Value,path,follow));
+    }
+
+    private static VirtualBoxGuestFileInformation ExecuteGuestFileInformation<TGuestSession,TInfo>(TGuestSession session,
+        Func<TGuestSession,IntPtr,int,(int Result,IntPtr Pointer)> query,string path,bool followSymlinks,
+        Func<TInfo,VirtualBoxGuestFileInformation> create) where TInfo:class
+    {
+        using var pathValue=BStrHandle.Allocate(path);
+        var result=query(session,pathValue.DangerousGetHandle(),followSymlinks?1:0);
+        using var info=AdoptGuestInterface<TInfo>(result.Result,result.Pointer,"IGuestSession.FsObjQueryInfo");
+        return create(info.Value);
+    }
+
+    private static string ReadGuestBStr(Func<(int Result,IntPtr Value)> getter,string operation)
+    {
+        var result=getter();
+        using var value=BStrHandle.FromOwned(result.Value);
+        HResult.ThrowIfFailed(result.Result,operation);
+        return value.ToManagedString() ?? string.Empty;
+    }
+
+    private static TValue ReadGuestValue<TValue>(Func<(int Result,TValue Value)> getter,string operation)
+    {
+        var result=getter();
+        HResult.ThrowIfFailed(result.Result,operation);
+        return result.Value;
     }
 
     private static void ExecuteGuestDirectoryCreate<TGuestSession>(TGuestSession session,

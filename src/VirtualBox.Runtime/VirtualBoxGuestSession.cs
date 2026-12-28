@@ -23,6 +23,7 @@ public sealed class VirtualBoxGuestSession : IDisposable
     private readonly Action<string>? _removeDirectory;
     private readonly Action<string>? _removeDirectoryRecursive;
     private readonly Action<string>? _removeFileSystemObject;
+    private readonly Func<string, bool, VirtualBoxGuestFileInformation>? _getFileInformation;
     private Action? _onDisposed;
 
     internal VirtualBoxGuestSession(IDisposable lease, Action close,
@@ -31,7 +32,8 @@ public sealed class VirtualBoxGuestSession : IDisposable
         Func<string, string[], string?, uint, VirtualBoxGuestProcess>? startProcess = null,
         Action<string, string>? copyFileFromGuest = null, Action<string, string>? copyFileToGuest = null,
         Action<string, uint>? createDirectory = null, Action<string>? removeDirectory = null,
-        Action<string>? removeDirectoryRecursive = null, Action<string>? removeFileSystemObject = null)
+        Action<string>? removeDirectoryRecursive = null, Action<string>? removeFileSystemObject = null,
+        Func<string, bool, VirtualBoxGuestFileInformation>? getFileInformation = null)
     {
         _lease = lease ?? throw new ArgumentNullException(nameof(lease));
         _close = close ?? throw new ArgumentNullException(nameof(close));
@@ -47,6 +49,7 @@ public sealed class VirtualBoxGuestSession : IDisposable
         _removeDirectory = removeDirectory;
         _removeDirectoryRecursive = removeDirectoryRecursive;
         _removeFileSystemObject = removeFileSystemObject;
+        _getFileInformation = getFileInformation;
     }
 
     /// <summary>Reads the authenticated guest-session identity and status.</summary>
@@ -142,6 +145,13 @@ public sealed class VirtualBoxGuestSession : IDisposable
     {
         if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("A guest filesystem path is required.", nameof(path));
         lock (_sync) { ThrowIfDisposed(); (_removeFileSystemObject ?? throw new NotSupportedException("Guest filesystem-object removal is unavailable for this session."))(path); }
+    }
+
+    /// <summary>Gets guest filesystem metadata for a file or other filesystem object.</summary>
+    public VirtualBoxGuestFileInformation GetFileInformation(string path, bool followSymlinks = true)
+    {
+        if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("A guest filesystem path is required.", nameof(path));
+        lock (_sync) { ThrowIfDisposed(); return (_getFileInformation ?? throw new NotSupportedException("Guest filesystem metadata queries are unavailable for this session."))(path, followSymlinks); }
     }
 
     private void ThrowIfDisposed()

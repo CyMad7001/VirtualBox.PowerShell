@@ -247,4 +247,84 @@ public sealed class VirtualBoxGuestSessionTests
         session.Dispose();
     }
 
+    [Fact]
+    public void AllSupportedReleaseContractsExposeGuestFilesystemObjectInformation()
+    {
+        AssertFileInformation(typeof(VirtualBox.Interop.V6_1_4.IGuestSession), typeof(VirtualBox.Interop.V6_1_4.IFsObjInfo));
+        AssertFileInformation(typeof(VirtualBox.Interop.V7_0_6.IGuestSession), typeof(VirtualBox.Interop.V7_0_6.IFsObjInfo));
+        AssertFileInformation(typeof(VirtualBox.Interop.V7_1_8.IGuestSession), typeof(VirtualBox.Interop.V7_1_8.IFsObjInfo));
+        AssertFileInformation(typeof(VirtualBox.Interop.V7_2_24.IGuestSession), typeof(VirtualBox.Interop.V7_2_24.IFsObjInfo));
+    }
+
+    private static void AssertFileInformation(Type guestSession, Type info)
+    {
+        var query = guestSession.GetMethod("FsObjQueryInfo", new[] { typeof(IntPtr), typeof(int), typeof(IntPtr).MakeByRefType() });
+        Assert.NotNull(query);
+        Assert.Equal(typeof(int), query!.ReturnType);
+        Assert.Equal(new Guid("081fc833-c6fa-430e-6020-6a505d086387"), info.GUID);
+        AssertInfoGetter(info, "Name", typeof(IntPtr));
+        var fsObjType = info.Assembly.GetType(info.Namespace + ".FsObjType")!;
+        AssertInfoGetter(info, "Type", fsObjType);
+        var expectedTypes = new[] { "Unknown", "Fifo", "CharacterDevice", "Directory", "BlockDevice", "File", "SymbolicLink", "Socket", "WhiteOut" };
+        for (var index = 0; index < expectedTypes.Length; index++)
+            Assert.Equal(index + 1, Convert.ToInt32(Enum.Parse(fsObjType, expectedTypes[index])));
+        AssertInfoGetter(info, "FileAttributes", typeof(IntPtr));
+        foreach (var name in new[] { "ObjectSize", "AllocatedSize", "AccessTime", "BirthTime", "ChangeTime", "ModificationTime", "NodeId" }) AssertInfoGetter(info, name, typeof(long));
+        foreach (var name in new[] { "UID", "GID" }) AssertInfoGetter(info, name, typeof(int));
+        foreach (var name in new[] { "UserName", "GroupName" }) AssertInfoGetter(info, name, typeof(IntPtr));
+        foreach (var name in new[] { "NodeIdDevice", "HardLinks", "DeviceNumber", "GenerationId", "UserFlags" }) AssertInfoGetter(info, name, typeof(uint));
+    }
+
+    private static void AssertInfoGetter(Type info, string name, Type valueType)
+    {
+        var method = info.GetMethod(name, new[] { valueType.MakeByRefType() });
+        Assert.NotNull(method);
+        Assert.Equal(typeof(int), method!.ReturnType);
+    }
+
+    [Fact]
+    public void GuestFileInformationDtoIsImmutableAndPreservesMetadata()
+    {
+        var info = new VirtualBoxGuestFileInformation("sample.txt", VirtualBoxGuestFileSystemObjectType.File,
+            "ReadOnly", 123, 128, 1, 2, 3, 4, 1000, "guest", 100, "users", 42, 7, 1, 8, 9, 10);
+        Assert.Equal("sample.txt", info.Name);
+        Assert.Equal(VirtualBoxGuestFileSystemObjectType.File, info.Type);
+        Assert.Equal(123L, info.ObjectSize);
+        Assert.Equal(128L, info.AllocatedSize);
+        Assert.Equal(1000, info.UserId);
+        Assert.Equal("guest", info.UserName);
+        Assert.Equal(100, info.GroupId);
+        Assert.Equal("users", info.GroupName);
+        Assert.Equal(42L, info.NodeId);
+        Assert.Null(typeof(VirtualBoxGuestFileInformation).GetProperty(nameof(VirtualBoxGuestFileInformation.Name))!.SetMethod);
+    }
+
+    [Fact]
+    public void GuestSessionGetsFilesystemInformationWithRequestedSymlinkBehavior()
+    {
+        var expected = new VirtualBoxGuestFileInformation("file.txt", VirtualBoxGuestFileSystemObjectType.File,
+            "", 64, 64, 10, 11, 12, 13, 1000, "user", 100, "group", 21, 2, 1, 3, 4, 5);
+        string? capturedPath = null;
+        bool capturedFollow = true;
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"),
+            getFileInformation: (path, follow) => { capturedPath = path; capturedFollow = follow; return expected; });
+        Assert.Same(expected, session.GetFileInformation("/tmp/file.txt", followSymlinks: false));
+        Assert.Equal("/tmp/file.txt", capturedPath);
+        Assert.False(capturedFollow);
+        Assert.Same(expected, session.GetFileInformation("/tmp/file.txt"));
+        Assert.True(capturedFollow);
+        session.Dispose();
+    }
+
+    [Fact]
+    public void GuestSessionFileInformationValidatesPathAndCapability()
+    {
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"));
+        Assert.Throws<ArgumentException>(() => session.GetFileInformation(" "));
+        Assert.Throws<NotSupportedException>(() => session.GetFileInformation("/tmp/file"));
+        session.Dispose();
+    }
+
 }

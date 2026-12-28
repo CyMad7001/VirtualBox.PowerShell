@@ -36,7 +36,7 @@ The session must remain open for the duration of the query. Disposing the guest 
 
 ## Guest process execution
 
-`VirtualBoxGuestSession.StartProcess()` launches a guest executable with an argument array (each argument is passed separately, not shell-concatenated) and returns an owned `VirtualBoxGuestProcess` handle. The handle exposes the guest PID, VirtualBox process status, exit code, `WaitForExit(timeoutMilliseconds)`, and `Terminate()`. Keep the guest session open while the process is active, and dispose the process handle when it is no longer needed.
+`VirtualBoxGuestSession.StartProcess()` launches a guest executable with an argument array (each argument is passed separately, not shell-concatenated) and returns an owned `VirtualBoxGuestProcess` handle. The handle exposes the guest PID, VirtualBox process status, exit code, `WaitForExit(timeoutMilliseconds)`, and `Terminate()`. Keep the guest session open while the process is active, and dispose the process handle when it is no longer needed; disposing the parent guest session also disposes process handles created by that session.
 
 PowerShell exposes process creation as `Start-VBoxGuestProcess`, with `-WhatIf` and `-Confirm` support:
 
@@ -72,4 +72,15 @@ PowerShell exposes `New-VBoxGuestDirectory`, `Remove-VBoxGuestDirectory` (with `
 New-VBoxGuestDirectory -Session $guestSession -Path '/tmp/work' -WhatIf
 Remove-VBoxGuestDirectory -Session $guestSession -Path '/tmp/old-work' -Recurse -WhatIf
 Remove-VBoxGuestFileSystemObject -Session $guestSession -Path '/tmp/work/result.txt' -WhatIf
+```
+
+## Guest filesystem metadata
+
+`GetFileInformation(path, followSymlinks)` queries metadata for a guest filesystem object using `FsObjQueryInfo`. The immutable `VirtualBoxGuestFileInformation` snapshot includes object type, name, file attributes, logical and allocated sizes, raw VirtualBox access/birth/change/modification time values, user/group IDs and names, node/device identifiers, hard-link count, generation ID and user flags. Timestamp values are preserved as the raw `long` values returned by the VirtualBox API; the SDK does not reinterpret their epoch or units.
+
+PowerShell exposes `Get-VBoxGuestFileInformation`; use `-NoFollowSymlinks` to query the link itself rather than its target.
+
+```powershell
+Get-VBoxGuestFileInformation -Session $guestSession -Path '/var/log/app.log'
+Get-VBoxGuestFileInformation -Session $guestSession -Path '/var/log/current' -NoFollowSymlinks
 ```
