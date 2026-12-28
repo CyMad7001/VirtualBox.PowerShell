@@ -616,6 +616,77 @@ public sealed class VirtualBoxGuestSessionTests
     }
 
     [Fact]
+    public void PersistentGuestFileHandleSupportsSequentialIoSeekAndSize()
+    {
+        var events = new List<string>(); long position = 0; long size = 0;
+        var written = new List<byte>();
+        var file = new VirtualBoxGuestFile(new DisposableProbe(), () => events.Add("close"),
+            (count, timeout) => { events.Add("read:" + count); return new byte[] { 4, 5 }; },
+            (bytes, timeout) => { var take = Math.Min(1, bytes.Length); for (var i = 0; i < take; i++) written.Add(bytes[i]); position += take; return (uint)take; },
+            (offset, origin) => { position = origin == VirtualBoxGuestFileSeekOrigin.Begin ? offset : origin == VirtualBoxGuestFileSeekOrigin.Current ? position + offset : size + offset; return position; },
+            () => size,
+            value => { size = value; });
+        Assert.Equal(new byte[] { 4, 5 }, file.Read(2));
+        Assert.Equal(3L, file.Write(new byte[] { 1, 2, 3 }, bufferSize: 2));
+        Assert.Equal(new byte[] { 1, 2, 3 }, written);
+        Assert.Equal(20L, file.Seek(20));
+        Assert.Equal(24L, file.Seek(4, VirtualBoxGuestFileSeekOrigin.Current));
+        file.SetSize(100); Assert.Equal(100L, file.GetSize());
+        Assert.Equal(80L, file.Seek(-20, VirtualBoxGuestFileSeekOrigin.End));
+        file.Dispose(); file.Dispose();
+        Assert.Equal(new[] { "read:2", "close" }, events);
+        Assert.Throws<ObjectDisposedException>(() => file.Read(1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => file.SetSize(-1));
+    }
+
+    [Fact]
+    public void GuestSessionClosesOpenFileHandlesBeforeClosingGuestSession()
+    {
+        var events = new List<string>(); var lease = new DisposableProbe();
+        string? openedPath = null; var openedAccess = VirtualBoxGuestFileAccessMode.ReadOnly;
+        var openedAction = VirtualBoxGuestFileOpenAction.CreateNew; uint openedMode = 99;
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => events.Add("session-close"),
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"),
+            openFile: (path, access, action, mode) => { openedPath = path; openedAccess = access; openedAction = action; openedMode = mode; return new VirtualBoxGuestFile(lease,
+                () => events.Add("file-close"), (_, _) => Array.Empty<byte>(), (_, _) => 0,
+                (_, _) => 0, () => 0, _ => { }); });
+        var file = session.OpenFile("/tmp/data");
+        Assert.Equal("/tmp/data", openedPath);
+        Assert.Equal(VirtualBoxGuestFileAccessMode.ReadWrite, openedAccess);
+        Assert.Equal(VirtualBoxGuestFileOpenAction.OpenExisting, openedAction);
+        Assert.Equal(0u, openedMode);
+        session.Dispose(); session.Dispose();
+        Assert.Equal(new[] { "file-close", "session-close" }, events);
+        Assert.Equal(1, lease.DisposeCount);
+        Assert.Throws<ObjectDisposedException>(() => file.GetSize());
+    }
+
+    [Fact]
+    public void PersistentGuestFileOpenAndIoContractsMatchAllSupportedReleases()
+    {
+        AssertGuestFileContract(typeof(VirtualBox.Interop.V6_1_4.IGuestSession), typeof(VirtualBox.Interop.V6_1_4.IGuestFile), typeof(VirtualBox.Interop.V6_1_4.IFile), typeof(VirtualBox.Interop.V6_1_4.FileAccessMode), typeof(VirtualBox.Interop.V6_1_4.FileOpenAction), typeof(VirtualBox.Interop.V6_1_4.FileSeekOrigin));
+        AssertGuestFileContract(typeof(VirtualBox.Interop.V7_0_6.IGuestSession), typeof(VirtualBox.Interop.V7_0_6.IGuestFile), typeof(VirtualBox.Interop.V7_0_6.IFile), typeof(VirtualBox.Interop.V7_0_6.FileAccessMode), typeof(VirtualBox.Interop.V7_0_6.FileOpenAction), typeof(VirtualBox.Interop.V7_0_6.FileSeekOrigin));
+        AssertGuestFileContract(typeof(VirtualBox.Interop.V7_1_8.IGuestSession), typeof(VirtualBox.Interop.V7_1_8.IGuestFile), typeof(VirtualBox.Interop.V7_1_8.IFile), typeof(VirtualBox.Interop.V7_1_8.FileAccessMode), typeof(VirtualBox.Interop.V7_1_8.FileOpenAction), typeof(VirtualBox.Interop.V7_1_8.FileSeekOrigin));
+        AssertGuestFileContract(typeof(VirtualBox.Interop.V7_2_24.IGuestSession), typeof(VirtualBox.Interop.V7_2_24.IGuestFile), typeof(VirtualBox.Interop.V7_2_24.IFile), typeof(VirtualBox.Interop.V7_2_24.FileAccessMode), typeof(VirtualBox.Interop.V7_2_24.FileOpenAction), typeof(VirtualBox.Interop.V7_2_24.FileSeekOrigin));
+    }
+
+    private static void AssertGuestFileContract(Type session, Type guestFile, Type file, Type access, Type action, Type origin)
+    {
+        Assert.Contains(file, guestFile.GetInterfaces());
+        var open = session.GetMethod("FileOpen", new[] { typeof(IntPtr), access, action, typeof(uint), typeof(IntPtr).MakeByRefType() });
+        Assert.NotNull(open); Assert.Equal(typeof(int), open!.ReturnType);
+        Assert.Equal(typeof(int), file.GetMethod("Read", new[] { typeof(uint), typeof(uint), typeof(IntPtr).MakeByRefType() })!.ReturnType);
+        Assert.Equal(typeof(int), file.GetMethod("Write", new[] { typeof(IntPtr), typeof(uint), typeof(uint).MakeByRefType() })!.ReturnType);
+        Assert.Equal(typeof(int), file.GetMethod("Seek", new[] { typeof(long), origin, typeof(long).MakeByRefType() })!.ReturnType);
+        Assert.Equal(typeof(int), file.GetMethod("QuerySize", new[] { typeof(long).MakeByRefType() })!.ReturnType);
+        Assert.Equal(typeof(int), file.GetMethod("SetSize", new[] { typeof(long) })!.ReturnType);
+        Assert.Equal(typeof(int), file.GetMethod("Close", Type.EmptyTypes)!.ReturnType);
+        Assert.Equal(1, Convert.ToInt32(Enum.Parse(access, "ReadOnly")));
+        Assert.Equal(5, Convert.ToInt32(Enum.Parse(action, "OpenExistingTruncated")));
+        Assert.Equal(2, Convert.ToInt32(Enum.Parse(origin, "End")));
+    }
+
+    [Fact]
     public void GuestFileOffsetIoRequiresConfiguredCallbacks()
     {
         var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },

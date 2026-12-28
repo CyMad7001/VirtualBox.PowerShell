@@ -9,6 +9,7 @@ public sealed class VirtualBoxGuestSession : IDisposable
 {
     private readonly object _sync = new object();
     private readonly List<VirtualBoxGuestProcess> _processes = new List<VirtualBoxGuestProcess>();
+    private readonly List<VirtualBoxGuestFile> _files = new List<VirtualBoxGuestFile>();
     private IDisposable? _lease;
     private readonly Action _close;
     private readonly Func<VirtualBoxGuestSessionInformation> _getInformation;
@@ -34,6 +35,7 @@ public sealed class VirtualBoxGuestSession : IDisposable
     private readonly Action<string, long>? _setFileSize;
     private readonly Func<string, long, uint, uint, byte[]>? _readFileAt;
     private readonly Func<string, long, byte[], uint, long>? _writeFileAt;
+    private readonly Func<string, VirtualBoxGuestFileAccessMode, VirtualBoxGuestFileOpenAction, uint, VirtualBoxGuestFile>? _openFile;
     private readonly Func<string, bool, bool>? _fileSystemObjectExists;
     private readonly Func<string, uint, string, bool, string>? _createTemporaryDirectory;
     private readonly Action<string, string>? _scheduleEnvironmentVariable;
@@ -65,7 +67,8 @@ public sealed class VirtualBoxGuestSession : IDisposable
         Func<string, bool>? baseEnvironmentVariableExists = null,
         Action<string, long>? setFileSize = null,
         Func<string, long, uint, uint, byte[]>? readFileAt = null,
-        Func<string, long, byte[], uint, long>? writeFileAt = null)
+        Func<string, long, byte[], uint, long>? writeFileAt = null,
+        Func<string, VirtualBoxGuestFileAccessMode, VirtualBoxGuestFileOpenAction, uint, VirtualBoxGuestFile>? openFile = null)
     {
         _lease = lease ?? throw new ArgumentNullException(nameof(lease));
         _close = close ?? throw new ArgumentNullException(nameof(close));
@@ -98,6 +101,7 @@ public sealed class VirtualBoxGuestSession : IDisposable
         _setFileSize = setFileSize;
         _readFileAt = readFileAt;
         _writeFileAt = writeFileAt;
+        _openFile = openFile;
     }
 
     /// <summary>Reads the authenticated guest-session identity and status.</summary>
@@ -285,6 +289,22 @@ public sealed class VirtualBoxGuestSession : IDisposable
         lock (_sync) { ThrowIfDisposed(); return (_writeFileAt ?? throw new NotSupportedException("Offset-based guest file writing is unavailable for this session."))(path, offset, contents, timeoutMilliseconds); }
     }
 
+    /// <summary>Opens a persistent guest-file handle owned by this guest session.</summary>
+    public VirtualBoxGuestFile OpenFile(string path, VirtualBoxGuestFileAccessMode accessMode = VirtualBoxGuestFileAccessMode.ReadWrite,
+        VirtualBoxGuestFileOpenAction openAction = VirtualBoxGuestFileOpenAction.OpenExisting, uint creationMode = 0)
+    {
+        if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("A guest file path is required.", nameof(path));
+        if (!Enum.IsDefined(typeof(VirtualBoxGuestFileAccessMode), accessMode)) throw new ArgumentOutOfRangeException(nameof(accessMode));
+        if (!Enum.IsDefined(typeof(VirtualBoxGuestFileOpenAction), openAction)) throw new ArgumentOutOfRangeException(nameof(openAction));
+        lock (_sync)
+        {
+            ThrowIfDisposed();
+            var file = (_openFile ?? throw new NotSupportedException("Persistent guest-file handles are unavailable for this session."))(path, accessMode, openAction, creationMode);
+            try { file.AttachOnDisposed(() => { lock (_sync) _files.Remove(file); }); _files.Add(file); return file; }
+            catch { file.Dispose(); throw; }
+        }
+    }
+
     /// <summary>Checks whether any guest filesystem object exists at the supplied path.</summary>
     public bool FileSystemObjectExists(string path, bool followSymlinks = false)
     {
@@ -340,14 +360,19 @@ public sealed class VirtualBoxGuestSession : IDisposable
 
     public void Dispose()
     {
-        IDisposable? lease; Action? callback; VirtualBoxGuestProcess[] processes;
+        IDisposable? lease; Action? callback; VirtualBoxGuestProcess[] processes; VirtualBoxGuestFile[] files;
         lock (_sync)
         {
             lease = _lease; _lease = null; callback = _onDisposed; _onDisposed = null;
             processes = _processes.ToArray(); _processes.Clear();
+            files = _files.ToArray(); _files.Clear();
         }
         if (lease is null) return;
         Exception? failure = null;
+        foreach (var file in files)
+        {
+            try { file.Dispose(); } catch (Exception ex) { failure ??= ex; }
+        }
         foreach (var process in processes)
         {
             try { process.Dispose(); } catch (Exception ex) { failure ??= ex; }

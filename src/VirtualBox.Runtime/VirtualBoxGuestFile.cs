@@ -1,0 +1,98 @@
+using System;
+
+namespace VirtualBox.Runtime;
+
+/// <summary>Owns an open guest-file COM interface and exposes sequential file operations.</summary>
+public sealed class VirtualBoxGuestFile : IDisposable
+{
+    private readonly object _sync = new object();
+    private IDisposable? _lease;
+    private readonly Action _close;
+    private readonly Func<uint, uint, byte[]> _read;
+    private readonly Func<byte[], uint, uint> _write;
+    private readonly Func<long, VirtualBoxGuestFileSeekOrigin, long> _seek;
+    private readonly Func<long> _getSize;
+    private readonly Action<long> _setSize;
+    private Action? _onDisposed;
+
+    internal VirtualBoxGuestFile(IDisposable lease, Action close, Func<uint, uint, byte[]> read,
+        Func<byte[], uint, uint> write, Func<long, VirtualBoxGuestFileSeekOrigin, long> seek,
+        Func<long> getSize, Action<long> setSize)
+    {
+        _lease = lease ?? throw new ArgumentNullException(nameof(lease));
+        _close = close ?? throw new ArgumentNullException(nameof(close));
+        _read = read ?? throw new ArgumentNullException(nameof(read));
+        _write = write ?? throw new ArgumentNullException(nameof(write));
+        _seek = seek ?? throw new ArgumentNullException(nameof(seek));
+        _getSize = getSize ?? throw new ArgumentNullException(nameof(getSize));
+        _setSize = setSize ?? throw new ArgumentNullException(nameof(setSize));
+    }
+
+    /// <summary>Reads up to the requested number of bytes at the current file position.</summary>
+    public byte[] Read(uint count, uint timeoutMilliseconds = 30000)
+    {
+        if (count > int.MaxValue) throw new ArgumentOutOfRangeException(nameof(count), "A single managed read cannot exceed Int32.MaxValue bytes.");
+        lock (_sync) { ThrowIfDisposed(); return _read(count, timeoutMilliseconds); }
+    }
+
+    /// <summary>Writes all supplied bytes at the current file position, retrying partial writes.</summary>
+    public long Write(byte[] contents, uint timeoutMilliseconds = 30000, uint bufferSize = 65536)
+    {
+        if (contents is null) throw new ArgumentNullException(nameof(contents));
+        if (bufferSize == 0) throw new ArgumentOutOfRangeException(nameof(bufferSize));
+        lock (_sync)
+        {
+            ThrowIfDisposed();
+            long total = 0;
+            while (total < contents.LongLength)
+            {
+                var count = (int)Math.Min((long)bufferSize, contents.LongLength - total);
+                var segment = new byte[count];
+                Array.Copy(contents, checked((int)total), segment, 0, count);
+                var written = _write(segment, timeoutMilliseconds);
+                if (written == 0) throw new System.IO.IOException("The guest file writer made no forward progress.");
+                if (written > (uint)count) throw new InvalidOperationException("The guest file writer reported more bytes than supplied.");
+                total = checked(total + written);
+            }
+            return total;
+        }
+    }
+
+    /// <summary>Moves the current file position and returns the resulting absolute byte offset.</summary>
+    public long Seek(long offset, VirtualBoxGuestFileSeekOrigin origin = VirtualBoxGuestFileSeekOrigin.Begin)
+    {
+        if (!Enum.IsDefined(typeof(VirtualBoxGuestFileSeekOrigin), origin)) throw new ArgumentOutOfRangeException(nameof(origin));
+        lock (_sync) { ThrowIfDisposed(); return _seek(offset, origin); }
+    }
+
+    /// <summary>Gets the current length of the guest file in bytes.</summary>
+    public long GetSize()
+    { lock (_sync) { ThrowIfDisposed(); return _getSize(); } }
+
+    /// <summary>Changes the length of the open guest file.</summary>
+    public void SetSize(long size)
+    {
+        if (size < 0) throw new ArgumentOutOfRangeException(nameof(size));
+        lock (_sync) { ThrowIfDisposed(); _setSize(size); }
+    }
+
+    private void ThrowIfDisposed()
+    { if (_lease is null) throw new ObjectDisposedException(nameof(VirtualBoxGuestFile)); }
+
+    internal void AttachOnDisposed(Action callback)
+    { lock (_sync) { ThrowIfDisposed(); _onDisposed = callback; } }
+
+    public void Close() => Dispose();
+
+    public void Dispose()
+    {
+        IDisposable? lease; Action? callback;
+        lock (_sync) { lease = _lease; _lease = null; callback = _onDisposed; _onDisposed = null; }
+        if (lease is null) return;
+        Exception? failure = null;
+        try { _close(); } catch (Exception ex) { failure = ex; }
+        try { lease.Dispose(); } catch (Exception ex) { failure ??= ex; }
+        try { callback?.Invoke(); } catch (Exception ex) { failure ??= ex; }
+        if (failure is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
+    }
+}
