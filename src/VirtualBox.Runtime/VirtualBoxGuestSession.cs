@@ -18,13 +18,19 @@ public sealed class VirtualBoxGuestSession : IDisposable
     private readonly Func<string, string[], string?, uint, VirtualBoxGuestProcess>? _startProcess;
     private readonly Action<string, string>? _copyFileFromGuest;
     private readonly Action<string, string>? _copyFileToGuest;
+    private readonly Action<string, uint>? _createDirectory;
+    private readonly Action<string>? _removeDirectory;
+    private readonly Action<string>? _removeDirectoryRecursive;
+    private readonly Action<string>? _removeFileSystemObject;
     private Action? _onDisposed;
 
     internal VirtualBoxGuestSession(IDisposable lease, Action close,
         Func<VirtualBoxGuestSessionInformation> getInformation,
         Func<string, bool>? fileExists = null, Func<string, bool>? directoryExists = null, Func<string, long>? getFileSize = null, Func<string, long>? getFreeSpace = null,
         Func<string, string[], string?, uint, VirtualBoxGuestProcess>? startProcess = null,
-        Action<string, string>? copyFileFromGuest = null, Action<string, string>? copyFileToGuest = null)
+        Action<string, string>? copyFileFromGuest = null, Action<string, string>? copyFileToGuest = null,
+        Action<string, uint>? createDirectory = null, Action<string>? removeDirectory = null,
+        Action<string>? removeDirectoryRecursive = null, Action<string>? removeFileSystemObject = null)
     {
         _lease = lease ?? throw new ArgumentNullException(nameof(lease));
         _close = close ?? throw new ArgumentNullException(nameof(close));
@@ -36,6 +42,10 @@ public sealed class VirtualBoxGuestSession : IDisposable
         _startProcess = startProcess;
         _copyFileFromGuest = copyFileFromGuest;
         _copyFileToGuest = copyFileToGuest;
+        _createDirectory = createDirectory;
+        _removeDirectory = removeDirectory;
+        _removeDirectoryRecursive = removeDirectoryRecursive;
+        _removeFileSystemObject = removeFileSystemObject;
     }
 
     /// <summary>Reads the authenticated guest-session identity and status.</summary>
@@ -101,6 +111,34 @@ public sealed class VirtualBoxGuestSession : IDisposable
         if (string.IsNullOrWhiteSpace(hostPath)) throw new ArgumentException("A host source path is required.", nameof(hostPath));
         if (string.IsNullOrWhiteSpace(guestPath)) throw new ArgumentException("A guest destination path is required.", nameof(guestPath));
         lock (_sync) { ThrowIfDisposed(); (_copyFileToGuest ?? throw new NotSupportedException("Host-to-guest file copy is unavailable for this session."))(hostPath, guestPath); }
+    }
+
+    /// <summary>Creates a guest directory. The default mode grants read/write/execute to user, group and others.</summary>
+    public void CreateDirectory(string path, uint mode = 511)
+    {
+        if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("A guest directory path is required.", nameof(path));
+        lock (_sync) { ThrowIfDisposed(); (_createDirectory ?? throw new NotSupportedException("Guest directory creation is unavailable for this session."))(path, mode); }
+    }
+
+    /// <summary>Removes an empty guest directory.</summary>
+    public void RemoveDirectory(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("A guest directory path is required.", nameof(path));
+        lock (_sync) { ThrowIfDisposed(); (_removeDirectory ?? throw new NotSupportedException("Guest directory removal is unavailable for this session."))(path); }
+    }
+
+    /// <summary>Recursively removes a guest directory and waits for completion.</summary>
+    public void RemoveDirectoryRecursive(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("A guest directory path is required.", nameof(path));
+        lock (_sync) { ThrowIfDisposed(); (_removeDirectoryRecursive ?? throw new NotSupportedException("Recursive guest directory removal is unavailable for this session."))(path); }
+    }
+
+    /// <summary>Removes a guest filesystem object (file or directory).</summary>
+    public void RemoveFileSystemObject(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("A guest filesystem path is required.", nameof(path));
+        lock (_sync) { ThrowIfDisposed(); (_removeFileSystemObject ?? throw new NotSupportedException("Guest filesystem-object removal is unavailable for this session."))(path); }
     }
 
     private void ThrowIfDisposed()

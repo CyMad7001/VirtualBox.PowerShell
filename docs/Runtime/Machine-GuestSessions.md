@@ -61,3 +61,15 @@ Copy-VBoxGuestFileToGuest -Session $guestSession -HostPath 'C:\Temp\input.txt' -
 ```
 
 File transfer is synchronous in this API surface: the command returns after the progress object reports completion or throws on failure. Keep the guest session open until the copy finishes.
+
+## Guest directory and filesystem-object operations
+
+`CreateDirectory(path, mode)` creates a guest directory; the default mode is octal `0777` (read/write/execute for user, group and others on Unix-like guests). `RemoveDirectory(path)` removes an empty directory. `RemoveDirectoryRecursive(path)` removes a directory tree and waits for VirtualBox progress to complete. `RemoveFileSystemObject(path)` removes a guest filesystem object using the Main API's generic `FsObjRemove` operation.
+
+PowerShell exposes `New-VBoxGuestDirectory`, `Remove-VBoxGuestDirectory` (with `-Recurse`), and `Remove-VBoxGuestFileSystemObject`. All support `-WhatIf` and `-Confirm`; removal commands use high confirmation impact.
+
+```powershell
+New-VBoxGuestDirectory -Session $guestSession -Path '/tmp/work' -WhatIf
+Remove-VBoxGuestDirectory -Session $guestSession -Path '/tmp/old-work' -Recurse -WhatIf
+Remove-VBoxGuestFileSystemObject -Session $guestSession -Path '/tmp/work/result.txt' -WhatIf
+```

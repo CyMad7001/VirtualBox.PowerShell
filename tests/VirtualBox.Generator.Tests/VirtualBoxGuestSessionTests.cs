@@ -118,6 +118,24 @@ public sealed class VirtualBoxGuestSessionTests
         AssertFileCopy(typeof(VirtualBox.Interop.V7_0_6.IGuestSession));
         AssertFileCopy(typeof(VirtualBox.Interop.V7_1_8.IGuestSession));
         AssertFileCopy(typeof(VirtualBox.Interop.V7_2_24.IGuestSession));
+        AssertProgress(typeof(VirtualBox.Interop.V6_1_4.IProgress));
+        AssertProgress(typeof(VirtualBox.Interop.V7_0_6.IProgress));
+        AssertProgress(typeof(VirtualBox.Interop.V7_1_8.IProgress));
+        AssertProgress(typeof(VirtualBox.Interop.V7_2_24.IProgress));
+    }
+
+    private static void AssertProgress(Type progress)
+    {
+        Assert.Equal(new Guid("d7b98d2b-30e8-447e-99cb-e31becae6ae4"), progress.GUID);
+        var wait = progress.GetMethod("WaitForCompletion", new[] { typeof(int) });
+        Assert.NotNull(wait);
+        Assert.Equal(typeof(int), wait!.ReturnType);
+        foreach (var name in new[] { "Completed", "ResultCode" })
+        {
+            var method = progress.GetMethod(name, new[] { typeof(int).MakeByRefType() });
+            Assert.NotNull(method);
+            Assert.Equal(typeof(int), method!.ReturnType);
+        }
     }
 
     private static void AssertFileCopy(Type session)
@@ -160,6 +178,72 @@ public sealed class VirtualBoxGuestSessionTests
         Assert.Throws<ArgumentException>(() => session.CopyFileToGuest("/tmp/file", " "));
         Assert.Throws<NotSupportedException>(() => session.CopyFileFromGuest("/tmp/file", "C:\\Temp\\file"));
         Assert.Throws<NotSupportedException>(() => session.CopyFileToGuest("C:\\Temp\\file", "/tmp/file"));
+        session.Dispose();
+    }
+
+    [Fact]
+    public void AllSupportedReleaseContractsExposeGuestDirectoryMutation()
+    {
+        AssertDirectoryMutation(typeof(VirtualBox.Interop.V6_1_4.IGuestSession));
+        AssertDirectoryMutation(typeof(VirtualBox.Interop.V7_0_6.IGuestSession));
+        AssertDirectoryMutation(typeof(VirtualBox.Interop.V7_1_8.IGuestSession));
+        AssertDirectoryMutation(typeof(VirtualBox.Interop.V7_2_24.IGuestSession));
+    }
+
+    private static void AssertDirectoryMutation(Type session)
+    {
+        AssertComMethod(session, "DirectoryCreate", typeof(IntPtr), typeof(uint), typeof(IntPtr));
+        AssertComMethod(session, "DirectoryRemove", typeof(IntPtr));
+        AssertComMethod(session, "DirectoryRemoveRecursive", typeof(IntPtr), typeof(IntPtr), typeof(IntPtr).MakeByRefType());
+        AssertComMethod(session, "FsObjRemove", typeof(IntPtr));
+    }
+
+    private static void AssertComMethod(Type declaringType, string name, params Type[] parameters)
+    {
+        var method = declaringType.GetMethod(name, parameters);
+        Assert.NotNull(method);
+        Assert.Equal(typeof(int), method!.ReturnType);
+    }
+
+    [Fact]
+    public void GuestSessionCreatesAndRemovesDirectoriesAndFilesystemObjects()
+    {
+        string? created = null, removedDirectory = null, removedRecursive = null, removedObject = null;
+        uint createdMode = 0;
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"),
+            createDirectory: (path, mode) => { created = path; createdMode = mode; },
+            removeDirectory: path => removedDirectory = path,
+            removeDirectoryRecursive: path => removedRecursive = path,
+            removeFileSystemObject: path => removedObject = path);
+
+        session.CreateDirectory("/tmp/new");
+        Assert.Equal("/tmp/new", created);
+        Assert.Equal(511u, createdMode);
+        session.CreateDirectory("/tmp/private", 448);
+        Assert.Equal(448u, createdMode);
+        session.RemoveDirectory("/tmp/empty");
+        session.RemoveDirectoryRecursive("/tmp/tree");
+        session.RemoveFileSystemObject("/tmp/file");
+        Assert.Equal("/tmp/empty", removedDirectory);
+        Assert.Equal("/tmp/tree", removedRecursive);
+        Assert.Equal("/tmp/file", removedObject);
+        session.Dispose();
+    }
+
+    [Fact]
+    public void GuestSessionDirectoryMutationsValidatePathsAndRequireCapabilities()
+    {
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"));
+        Assert.Throws<ArgumentException>(() => session.CreateDirectory(" "));
+        Assert.Throws<ArgumentException>(() => session.RemoveDirectory(" "));
+        Assert.Throws<ArgumentException>(() => session.RemoveDirectoryRecursive(" "));
+        Assert.Throws<ArgumentException>(() => session.RemoveFileSystemObject(" "));
+        Assert.Throws<NotSupportedException>(() => session.CreateDirectory("/tmp/new"));
+        Assert.Throws<NotSupportedException>(() => session.RemoveDirectory("/tmp/empty"));
+        Assert.Throws<NotSupportedException>(() => session.RemoveDirectoryRecursive("/tmp/tree"));
+        Assert.Throws<NotSupportedException>(() => session.RemoveFileSystemObject("/tmp/file"));
         session.Dispose();
     }
 
