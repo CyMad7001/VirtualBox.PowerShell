@@ -904,13 +904,13 @@ public sealed class VirtualBoxGuestSessionTests
     [Fact]
     public void AllSupportedReleasesExposeGuestSessionPathContracts()
     {
-        AssertGuestSessionPathContract(typeof(VirtualBox.Interop.V6_1_4.IGuestSession), hasMountPoints: false);
-        AssertGuestSessionPathContract(typeof(VirtualBox.Interop.V7_0_6.IGuestSession), hasMountPoints: false);
-        AssertGuestSessionPathContract(typeof(VirtualBox.Interop.V7_1_8.IGuestSession), hasMountPoints: true);
-        AssertGuestSessionPathContract(typeof(VirtualBox.Interop.V7_2_24.IGuestSession), hasMountPoints: true);
+        AssertGuestSessionPathContract(typeof(VirtualBox.Interop.V6_1_4.IGuestSession), hasMountPoints: false, waitForFlags: typeof(VirtualBox.Interop.V6_1_4.GuestSessionWaitForFlag), waitResult: typeof(VirtualBox.Interop.V6_1_4.GuestSessionWaitResult));
+        AssertGuestSessionPathContract(typeof(VirtualBox.Interop.V7_0_6.IGuestSession), hasMountPoints: false, waitForFlags: typeof(VirtualBox.Interop.V7_0_6.GuestSessionWaitForFlag), waitResult: typeof(VirtualBox.Interop.V7_0_6.GuestSessionWaitResult));
+        AssertGuestSessionPathContract(typeof(VirtualBox.Interop.V7_1_8.IGuestSession), hasMountPoints: true, waitForFlags: typeof(VirtualBox.Interop.V7_1_8.GuestSessionWaitForFlag), waitResult: typeof(VirtualBox.Interop.V7_1_8.GuestSessionWaitResult));
+        AssertGuestSessionPathContract(typeof(VirtualBox.Interop.V7_2_24.IGuestSession), hasMountPoints: true, waitForFlags: typeof(VirtualBox.Interop.V7_2_24.GuestSessionWaitForFlag), waitResult: typeof(VirtualBox.Interop.V7_2_24.GuestSessionWaitResult));
     }
 
-    private static void AssertGuestSessionPathContract(Type session, bool hasMountPoints)
+    private static void AssertGuestSessionPathContract(Type session, bool hasMountPoints, Type waitForFlags, Type waitResult)
     {
         AssertOut(session, "CurrentDirectory", typeof(IntPtr));
         var setter = session.GetMethod("CurrentDirectory", new[] { typeof(IntPtr) });
@@ -930,6 +930,20 @@ public sealed class VirtualBoxGuestSessionTests
         Assert.NotNull(pathStyle);
         Assert.Equal(typeof(int), pathStyle!.ReturnType);
         Assert.Equal("PathStyle", pathStyle.GetParameters()[0].ParameterType.GetElementType()!.Name);
+        var waitForArray = session.GetMethod("WaitForArray");
+        Assert.NotNull(waitForArray);
+        Assert.Equal(typeof(int), waitForArray!.ReturnType);
+        Assert.Equal("GuestSessionWaitResult", waitForArray.GetParameters()[2].ParameterType.GetElementType()!.Name);
+        Assert.Equal(1, Convert.ToInt32(Enum.Parse(waitForFlags, "Start")));
+        Assert.Equal(2, Convert.ToInt32(Enum.Parse(waitForFlags, "Terminate")));
+        Assert.Equal(4, Convert.ToInt32(Enum.Parse(waitForFlags, "Status")));
+        Assert.Equal(0, Convert.ToInt32(Enum.Parse(waitResult, "None")));
+        Assert.Equal(1, Convert.ToInt32(Enum.Parse(waitResult, "Start")));
+        Assert.Equal(2, Convert.ToInt32(Enum.Parse(waitResult, "Terminate")));
+        Assert.Equal(3, Convert.ToInt32(Enum.Parse(waitResult, "Status")));
+        Assert.Equal(4, Convert.ToInt32(Enum.Parse(waitResult, "Error")));
+        Assert.Equal(5, Convert.ToInt32(Enum.Parse(waitResult, "Timeout")));
+        Assert.Equal(6, Convert.ToInt32(Enum.Parse(waitResult, "WaitFlagNotSupported")));
         var mountPoints = session.GetMethod("MountPoints", new[] { typeof(IntPtr).MakeByRefType() });
         Assert.Equal(hasMountPoints, mountPoints is not null);
         if (mountPoints is not null) Assert.Equal(typeof(int), mountPoints.ReturnType);
@@ -1027,6 +1041,27 @@ public sealed class VirtualBoxGuestSessionTests
         Assert.Throws<ArgumentOutOfRangeException>(() => session.GetProcess(0));
         session.Dispose();
         Assert.Throws<ObjectDisposedException>(() => process.ProcessId);
+    }
+
+
+    [Fact]
+    public void GuestSessionWaitForAnyValidatesAndDeduplicatesFlags()
+    {
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("user", "", "session", 30, "Started"),
+            waitForAny: (flags, timeout) =>
+            {
+                Assert.Equal(new[] { VirtualBoxGuestSessionWaitForFlag.Start, VirtualBoxGuestSessionWaitForFlag.Status }, flags);
+                Assert.Equal(250u, timeout);
+                return VirtualBoxGuestSessionWaitResult.Status;
+            });
+
+        Assert.Equal(VirtualBoxGuestSessionWaitResult.Status, session.WaitForAny(new[] { VirtualBoxGuestSessionWaitForFlag.Start, VirtualBoxGuestSessionWaitForFlag.Status, VirtualBoxGuestSessionWaitForFlag.Start }, 250));
+        Assert.Throws<ArgumentException>(() => session.WaitForAny(Array.Empty<VirtualBoxGuestSessionWaitForFlag>()));
+        Assert.Throws<ArgumentOutOfRangeException>(() => session.WaitForAny(new[] { VirtualBoxGuestSessionWaitForFlag.None }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => session.WaitForAny(new[] { (VirtualBoxGuestSessionWaitForFlag)99 }));
+        session.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => session.WaitForAny(new[] { VirtualBoxGuestSessionWaitForFlag.Start }));
     }
 
 }

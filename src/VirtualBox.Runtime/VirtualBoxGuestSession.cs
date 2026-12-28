@@ -43,6 +43,7 @@ public sealed class VirtualBoxGuestSession : IDisposable
     private readonly Func<IReadOnlyList<string>>? _getEnvironmentChanges;
     private readonly Action<IReadOnlyList<string>>? _setEnvironmentChanges;
     private readonly Func<uint, VirtualBoxGuestProcess>? _getProcess;
+    private readonly Func<IReadOnlyList<VirtualBoxGuestSessionWaitForFlag>, uint, VirtualBoxGuestSessionWaitResult>? _waitForAny;
     private readonly Func<string, uint, uint, byte[]>? _readFile;
     private readonly Func<string, byte[], uint, uint, uint, long>? _writeFile;
     private readonly Action<string, long>? _setFileSize;
@@ -92,7 +93,8 @@ public sealed class VirtualBoxGuestSession : IDisposable
         Func<IReadOnlyList<string>>? getEnvironmentBase = null,
         Func<IReadOnlyList<string>>? getEnvironmentChanges = null,
         Action<IReadOnlyList<string>>? setEnvironmentChanges = null,
-        Func<uint, VirtualBoxGuestProcess>? getProcess = null)
+        Func<uint, VirtualBoxGuestProcess>? getProcess = null,
+        Func<IReadOnlyList<VirtualBoxGuestSessionWaitForFlag>, uint, VirtualBoxGuestSessionWaitResult>? waitForAny = null)
     {
         _lease = lease ?? throw new ArgumentNullException(nameof(lease));
         _close = close ?? throw new ArgumentNullException(nameof(close));
@@ -126,6 +128,7 @@ public sealed class VirtualBoxGuestSession : IDisposable
         _getEnvironmentChanges = getEnvironmentChanges;
         _setEnvironmentChanges = setEnvironmentChanges;
         _getProcess = getProcess;
+        _waitForAny = waitForAny;
         _readFile = readFile;
         _writeFile = writeFile;
         _fileSystemObjectExists = fileSystemObjectExists;
@@ -240,6 +243,24 @@ public sealed class VirtualBoxGuestSession : IDisposable
             _processes.Add(process);
             return process;
         }
+    }
+
+    /// <summary>Waits for any one of the requested guest-session events using IGuestSession.WaitForArray.</summary>
+    public VirtualBoxGuestSessionWaitResult WaitForAny(IEnumerable<VirtualBoxGuestSessionWaitForFlag> waitForFlags, uint timeoutMilliseconds = 30000)
+    {
+        if (waitForFlags is null) throw new ArgumentNullException(nameof(waitForFlags));
+        var flags = new List<VirtualBoxGuestSessionWaitForFlag>();
+        var seen = new HashSet<VirtualBoxGuestSessionWaitForFlag>();
+        foreach (var flag in waitForFlags)
+        {
+            if (flag == VirtualBoxGuestSessionWaitForFlag.None || !Enum.IsDefined(typeof(VirtualBoxGuestSessionWaitForFlag), flag))
+                throw new ArgumentOutOfRangeException(nameof(waitForFlags), "Wait flags must be defined, non-zero values.");
+            if (seen.Add(flag)) flags.Add(flag);
+        }
+        if (flags.Count == 0) throw new ArgumentException("At least one guest-session wait flag is required.", nameof(waitForFlags));
+        var snapshot = new VirtualBoxGuestSessionWaitForFlag[flags.Count];
+        flags.CopyTo(snapshot);
+        lock (_sync) { ThrowIfDisposed(); return (_waitForAny ?? throw new NotSupportedException("Guest-session wait-array operations are unavailable."))(Array.AsReadOnly(snapshot), timeoutMilliseconds); }
     }
 
     /// <summary>Gets an owned process handle for a process already associated with this guest session.</summary>

@@ -163,6 +163,7 @@
         'Set-VBoxGuestSessionCurrentDirectory',
         'Get-VBoxGuestSessionEnvironment',
         'Set-VBoxGuestSessionEnvironmentChanges',
+        'Wait-VBoxGuestSessionAny',
         'Get-VBoxGuestDirectoryEntry',
         'Get-VBoxGuestFileInformation',
         'Get-VBoxGuestSymbolicLinkTarget',

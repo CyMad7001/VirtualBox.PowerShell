@@ -237,3 +237,6 @@ PowerShell exposes `-OutputOptions` on `Start-VBoxGuestProcess`, `Read-VBoxGuest
 
 
 `VirtualBoxGuestProcess.WaitForAny` exposes `IProcess.WaitForArray` with typed `VirtualBoxGuestProcessWaitForFlag` values and a `VirtualBoxGuestProcessWaitResult`. Duplicate wait flags are removed; empty or undefined flag sets are rejected. PowerShell exposes the same operation as `Wait-VBoxGuestProcessAny`.
+
+
+`VirtualBoxGuestSession.WaitForAny` exposes `IGuestSession.WaitForArray` with typed `VirtualBoxGuestSessionWaitForFlag` values and a `VirtualBoxGuestSessionWaitResult`. Duplicate flags are removed; empty or undefined flag sets are rejected. PowerShell exposes this as `Wait-VBoxGuestSessionAny`.

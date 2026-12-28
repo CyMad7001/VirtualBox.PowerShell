@@ -272,6 +272,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
             moveFileSystemObject: (s,source,destination,options)=>ExecuteGuestFileSystemObjectMove(s,
                 (session,sourceValue,destinationValue,flags)=>{var hr=session.FsObjMove(sourceValue,destinationValue,flags,out var progress);return(hr,progress);},
                 source,destination,options),
+            waitForArray: (s,flags,timeout)=>{var values=new List<int>(flags.Count);foreach(var flag in flags)values.Add((int)flag);using var array=ComSafeArrayMarshaller.CreateInt32Array(values);var hr=s.WaitForArray(array.DangerousGetHandle(),timeout,out var reason);return(hr,(int)reason);},
             getProcess: (s,pid)=>GetGuestProcess<VirtualBox.Interop.V6_1_4.IGuestSession,VirtualBox.Interop.V6_1_4.IProcess>(s,pid,
                 (session,processId)=>{var hr=session.ProcessGet(processId,out var pointer);return(hr,pointer);},
                 p=>{var hr=p.PID(out var value);return(hr,value);},
@@ -495,6 +496,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
             moveFileSystemObject: (s,source,destination,options)=>ExecuteGuestFileSystemObjectMove(s,
                 (session,sourceValue,destinationValue,flags)=>{var hr=session.FsObjMove(sourceValue,destinationValue,flags,out var progress);return(hr,progress);},
                 source,destination,options),
+            waitForArray: (s,flags,timeout)=>{var values=new List<int>(flags.Count);foreach(var flag in flags)values.Add((int)flag);using var array=ComSafeArrayMarshaller.CreateInt32Array(values);var hr=s.WaitForArray(array.DangerousGetHandle(),timeout,out var reason);return(hr,(int)reason);},
             getProcess: (s,pid)=>GetGuestProcess<VirtualBox.Interop.V7_0_6.IGuestSession,VirtualBox.Interop.V7_0_6.IProcess>(s,pid,
                 (session,processId)=>{var hr=session.ProcessGet(processId,out var pointer);return(hr,pointer);},
                 p=>{var hr=p.PID(out var value);return(hr,value);},
@@ -718,6 +720,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
             moveFileSystemObject: (s,source,destination,options)=>ExecuteGuestFileSystemObjectMove(s,
                 (session,sourceValue,destinationValue,flags)=>{var hr=session.FsObjMove(sourceValue,destinationValue,flags,out var progress);return(hr,progress);},
                 source,destination,options),
+            waitForArray: (s,flags,timeout)=>{var values=new List<int>(flags.Count);foreach(var flag in flags)values.Add((int)flag);using var array=ComSafeArrayMarshaller.CreateInt32Array(values);var hr=s.WaitForArray(array.DangerousGetHandle(),timeout,out var reason);return(hr,(int)reason);},
             getProcess: (s,pid)=>GetGuestProcess<VirtualBox.Interop.V7_1_8.IGuestSession,VirtualBox.Interop.V7_1_8.IProcess>(s,pid,
                 (session,processId)=>{var hr=session.ProcessGet(processId,out var pointer);return(hr,pointer);},
                 p=>{var hr=p.PID(out var value);return(hr,value);},
@@ -942,6 +945,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
             moveFileSystemObject: (s,source,destination,options)=>ExecuteGuestFileSystemObjectMove(s,
                 (session,sourceValue,destinationValue,flags)=>{var hr=session.FsObjMove(sourceValue,destinationValue,flags,out var progress);return(hr,progress);},
                 source,destination,options),
+            waitForArray: (s,flags,timeout)=>{var values=new List<int>(flags.Count);foreach(var flag in flags)values.Add((int)flag);using var array=ComSafeArrayMarshaller.CreateInt32Array(values);var hr=s.WaitForArray(array.DangerousGetHandle(),timeout,out var reason);return(hr,(int)reason);},
             getProcess: (s,pid)=>GetGuestProcess<VirtualBox.Interop.V7_2_24.IGuestSession,VirtualBox.Interop.V7_2_24.IProcess>(s,pid,
                 (session,processId)=>{var hr=session.ProcessGet(processId,out var pointer);return(hr,pointer);},
                 p=>{var hr=p.PID(out var value);return(hr,value);},
@@ -1062,7 +1066,8 @@ public sealed class VirtualBoxMachineSession : IDisposable
         Func<TGuestSession,(int Result,IntPtr Value)>? getEnvironmentBase = null,
         Func<TGuestSession,(int Result,IntPtr Value)>? getEnvironmentChanges = null,
         Func<TGuestSession,IntPtr,int>? setEnvironmentChanges = null,
-        Func<TGuestSession,uint,VirtualBoxGuestProcess>? getProcess = null) where TGuestSession:class
+        Func<TGuestSession,uint,VirtualBoxGuestProcess>? getProcess = null,
+        Func<TGuestSession,IReadOnlyList<VirtualBoxGuestSessionWaitForFlag>,uint,(int Result,int Reason)>? waitForArray = null) where TGuestSession:class
     {
         using var userValue=BStrHandle.Allocate(user);
         using var passwordValue=BStrHandle.Allocate(password);
@@ -1114,7 +1119,8 @@ public sealed class VirtualBoxMachineSession : IDisposable
             getEnvironmentBase: getEnvironmentBase is null ? null : ()=>ReadGuestBstrArray(session.Value,getEnvironmentBase,"IGuestSession.EnvironmentBase"),
             getEnvironmentChanges: getEnvironmentChanges is null ? null : ()=>ReadGuestBstrArray(session.Value,getEnvironmentChanges,"IGuestSession.EnvironmentChanges"),
             setEnvironmentChanges: setEnvironmentChanges is null ? null : changes=>SetGuestEnvironmentChanges(session.Value,setEnvironmentChanges,changes),
-            getProcess: getProcess is null ? null : processId=>getProcess(session.Value,processId));
+            getProcess: getProcess is null ? null : processId=>getProcess(session.Value,processId),
+            waitForAny: waitForArray is null ? null : (flags,timeout)=>{var value=waitForArray(session.Value,flags,timeout);HResult.ThrowIfFailed(value.Result,"IGuestSession.WaitForArray");return (VirtualBoxGuestSessionWaitResult)value.Reason;});
     }
 
     private static VirtualBoxGuestFileInformation ExecuteGuestFileInformation<TGuestSession,TInfo>(TGuestSession session,
