@@ -53,7 +53,8 @@ public sealed class VirtualBoxGuestDirectoryTests
                 new Probe(() => calls.Add("directory-lease")), path, filter, () => null, () => { },
                 () => calls.Add("directory-close")));
 
-        Assert.Same(directory, session.OpenDirectory("/tmp", "*.txt"));
+        var opened = session.OpenDirectory("/tmp", "*.txt");
+        Assert.Same(directory, opened);
         Assert.Equal("/tmp", directory!.Path);
         session.Dispose();
         session.Dispose();
@@ -75,18 +76,19 @@ public sealed class VirtualBoxGuestDirectoryTests
     [Fact]
     public void DirectoryComAbiMatchesEverySupportedRelease()
     {
-        AssertDirectoryAbi(typeof(VirtualBox.Interop.V6_1_4.IGuestSession), typeof(VirtualBox.Interop.V6_1_4.IGuestDirectory), false);
-        AssertDirectoryAbi(typeof(VirtualBox.Interop.V7_0_6.IGuestSession), typeof(VirtualBox.Interop.V7_0_6.IGuestDirectory), false);
-        AssertDirectoryAbi(typeof(VirtualBox.Interop.V7_1_8.IGuestSession), typeof(VirtualBox.Interop.V7_1_8.IGuestDirectory), true);
-        AssertDirectoryAbi(typeof(VirtualBox.Interop.V7_2_24.IGuestSession), typeof(VirtualBox.Interop.V7_2_24.IGuestDirectory), true);
+        AssertDirectoryAbi(typeof(VirtualBox.Interop.V6_1_4.IGuestSession), typeof(VirtualBox.Interop.V6_1_4.IGuestDirectory), typeof(VirtualBox.Interop.V6_1_4.IDirectory), false);
+        AssertDirectoryAbi(typeof(VirtualBox.Interop.V7_0_6.IGuestSession), typeof(VirtualBox.Interop.V7_0_6.IGuestDirectory), typeof(VirtualBox.Interop.V7_0_6.IDirectory), false);
+        AssertDirectoryAbi(typeof(VirtualBox.Interop.V7_1_8.IGuestSession), typeof(VirtualBox.Interop.V7_1_8.IGuestDirectory), typeof(VirtualBox.Interop.V7_1_8.IDirectory), true);
+        AssertDirectoryAbi(typeof(VirtualBox.Interop.V7_2_24.IGuestSession), typeof(VirtualBox.Interop.V7_2_24.IGuestDirectory), typeof(VirtualBox.Interop.V7_2_24.IDirectory), true);
     }
 
-    private static void AssertDirectoryAbi(Type guestSession, Type directory, bool supportsRewind)
+    private static void AssertDirectoryAbi(Type guestSession, Type guestDirectory, Type directoryBase, bool supportsRewind)
     {
+        Assert.True(directoryBase.IsAssignableFrom(guestDirectory));
         AssertComMethod(guestSession, "DirectoryOpen", typeof(IntPtr), typeof(IntPtr), typeof(IntPtr), typeof(IntPtr).MakeByRefType());
-        AssertComMethod(directory, "Read", typeof(IntPtr).MakeByRefType());
-        AssertComMethod(directory, "Close");
-        Assert.Equal(supportsRewind, directory.GetMethod("Rewind", Type.EmptyTypes) is not null);
+        AssertComMethod(directoryBase, "Read", typeof(IntPtr).MakeByRefType());
+        AssertComMethod(directoryBase, "Close");
+        Assert.Equal(supportsRewind, directoryBase.GetMethod("Rewind", Type.EmptyTypes) is not null);
     }
 
     private static void AssertComMethod(Type type, string name, params Type[] parameters)
