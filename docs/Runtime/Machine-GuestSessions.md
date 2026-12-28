@@ -231,3 +231,6 @@ PowerShell exposes `-OutputOptions` on `Start-VBoxGuestProcess`, `Read-VBoxGuest
 ## Guest-session environment snapshots
 
 `EnvironmentBase` returns the base environment as raw strings, and `EnvironmentChanges` returns the session's scheduled changes. The latter can be replaced as a complete list; entries are passed through unchanged so values containing additional `=` characters are preserved. Existing `ScheduleEnvironmentVariable`, `UnscheduleEnvironmentVariable`, `GetBaseEnvironmentVariable`, and `BaseEnvironmentVariableExists` methods remain available for targeted changes and lookups. PowerShell exposes `Get-VBoxGuestSessionEnvironment` and the `-WhatIf`-aware `Set-VBoxGuestSessionEnvironmentChanges`.
+
+
+`VirtualBoxGuestSession.GetProcess(pid)` retrieves an owned process interface for a process associated with the session, including processes not created by the current wrapper instance. The session tracks the returned handle and disposes it with its other child process handles. PowerShell exposes this through `Get-VBoxGuestProcess -Session $session -ProcessId <pid>`.

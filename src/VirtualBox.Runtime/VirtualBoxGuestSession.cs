@@ -42,6 +42,7 @@ public sealed class VirtualBoxGuestSession : IDisposable
     private readonly Func<IReadOnlyList<string>>? _getEnvironmentBase;
     private readonly Func<IReadOnlyList<string>>? _getEnvironmentChanges;
     private readonly Action<IReadOnlyList<string>>? _setEnvironmentChanges;
+    private readonly Func<uint, VirtualBoxGuestProcess>? _getProcess;
     private readonly Func<string, uint, uint, byte[]>? _readFile;
     private readonly Func<string, byte[], uint, uint, uint, long>? _writeFile;
     private readonly Action<string, long>? _setFileSize;
@@ -90,7 +91,8 @@ public sealed class VirtualBoxGuestSession : IDisposable
         Func<string, string[], string?, uint, VirtualBoxGuestProcessOutputOptions, VirtualBoxGuestProcess>? startProcessWithOptions = null,
         Func<IReadOnlyList<string>>? getEnvironmentBase = null,
         Func<IReadOnlyList<string>>? getEnvironmentChanges = null,
-        Action<IReadOnlyList<string>>? setEnvironmentChanges = null)
+        Action<IReadOnlyList<string>>? setEnvironmentChanges = null,
+        Func<uint, VirtualBoxGuestProcess>? getProcess = null)
     {
         _lease = lease ?? throw new ArgumentNullException(nameof(lease));
         _close = close ?? throw new ArgumentNullException(nameof(close));
@@ -123,6 +125,7 @@ public sealed class VirtualBoxGuestSession : IDisposable
         _getEnvironmentBase = getEnvironmentBase;
         _getEnvironmentChanges = getEnvironmentChanges;
         _setEnvironmentChanges = setEnvironmentChanges;
+        _getProcess = getProcess;
         _readFile = readFile;
         _writeFile = writeFile;
         _fileSystemObjectExists = fileSystemObjectExists;
@@ -234,6 +237,20 @@ public sealed class VirtualBoxGuestSession : IDisposable
                 : outputOptions == VirtualBoxGuestProcessOutputOptions.None
                     ? (_startProcess ?? throw new NotSupportedException("Guest process creation is unavailable for this session."))(executablePath, argumentArray, workingDirectory, timeoutMilliseconds)
                     : throw new NotSupportedException("Guest process output capture is unavailable for this session.");
+            _processes.Add(process);
+            return process;
+        }
+    }
+
+    /// <summary>Gets an owned process handle for a process already associated with this guest session.</summary>
+    public VirtualBoxGuestProcess GetProcess(uint processId)
+    {
+        if (processId == 0) throw new ArgumentOutOfRangeException(nameof(processId), "A guest process identifier must be greater than zero.");
+        lock (_sync)
+        {
+            ThrowIfDisposed();
+            var process = (_getProcess ?? throw new NotSupportedException("Retrieving an existing guest process by PID is unavailable for this session."))(processId);
+            if (process is null) throw new InvalidOperationException("The guest process factory returned null.");
             _processes.Add(process);
             return process;
         }

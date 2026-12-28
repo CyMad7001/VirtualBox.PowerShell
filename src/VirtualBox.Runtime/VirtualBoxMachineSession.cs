@@ -271,6 +271,19 @@ public sealed class VirtualBoxMachineSession : IDisposable
             moveFileSystemObject: (s,source,destination,options)=>ExecuteGuestFileSystemObjectMove(s,
                 (session,sourceValue,destinationValue,flags)=>{var hr=session.FsObjMove(sourceValue,destinationValue,flags,out var progress);return(hr,progress);},
                 source,destination,options),
+            getProcess: (s,pid)=>GetGuestProcess<VirtualBox.Interop.V6_1_4.IGuestSession,VirtualBox.Interop.V6_1_4.IProcess>(s,pid,
+                (session,processId)=>{var hr=session.ProcessGet(processId,out var pointer);return(hr,pointer);},
+                p=>{var hr=p.PID(out var value);return(hr,value);},
+                p=>{var hr=p.Status(out var value);return(hr,(int)value);},
+                p=>{var hr=p.ExitCode(out var value);return(hr,value);},
+                (p,flags,timeout)=>{var hr=p.WaitFor(flags,timeout,out var reason);return(hr,(int)reason);},
+                p=>p.Terminate(),
+                p=>{var hr=p.ExecutablePath(out var value);return(hr,value);},
+                p=>{var hr=p.Name(out var value);return(hr,value);},
+                p=>{var hr=p.Arguments(out var value);return(hr,value);},
+                p=>{var hr=p.Environment(out var value);return(hr,value);},
+                (p,handle,toRead,timeout)=>{var hr=p.Read(handle,toRead,timeout,out var data);return(hr,data);},
+                (p,handle,flags,data,timeout)=>{var hr=p.Write(handle,flags,data,timeout,out var written);return(hr,written);}),
             getEnvironmentBase: s=>{var hr=s.EnvironmentBase(out var value);return(hr,value);},
             getEnvironmentChanges: s=>{var hr=s.EnvironmentChanges(out var value);return(hr,value);},
             setEnvironmentChanges: (s,value)=>s.EnvironmentChanges(value),
@@ -479,6 +492,19 @@ public sealed class VirtualBoxMachineSession : IDisposable
             moveFileSystemObject: (s,source,destination,options)=>ExecuteGuestFileSystemObjectMove(s,
                 (session,sourceValue,destinationValue,flags)=>{var hr=session.FsObjMove(sourceValue,destinationValue,flags,out var progress);return(hr,progress);},
                 source,destination,options),
+            getProcess: (s,pid)=>GetGuestProcess<VirtualBox.Interop.V7_0_6.IGuestSession,VirtualBox.Interop.V7_0_6.IProcess>(s,pid,
+                (session,processId)=>{var hr=session.ProcessGet(processId,out var pointer);return(hr,pointer);},
+                p=>{var hr=p.PID(out var value);return(hr,value);},
+                p=>{var hr=p.Status(out var value);return(hr,(int)value);},
+                p=>{var hr=p.ExitCode(out var value);return(hr,value);},
+                (p,flags,timeout)=>{var hr=p.WaitFor(flags,timeout,out var reason);return(hr,(int)reason);},
+                p=>p.Terminate(),
+                p=>{var hr=p.ExecutablePath(out var value);return(hr,value);},
+                p=>{var hr=p.Name(out var value);return(hr,value);},
+                p=>{var hr=p.Arguments(out var value);return(hr,value);},
+                p=>{var hr=p.Environment(out var value);return(hr,value);},
+                (p,handle,toRead,timeout)=>{var hr=p.Read(handle,toRead,timeout,out var data);return(hr,data);},
+                (p,handle,flags,data,timeout)=>{var hr=p.Write(handle,flags,data,timeout,out var written);return(hr,written);}),
             getEnvironmentBase: s=>{var hr=s.EnvironmentBase(out var value);return(hr,value);},
             getEnvironmentChanges: s=>{var hr=s.EnvironmentChanges(out var value);return(hr,value);},
             setEnvironmentChanges: (s,value)=>s.EnvironmentChanges(value),
@@ -687,6 +713,19 @@ public sealed class VirtualBoxMachineSession : IDisposable
             moveFileSystemObject: (s,source,destination,options)=>ExecuteGuestFileSystemObjectMove(s,
                 (session,sourceValue,destinationValue,flags)=>{var hr=session.FsObjMove(sourceValue,destinationValue,flags,out var progress);return(hr,progress);},
                 source,destination,options),
+            getProcess: (s,pid)=>GetGuestProcess<VirtualBox.Interop.V7_1_8.IGuestSession,VirtualBox.Interop.V7_1_8.IProcess>(s,pid,
+                (session,processId)=>{var hr=session.ProcessGet(processId,out var pointer);return(hr,pointer);},
+                p=>{var hr=p.PID(out var value);return(hr,value);},
+                p=>{var hr=p.Status(out var value);return(hr,(int)value);},
+                p=>{var hr=p.ExitCode(out var value);return(hr,value);},
+                (p,flags,timeout)=>{var hr=p.WaitFor(flags,timeout,out var reason);return(hr,(int)reason);},
+                p=>p.Terminate(),
+                p=>{var hr=p.ExecutablePath(out var value);return(hr,value);},
+                p=>{var hr=p.Name(out var value);return(hr,value);},
+                p=>{var hr=p.Arguments(out var value);return(hr,value);},
+                p=>{var hr=p.Environment(out var value);return(hr,value);},
+                (p,handle,toRead,timeout)=>{var hr=p.Read(handle,toRead,timeout,out var data);return(hr,data);},
+                (p,handle,flags,data,timeout)=>{var hr=p.Write(handle,flags,data,timeout,out var written);return(hr,written);}),
             getEnvironmentBase: s=>{var hr=s.EnvironmentBase(out var value);return(hr,value);},
             getEnvironmentChanges: s=>{var hr=s.EnvironmentChanges(out var value);return(hr,value);},
             setEnvironmentChanges: (s,value)=>s.EnvironmentChanges(value),
@@ -896,6 +935,19 @@ public sealed class VirtualBoxMachineSession : IDisposable
             moveFileSystemObject: (s,source,destination,options)=>ExecuteGuestFileSystemObjectMove(s,
                 (session,sourceValue,destinationValue,flags)=>{var hr=session.FsObjMove(sourceValue,destinationValue,flags,out var progress);return(hr,progress);},
                 source,destination,options),
+            getProcess: (s,pid)=>GetGuestProcess<VirtualBox.Interop.V7_2_24.IGuestSession,VirtualBox.Interop.V7_2_24.IProcess>(s,pid,
+                (session,processId)=>{var hr=session.ProcessGet(processId,out var pointer);return(hr,pointer);},
+                p=>{var hr=p.PID(out var value);return(hr,value);},
+                p=>{var hr=p.Status(out var value);return(hr,(int)value);},
+                p=>{var hr=p.ExitCode(out var value);return(hr,value);},
+                (p,flags,timeout)=>{var hr=p.WaitFor(flags,timeout,out var reason);return(hr,(int)reason);},
+                p=>p.Terminate(),
+                p=>{var hr=p.ExecutablePath(out var value);return(hr,value);},
+                p=>{var hr=p.Name(out var value);return(hr,value);},
+                p=>{var hr=p.Arguments(out var value);return(hr,value);},
+                p=>{var hr=p.Environment(out var value);return(hr,value);},
+                (p,handle,toRead,timeout)=>{var hr=p.Read(handle,toRead,timeout,out var data);return(hr,data);},
+                (p,handle,flags,data,timeout)=>{var hr=p.Write(handle,flags,data,timeout,out var written);return(hr,written);}),
             getEnvironmentBase: s=>{var hr=s.EnvironmentBase(out var value);return(hr,value);},
             getEnvironmentChanges: s=>{var hr=s.EnvironmentChanges(out var value);return(hr,value);},
             setEnvironmentChanges: (s,value)=>s.EnvironmentChanges(value),
@@ -1001,7 +1053,8 @@ public sealed class VirtualBoxMachineSession : IDisposable
         Func<TGuestSession,string,string[],string?,uint,VirtualBoxGuestProcessOutputOptions,VirtualBoxGuestProcess>? startProcessWithOptions = null,
         Func<TGuestSession,(int Result,IntPtr Value)>? getEnvironmentBase = null,
         Func<TGuestSession,(int Result,IntPtr Value)>? getEnvironmentChanges = null,
-        Func<TGuestSession,IntPtr,int>? setEnvironmentChanges = null) where TGuestSession:class
+        Func<TGuestSession,IntPtr,int>? setEnvironmentChanges = null,
+        Func<TGuestSession,uint,VirtualBoxGuestProcess>? getProcess = null) where TGuestSession:class
     {
         using var userValue=BStrHandle.Allocate(user);
         using var passwordValue=BStrHandle.Allocate(password);
@@ -1052,7 +1105,8 @@ public sealed class VirtualBoxMachineSession : IDisposable
             startProcessWithOptions: startProcessWithOptions is null ? null : (executable,args,workingDirectory,timeout,outputOptions)=>startProcessWithOptions(session.Value,executable,args,workingDirectory,timeout,outputOptions),
             getEnvironmentBase: getEnvironmentBase is null ? null : ()=>ReadGuestBstrArray(session.Value,getEnvironmentBase,"IGuestSession.EnvironmentBase"),
             getEnvironmentChanges: getEnvironmentChanges is null ? null : ()=>ReadGuestBstrArray(session.Value,getEnvironmentChanges,"IGuestSession.EnvironmentChanges"),
-            setEnvironmentChanges: setEnvironmentChanges is null ? null : changes=>SetGuestEnvironmentChanges(session.Value,setEnvironmentChanges,changes));
+            setEnvironmentChanges: setEnvironmentChanges is null ? null : changes=>SetGuestEnvironmentChanges(session.Value,setEnvironmentChanges,changes),
+            getProcess: getProcess is null ? null : processId=>getProcess(session.Value,processId));
     }
 
     private static VirtualBoxGuestFileInformation ExecuteGuestFileInformation<TGuestSession,TInfo>(TGuestSession session,
@@ -1555,20 +1609,49 @@ public sealed class VirtualBoxMachineSession : IDisposable
         var lease=AdoptGuestInterface<TProcess>(result.Result,result.Pointer,"IGuestSession.ProcessCreate");
         try
         {
-            var process=lease.Value;
-            return new VirtualBoxGuestProcess(lease,
-                ()=>{var value=getProcessId(process);HResult.ThrowIfFailed(value.Result,"IProcess.PID");return value.Value;},
-                ()=>{var value=getStatus(process);HResult.ThrowIfFailed(value.Result,"IProcess.Status");return value.Value;},
-                ()=>{var value=getExitCode(process);HResult.ThrowIfFailed(value.Result,"IProcess.ExitCode");return value.Value;},
-                (waitForFlags,waitTimeout)=>{var value=waitFor(process,waitForFlags,waitTimeout);HResult.ThrowIfFailed(value.Result,"IProcess.WaitFor");return value.Reason;},
-                ()=>HResult.ThrowIfFailed(terminate(process),"IProcess.Terminate"),
-                (stream,count,timeout)=>ReadGuestProcessOutput(process,readOutput,stream,count,timeout),
-                (contents,endOfFile,timeout)=>WriteGuestProcessInput(process,writeInput,contents,endOfFile,timeout),
-                ()=>ReadGuestBStr(()=>getExecutablePath(process),"IProcess.ExecutablePath"),
-                ()=>ReadGuestBStr(()=>getName(process),"IProcess.Name"),
-                ()=>ReadGuestBstrArray(process,getArguments,"IProcess.Arguments"),
-                ()=>ReadGuestBstrArray(process,getEnvironment,"IProcess.Environment"));
+            return WrapGuestProcess(lease,lease.Value,
+                getProcessId,getStatus,getExitCode,waitFor,terminate,getExecutablePath,getName,getArguments,getEnvironment,readOutput,writeInput);
         }
+        catch { lease.Dispose(); throw; }
+    }
+
+    private static VirtualBoxGuestProcess WrapGuestProcess<TProcess>(IDisposable lease,TProcess process,
+        Func<TProcess,(int Result,uint Value)> getProcessId,Func<TProcess,(int Result,int Value)> getStatus,
+        Func<TProcess,(int Result,int Value)> getExitCode,Func<TProcess,uint,uint,(int Result,int Reason)> waitFor,
+        Func<TProcess,int> terminate,Func<TProcess,(int Result,IntPtr Value)> getExecutablePath,
+        Func<TProcess,(int Result,IntPtr Value)> getName,Func<TProcess,(int Result,IntPtr Value)> getArguments,
+        Func<TProcess,(int Result,IntPtr Value)> getEnvironment,
+        Func<TProcess,uint,uint,uint,(int Result,IntPtr Data)> readOutput,
+        Func<TProcess,uint,uint,IntPtr,uint,(int Result,uint Written)> writeInput) where TProcess:class
+    {
+        return new VirtualBoxGuestProcess(lease,
+            ()=>{var value=getProcessId(process);HResult.ThrowIfFailed(value.Result,"IProcess.PID");return value.Value;},
+            ()=>{var value=getStatus(process);HResult.ThrowIfFailed(value.Result,"IProcess.Status");return value.Value;},
+            ()=>{var value=getExitCode(process);HResult.ThrowIfFailed(value.Result,"IProcess.ExitCode");return value.Value;},
+            (waitForFlags,waitTimeout)=>{var value=waitFor(process,waitForFlags,waitTimeout);HResult.ThrowIfFailed(value.Result,"IProcess.WaitFor");return value.Reason;},
+            ()=>HResult.ThrowIfFailed(terminate(process),"IProcess.Terminate"),
+            (stream,count,timeout)=>ReadGuestProcessOutput(process,readOutput,stream,count,timeout),
+            (contents,endOfFile,timeout)=>WriteGuestProcessInput(process,writeInput,contents,endOfFile,timeout),
+            ()=>ReadGuestBStr(()=>getExecutablePath(process),"IProcess.ExecutablePath"),
+            ()=>ReadGuestBStr(()=>getName(process),"IProcess.Name"),
+            ()=>ReadGuestBstrArray(process,getArguments,"IProcess.Arguments"),
+            ()=>ReadGuestBstrArray(process,getEnvironment,"IProcess.Environment"));
+    }
+
+    private static VirtualBoxGuestProcess GetGuestProcess<TGuestSession,TProcess>(TGuestSession session,uint processId,
+        Func<TGuestSession,uint,(int Result,IntPtr Pointer)> get,
+        Func<TProcess,(int Result,uint Value)> getProcessId,Func<TProcess,(int Result,int Value)> getStatus,
+        Func<TProcess,(int Result,int Value)> getExitCode,Func<TProcess,uint,uint,(int Result,int Reason)> waitFor,
+        Func<TProcess,int> terminate,Func<TProcess,(int Result,IntPtr Value)> getExecutablePath,
+        Func<TProcess,(int Result,IntPtr Value)> getName,Func<TProcess,(int Result,IntPtr Value)> getArguments,
+        Func<TProcess,(int Result,IntPtr Value)> getEnvironment,
+        Func<TProcess,uint,uint,uint,(int Result,IntPtr Data)> readOutput,
+        Func<TProcess,uint,uint,IntPtr,uint,(int Result,uint Written)> writeInput) where TProcess:class
+    {
+        var result=get(session,processId);
+        var lease=AdoptGuestInterface<TProcess>(result.Result,result.Pointer,"IGuestSession.ProcessGet");
+        try { return WrapGuestProcess(lease,lease.Value,getProcessId,getStatus,getExitCode,waitFor,terminate,
+            getExecutablePath,getName,getArguments,getEnvironment,readOutput,writeInput); }
         catch { lease.Dispose(); throw; }
     }
 

@@ -920,6 +920,9 @@ public sealed class VirtualBoxGuestSessionTests
         AssertOut(session, "UserDocuments", typeof(IntPtr));
         AssertOut(session, "EnvironmentBase", typeof(IntPtr));
         AssertOut(session, "EnvironmentChanges", typeof(IntPtr));
+        var processGet = session.GetMethod("ProcessGet", new[] { typeof(uint), typeof(IntPtr).MakeByRefType() });
+        Assert.NotNull(processGet);
+        Assert.Equal(typeof(int), processGet!.ReturnType);
         var environmentChangesSetter = session.GetMethod("EnvironmentChanges", new[] { typeof(IntPtr) });
         Assert.NotNull(environmentChangesSetter);
         Assert.Equal(typeof(int), environmentChangesSetter!.ReturnType);
@@ -1009,6 +1012,21 @@ public sealed class VirtualBoxGuestSessionTests
         Assert.Throws<ArgumentNullException>(() => session.EnvironmentChanges = null!);
         session.Dispose();
         Assert.Throws<ObjectDisposedException>(() => _ = session.EnvironmentBase);
+    }
+
+
+    [Fact]
+    public void GuestSessionGetsProcessByIdAndOwnsTheReturnedHandle()
+    {
+        var process = new VirtualBoxGuestProcess(new DisposableProbe(), () => 73, () => 100, () => 0, (_, _) => 2, () => { });
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("user", "", "session", 30, "Started"),
+            getProcess: processId => { Assert.Equal(73u, processId); return process; });
+
+        Assert.Same(process, session.GetProcess(73));
+        Assert.Throws<ArgumentOutOfRangeException>(() => session.GetProcess(0));
+        session.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => process.ProcessId);
     }
 
 }
