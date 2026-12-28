@@ -150,6 +150,12 @@ public sealed class VirtualBoxMachineSession : IDisposable
             removeDirectoryRecursive: (s,path)=>ExecuteGuestProgressOperation(s,
                 (session,p,flags)=>{var hr=session.DirectoryRemoveRecursive(p,flags,out var progress);return(hr,progress);},path,"IGuestSession.DirectoryRemoveRecursive"),
             removeFileSystemObject: (s,path)=>ExecuteGuestPath(s,(session,p)=>session.FsObjRemove(p),path,"IGuestSession.FsObjRemove"),
+            createSymbolicLink: (s,link,target,type)=>ExecuteGuestSymbolicLinkCreate(s,
+                (session,l,t,kind)=>session.SymlinkCreate(l,t,(VirtualBox.Interop.V6_1_4.SymlinkType)(int)kind),link,target,type),
+            symbolicLinkExists: (s,path)=>QueryGuestPath(s,path,(session,p,follow)=>{var hr=session.SymlinkExists(p,out var exists);return(hr,exists);},"IGuestSession.SymlinkExists"),
+            readSymbolicLink: (s,path)=>ReadGuestSymbolicLink(s,(session,p,flags)=>{var hr=session.SymlinkRead(p,flags,out var target);return(hr,target);},path),
+            renameFileSystemObject: (s,oldPath,newPath,replace)=>ExecuteGuestFileSystemObjectRename(s,
+                (session,oldValue,newValue,flags)=>session.FsObjRename(oldValue,newValue,flags),oldPath,newPath,replace),
             getDirectoryContents: (s,path,filter)=>ExecuteGuestDirectoryContents<VirtualBox.Interop.V6_1_4.IGuestSession,VirtualBox.Interop.V6_1_4.IGuestDirectory,VirtualBox.Interop.V6_1_4.IFsObjInfo>(s,
                 (session,p,f,flags)=>{var hr=session.DirectoryOpen(p,f,flags,out var directory);return(hr,directory);},
                 directory=>{var hr=directory.Read(out var info);return(hr,info);},
@@ -209,6 +215,12 @@ public sealed class VirtualBoxMachineSession : IDisposable
             removeDirectoryRecursive: (s,path)=>ExecuteGuestProgressOperation(s,
                 (session,p,flags)=>{var hr=session.DirectoryRemoveRecursive(p,flags,out var progress);return(hr,progress);},path,"IGuestSession.DirectoryRemoveRecursive"),
             removeFileSystemObject: (s,path)=>ExecuteGuestPath(s,(session,p)=>session.FsObjRemove(p),path,"IGuestSession.FsObjRemove"),
+            createSymbolicLink: (s,link,target,type)=>ExecuteGuestSymbolicLinkCreate(s,
+                (session,l,t,kind)=>session.SymlinkCreate(l,t,(VirtualBox.Interop.V7_0_6.SymlinkType)(int)kind),link,target,type),
+            symbolicLinkExists: (s,path)=>QueryGuestPath(s,path,(session,p,follow)=>{var hr=session.SymlinkExists(p,out var exists);return(hr,exists);},"IGuestSession.SymlinkExists"),
+            readSymbolicLink: (s,path)=>ReadGuestSymbolicLink(s,(session,p,flags)=>{var hr=session.SymlinkRead(p,flags,out var target);return(hr,target);},path),
+            renameFileSystemObject: (s,oldPath,newPath,replace)=>ExecuteGuestFileSystemObjectRename(s,
+                (session,oldValue,newValue,flags)=>session.FsObjRename(oldValue,newValue,flags),oldPath,newPath,replace),
             getDirectoryContents: (s,path,filter)=>ExecuteGuestDirectoryContents<VirtualBox.Interop.V7_0_6.IGuestSession,VirtualBox.Interop.V7_0_6.IGuestDirectory,VirtualBox.Interop.V7_0_6.IFsObjInfo>(s,
                 (session,p,f,flags)=>{var hr=session.DirectoryOpen(p,f,flags,out var directory);return(hr,directory);},
                 directory=>{var hr=directory.Read(out var info);return(hr,info);},
@@ -268,6 +280,12 @@ public sealed class VirtualBoxMachineSession : IDisposable
             removeDirectoryRecursive: (s,path)=>ExecuteGuestProgressOperation(s,
                 (session,p,flags)=>{var hr=session.DirectoryRemoveRecursive(p,flags,out var progress);return(hr,progress);},path,"IGuestSession.DirectoryRemoveRecursive"),
             removeFileSystemObject: (s,path)=>ExecuteGuestPath(s,(session,p)=>session.FsObjRemove(p),path,"IGuestSession.FsObjRemove"),
+            createSymbolicLink: (s,link,target,type)=>ExecuteGuestSymbolicLinkCreate(s,
+                (session,l,t,kind)=>session.SymlinkCreate(l,t,(VirtualBox.Interop.V7_1_8.SymlinkType)(int)kind),link,target,type),
+            symbolicLinkExists: (s,path)=>QueryGuestPath(s,path,(session,p,follow)=>{var hr=session.SymlinkExists(p,out var exists);return(hr,exists);},"IGuestSession.SymlinkExists"),
+            readSymbolicLink: (s,path)=>ReadGuestSymbolicLink(s,(session,p,flags)=>{var hr=session.SymlinkRead(p,flags,out var target);return(hr,target);},path),
+            renameFileSystemObject: (s,oldPath,newPath,replace)=>ExecuteGuestFileSystemObjectRename(s,
+                (session,oldValue,newValue,flags)=>session.FsObjRename(oldValue,newValue,flags),oldPath,newPath,replace),
             getDirectoryContents: (s,path,filter)=>ExecuteGuestDirectoryContents<VirtualBox.Interop.V7_1_8.IGuestSession,VirtualBox.Interop.V7_1_8.IGuestDirectory,VirtualBox.Interop.V7_1_8.IFsObjInfo>(s,
                 (session,p,f,flags)=>{var hr=session.DirectoryOpen(p,f,flags,out var directory);return(hr,directory);},
                 directory=>{var hr=directory.Read(out var info);return(hr,info);},
@@ -327,6 +345,12 @@ public sealed class VirtualBoxMachineSession : IDisposable
             removeDirectoryRecursive: (s,path)=>ExecuteGuestProgressOperation(s,
                 (session,p,flags)=>{var hr=session.DirectoryRemoveRecursive(p,flags,out var progress);return(hr,progress);},path,"IGuestSession.DirectoryRemoveRecursive"),
             removeFileSystemObject: (s,path)=>ExecuteGuestPath(s,(session,p)=>session.FsObjRemove(p),path,"IGuestSession.FsObjRemove"),
+            createSymbolicLink: (s,link,target,type)=>ExecuteGuestSymbolicLinkCreate(s,
+                (session,l,t,kind)=>session.SymlinkCreate(l,t,(VirtualBox.Interop.V7_2_24.SymlinkType)(int)kind),link,target,type),
+            symbolicLinkExists: (s,path)=>QueryGuestPath(s,path,(session,p,follow)=>{var hr=session.SymlinkExists(p,out var exists);return(hr,exists);},"IGuestSession.SymlinkExists"),
+            readSymbolicLink: (s,path)=>ReadGuestSymbolicLink(s,(session,p,flags)=>{var hr=session.SymlinkRead(p,flags,out var target);return(hr,target);},path),
+            renameFileSystemObject: (s,oldPath,newPath,replace)=>ExecuteGuestFileSystemObjectRename(s,
+                (session,oldValue,newValue,flags)=>session.FsObjRename(oldValue,newValue,flags),oldPath,newPath,replace),
             getDirectoryContents: (s,path,filter)=>ExecuteGuestDirectoryContents<VirtualBox.Interop.V7_2_24.IGuestSession,VirtualBox.Interop.V7_2_24.IGuestDirectory,VirtualBox.Interop.V7_2_24.IFsObjInfo>(s,
                 (session,p,f,flags)=>{var hr=session.DirectoryOpen(p,f,flags,out var directory);return(hr,directory);},
                 directory=>{var hr=directory.Read(out var info);return(hr,info);},
@@ -374,7 +398,11 @@ public sealed class VirtualBoxMachineSession : IDisposable
         Action<TGuestSession,string>? removeDirectoryRecursive = null,
         Action<TGuestSession,string>? removeFileSystemObject = null,
         Func<TGuestSession,string,bool,VirtualBoxGuestFileInformation>? getFileInformation = null,
-        Func<TGuestSession,string,string,IReadOnlyList<VirtualBoxGuestDirectoryEntry>>? getDirectoryContents = null) where TGuestSession:class
+        Func<TGuestSession,string,string,IReadOnlyList<VirtualBoxGuestDirectoryEntry>>? getDirectoryContents = null,
+        Action<TGuestSession,string,string,VirtualBoxGuestSymbolicLinkType>? createSymbolicLink = null,
+        Func<TGuestSession,string,bool>? symbolicLinkExists = null,
+        Func<TGuestSession,string,string>? readSymbolicLink = null,
+        Action<TGuestSession,string,string,bool>? renameFileSystemObject = null) where TGuestSession:class
     {
         using var userValue=BStrHandle.Allocate(user);
         using var passwordValue=BStrHandle.Allocate(password);
@@ -397,7 +425,11 @@ public sealed class VirtualBoxMachineSession : IDisposable
             removeDirectoryRecursive is null ? null : path=>removeDirectoryRecursive(session.Value,path),
             removeFileSystemObject is null ? null : path=>removeFileSystemObject(session.Value,path),
             getFileInformation is null ? null : (path,follow)=>getFileInformation(session.Value,path,follow),
-            getDirectoryContents is null ? null : (path,filter)=>getDirectoryContents(session.Value,path,filter));
+            getDirectoryContents is null ? null : (path,filter)=>getDirectoryContents(session.Value,path,filter),
+            createSymbolicLink is null ? null : (path,target,type)=>createSymbolicLink(session.Value,path,target,type),
+            symbolicLinkExists is null ? null : path=>symbolicLinkExists(session.Value,path),
+            readSymbolicLink is null ? null : path=>readSymbolicLink(session.Value,path),
+            renameFileSystemObject is null ? null : (oldPath,newPath,replace)=>renameFileSystemObject(session.Value,oldPath,newPath,replace));
     }
 
     private static VirtualBoxGuestFileInformation ExecuteGuestFileInformation<TGuestSession,TInfo>(TGuestSession session,
@@ -408,6 +440,31 @@ public sealed class VirtualBoxMachineSession : IDisposable
         var result=query(session,pathValue.DangerousGetHandle(),followSymlinks?1:0);
         using var info=AdoptGuestInterface<TInfo>(result.Result,result.Pointer,"IGuestSession.FsObjQueryInfo");
         return create(info.Value);
+    }
+
+    private static void ExecuteGuestSymbolicLinkCreate<TGuestSession>(TGuestSession session,
+        Func<TGuestSession,IntPtr,IntPtr,VirtualBoxGuestSymbolicLinkType,int> create,string path,string target,VirtualBoxGuestSymbolicLinkType type)
+    {
+        using var linkValue=BStrHandle.Allocate(path);
+        using var targetValue=BStrHandle.Allocate(target);
+        HResult.ThrowIfFailed(create(session,linkValue.DangerousGetHandle(),targetValue.DangerousGetHandle(),type),"IGuestSession.SymlinkCreate");
+    }
+
+    private static string ReadGuestSymbolicLink<TGuestSession>(TGuestSession session,
+        Func<TGuestSession,IntPtr,IntPtr,(int Result,IntPtr Value)> read,string path)
+    {
+        using var pathValue=BStrHandle.Allocate(path);
+        using var flags=ComSafeArrayMarshaller.CreateInt32Array(Array.Empty<int>());
+        return ReadGuestBStr(()=>read(session,pathValue.DangerousGetHandle(),flags.DangerousGetHandle()),"IGuestSession.SymlinkRead");
+    }
+
+    private static void ExecuteGuestFileSystemObjectRename<TGuestSession>(TGuestSession session,
+        Func<TGuestSession,IntPtr,IntPtr,IntPtr,int> rename,string oldPath,string newPath,bool replace)
+    {
+        using var oldValue=BStrHandle.Allocate(oldPath);
+        using var newValue=BStrHandle.Allocate(newPath);
+        using var flags=ComSafeArrayMarshaller.CreateInt32Array(replace ? new[] { 1 } : Array.Empty<int>());
+        HResult.ThrowIfFailed(rename(session,oldValue.DangerousGetHandle(),newValue.DangerousGetHandle(),flags.DangerousGetHandle()),"IGuestSession.FsObjRename");
     }
 
     private static IReadOnlyList<VirtualBoxGuestDirectoryEntry> ExecuteGuestDirectoryContents<TGuestSession,TDirectory,TInfo>(

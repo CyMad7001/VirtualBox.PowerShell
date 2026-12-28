@@ -25,6 +25,10 @@ public sealed class VirtualBoxGuestSession : IDisposable
     private readonly Action<string>? _removeFileSystemObject;
     private readonly Func<string, bool, VirtualBoxGuestFileInformation>? _getFileInformation;
     private readonly Func<string, string, IReadOnlyList<VirtualBoxGuestDirectoryEntry>>? _getDirectoryContents;
+    private readonly Action<string, string, VirtualBoxGuestSymbolicLinkType>? _createSymbolicLink;
+    private readonly Func<string, bool>? _symbolicLinkExists;
+    private readonly Func<string, string>? _readSymbolicLink;
+    private readonly Action<string, string, bool>? _renameFileSystemObject;
     private Action? _onDisposed;
 
     internal VirtualBoxGuestSession(IDisposable lease, Action close,
@@ -35,7 +39,11 @@ public sealed class VirtualBoxGuestSession : IDisposable
         Action<string, uint>? createDirectory = null, Action<string>? removeDirectory = null,
         Action<string>? removeDirectoryRecursive = null, Action<string>? removeFileSystemObject = null,
         Func<string, bool, VirtualBoxGuestFileInformation>? getFileInformation = null,
-        Func<string, string, IReadOnlyList<VirtualBoxGuestDirectoryEntry>>? getDirectoryContents = null)
+        Func<string, string, IReadOnlyList<VirtualBoxGuestDirectoryEntry>>? getDirectoryContents = null,
+        Action<string, string, VirtualBoxGuestSymbolicLinkType>? createSymbolicLink = null,
+        Func<string, bool>? symbolicLinkExists = null,
+        Func<string, string>? readSymbolicLink = null,
+        Action<string, string, bool>? renameFileSystemObject = null)
     {
         _lease = lease ?? throw new ArgumentNullException(nameof(lease));
         _close = close ?? throw new ArgumentNullException(nameof(close));
@@ -53,6 +61,10 @@ public sealed class VirtualBoxGuestSession : IDisposable
         _removeFileSystemObject = removeFileSystemObject;
         _getFileInformation = getFileInformation;
         _getDirectoryContents = getDirectoryContents;
+        _createSymbolicLink = createSymbolicLink;
+        _symbolicLinkExists = symbolicLinkExists;
+        _readSymbolicLink = readSymbolicLink;
+        _renameFileSystemObject = renameFileSystemObject;
     }
 
     /// <summary>Reads the authenticated guest-session identity and status.</summary>
@@ -163,6 +175,37 @@ public sealed class VirtualBoxGuestSession : IDisposable
         if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("A guest directory path is required.", nameof(path));
         if (filter is null) throw new ArgumentNullException(nameof(filter));
         lock (_sync) { ThrowIfDisposed(); return (_getDirectoryContents ?? throw new NotSupportedException("Guest directory enumeration is unavailable for this session."))(path, filter); }
+    }
+
+    /// <summary>Creates a guest symbolic link. Guest Additions may report E_NOTIMPL on unsupported guests.</summary>
+    public void CreateSymbolicLink(string path, string target, VirtualBoxGuestSymbolicLinkType type = VirtualBoxGuestSymbolicLinkType.Unknown)
+    {
+        if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("A guest symbolic-link path is required.", nameof(path));
+        if (string.IsNullOrWhiteSpace(target)) throw new ArgumentException("A guest symbolic-link target is required.", nameof(target));
+        if (!Enum.IsDefined(typeof(VirtualBoxGuestSymbolicLinkType), type)) throw new ArgumentOutOfRangeException(nameof(type));
+        lock (_sync) { ThrowIfDisposed(); (_createSymbolicLink ?? throw new NotSupportedException("Guest symbolic-link creation is unavailable for this session."))(path, target, type); }
+    }
+
+    /// <summary>Checks whether a guest path identifies a symbolic link.</summary>
+    public bool SymbolicLinkExists(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("A guest symbolic-link path is required.", nameof(path));
+        lock (_sync) { ThrowIfDisposed(); return (_symbolicLinkExists ?? throw new NotSupportedException("Guest symbolic-link queries are unavailable for this session."))(path); }
+    }
+
+    /// <summary>Reads the target path stored in a guest symbolic link.</summary>
+    public string ReadSymbolicLink(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("A guest symbolic-link path is required.", nameof(path));
+        lock (_sync) { ThrowIfDisposed(); return (_readSymbolicLink ?? throw new NotSupportedException("Guest symbolic-link reads are unavailable for this session."))(path); }
+    }
+
+    /// <summary>Renames a guest filesystem object. Replacement is opt-in and does not replace directories.</summary>
+    public void RenameFileSystemObject(string oldPath, string newPath, bool replace = false)
+    {
+        if (string.IsNullOrWhiteSpace(oldPath)) throw new ArgumentException("A guest source path is required.", nameof(oldPath));
+        if (string.IsNullOrWhiteSpace(newPath)) throw new ArgumentException("A guest destination path is required.", nameof(newPath));
+        lock (_sync) { ThrowIfDisposed(); (_renameFileSystemObject ?? throw new NotSupportedException("Guest filesystem-object rename is unavailable for this session."))(oldPath, newPath, replace); }
     }
 
     private void ThrowIfDisposed()

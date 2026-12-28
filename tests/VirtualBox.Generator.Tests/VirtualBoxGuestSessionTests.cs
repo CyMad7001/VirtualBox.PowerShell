@@ -381,4 +381,67 @@ public sealed class VirtualBoxGuestSessionTests
         Assert.Throws<ArgumentNullException>(() => session.GetDirectoryContents("/tmp", null!));
         session.Dispose();
     }
+
+    [Fact]
+    public void AllSupportedReleaseContractsExposeGuestSymbolicLinksAndRename()
+    {
+        AssertGuestSymbolicLinks(typeof(VirtualBox.Interop.V6_1_4.IGuestSession), typeof(VirtualBox.Interop.V6_1_4.SymlinkType));
+        AssertGuestSymbolicLinks(typeof(VirtualBox.Interop.V7_0_6.IGuestSession), typeof(VirtualBox.Interop.V7_0_6.SymlinkType));
+        AssertGuestSymbolicLinks(typeof(VirtualBox.Interop.V7_1_8.IGuestSession), typeof(VirtualBox.Interop.V7_1_8.SymlinkType));
+        AssertGuestSymbolicLinks(typeof(VirtualBox.Interop.V7_2_24.IGuestSession), typeof(VirtualBox.Interop.V7_2_24.SymlinkType));
+    }
+
+    private static void AssertGuestSymbolicLinks(Type session, Type symlinkType)
+    {
+        AssertComMethod(session, "SymlinkCreate", typeof(IntPtr), typeof(IntPtr), symlinkType);
+        AssertComMethod(session, "SymlinkExists", typeof(IntPtr), typeof(int).MakeByRefType());
+        AssertComMethod(session, "SymlinkRead", typeof(IntPtr), typeof(IntPtr), typeof(IntPtr).MakeByRefType());
+        AssertComMethod(session, "FsObjRename", typeof(IntPtr), typeof(IntPtr), typeof(IntPtr));
+        Assert.True(symlinkType.IsEnum);
+        Assert.Equal(typeof(int), Enum.GetUnderlyingType(symlinkType));
+    }
+
+    [Fact]
+    public void GuestSessionCreatesQueriesReadsAndRenamesSymbolicLinks()
+    {
+        string? linkPath = null, linkTarget = null, readPath = null, renameSource = null, renameDestination = null;
+        var linkType = VirtualBoxGuestSymbolicLinkType.Unknown;
+        var replace = false;
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"),
+            createSymbolicLink: (path, target, type) => { linkPath = path; linkTarget = target; linkType = type; },
+            symbolicLinkExists: path => path == "/tmp/current",
+            readSymbolicLink: path => { readPath = path; return "../releases/current"; },
+            renameFileSystemObject: (oldPath, newPath, shouldReplace) => { renameSource = oldPath; renameDestination = newPath; replace = shouldReplace; });
+
+        session.CreateSymbolicLink("/tmp/current", "../releases/current", VirtualBoxGuestSymbolicLinkType.Directory);
+        Assert.Equal("/tmp/current", linkPath); Assert.Equal("../releases/current", linkTarget);
+        Assert.Equal(VirtualBoxGuestSymbolicLinkType.Directory, linkType);
+        Assert.True(session.SymbolicLinkExists("/tmp/current"));
+        Assert.Equal("../releases/current", session.ReadSymbolicLink("/tmp/current"));
+        Assert.Equal("/tmp/current", readPath);
+        session.RenameFileSystemObject("/tmp/current", "/tmp/previous", replace: true);
+        Assert.Equal("/tmp/current", renameSource); Assert.Equal("/tmp/previous", renameDestination); Assert.True(replace);
+        Assert.Throws<ArgumentException>(() => session.CreateSymbolicLink(" ", "/tmp/target"));
+        Assert.Throws<ArgumentException>(() => session.CreateSymbolicLink("/tmp/link", " "));
+        Assert.Throws<ArgumentException>(() => session.SymbolicLinkExists(" "));
+        Assert.Throws<ArgumentException>(() => session.ReadSymbolicLink(" "));
+        Assert.Throws<ArgumentException>(() => session.RenameFileSystemObject(" ", "/tmp/new"));
+        Assert.Throws<ArgumentException>(() => session.RenameFileSystemObject("/tmp/old", " "));
+        session.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => session.SymbolicLinkExists("/tmp/current"));
+    }
+
+    [Fact]
+    public void GuestSymbolicLinkAndRenameOperationsRequireConfiguredCallbacks()
+    {
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"));
+        Assert.Throws<NotSupportedException>(() => session.CreateSymbolicLink("/tmp/link", "/tmp/target"));
+        Assert.Throws<NotSupportedException>(() => session.SymbolicLinkExists("/tmp/link"));
+        Assert.Throws<NotSupportedException>(() => session.ReadSymbolicLink("/tmp/link"));
+        Assert.Throws<NotSupportedException>(() => session.RenameFileSystemObject("/tmp/old", "/tmp/new"));
+        Assert.Throws<ArgumentOutOfRangeException>(() => session.CreateSymbolicLink("/tmp/link", "/tmp/target", (VirtualBoxGuestSymbolicLinkType)99));
+        session.Dispose();
+    }
 }

@@ -97,3 +97,17 @@ Get-VBoxGuestDirectoryEntry -Session $guestSession -Path '/var/log' -Filter '*.l
 ```
 
 The guest session must remain open for the duration of the operation. Returned entries are detached immutable snapshots; the underlying directory COM object is closed and released before the cmdlet returns.
+
+
+## Guest symbolic links and filesystem-object rename
+
+`CreateSymbolicLink(path, target, type)` creates a guest link; the target may be relative to the link's location. `VirtualBoxGuestSymbolicLinkType` distinguishes unknown, directory and file targets (important mainly for Windows guests). `SymbolicLinkExists(path)` checks whether a path identifies a link, and `ReadSymbolicLink(path)` returns its stored target. These operations depend on Guest Additions support; VirtualBox documents `E_NOTIMPL` for implementations that do not provide them.
+
+`RenameFileSystemObject(oldPath, newPath, replace)` renames a file, directory or link within the guest. Replacement is opt-in and follows VirtualBox's `FsObjRenameFlag.Replace` behavior; directories are not replaced. PowerShell exposes these operations through `New-VBoxGuestSymbolicLink`, `Test-VBoxGuestSymbolicLink`, `Get-VBoxGuestSymbolicLinkTarget` and `Rename-VBoxGuestFileSystemObject`. Mutating cmdlets support `-WhatIf` and `-Confirm`.
+
+```powershell
+New-VBoxGuestSymbolicLink -Session $guestSession -Path '/tmp/current' -Target '../releases/current' -Type Directory -WhatIf
+Test-VBoxGuestSymbolicLink -Session $guestSession -Path '/tmp/current'
+Get-VBoxGuestSymbolicLinkTarget -Session $guestSession -Path '/tmp/current'
+Rename-VBoxGuestFileSystemObject -Session $guestSession -Path '/tmp/current' -NewPath '/tmp/previous' -WhatIf
+```
