@@ -171,7 +171,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     ReadGuestValue(()=>{var hr=info.HardLinks(out var v);return(hr,v);},"IFsObjInfo.HardLinks"),
                     ReadGuestValue(()=>{var hr=info.DeviceNumber(out var v);return(hr,v);},"IFsObjInfo.DeviceNumber"),
                     ReadGuestValue(()=>{var hr=info.GenerationId(out var v);return(hr,v);},"IFsObjInfo.GenerationId"),
-                    ReadGuestValue(()=>{var hr=info.UserFlags(out var v);return(hr,v);},"IFsObjInfo.UserFlags"))););
+                    ReadGuestValue(()=>{var hr=info.UserFlags(out var v);return(hr,v);},"IFsObjInfo.UserFlags")));
 
     private static VirtualBoxGuestSession CreateGuestSession(VirtualBox.Interop.V7_0_6.IGuest guest,string user,string password,string domain,string name) =>
         CreateGuestSessionCore<VirtualBox.Interop.V7_0_6.IGuest,VirtualBox.Interop.V7_0_6.IGuestSession>(guest,user,password,domain,name,
@@ -223,7 +223,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     ReadGuestValue(()=>{var hr=info.HardLinks(out var v);return(hr,v);},"IFsObjInfo.HardLinks"),
                     ReadGuestValue(()=>{var hr=info.DeviceNumber(out var v);return(hr,v);},"IFsObjInfo.DeviceNumber"),
                     ReadGuestValue(()=>{var hr=info.GenerationId(out var v);return(hr,v);},"IFsObjInfo.GenerationId"),
-                    ReadGuestValue(()=>{var hr=info.UserFlags(out var v);return(hr,v);},"IFsObjInfo.UserFlags"))););
+                    ReadGuestValue(()=>{var hr=info.UserFlags(out var v);return(hr,v);},"IFsObjInfo.UserFlags")));
 
     private static VirtualBoxGuestSession CreateGuestSession(VirtualBox.Interop.V7_1_8.IGuest guest,string user,string password,string domain,string name) =>
         CreateGuestSessionCore<VirtualBox.Interop.V7_1_8.IGuest,VirtualBox.Interop.V7_1_8.IGuestSession>(guest,user,password,domain,name,
@@ -275,7 +275,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     ReadGuestValue(()=>{var hr=info.HardLinks(out var v);return(hr,v);},"IFsObjInfo.HardLinks"),
                     ReadGuestValue(()=>{var hr=info.DeviceNumber(out var v);return(hr,v);},"IFsObjInfo.DeviceNumber"),
                     ReadGuestValue(()=>{var hr=info.GenerationId(out var v);return(hr,v);},"IFsObjInfo.GenerationId"),
-                    ReadGuestValue(()=>{var hr=info.UserFlags(out var v);return(hr,v);},"IFsObjInfo.UserFlags"))););
+                    ReadGuestValue(()=>{var hr=info.UserFlags(out var v);return(hr,v);},"IFsObjInfo.UserFlags")));
 
     private static VirtualBoxGuestSession CreateGuestSession(VirtualBox.Interop.V7_2_24.IGuest guest,string user,string password,string domain,string name) =>
         CreateGuestSessionCore<VirtualBox.Interop.V7_2_24.IGuest,VirtualBox.Interop.V7_2_24.IGuestSession>(guest,user,password,domain,name,
@@ -327,7 +327,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     ReadGuestValue(()=>{var hr=info.HardLinks(out var v);return(hr,v);},"IFsObjInfo.HardLinks"),
                     ReadGuestValue(()=>{var hr=info.DeviceNumber(out var v);return(hr,v);},"IFsObjInfo.DeviceNumber"),
                     ReadGuestValue(()=>{var hr=info.GenerationId(out var v);return(hr,v);},"IFsObjInfo.GenerationId"),
-                    ReadGuestValue(()=>{var hr=info.UserFlags(out var v);return(hr,v);},"IFsObjInfo.UserFlags"))););
+                    ReadGuestValue(()=>{var hr=info.UserFlags(out var v);return(hr,v);},"IFsObjInfo.UserFlags")));
 
     private static VirtualBoxGuestSession CreateGuestSessionCore<TGuest,TGuestSession>(TGuest guest,string user,string password,string domain,string name,
         Func<TGuest,IntPtr,IntPtr,IntPtr,IntPtr,(int Result,IntPtr Pointer)> create,Func<TGuestSession,int> close,
