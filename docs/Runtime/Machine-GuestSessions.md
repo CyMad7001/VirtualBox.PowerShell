@@ -248,3 +248,16 @@ PowerShell exposes `-OutputOptions` on `Start-VBoxGuestProcess`, `Read-VBoxGuest
 ### Guest-session identity
 
 `VirtualBoxGuestSession.Id` exposes the VirtualBox guest-session identifier, and `VirtualBoxGuestSession.ProtocolVersion` exposes the negotiated Guest Additions protocol version. Both are queried from the live session through the version-specific Main API adapter; access after disposal throws `ObjectDisposedException`.
+
+
+## Per-process environment overrides
+
+`VirtualBoxGuestSession.StartProcess` and `Start-VBoxGuestProcess` accept an optional `Environment` collection. Each entry must use `NAME=value` format; values may contain additional `=` characters. The supplied entries are passed to `IGuestSession.ProcessCreate` as that process' environment array and do not modify the guest session's scheduled environment changes. The environment is forwarded for all supported SDK adapters (6.1.4, 7.0.6, 7.1.8 and 7.2.24).
+
+```powershell
+$process = Start-VBoxGuestProcess -Session $session `
+    -ExecutablePath '/usr/bin/env' `
+    -Environment @('LANG=en_GB.UTF-8', 'APP_MODE=maintenance')
+```
+
+The process factory receives a defensive snapshot of the entries. Invalid entries (missing a non-empty name before the first `=`, or containing a null character) are rejected before COM is called. Legacy guest-session factories that do not expose the extended process-creation callback reject non-empty environment overrides rather than silently ignoring them.
