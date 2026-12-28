@@ -215,7 +215,7 @@ public sealed class VirtualBoxGuestSessionTests
         uint createdMode = 0;
         var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
             () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"),
-            createDirectory: (path, mode) => { created = path; createdMode = mode; },
+            createDirectory: (path, mode, parents) => { created = path; createdMode = mode; createParents = parents; },
             removeDirectory: path => removedDirectory = path,
             removeDirectoryRecursive: path => removedRecursive = path,
             removeFileSystemObject: path => removedObject = path);
@@ -223,7 +223,8 @@ public sealed class VirtualBoxGuestSessionTests
         session.CreateDirectory("/tmp/new");
         Assert.Equal("/tmp/new", created);
         Assert.Equal(511u, createdMode);
-        session.CreateDirectory("/tmp/private", 448);
+        session.CreateDirectory("/tmp/private", 448, createParents: true);
+        Assert.Equal(true, createParents);
         Assert.Equal(448u, createdMode);
         session.RemoveDirectory("/tmp/empty");
         session.RemoveDirectoryRecursive("/tmp/tree");
@@ -548,5 +549,14 @@ public sealed class VirtualBoxGuestSessionTests
         Assert.Throws<ArgumentException>(() => session.CreateTemporaryDirectory("temporary", "/tmp"));
         Assert.Throws<ArgumentNullException>(() => session.CreateTemporaryDirectory("tmp-XXXX", null!));
         session.Dispose(); Assert.Throws<ObjectDisposedException>(() => session.CreateTemporaryDirectory("tmp-XXXX"));
+    }
+
+    [Fact]
+    public void DirectoryCreateUsesAnIntegerFlagArrayContract()
+    {
+        AssertComMethod(typeof(VirtualBox.Interop.V6_1_4.IGuestSession), "DirectoryCreate", typeof(IntPtr), typeof(uint), typeof(IntPtr));
+        AssertComMethod(typeof(VirtualBox.Interop.V7_0_6.IGuestSession), "DirectoryCreate", typeof(IntPtr), typeof(uint), typeof(IntPtr));
+        AssertComMethod(typeof(VirtualBox.Interop.V7_1_8.IGuestSession), "DirectoryCreate", typeof(IntPtr), typeof(uint), typeof(IntPtr));
+        AssertComMethod(typeof(VirtualBox.Interop.V7_2_24.IGuestSession), "DirectoryCreate", typeof(IntPtr), typeof(uint), typeof(IntPtr));
     }
 }

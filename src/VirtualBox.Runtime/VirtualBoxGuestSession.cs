@@ -19,7 +19,7 @@ public sealed class VirtualBoxGuestSession : IDisposable
     private readonly Func<string, string[], string?, uint, VirtualBoxGuestProcess>? _startProcess;
     private readonly Action<string, string>? _copyFileFromGuest;
     private readonly Action<string, string>? _copyFileToGuest;
-    private readonly Action<string, uint>? _createDirectory;
+    private readonly Action<string, uint, bool>? _createDirectory;
     private readonly Action<string>? _removeDirectory;
     private readonly Action<string>? _removeDirectoryRecursive;
     private readonly Action<string>? _removeFileSystemObject;
@@ -40,7 +40,7 @@ public sealed class VirtualBoxGuestSession : IDisposable
         Func<string, bool>? fileExists = null, Func<string, bool>? directoryExists = null, Func<string, long>? getFileSize = null, Func<string, long>? getFreeSpace = null,
         Func<string, string[], string?, uint, VirtualBoxGuestProcess>? startProcess = null,
         Action<string, string>? copyFileFromGuest = null, Action<string, string>? copyFileToGuest = null,
-        Action<string, uint>? createDirectory = null, Action<string>? removeDirectory = null,
+        Action<string, uint, bool>? createDirectory = null, Action<string>? removeDirectory = null,
         Action<string>? removeDirectoryRecursive = null, Action<string>? removeFileSystemObject = null,
         Func<string, bool, VirtualBoxGuestFileInformation>? getFileInformation = null,
         Func<string, string, IReadOnlyList<VirtualBoxGuestDirectoryEntry>>? getDirectoryContents = null,
@@ -147,10 +147,10 @@ public sealed class VirtualBoxGuestSession : IDisposable
     }
 
     /// <summary>Creates a guest directory. The default mode grants read/write/execute to user, group and others.</summary>
-    public void CreateDirectory(string path, uint mode = 511)
+    public void CreateDirectory(string path, uint mode = 511, bool createParents = false)
     {
         if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("A guest directory path is required.", nameof(path));
-        lock (_sync) { ThrowIfDisposed(); (_createDirectory ?? throw new NotSupportedException("Guest directory creation is unavailable for this session."))(path, mode); }
+        lock (_sync) { ThrowIfDisposed(); (_createDirectory ?? throw new NotSupportedException("Guest directory creation is unavailable for this session."))(path, mode, createParents); }
     }
 
     /// <summary>Removes an empty guest directory.</summary>

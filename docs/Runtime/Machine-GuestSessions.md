@@ -137,3 +137,10 @@ Write-VBoxGuestFile -Session $guestSession -Path '/tmp/copy.bin' -Contents $byte
 `CreateTemporaryDirectory(templateName, path, mode, secure)` asks Guest Additions to create a unique temporary directory and returns its full guest path. The template must contain at least one `X`; the first consecutive run is replaced with random alphanumeric characters. The default mode is decimal 448 (octal `0700`), the recommended private-directory mode. `path` may be empty to use the guest's default temporary directory. With `secure: true`, creation fails if the requested secure ownership/path guarantees cannot be met; the mode is then ignored.
 
 PowerShell exposes this through `New-VBoxGuestTemporaryDirectory`, which supports `-WhatIf` and `-Confirm`.
+
+
+### Creating parent directories
+
+`CreateDirectory(path, mode, createParents)` can request VirtualBox's `DirectoryCreateFlag.Parents` behavior. When enabled, existing directories are accepted and missing parent directories are created as needed. PowerShell exposes this through `New-VBoxGuestDirectory -CreateParents`.
+
+Guest-session enum flag arrays are marshalled as `SAFEARRAY(VT_I4)` (directory creation, recursive removal, file-copy and process-creation flags); BSTR arrays are reserved for actual string arguments and environment entries.

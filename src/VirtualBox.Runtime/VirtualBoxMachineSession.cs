@@ -146,7 +146,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
             copyFileToGuest: (s,hostPath,guestPath)=>ExecuteGuestFileCopy(s,
                 (session,source,destination,flags)=>{var hr=session.FileCopyToGuest(source,destination,flags,out var progress);return(hr,progress);},
                 hostPath,guestPath,"IGuestSession.FileCopyToGuest"),
-            createDirectory: (s,path,mode)=>ExecuteGuestDirectoryCreate(s,(session,p,flags)=>session.DirectoryCreate(p,mode,flags),path,mode),
+            createDirectory: (s,path,mode,createParents)=>ExecuteGuestDirectoryCreate(s,(session,p,flags)=>session.DirectoryCreate(p,mode,flags),path,mode,createParents),
             removeDirectory: (s,path)=>ExecuteGuestPath(s,(session,p)=>session.DirectoryRemove(p),path,"IGuestSession.DirectoryRemove"),
             removeDirectoryRecursive: (s,path)=>ExecuteGuestProgressOperation(s,
                 (session,p,flags)=>{var hr=session.DirectoryRemoveRecursive(p,flags,out var progress);return(hr,progress);},path,"IGuestSession.DirectoryRemoveRecursive"),
@@ -222,7 +222,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
             copyFileToGuest: (s,hostPath,guestPath)=>ExecuteGuestFileCopy(s,
                 (session,source,destination,flags)=>{var hr=session.FileCopyToGuest(source,destination,flags,out var progress);return(hr,progress);},
                 hostPath,guestPath,"IGuestSession.FileCopyToGuest"),
-            createDirectory: (s,path,mode)=>ExecuteGuestDirectoryCreate(s,(session,p,flags)=>session.DirectoryCreate(p,mode,flags),path,mode),
+            createDirectory: (s,path,mode,createParents)=>ExecuteGuestDirectoryCreate(s,(session,p,flags)=>session.DirectoryCreate(p,mode,flags),path,mode,createParents),
             removeDirectory: (s,path)=>ExecuteGuestPath(s,(session,p)=>session.DirectoryRemove(p),path,"IGuestSession.DirectoryRemove"),
             removeDirectoryRecursive: (s,path)=>ExecuteGuestProgressOperation(s,
                 (session,p,flags)=>{var hr=session.DirectoryRemoveRecursive(p,flags,out var progress);return(hr,progress);},path,"IGuestSession.DirectoryRemoveRecursive"),
@@ -298,7 +298,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
             copyFileToGuest: (s,hostPath,guestPath)=>ExecuteGuestFileCopy(s,
                 (session,source,destination,flags)=>{var hr=session.FileCopyToGuest(source,destination,flags,out var progress);return(hr,progress);},
                 hostPath,guestPath,"IGuestSession.FileCopyToGuest"),
-            createDirectory: (s,path,mode)=>ExecuteGuestDirectoryCreate(s,(session,p,flags)=>session.DirectoryCreate(p,mode,flags),path,mode),
+            createDirectory: (s,path,mode,createParents)=>ExecuteGuestDirectoryCreate(s,(session,p,flags)=>session.DirectoryCreate(p,mode,flags),path,mode,createParents),
             removeDirectory: (s,path)=>ExecuteGuestPath(s,(session,p)=>session.DirectoryRemove(p),path,"IGuestSession.DirectoryRemove"),
             removeDirectoryRecursive: (s,path)=>ExecuteGuestProgressOperation(s,
                 (session,p,flags)=>{var hr=session.DirectoryRemoveRecursive(p,flags,out var progress);return(hr,progress);},path,"IGuestSession.DirectoryRemoveRecursive"),
@@ -374,7 +374,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
             copyFileToGuest: (s,hostPath,guestPath)=>ExecuteGuestFileCopy(s,
                 (session,source,destination,flags)=>{var hr=session.FileCopyToGuest(source,destination,flags,out var progress);return(hr,progress);},
                 hostPath,guestPath,"IGuestSession.FileCopyToGuest"),
-            createDirectory: (s,path,mode)=>ExecuteGuestDirectoryCreate(s,(session,p,flags)=>session.DirectoryCreate(p,mode,flags),path,mode),
+            createDirectory: (s,path,mode,createParents)=>ExecuteGuestDirectoryCreate(s,(session,p,flags)=>session.DirectoryCreate(p,mode,flags),path,mode,createParents),
             removeDirectory: (s,path)=>ExecuteGuestPath(s,(session,p)=>session.DirectoryRemove(p),path,"IGuestSession.DirectoryRemove"),
             removeDirectoryRecursive: (s,path)=>ExecuteGuestProgressOperation(s,
                 (session,p,flags)=>{var hr=session.DirectoryRemoveRecursive(p,flags,out var progress);return(hr,progress);},path,"IGuestSession.DirectoryRemoveRecursive"),
@@ -438,7 +438,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
         Func<TGuestSession,string,string[],string?,uint,VirtualBoxGuestProcess>? startProcess = null,
         Action<TGuestSession,string,string>? copyFileFromGuest = null,
         Action<TGuestSession,string,string>? copyFileToGuest = null,
-        Action<TGuestSession,string,uint>? createDirectory = null,
+        Action<TGuestSession,string,uint,bool>? createDirectory = null,
         Action<TGuestSession,string>? removeDirectory = null,
         Action<TGuestSession,string>? removeDirectoryRecursive = null,
         Action<TGuestSession,string>? removeFileSystemObject = null,
@@ -469,7 +469,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
             startProcess is null ? null : (executable,args,workingDirectory,timeout)=>startProcess(session.Value,executable,args,workingDirectory,timeout),
             copyFileFromGuest is null ? null : (guestPath,hostPath)=>copyFileFromGuest(session.Value,guestPath,hostPath),
             copyFileToGuest is null ? null : (hostPath,guestPath)=>copyFileToGuest(session.Value,hostPath,guestPath),
-            createDirectory is null ? null : (path,mode)=>createDirectory(session.Value,path,mode),
+            createDirectory is null ? null : (path,mode,createParents)=>createDirectory(session.Value,path,mode,createParents),
             removeDirectory is null ? null : path=>removeDirectory(session.Value,path),
             removeDirectoryRecursive is null ? null : path=>removeDirectoryRecursive(session.Value,path),
             removeFileSystemObject is null ? null : path=>removeFileSystemObject(session.Value,path),
@@ -645,10 +645,10 @@ public sealed class VirtualBoxMachineSession : IDisposable
     }
 
     private static void ExecuteGuestDirectoryCreate<TGuestSession>(TGuestSession session,
-        Func<TGuestSession,IntPtr,IntPtr,int> create,string path,uint mode)
+        Func<TGuestSession,IntPtr,IntPtr,int> create,string path,uint mode,bool createParents)
     {
         using var pathValue=BStrHandle.Allocate(path);
-        using var flags=ComSafeArrayMarshaller.CreateBstrArray(Array.Empty<string>());
+        using var flags=ComSafeArrayMarshaller.CreateInt32Array(createParents ? new[] { 1 } : Array.Empty<int>());
         HResult.ThrowIfFailed(create(session,pathValue.DangerousGetHandle(),flags.DangerousGetHandle()),"IGuestSession.DirectoryCreate");
     }
 
@@ -663,7 +663,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
         Func<TGuestSession,IntPtr,IntPtr,(int Result,IntPtr Progress)> operation,string path,string operationName)
     {
         using var pathValue=BStrHandle.Allocate(path);
-        using var flags=ComSafeArrayMarshaller.CreateBstrArray(Array.Empty<string>());
+        using var flags=ComSafeArrayMarshaller.CreateInt32Array(Array.Empty<int>());
         var result=operation(session,pathValue.DangerousGetHandle(),flags.DangerousGetHandle());
         using var progress=AdoptGuestInterface<VirtualBox.Interop.V7_2_24.IProgress>(result.Result,result.Progress,operationName);
         HResult.ThrowIfFailed(progress.Value.WaitForCompletion(-1),"IProgress.WaitForCompletion");
@@ -679,7 +679,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
     {
         using var source=BStrHandle.Allocate(sourcePath);
         using var destination=BStrHandle.Allocate(destinationPath);
-        using var flags=ComSafeArrayMarshaller.CreateBstrArray(Array.Empty<string>());
+        using var flags=ComSafeArrayMarshaller.CreateInt32Array(Array.Empty<int>());
         var result=copy(session,source.DangerousGetHandle(),destination.DangerousGetHandle(),flags.DangerousGetHandle());
         using var progress=AdoptGuestInterface<VirtualBox.Interop.V7_2_24.IProgress>(result.Result,result.Progress,operation);
         HResult.ThrowIfFailed(progress.Value.WaitForCompletion(-1),"IProgress.WaitForCompletion");
@@ -699,7 +699,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
         using var executable=BStrHandle.Allocate(executablePath);
         using var argumentArray=ComSafeArrayMarshaller.CreateBstrArray(arguments);
         using var environmentArray=ComSafeArrayMarshaller.CreateBstrArray(Array.Empty<string>());
-        using var flagsArray=ComSafeArrayMarshaller.CreateBstrArray(Array.Empty<string>());
+        using var flagsArray=ComSafeArrayMarshaller.CreateInt32Array(Array.Empty<int>());
         using var workingDirectoryValue=workingDirectory is null ? null : BStrHandle.Allocate(workingDirectory);
         var result=create(session,executable.DangerousGetHandle(),argumentArray.DangerousGetHandle(),
             workingDirectoryValue?.DangerousGetHandle() ?? IntPtr.Zero,environmentArray.DangerousGetHandle(),

@@ -777,9 +777,10 @@ function New-VBoxGuestDirectory {
     param(
         [Parameter(Mandatory=$true)][VirtualBox.Runtime.VirtualBoxGuestSession]$Session,
         [Parameter(Mandatory=$true)][ValidateNotNullOrEmpty()][string]$Path,
-        [Parameter()][uint32]$Mode = 511
+        [Parameter()][uint32]$Mode = 511,
+        [Parameter()][switch]$CreateParents
     )
-    process { if ($PSCmdlet.ShouldProcess($Path, 'Create guest directory')) { $Session.CreateDirectory($Path, $Mode) } }
+    process { if ($PSCmdlet.ShouldProcess($Path, 'Create guest directory')) { $Session.CreateDirectory($Path, $Mode, $CreateParents.IsPresent) } }
 }
 
 function Remove-VBoxGuestDirectory {
