@@ -563,10 +563,10 @@ public sealed class VirtualBoxGuestSessionTests
     [Fact]
     public void AllSupportedReleaseContractsExposeGuestFileResize()
     {
-        AssertComMethod(typeof(VirtualBox.Interop.V6_1_4.IGuestFile), "SetSize", typeof(long));
-        AssertComMethod(typeof(VirtualBox.Interop.V7_0_6.IGuestFile), "SetSize", typeof(long));
-        AssertComMethod(typeof(VirtualBox.Interop.V7_1_8.IGuestFile), "SetSize", typeof(long));
-        AssertComMethod(typeof(VirtualBox.Interop.V7_2_24.IGuestFile), "SetSize", typeof(long));
+        AssertComMethod(typeof(VirtualBox.Interop.V6_1_4.IFile), "SetSize", typeof(long));
+        AssertComMethod(typeof(VirtualBox.Interop.V7_0_6.IFile), "SetSize", typeof(long));
+        AssertComMethod(typeof(VirtualBox.Interop.V7_1_8.IFile), "SetSize", typeof(long));
+        AssertComMethod(typeof(VirtualBox.Interop.V7_2_24.IFile), "SetSize", typeof(long));
     }
 
     [Fact]
