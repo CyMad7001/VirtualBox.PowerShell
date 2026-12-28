@@ -989,23 +989,63 @@ public sealed class VirtualBoxGuestSessionTests
     {
         var expected = new VirtualBoxGuestProcess(new DisposableProbe(), () => 17, () => 100, () => 0, (_, _) => 2, () => { });
         var captured = VirtualBoxGuestProcessOutputOptions.None;
+        string[]? capturedEnvironment = null;
         var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
             () => new VirtualBoxGuestSessionInformation("user", "", "session", 30, "Started"),
-            startProcessWithOptions: (executable, arguments, workingDirectory, timeout, options) =>
+            startProcessWithOptions: (executable, arguments, workingDirectory, timeout, options, environment) =>
             {
                 Assert.Equal("/usr/bin/id", executable);
                 Assert.Equal(1000u, timeout);
                 captured = options;
+                capturedEnvironment = environment;
                 return expected;
             });
 
         Assert.Same(expected, session.StartProcess("/usr/bin/id", timeoutMilliseconds: 1000,
-            outputOptions: VirtualBoxGuestProcessOutputOptions.CaptureStandardOutput | VirtualBoxGuestProcessOutputOptions.CaptureStandardError));
+            outputOptions: VirtualBoxGuestProcessOutputOptions.CaptureStandardOutput | VirtualBoxGuestProcessOutputOptions.CaptureStandardError,
+            environment: new[] { "LANG=en_GB.UTF-8", "TOKEN=a=b" }));
         Assert.Equal(VirtualBoxGuestProcessOutputOptions.CaptureStandardOutput | VirtualBoxGuestProcessOutputOptions.CaptureStandardError, captured);
+        Assert.Equal(new[] { "LANG=en_GB.UTF-8", "TOKEN=a=b" }, capturedEnvironment);
         session.Dispose();
         Assert.Throws<ObjectDisposedException>(() => session.StartProcess("/usr/bin/id"));
     }
 
+
+    [Fact]
+    public void LegacyGuestSessionFactoryDoesNotSilentlyIgnoreEnvironmentOverrides()
+    {
+        var called = false;
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("user", "", "session", 30, "Started"),
+            startProcess: (executable, arguments, workingDirectory, timeout) =>
+            {
+                called = true;
+                return new VirtualBoxGuestProcess(new DisposableProbe(), () => 1, () => 0, () => 0, (_, _) => 0, () => { });
+            });
+
+        Assert.Throws<NotSupportedException>(() => session.StartProcess("/usr/bin/env", environment: new[] { "LANG=C" }));
+        Assert.False(called);
+        session.Dispose();
+    }
+
+    [Fact]
+    public void GuestSessionValidatesPerProcessEnvironmentEntriesBeforeCallingFactory()
+    {
+        var called = false;
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("user", "", "session", 30, "Started"),
+            startProcessWithOptions: (executable, arguments, workingDirectory, timeout, options, environment) =>
+            {
+                called = true;
+                return new VirtualBoxGuestProcess(new DisposableProbe(), () => 1, () => 0, () => 0, (_, _) => 0, () => { });
+            });
+
+        Assert.Throws<ArgumentException>(() => session.StartProcess("/usr/bin/env", environment: new[] { "MISSING_EQUALS" }));
+        Assert.Throws<ArgumentException>(() => session.StartProcess("/usr/bin/env", environment: new[] { "=EMPTY_NAME" }));
+        Assert.Throws<ArgumentException>(() => session.StartProcess("/usr/bin/env", environment: new[] { "BAD\0NAME=value" }));
+        Assert.False(called);
+        session.Dispose();
+    }
 
     [Fact]
     public void GuestSessionEnvironmentSnapshotsPreserveRawEntriesAndReplaceChanges()
