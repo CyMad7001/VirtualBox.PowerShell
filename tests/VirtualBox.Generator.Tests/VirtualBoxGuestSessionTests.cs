@@ -900,4 +900,65 @@ public sealed class VirtualBoxGuestSessionTests
         Assert.Throws<ArgumentException>(()=>session.UnscheduleEnvironmentVariable(" "));
         session.Dispose(); Assert.Throws<ObjectDisposedException>(()=>session.BaseEnvironmentVariableExists("PATH"));
     }
+
+    [Fact]
+    public void AllSupportedReleasesExposeGuestSessionPathContracts()
+    {
+        AssertGuestSessionPathContract(typeof(VirtualBox.Interop.V6_1_4.IGuestSession), hasMountPoints: false);
+        AssertGuestSessionPathContract(typeof(VirtualBox.Interop.V7_0_6.IGuestSession), hasMountPoints: false);
+        AssertGuestSessionPathContract(typeof(VirtualBox.Interop.V7_1_8.IGuestSession), hasMountPoints: true);
+        AssertGuestSessionPathContract(typeof(VirtualBox.Interop.V7_2_24.IGuestSession), hasMountPoints: true);
+    }
+
+    private static void AssertGuestSessionPathContract(Type session, bool hasMountPoints)
+    {
+        AssertOut(session, "CurrentDirectory", typeof(IntPtr));
+        var setter = session.GetMethod("CurrentDirectory", new[] { typeof(IntPtr) });
+        Assert.NotNull(setter);
+        Assert.Equal(typeof(int), setter!.ReturnType);
+        AssertOut(session, "UserHome", typeof(IntPtr));
+        AssertOut(session, "UserDocuments", typeof(IntPtr));
+        var pathStyle = session.GetMethod("PathStyle");
+        Assert.NotNull(pathStyle);
+        Assert.Equal(typeof(int), pathStyle!.ReturnType);
+        Assert.Equal("PathStyle", pathStyle.GetParameters()[0].ParameterType.GetElementType()!.Name);
+        var mountPoints = session.GetMethod("MountPoints", new[] { typeof(IntPtr).MakeByRefType() });
+        Assert.Equal(hasMountPoints, mountPoints is not null);
+        if (mountPoints is not null) Assert.Equal(typeof(int), mountPoints.ReturnType);
+    }
+
+    [Fact]
+    public void GuestSessionPathPropertiesUseConfiguredDelegatesAndValidateUpdates()
+    {
+        var currentDirectory = "/home/vbox";
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("user", "", "session", 30, "Started"),
+            getCurrentDirectory: () => currentDirectory,
+            setCurrentDirectory: value => currentDirectory = value,
+            getUserHome: () => "/home/vbox",
+            getUserDocuments: () => "/home/vbox/Documents",
+            getMountPoints: () => new[] { "/", "/media" },
+            getPathStyle: () => VirtualBoxGuestPathStyle.Unix);
+
+        Assert.Equal("/home/vbox", session.CurrentDirectory);
+        session.CurrentDirectory = "/tmp";
+        Assert.Equal("/tmp", currentDirectory);
+        Assert.Equal("/home/vbox", session.UserHome);
+        Assert.Equal("/home/vbox/Documents", session.UserDocuments);
+        Assert.Equal(new[] { "/", "/media" }, session.MountPoints);
+        Assert.Equal(VirtualBoxGuestPathStyle.Unix, session.PathStyle);
+        Assert.Throws<ArgumentException>(() => session.CurrentDirectory = " ");
+        session.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => _ = session.UserHome);
+    }
+
+    [Fact]
+    public void GuestMountPointsAreExplicitlyUnsupportedOnOlderAdapters()
+    {
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("user", "", "session", 30, "Started"));
+        Assert.Throws<NotSupportedException>(() => session.MountPoints);
+        session.Dispose();
+    }
+
 }

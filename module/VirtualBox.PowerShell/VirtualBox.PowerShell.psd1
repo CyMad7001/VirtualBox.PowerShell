@@ -159,6 +159,8 @@
         'Close-VBoxMachineSession',
         'New-VBoxGuestSession',
         'Get-VBoxGuestSessionInformation',
+        'Get-VBoxGuestSessionPath',
+        'Set-VBoxGuestSessionCurrentDirectory',
         'Get-VBoxGuestDirectoryEntry',
         'Get-VBoxGuestFileInformation',
         'Get-VBoxGuestSymbolicLinkTarget',

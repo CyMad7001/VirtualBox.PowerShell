@@ -32,6 +32,12 @@ public sealed class VirtualBoxGuestSession : IDisposable
     private readonly Func<string, string>? _readSymbolicLink;
     private readonly Action<string, string, bool>? _renameFileSystemObject;
     private readonly Action<string, string, VirtualBoxGuestFileSystemObjectMoveOptions>? _moveFileSystemObject;
+    private readonly Func<string>? _getCurrentDirectory;
+    private readonly Action<string>? _setCurrentDirectory;
+    private readonly Func<string>? _getUserHome;
+    private readonly Func<string>? _getUserDocuments;
+    private readonly Func<IReadOnlyList<string>>? _getMountPoints;
+    private readonly Func<VirtualBoxGuestPathStyle>? _getPathStyle;
     private readonly Func<string, uint, uint, byte[]>? _readFile;
     private readonly Func<string, byte[], uint, uint, uint, long>? _writeFile;
     private readonly Action<string, long>? _setFileSize;
@@ -73,7 +79,10 @@ public sealed class VirtualBoxGuestSession : IDisposable
         Func<string, long, byte[], uint, long>? writeFileAt = null,
         Func<string, VirtualBoxGuestFileAccessMode, VirtualBoxGuestFileOpenAction, uint, VirtualBoxGuestFile>? openFile = null,
         Func<string, string, VirtualBoxGuestDirectory>? openDirectory = null,
-        Action<string, string, VirtualBoxGuestFileSystemObjectMoveOptions>? moveFileSystemObject = null)
+        Action<string, string, VirtualBoxGuestFileSystemObjectMoveOptions>? moveFileSystemObject = null,
+        Func<string>? getCurrentDirectory = null, Action<string>? setCurrentDirectory = null,
+        Func<string>? getUserHome = null, Func<string>? getUserDocuments = null,
+        Func<IReadOnlyList<string>>? getMountPoints = null, Func<VirtualBoxGuestPathStyle>? getPathStyle = null)
     {
         _lease = lease ?? throw new ArgumentNullException(nameof(lease));
         _close = close ?? throw new ArgumentNullException(nameof(close));
@@ -96,6 +105,12 @@ public sealed class VirtualBoxGuestSession : IDisposable
         _readSymbolicLink = readSymbolicLink;
         _renameFileSystemObject = renameFileSystemObject;
         _moveFileSystemObject = moveFileSystemObject;
+        _getCurrentDirectory = getCurrentDirectory;
+        _setCurrentDirectory = setCurrentDirectory;
+        _getUserHome = getUserHome;
+        _getUserDocuments = getUserDocuments;
+        _getMountPoints = getMountPoints;
+        _getPathStyle = getPathStyle;
         _readFile = readFile;
         _writeFile = writeFile;
         _fileSystemObjectExists = fileSystemObjectExists;
@@ -110,6 +125,33 @@ public sealed class VirtualBoxGuestSession : IDisposable
         _openFile = openFile;
         _openDirectory = openDirectory;
     }
+
+    /// <summary>Gets or sets the current working directory used by guest-session filesystem operations.</summary>
+    public string CurrentDirectory
+    {
+        get { lock (_sync) { ThrowIfDisposed(); return (_getCurrentDirectory ?? throw new NotSupportedException("Guest current-directory queries are unavailable for this session."))(); } }
+        set
+        {
+            if (string.IsNullOrWhiteSpace(value)) throw new ArgumentException("A guest current directory is required.", nameof(value));
+            lock (_sync) { ThrowIfDisposed(); (_setCurrentDirectory ?? throw new NotSupportedException("Guest current-directory updates are unavailable for this session."))(value); }
+        }
+    }
+
+    /// <summary>Gets the authenticated guest user's home directory.</summary>
+    public string UserHome
+    { get { lock (_sync) { ThrowIfDisposed(); return (_getUserHome ?? throw new NotSupportedException("Guest user-home queries are unavailable for this session."))(); } } }
+
+    /// <summary>Gets the authenticated guest user's documents directory.</summary>
+    public string UserDocuments
+    { get { lock (_sync) { ThrowIfDisposed(); return (_getUserDocuments ?? throw new NotSupportedException("Guest user-documents queries are unavailable for this session."))(); } } }
+
+    /// <summary>Gets guest mount points (VirtualBox 7.1 and later).</summary>
+    public IReadOnlyList<string> MountPoints
+    { get { lock (_sync) { ThrowIfDisposed(); return Array.AsReadOnly((_getMountPoints ?? throw new NotSupportedException("Guest mount-point queries require VirtualBox 7.1 or later."))().ToArray()); } } }
+
+    /// <summary>Gets the guest operating system path style.</summary>
+    public VirtualBoxGuestPathStyle PathStyle
+    { get { lock (_sync) { ThrowIfDisposed(); return (_getPathStyle ?? throw new NotSupportedException("Guest path-style queries are unavailable for this session."))(); } } }
 
     /// <summary>Reads the authenticated guest-session identity and status.</summary>
     public VirtualBoxGuestSessionInformation GetInformation()

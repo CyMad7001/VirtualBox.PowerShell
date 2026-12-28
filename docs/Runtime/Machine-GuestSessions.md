@@ -209,3 +209,10 @@ PowerShell provides `Open-VBoxGuestDirectory`, `Read-VBoxGuestDirectory`, `Reset
 - `AllowDirectoryMoves`: permit moving directories.
 
 PowerShell exposes the operation as `Move-VBoxGuestFileSystemObject`. It supports `-WhatIf` and `-Confirm`; use the explicit switches `-Replace`, `-FollowLinks`, and `-AllowDirectoryMoves` to opt into the corresponding guest-side behavior.
+
+
+## Guest-session paths
+
+`VirtualBoxGuestSession` exposes the guest's `CurrentDirectory` (read/write), `UserHome`, `UserDocuments`, and `PathStyle` properties. Setting `CurrentDirectory` changes the working directory used by subsequent guest-session filesystem operations; it does not change the working directory of processes that have already started. `MountPoints` returns a snapshot of the guest mount-point paths on VirtualBox 7.1 and later. On VirtualBox 6.1 and 7.0, reading `MountPoints` throws `NotSupportedException` rather than returning an empty list.
+
+PowerShell exposes these values through `Get-VBoxGuestSessionPath`. Use `Set-VBoxGuestSessionCurrentDirectory -Session $session -Path <guest-path>` to update the directory; the cmdlet supports `-WhatIf` and `-Confirm`. `PathStyle` reports the guest path convention (`Dos`, `Unix`, or `Unknown`).
