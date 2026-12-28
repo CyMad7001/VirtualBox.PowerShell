@@ -1325,26 +1325,6 @@ public sealed class VirtualBoxMachineSession : IDisposable
         HResult.ThrowIfFailed(resultCode,"IGuestSession.FsObjMove");
     }
 
-    private static void ExecuteGuestFileSystemObjectMove<TGuestSession>(TGuestSession session,
-        Func<TGuestSession,IntPtr,IntPtr,IntPtr,(int Result,IntPtr Progress)> move,
-        string sourcePath,string destinationPath,VirtualBoxGuestFileSystemObjectMoveOptions options)
-    {
-        using var source=BStrHandle.Allocate(sourcePath);
-        using var destination=BStrHandle.Allocate(destinationPath);
-        var optionValues=new List<int>();
-        if(options.HasFlag(VirtualBoxGuestFileSystemObjectMoveOptions.Replace)) optionValues.Add(1);
-        if(options.HasFlag(VirtualBoxGuestFileSystemObjectMoveOptions.FollowLinks)) optionValues.Add(2);
-        if(options.HasFlag(VirtualBoxGuestFileSystemObjectMoveOptions.AllowDirectoryMoves)) optionValues.Add(4);
-        using var flags=ComSafeArrayMarshaller.CreateInt32Array(optionValues.ToArray());
-        var result=move(session,source.DangerousGetHandle(),destination.DangerousGetHandle(),flags.DangerousGetHandle());
-        using var progress=AdoptGuestInterface<VirtualBox.Interop.V7_2_24.IProgress>(result.Result,result.Progress,"IGuestSession.FsObjMove");
-        HResult.ThrowIfFailed(progress.Value.WaitForCompletion(-1),"IProgress.WaitForCompletion");
-        HResult.ThrowIfFailed(progress.Value.Completed(out var completed),"IProgress.Completed");
-        if(completed==0)throw new TimeoutException("IGuestSession.FsObjMove did not complete.");
-        HResult.ThrowIfFailed(progress.Value.ResultCode(out var resultCode),"IProgress.ResultCode");
-        HResult.ThrowIfFailed(resultCode,"IGuestSession.FsObjMove");
-    }
-
     private static VirtualBoxGuestDirectory CreateGuestDirectory<TGuestSession,TDirectory,TInfo>(
         TGuestSession session, Func<TGuestSession,IntPtr,IntPtr,IntPtr,(int Result,IntPtr Pointer)> open,
         Func<TDirectory,(int Result,IntPtr Pointer)> read, Func<TDirectory,int> rewind, Func<TDirectory,int> close,
