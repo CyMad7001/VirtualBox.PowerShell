@@ -16,11 +16,14 @@ public sealed class VirtualBoxGuestFile : IDisposable
     private readonly Func<VirtualBoxGuestFileHandleInformation>? _getInformation;
     private readonly Func<VirtualBoxGuestFileInformation>? _queryInfo;
     private readonly Action<string, uint>? _setAcl;
+    private readonly Func<long, uint, uint, byte[]>? _readAt;
+    private readonly Func<long, byte[], uint, long>? _writeAt;
     private Action? _onDisposed;
 
     internal VirtualBoxGuestFile(IDisposable lease, Action close, Func<uint, uint, byte[]> read,
         Func<byte[], uint, uint> write, Func<long, VirtualBoxGuestFileSeekOrigin, long> seek,
-        Func<long> getSize, Action<long> setSize, Func<VirtualBoxGuestFileHandleInformation>? getInformation = null, Func<VirtualBoxGuestFileInformation>? queryInfo = null, Action<string, uint>? setAcl = null)
+        Func<long> getSize, Action<long> setSize, Func<VirtualBoxGuestFileHandleInformation>? getInformation = null, Func<VirtualBoxGuestFileInformation>? queryInfo = null, Action<string, uint>? setAcl = null,
+        Func<long, uint, uint, byte[]>? readAt = null, Func<long, byte[], uint, long>? writeAt = null)
     {
         _lease = lease ?? throw new ArgumentNullException(nameof(lease));
         _close = close ?? throw new ArgumentNullException(nameof(close));
@@ -32,6 +35,8 @@ public sealed class VirtualBoxGuestFile : IDisposable
         _getInformation = getInformation;
         _queryInfo = queryInfo;
         _setAcl = setAcl;
+        _readAt = readAt;
+        _writeAt = writeAt;
     }
 
     /// <summary>Reads up to the requested number of bytes at the current file position.</summary>
@@ -39,6 +44,48 @@ public sealed class VirtualBoxGuestFile : IDisposable
     {
         if (count > int.MaxValue) throw new ArgumentOutOfRangeException(nameof(count), "A single managed read cannot exceed Int32.MaxValue bytes.");
         lock (_sync) { ThrowIfDisposed(); return _read(count, timeoutMilliseconds); }
+    }
+
+    /// <summary>Reads bytes at an explicit 64-bit offset without changing the current file position.</summary>
+    public byte[] ReadAt(long offset, uint count, uint timeoutMilliseconds = 30000)
+    {
+        if (offset < 0) throw new ArgumentOutOfRangeException(nameof(offset));
+        if (count > int.MaxValue) throw new ArgumentOutOfRangeException(nameof(count), "A single managed read cannot exceed Int32.MaxValue bytes.");
+        if (offset > long.MaxValue - count) throw new OverflowException("The requested guest-file range exceeds the supported 64-bit offset range.");
+        lock (_sync)
+        {
+            ThrowIfDisposed();
+            var bytes = (_readAt ?? throw new NotSupportedException("Explicit-offset reads are unavailable for this guest-file handle."))(offset, count, timeoutMilliseconds);
+            if (bytes is null) throw new InvalidOperationException("The guest file reader returned no byte array.");
+            if (bytes.Length > count) throw new InvalidOperationException("The guest file reader returned more bytes than requested.");
+            return bytes;
+        }
+    }
+
+    /// <summary>Writes all supplied bytes at an explicit 64-bit offset without changing the current file position.</summary>
+    public long WriteAt(long offset, byte[] contents, uint timeoutMilliseconds = 30000, uint bufferSize = 65536)
+    {
+        if (offset < 0) throw new ArgumentOutOfRangeException(nameof(offset));
+        if (contents is null) throw new ArgumentNullException(nameof(contents));
+        if (bufferSize == 0) throw new ArgumentOutOfRangeException(nameof(bufferSize));
+        if (contents.LongLength > long.MaxValue - offset) throw new OverflowException("The guest-file write range exceeds the supported 64-bit offset range.");
+        lock (_sync)
+        {
+            ThrowIfDisposed();
+            var write = _writeAt ?? throw new NotSupportedException("Explicit-offset writes are unavailable for this guest-file handle.");
+            long total = 0;
+            while (total < contents.LongLength)
+            {
+                var count = (int)Math.Min((long)bufferSize, contents.LongLength - total);
+                var segment = new byte[count];
+                Array.Copy(contents, checked((int)total), segment, 0, count);
+                var written = write(checked(offset + total), segment, timeoutMilliseconds);
+                if (written == 0) throw new System.IO.IOException("The guest file writer made no forward progress.");
+                if (written < 0 || written > count) throw new InvalidOperationException("The guest file writer reported an invalid number of bytes written.");
+                total = checked(total + written);
+            }
+            return total;
+        }
     }
 
     /// <summary>Writes all supplied bytes at the current file position, retrying partial writes.</summary>

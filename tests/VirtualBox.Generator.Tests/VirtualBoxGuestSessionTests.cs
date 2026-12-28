@@ -640,6 +640,49 @@ public sealed class VirtualBoxGuestSessionTests
     }
 
     [Fact]
+    public void PersistentGuestFileHandleSupportsOffsetIoWithoutChangingSequentialPosition()
+    {
+        long sequentialPosition = 17;
+        var writes = new List<(long Offset, byte[] Contents)>();
+        var file = new VirtualBoxGuestFile(new DisposableProbe(), () => { },
+            (_, _) => Array.Empty<byte>(), (_, _) => 0,
+            (_, _) => sequentialPosition, () => 0, _ => { },
+            readAt: (offset, count, timeout) => { Assert.Equal(50L, offset); Assert.Equal(3u, count); return new byte[] { 9, 8 }; },
+            writeAt: (offset, contents, timeout) =>
+            {
+                var written = Math.Min(1, contents.Length);
+                writes.Add((offset, contents.Take(written).ToArray()));
+                return written;
+            });
+
+        Assert.Equal(new byte[] { 9, 8 }, file.ReadAt(50, 3));
+        Assert.Equal(3L, file.WriteAt(100, new byte[] { 1, 2, 3 }, bufferSize: 2));
+        Assert.Equal(new long[] { 100, 101, 102 }, writes.Select(write => write.Offset));
+        Assert.Equal(new byte[] { 1, 2, 3 }, writes.SelectMany(write => write.Contents).ToArray());
+        Assert.Equal(17L, sequentialPosition);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => file.ReadAt(-1, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => file.WriteAt(-1, new byte[] { 1 }));
+        Assert.Throws<ArgumentNullException>(() => file.WriteAt(0, null!));
+        Assert.Throws<ArgumentOutOfRangeException>(() => file.WriteAt(0, new byte[] { 1 }, bufferSize: 0));
+        Assert.Throws<OverflowException>(() => file.ReadAt(long.MaxValue, 1));
+        Assert.Throws<OverflowException>(() => file.WriteAt(long.MaxValue, new byte[] { 1 }));
+        file.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => file.ReadAt(0, 1));
+        Assert.Throws<ObjectDisposedException>(() => file.WriteAt(0, new byte[] { 1 }));
+    }
+
+    [Fact]
+    public void PersistentGuestFileHandleOffsetIoRequiresConfiguredCallbacks()
+    {
+        var file = new VirtualBoxGuestFile(new DisposableProbe(), () => { }, (_, _) => Array.Empty<byte>(),
+            (_, _) => 0, (_, _) => 0, () => 0, _ => { });
+        Assert.Throws<NotSupportedException>(() => file.ReadAt(0, 1));
+        Assert.Throws<NotSupportedException>(() => file.WriteAt(0, new byte[] { 1 }));
+        file.Dispose();
+    }
+
+    [Fact]
     public void GuestFileHandleInformationIsImmutableAndReturnedByHandle()
     {
         var information = new VirtualBoxGuestFileHandleInformation(7, 128, 16, VirtualBoxGuestFileStatus.Open,

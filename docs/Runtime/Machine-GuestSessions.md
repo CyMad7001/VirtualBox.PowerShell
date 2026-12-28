@@ -119,7 +119,7 @@ Rename-VBoxGuestFileSystemObject -Session $guestSession -Path '/tmp/current' -Ne
 
 The implementation uses `IGuestSession.FileOpen` and the inherited `IFile` read/write/query-size/close methods. Byte data is marshalled as `SAFEARRAY(VT_UI1)` and both the file COM object and every SAFEARRAY are released deterministically. `creationMode` is the guest OS's UNIX-style creation mask (ignored or interpreted on a best-effort basis by some guest OSes).
 
-PowerShell exposes byte-oriented operations through `Read-VBoxGuestFileHandle` and `Write-VBoxGuestFileHandle`:
+PowerShell exposes path-based byte operations through `Read-VBoxGuestFile` and `Write-VBoxGuestFile`:
 
 ```powershell
 [byte[]]$bytes = Read-VBoxGuestFileHandle -Session $guestSession -Path '/tmp/source.bin'
@@ -165,13 +165,16 @@ PowerShell exposes these operations as `Set-VBoxGuestEnvironmentVariable`, `Remo
 
 ## Explicit-offset guest file I/O
 
-`VirtualBoxGuestSession.ReadFileAt(path, offset, count, timeoutMilliseconds)` reads up to the requested number of bytes from a 64-bit byte offset. `WriteFileAt(path, offset, contents, timeoutMilliseconds)` writes the complete byte array beginning at that offset and reports the number of bytes written. These operations use the inherited `IFile.ReadAt` and `IFile.WriteAt` methods, so they do not depend on or mutate the file handle's current seek position. The file must already exist; reads open it read-only and writes open it write-only with `OpenExisting`. Writes are sent in bounded 64 KiB chunks and retry partial progress. The PowerShell equivalents are `Read-VBoxGuestFileHandleAt` and `Write-VBoxGuestFileHandleAt`; the write cmdlet supports `-WhatIf` and `-Confirm`.
+`VirtualBoxGuestSession.ReadFileAt(path, offset, count, timeoutMilliseconds)` reads up to the requested number of bytes from a 64-bit byte offset. `WriteFileAt(path, offset, contents, timeoutMilliseconds)` writes the complete byte array beginning at that offset and reports the number of bytes written. These operations use the inherited `IFile.ReadAt` and `IFile.WriteAt` methods, so they do not depend on or mutate the file handle's current seek position. The file must already exist; reads open it read-only and writes open it write-only with `OpenExisting`. Writes are sent in bounded 64 KiB chunks and retry partial progress. The PowerShell equivalents are `Read-VBoxGuestFileAt` and `Write-VBoxGuestFileAt`; the write cmdlet supports `-WhatIf` and `-Confirm`.
 
 
 
 ## Persistent guest-file handles
 
-`VirtualBoxGuestSession.OpenFile(path, accessMode, openAction, creationMode)` returns an owned `VirtualBoxGuestFile`. The handle supports sequential `Read`, bounded/partial-write-safe `Write`, `Seek` relative to the beginning/current position/end, `GetSize`, and `SetSize`. Dispose the handle (or call `Close`) when finished. The parent guest session also tracks open handles and closes them before closing the guest session, so a handle cannot outlive its owning session. The PowerShell surface is `Open-VBoxGuestFile`, `Get-VBoxGuestFileHandleInformation`, `Read-VBoxGuestFileHandle`, `Write-VBoxGuestFileHandle`, `Seek-VBoxGuestFileHandle`, `Get-VBoxGuestFileHandleLength`, `Set-VBoxGuestFileHandleLength`, and `Close-VBoxGuestFileHandle`.
+`VirtualBoxGuestSession.OpenFile(path, accessMode, openAction, creationMode)` returns an owned `VirtualBoxGuestFile`. The handle supports sequential `Read`, bounded/partial-write-safe `Write`, `Seek` relative to the beginning/current position/end, `GetSize`, and `SetSize`. Dispose the handle (or call `Close`) when finished. The parent guest session also tracks open handles and closes them before closing the guest session, so a handle cannot outlive its owning session. The PowerShell surface is `Open-VBoxGuestFile`, `Get-VBoxGuestFileHandleInformation`, `Read-VBoxGuestFileHandle`, `Read-VBoxGuestFileHandleAt`, `Write-VBoxGuestFileHandle`, `Write-VBoxGuestFileHandleAt`, `Seek-VBoxGuestFileHandle`, `Get-VBoxGuestFileHandleLength`, `Set-VBoxGuestFileHandleLength`, and `Close-VBoxGuestFileHandle`.
+
+
+`VirtualBoxGuestFile.ReadAt(offset, count, timeoutMilliseconds)` and `WriteAt(offset, contents, timeoutMilliseconds, bufferSize)` perform explicit-offset I/O against the already-open handle. They call inherited `IFile.ReadAt` and `IFile.WriteAt` directly and do not change the handle's current sequential offset. Reads return up to the requested count; writes retry partial progress in bounded chunks and return the total number of bytes written. The PowerShell equivalents are `Read-VBoxGuestFileHandleAt` and `Write-VBoxGuestFileHandleAt`; the write cmdlet supports `-WhatIf` and `-Confirm`.
 
 
 `VirtualBoxGuestFile.GetInformation()` returns an immutable snapshot containing the COM handle ID, initial size, current byte offset, lifecycle status, guest filename, creation mode, open action and access mode. `Get-VBoxGuestFileHandleInformation` exposes the same snapshot in PowerShell.

@@ -208,6 +208,8 @@ public sealed class VirtualBoxMachineSession : IDisposable
                         ReadGuestValue(()=>{var hr=info.GenerationId(out var value);return(hr,value);},"IFsObjInfo.GenerationId"),
                         ReadGuestValue(()=>{var hr=info.UserFlags(out var value);return(hr,value);},"IFsObjInfo.UserFlags")),"IFile.QueryInfo"),
                 (file,acl,aclMode)=>file.SetACL(acl,aclMode),
+                (file,offset,count,wait)=>{var hr=file.ReadAt(offset,count,wait,out var data);return(hr,data);},
+                (file,offset,data,wait)=>{var hr=file.WriteAt(offset,data,wait,out var written);return(hr,written);},
                 path,access,action,mode),
 
             scheduleEnvironmentVariable: (s,name,value)=>ExecuteGuestEnvironmentSet(s,(session,n,v)=>session.EnvironmentScheduleSet(n,v),name,value),
@@ -338,6 +340,8 @@ public sealed class VirtualBoxMachineSession : IDisposable
                         ReadGuestValue(()=>{var hr=info.GenerationId(out var value);return(hr,value);},"IFsObjInfo.GenerationId"),
                         ReadGuestValue(()=>{var hr=info.UserFlags(out var value);return(hr,value);},"IFsObjInfo.UserFlags")),"IFile.QueryInfo"),
                 (file,acl,aclMode)=>file.SetACL(acl,aclMode),
+                (file,offset,count,wait)=>{var hr=file.ReadAt(offset,count,wait,out var data);return(hr,data);},
+                (file,offset,data,wait)=>{var hr=file.WriteAt(offset,data,wait,out var written);return(hr,written);},
                 path,access,action,mode),
 
             scheduleEnvironmentVariable: (s,name,value)=>ExecuteGuestEnvironmentSet(s,(session,n,v)=>session.EnvironmentScheduleSet(n,v),name,value),
@@ -468,6 +472,8 @@ public sealed class VirtualBoxMachineSession : IDisposable
                         ReadGuestValue(()=>{var hr=info.GenerationId(out var value);return(hr,value);},"IFsObjInfo.GenerationId"),
                         ReadGuestValue(()=>{var hr=info.UserFlags(out var value);return(hr,value);},"IFsObjInfo.UserFlags")),"IFile.QueryInfo"),
                 (file,acl,aclMode)=>file.SetACL(acl,aclMode),
+                (file,offset,count,wait)=>{var hr=file.ReadAt(offset,count,wait,out var data);return(hr,data);},
+                (file,offset,data,wait)=>{var hr=file.WriteAt(offset,data,wait,out var written);return(hr,written);},
                 path,access,action,mode),
 
             scheduleEnvironmentVariable: (s,name,value)=>ExecuteGuestEnvironmentSet(s,(session,n,v)=>session.EnvironmentScheduleSet(n,v),name,value),
@@ -598,6 +604,8 @@ public sealed class VirtualBoxMachineSession : IDisposable
                         ReadGuestValue(()=>{var hr=info.GenerationId(out var value);return(hr,value);},"IFsObjInfo.GenerationId"),
                         ReadGuestValue(()=>{var hr=info.UserFlags(out var value);return(hr,value);},"IFsObjInfo.UserFlags")),"IFile.QueryInfo"),
                 (file,acl,aclMode)=>file.SetACL(acl,aclMode),
+                (file,offset,count,wait)=>{var hr=file.ReadAt(offset,count,wait,out var data);return(hr,data);},
+                (file,offset,data,wait)=>{var hr=file.WriteAt(offset,data,wait,out var written);return(hr,written);},
                 path,access,action,mode),
 
             scheduleEnvironmentVariable: (s,name,value)=>ExecuteGuestEnvironmentSet(s,(session,n,v)=>session.EnvironmentScheduleSet(n,v),name,value),
@@ -880,6 +888,8 @@ public sealed class VirtualBoxMachineSession : IDisposable
         Func<TFile,(int Result,long Size)> querySize,Func<TFile,long,int> setSize,
         Func<TFile,VirtualBoxGuestFileHandleInformation> getInformation,
         Func<TFile,VirtualBoxGuestFileInformation> queryInfo,Func<TFile,IntPtr,uint,int> setAcl,
+        Func<TFile,long,uint,uint,(int Result,IntPtr Data)> readAt,
+        Func<TFile,long,IntPtr,uint,(int Result,uint Written)> writeAt,
         string path,VirtualBoxGuestFileAccessMode access,VirtualBoxGuestFileOpenAction action,uint creationMode) where TFile:class
     {
         using var pathValue=BStrHandle.Allocate(path);
@@ -924,6 +934,23 @@ public sealed class VirtualBoxMachineSession : IDisposable
             {
                 using var aclValue=BStrHandle.Allocate(acl);
                 HResult.ThrowIfFailed(setAcl(file.Value,aclValue.DangerousGetHandle(),mode),"IFile.SetACL");
+            },
+            (offset,count,timeout)=>
+            {
+                var result=readAt(file.Value,offset,count,timeout);
+                using var data=ComSafeArrayHandle.FromOwned(result.Data);
+                HResult.ThrowIfFailed(result.Result,"IFile.ReadAt");
+                var bytes=ComSafeArrayMarshaller.ReadByteArray(data);
+                if(bytes.Length>count) throw new InvalidOperationException("The guest file reader returned more bytes than requested.");
+                return bytes;
+            },
+            (offset,contents,timeout)=>
+            {
+                using var data=ComSafeArrayMarshaller.CreateByteArray(contents);
+                var result=writeAt(file.Value,offset,data.DangerousGetHandle(),timeout);
+                HResult.ThrowIfFailed(result.Result,"IFile.WriteAt");
+                if(result.Written>(uint)contents.Length) throw new InvalidOperationException("The guest file writer reported more bytes than supplied.");
+                return result.Written;
             });
     }
 
