@@ -72,7 +72,8 @@ public sealed class VirtualBoxGuestSession : IDisposable
         Func<string, long, uint, uint, byte[]>? readFileAt = null,
         Func<string, long, byte[], uint, long>? writeFileAt = null,
         Func<string, VirtualBoxGuestFileAccessMode, VirtualBoxGuestFileOpenAction, uint, VirtualBoxGuestFile>? openFile = null,
-        Func<string, string, VirtualBoxGuestDirectory>? openDirectory = null)
+        Func<string, string, VirtualBoxGuestDirectory>? openDirectory = null,
+        Action<string, string, VirtualBoxGuestFileSystemObjectMoveOptions>? moveFileSystemObject = null)
     {
         _lease = lease ?? throw new ArgumentNullException(nameof(lease));
         _close = close ?? throw new ArgumentNullException(nameof(close));
