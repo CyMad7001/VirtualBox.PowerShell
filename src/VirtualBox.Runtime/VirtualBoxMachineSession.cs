@@ -139,6 +139,10 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     p=>{var hr=p.ExitCode(out var value);return(hr,value);},
                     (p,waitFor,waitTimeout)=>{var hr=p.WaitFor(waitFor,waitTimeout,out var reason);return(hr,(int)reason);},
                     p=>p.Terminate(),
+                    p=>{var hr=p.ExecutablePath(out var value);return(hr,value);},
+                    p=>{var hr=p.Name(out var value);return(hr,value);},
+                    p=>{var hr=p.Arguments(out var value);return(hr,value);},
+                    p=>{var hr=p.Environment(out var value);return(hr,value);},
                     (p,handle,toRead,timeout)=>{var hr=p.Read(handle,toRead,timeout,out var data);return(hr,data);},
                     (p,handle,flags,data,timeout)=>{var hr=p.Write(handle,flags,data,timeout,out var written);return(hr,written);});
             },
@@ -340,6 +344,10 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     p=>{var hr=p.ExitCode(out var value);return(hr,value);},
                     (p,waitFor,waitTimeout)=>{var hr=p.WaitFor(waitFor,waitTimeout,out var reason);return(hr,(int)reason);},
                     p=>p.Terminate(),
+                    p=>{var hr=p.ExecutablePath(out var value);return(hr,value);},
+                    p=>{var hr=p.Name(out var value);return(hr,value);},
+                    p=>{var hr=p.Arguments(out var value);return(hr,value);},
+                    p=>{var hr=p.Environment(out var value);return(hr,value);},
                     (p,handle,toRead,timeout)=>{var hr=p.Read(handle,toRead,timeout,out var data);return(hr,data);},
                     (p,handle,flags,data,timeout)=>{var hr=p.Write(handle,flags,data,timeout,out var written);return(hr,written);});
             },
@@ -541,6 +549,10 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     p=>{var hr=p.ExitCode(out var value);return(hr,value);},
                     (p,waitFor,waitTimeout)=>{var hr=p.WaitFor(waitFor,waitTimeout,out var reason);return(hr,(int)reason);},
                     p=>p.Terminate(),
+                    p=>{var hr=p.ExecutablePath(out var value);return(hr,value);},
+                    p=>{var hr=p.Name(out var value);return(hr,value);},
+                    p=>{var hr=p.Arguments(out var value);return(hr,value);},
+                    p=>{var hr=p.Environment(out var value);return(hr,value);},
                     (p,handle,toRead,timeout)=>{var hr=p.Read(handle,toRead,timeout,out var data);return(hr,data);},
                     (p,handle,flags,data,timeout)=>{var hr=p.Write(handle,flags,data,timeout,out var written);return(hr,written);});
             },
@@ -743,6 +755,10 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     p=>{var hr=p.ExitCode(out var value);return(hr,value);},
                     (p,waitFor,waitTimeout)=>{var hr=p.WaitFor(waitFor,waitTimeout,out var reason);return(hr,(int)reason);},
                     p=>p.Terminate(),
+                    p=>{var hr=p.ExecutablePath(out var value);return(hr,value);},
+                    p=>{var hr=p.Name(out var value);return(hr,value);},
+                    p=>{var hr=p.Arguments(out var value);return(hr,value);},
+                    p=>{var hr=p.Environment(out var value);return(hr,value);},
                     (p,handle,toRead,timeout)=>{var hr=p.Read(handle,toRead,timeout,out var data);return(hr,data);},
                     (p,handle,flags,data,timeout)=>{var hr=p.Write(handle,flags,data,timeout,out var written);return(hr,written);});
             },
@@ -1500,6 +1516,10 @@ public sealed class VirtualBoxMachineSession : IDisposable
         Func<TProcess,(int Result,uint Value)> getProcessId,Func<TProcess,(int Result,int Value)> getStatus,
         Func<TProcess,(int Result,int Value)> getExitCode,Func<TProcess,uint,uint,(int Result,int Reason)> waitFor,
         Func<TProcess,int> terminate,
+        Func<TProcess,(int Result,IntPtr Value)> getExecutablePath,
+        Func<TProcess,(int Result,IntPtr Value)> getName,
+        Func<TProcess,(int Result,IntPtr Value)> getArguments,
+        Func<TProcess,(int Result,IntPtr Value)> getEnvironment,
         Func<TProcess,uint,uint,uint,(int Result,IntPtr Data)> readOutput,
         Func<TProcess,uint,uint,IntPtr,uint,(int Result,uint Written)> writeInput) where TProcess:class
     {
@@ -1525,7 +1545,11 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 (waitForFlags,waitTimeout)=>{var value=waitFor(process,waitForFlags,waitTimeout);HResult.ThrowIfFailed(value.Result,"IProcess.WaitFor");return value.Reason;},
                 ()=>HResult.ThrowIfFailed(terminate(process),"IProcess.Terminate"),
                 (stream,count,timeout)=>ReadGuestProcessOutput(process,readOutput,stream,count,timeout),
-                (contents,endOfFile,timeout)=>WriteGuestProcessInput(process,writeInput,contents,endOfFile,timeout));
+                (contents,endOfFile,timeout)=>WriteGuestProcessInput(process,writeInput,contents,endOfFile,timeout),
+                ()=>ReadGuestBStr(()=>getExecutablePath(process),"IProcess.ExecutablePath"),
+                ()=>ReadGuestBStr(()=>getName(process),"IProcess.Name"),
+                ()=>ReadGuestBstrArray(process,getArguments,"IProcess.Arguments"),
+                ()=>ReadGuestBstrArray(process,getEnvironment,"IProcess.Environment"));
         }
         catch { lease.Dispose(); throw; }
     }
@@ -1578,12 +1602,15 @@ public sealed class VirtualBoxMachineSession : IDisposable
     }
 
     private static IReadOnlyList<string> ReadGuestMountPoints<TGuestSession>(TGuestSession session,
-        Func<TGuestSession,(int Result,IntPtr Value)> get)
+        Func<TGuestSession,(int Result,IntPtr Value)> get) => ReadGuestBstrArray(session,get,"IGuestSession.MountPoints");
+
+    private static IReadOnlyList<string> ReadGuestBstrArray<TObject>(TObject instance,
+        Func<TObject,(int Result,IntPtr Value)> get,string operation)
     {
-        var result=get(session);
+        var result=get(instance);
         using var values=ComSafeArrayHandle.FromOwned(result.Value);
-        HResult.ThrowIfFailed(result.Result,"IGuestSession.MountPoints");
-        return new List<string>(ComSafeArrayMarshaller.ReadBstrArray(values));
+        HResult.ThrowIfFailed(result.Result,operation);
+        return Array.AsReadOnly(new List<string>(ComSafeArrayMarshaller.ReadBstrArray(values)).ToArray());
     }
 
     private static VirtualBoxGuestPathStyle ReadGuestPathStyle<TGuestSession>(TGuestSession session,

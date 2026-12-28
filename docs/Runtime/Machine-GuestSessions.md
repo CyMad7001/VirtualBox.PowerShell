@@ -223,3 +223,6 @@ PowerShell exposes these values through `Get-VBoxGuestSessionPath`. Use `Set-VBo
 `StartProcess` accepts `VirtualBoxGuestProcessOutputOptions.CaptureStandardOutput` and/or `CaptureStandardError`. These map to the Main API's `WaitForStdOut` and `WaitForStdErr` process-creation flags; output must be requested when the process is created. `VirtualBoxGuestProcess.ReadOutput` reads bytes from standard output or standard error using the API's pipe handles. `WriteInput` sends bytes to standard input, retries partial writes, and can send EOF separately after all bytes have been accepted. Reads return raw bytes so callers control text encoding.
 
 PowerShell exposes `-OutputOptions` on `Start-VBoxGuestProcess`, `Read-VBoxGuestProcessOutput -Stream StandardOutput|StandardError`, and `Write-VBoxGuestProcessInput` (with `-EndOfFile`, `-BufferSize`, `-WhatIf`, and `-Confirm`).
+
+
+`VirtualBoxGuestProcess` also exposes `ExecutablePath`, `Name`, `Arguments`, and `Environment` snapshots. Argument and environment entries remain separate strings; environment entries are returned as `NAME=value` strings rather than being split, preserving values that contain `=`. Use `Get-VBoxGuestProcessInformation` for a PowerShell object projection of this metadata and the current process status.

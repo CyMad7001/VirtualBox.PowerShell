@@ -176,6 +176,12 @@ public sealed class VirtualBoxGuestProcessTests
         var write = process.GetMethod("Write", new[] { typeof(uint), typeof(uint), typeof(IntPtr), typeof(uint), typeof(uint).MakeByRefType() });
         Assert.NotNull(write);
         Assert.Equal(typeof(int), write!.ReturnType);
+        foreach (var property in new[] { "ExecutablePath", "Name", "Arguments", "Environment" })
+        {
+            var getter = process.GetMethod(property, new[] { typeof(IntPtr).MakeByRefType() });
+            Assert.NotNull(getter);
+            Assert.Equal(typeof(int), getter!.ReturnType);
+        }
         Assert.Equal(16, Convert.ToInt32(Enum.Parse(createFlags, "WaitForStdOut")));
         Assert.Equal(32, Convert.ToInt32(Enum.Parse(createFlags, "WaitForStdErr")));
         Assert.Equal(1, Convert.ToInt32(Enum.Parse(inputFlags, "EndOfFile")));
@@ -200,10 +206,18 @@ public sealed class VirtualBoxGuestProcessTests
                 var accepted = Math.Min(1, data.Length);
                 for (var index = 0; index < accepted; index++) writtenInput.Add(data[index]);
                 return (uint)accepted;
-            });
+            },
+            getExecutablePath: () => "/usr/bin/test-tool",
+            getName: () => "test-tool",
+            getArguments: () => new[] { "--version", "--quiet" },
+            getEnvironment: () => new[] { "LANG=C", "PATH=/usr/bin" });
 
         Assert.Equal(new byte[] { 1, 2, 3 }, process.ReadOutput(VirtualBoxGuestProcessStreamHandle.StandardError, 64, 250));
         Assert.Equal(VirtualBoxGuestProcessStreamHandle.StandardError, lastStream);
+        Assert.Equal("/usr/bin/test-tool", process.ExecutablePath);
+        Assert.Equal("test-tool", process.Name);
+        Assert.Equal(new[] { "--version", "--quiet" }, process.Arguments);
+        Assert.Equal(new[] { "LANG=C", "PATH=/usr/bin" }, process.Environment);
         Assert.Equal(3u, process.WriteInput(new byte[] { 4, 5, 6 }, endOfFile: true, timeoutMilliseconds: 500, bufferSize: 2));
         Assert.Equal(new byte[] { 4, 5, 6 }, writtenInput);
         Assert.Equal(4, inputWriteCalls);

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace VirtualBox.Runtime;
 
@@ -14,11 +15,17 @@ public sealed class VirtualBoxGuestProcess : IDisposable
     private readonly Action _terminate;
     private readonly Func<VirtualBoxGuestProcessStreamHandle, uint, uint, byte[]>? _readOutput;
     private readonly Func<byte[], bool, uint, uint>? _writeInput;
+    private readonly Func<string>? _getExecutablePath;
+    private readonly Func<string>? _getName;
+    private readonly Func<IReadOnlyList<string>>? _getArguments;
+    private readonly Func<IReadOnlyList<string>>? _getEnvironment;
 
     internal VirtualBoxGuestProcess(IDisposable lease, Func<uint> getProcessId,
         Func<int> getStatus, Func<int> getExitCode, Func<uint, uint, int> waitFor, Action terminate,
         Func<VirtualBoxGuestProcessStreamHandle, uint, uint, byte[]>? readOutput = null,
-        Func<byte[], bool, uint, uint>? writeInput = null)
+        Func<byte[], bool, uint, uint>? writeInput = null,
+        Func<string>? getExecutablePath = null, Func<string>? getName = null,
+        Func<IReadOnlyList<string>>? getArguments = null, Func<IReadOnlyList<string>>? getEnvironment = null)
     {
         _lease = lease ?? throw new ArgumentNullException(nameof(lease));
         _getProcessId = getProcessId ?? throw new ArgumentNullException(nameof(getProcessId));
@@ -28,6 +35,10 @@ public sealed class VirtualBoxGuestProcess : IDisposable
         _terminate = terminate ?? throw new ArgumentNullException(nameof(terminate));
         _readOutput = readOutput;
         _writeInput = writeInput;
+        _getExecutablePath = getExecutablePath;
+        _getName = getName;
+        _getArguments = getArguments;
+        _getEnvironment = getEnvironment;
     }
 
     /// <summary>Gets the process identifier assigned by the guest operating system.</summary>
@@ -43,6 +54,29 @@ public sealed class VirtualBoxGuestProcess : IDisposable
     public bool WaitForExit(uint timeoutMilliseconds = 30000)
     {
         lock (_sync) { ThrowIfDisposed(); return _waitFor(2, timeoutMilliseconds) == 2; }
+    }
+
+    /// <summary>Gets the executable path supplied to the guest process.</summary>
+    public string ExecutablePath
+    { get { lock (_sync) { ThrowIfDisposed(); return (_getExecutablePath ?? throw new NotSupportedException("Guest process executable-path queries are unavailable."))(); } } }
+
+    /// <summary>Gets the guest process name.</summary>
+    public string Name
+    { get { lock (_sync) { ThrowIfDisposed(); return (_getName ?? throw new NotSupportedException("Guest process name queries are unavailable."))(); } } }
+
+    /// <summary>Gets a read-only snapshot of the process argument vector.</summary>
+    public IReadOnlyList<string> Arguments
+    { get { lock (_sync) { ThrowIfDisposed(); return Snapshot((_getArguments ?? throw new NotSupportedException("Guest process argument queries are unavailable."))()); } } }
+
+    /// <summary>Gets a read-only snapshot of the process environment entries (NAME=value).</summary>
+    public IReadOnlyList<string> Environment
+    { get { lock (_sync) { ThrowIfDisposed(); return Snapshot((_getEnvironment ?? throw new NotSupportedException("Guest process environment queries are unavailable."))()); } } }
+
+    private static IReadOnlyList<string> Snapshot(IReadOnlyList<string> values)
+    {
+        var copy = new string[values.Count];
+        for (var index = 0; index < values.Count; index++) copy[index] = values[index];
+        return Array.AsReadOnly(copy);
     }
 
     /// <summary>Reads bytes from a captured standard-output or standard-error pipe.</summary>
