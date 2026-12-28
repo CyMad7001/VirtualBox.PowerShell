@@ -8,6 +8,7 @@ namespace VirtualBox.Runtime;
 public sealed class VirtualBoxGuestSession : IDisposable
 {
     private readonly object _sync = new object();
+    private readonly List<VirtualBoxGuestProcess> _processes = new List<VirtualBoxGuestProcess>();
     private IDisposable? _lease;
     private readonly Action _close;
     private readonly Func<VirtualBoxGuestSessionInformation> _getInformation;
@@ -92,8 +93,10 @@ public sealed class VirtualBoxGuestSession : IDisposable
         lock (_sync)
         {
             ThrowIfDisposed();
-            return (_startProcess ?? throw new NotSupportedException("Guest process creation is unavailable for this session."))(
+            var process = (_startProcess ?? throw new NotSupportedException("Guest process creation is unavailable for this session."))(
                 executablePath, argumentArray, workingDirectory, timeoutMilliseconds);
+            _processes.Add(process);
+            return process;
         }
     }
 
@@ -151,11 +154,19 @@ public sealed class VirtualBoxGuestSession : IDisposable
 
     public void Dispose()
     {
-        IDisposable? lease; Action? callback;
-        lock (_sync) { lease = _lease; _lease = null; callback = _onDisposed; _onDisposed = null; }
+        IDisposable? lease; Action? callback; VirtualBoxGuestProcess[] processes;
+        lock (_sync)
+        {
+            lease = _lease; _lease = null; callback = _onDisposed; _onDisposed = null;
+            processes = _processes.ToArray(); _processes.Clear();
+        }
         if (lease is null) return;
         Exception? failure = null;
-        try { _close(); } catch (Exception ex) { failure = ex; }
+        foreach (var process in processes)
+        {
+            try { process.Dispose(); } catch (Exception ex) { failure ??= ex; }
+        }
+        try { _close(); } catch (Exception ex) { failure ??= ex; }
         try { lease.Dispose(); } catch (Exception ex) { failure ??= ex; }
         try { callback?.Invoke(); } catch (Exception ex) { failure ??= ex; }
         if (failure is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();

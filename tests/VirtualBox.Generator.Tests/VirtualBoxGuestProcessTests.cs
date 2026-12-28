@@ -98,7 +98,7 @@ public sealed class VirtualBoxGuestProcessTests
     private static void AssertProcessCreate(Type session, bool hasWorkingDirectory)
     {
         var parameters = hasWorkingDirectory
-            ? new[] { typeof(IntPtr), typeof(IntPtr), typeof(IntPtr), typeof(IntPtr), typeof(IntPtr), typeof(uint), typeof(IntPtr).MakeByRefType() }
+            ? new[] { typeof(IntPtr), typeof(IntPtr), typeof(IntPtr), typeof(IntPtr), typeof(IntPtr), typeof(IntPtr), typeof(uint), typeof(IntPtr).MakeByRefType() }
             : new[] { typeof(IntPtr), typeof(IntPtr), typeof(IntPtr), typeof(IntPtr), typeof(uint), typeof(IntPtr).MakeByRefType() };
         var method = session.GetMethod("ProcessCreate", parameters);
         Assert.NotNull(method);
@@ -133,4 +133,22 @@ public sealed class VirtualBoxGuestProcessTests
         public int DisposeCount { get; private set; }
         public void Dispose() => DisposeCount++;
     }
+    [Fact]
+    public void DisposingGuestSessionAlsoDisposesProcessesItCreated()
+    {
+        var processLease = new DisposableProbe();
+        var process = new VirtualBoxGuestProcess(processLease, () => 77, () => 100, () => 0,
+            (_, _) => 2, () => { });
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"),
+            startProcess: (_, _, _, _) => process);
+
+        var returned = session.StartProcess("/bin/true");
+        Assert.Same(process, returned);
+        session.Dispose();
+
+        Assert.Equal(1, processLease.DisposeCount);
+        Assert.Throws<ObjectDisposedException>(() => process.ProcessId);
+    }
+
 }
