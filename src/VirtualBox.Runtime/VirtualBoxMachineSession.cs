@@ -160,6 +160,10 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 (session,p,creationMode)=>{var hr=session.FileOpen(p,VirtualBox.Interop.V6_1_4.FileAccessMode.WriteOnly,VirtualBox.Interop.V6_1_4.FileOpenAction.CreateOrReplace,creationMode,out var file);return(hr,file);},
                 (file,data,wait)=>{var hr=file.Write(data,wait,out var written);return(hr,written);},file=>file.Close(),path,contents,mode,bufferSize,timeout),
 
+            scheduleEnvironmentVariable: (s,name,value)=>ExecuteGuestEnvironmentSet(s,(session,n,v)=>session.EnvironmentScheduleSet(n,v),name,value),
+            unscheduleEnvironmentVariable: (s,name)=>ExecuteGuestEnvironmentUnset(s,(session,n)=>session.EnvironmentScheduleUnset(n),name),
+            getBaseEnvironmentVariable: (s,name)=>ExecuteGuestEnvironmentGet(s,(session,n)=>{var hr=session.EnvironmentGetBaseVariable(n,out var value);return(hr,value);},name),
+            baseEnvironmentVariableExists: (s,name)=>ExecuteGuestEnvironmentExists(s,(session,n)=>{var hr=session.EnvironmentDoesBaseVariableExist(n,out var exists);return(hr,exists);},name),
             createTemporaryDirectory: (s,templateName,mode,path,secure)=>ExecuteGuestDirectoryCreateTemp(s,
                 (session,template,creationMode,parent,isSecure)=>{var hr=session.DirectoryCreateTemp(template,creationMode,parent,isSecure,out var directory);return(hr,directory);},templateName,mode,path,secure),
             createSymbolicLink: (s,link,target,type)=>ExecuteGuestSymbolicLinkCreate(s,
@@ -236,6 +240,10 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 (session,p,creationMode)=>{var hr=session.FileOpen(p,VirtualBox.Interop.V7_0_6.FileAccessMode.WriteOnly,VirtualBox.Interop.V7_0_6.FileOpenAction.CreateOrReplace,creationMode,out var file);return(hr,file);},
                 (file,data,wait)=>{var hr=file.Write(data,wait,out var written);return(hr,written);},file=>file.Close(),path,contents,mode,bufferSize,timeout),
 
+            scheduleEnvironmentVariable: (s,name,value)=>ExecuteGuestEnvironmentSet(s,(session,n,v)=>session.EnvironmentScheduleSet(n,v),name,value),
+            unscheduleEnvironmentVariable: (s,name)=>ExecuteGuestEnvironmentUnset(s,(session,n)=>session.EnvironmentScheduleUnset(n),name),
+            getBaseEnvironmentVariable: (s,name)=>ExecuteGuestEnvironmentGet(s,(session,n)=>{var hr=session.EnvironmentGetBaseVariable(n,out var value);return(hr,value);},name),
+            baseEnvironmentVariableExists: (s,name)=>ExecuteGuestEnvironmentExists(s,(session,n)=>{var hr=session.EnvironmentDoesBaseVariableExist(n,out var exists);return(hr,exists);},name),
             createTemporaryDirectory: (s,templateName,mode,path,secure)=>ExecuteGuestDirectoryCreateTemp(s,
                 (session,template,creationMode,parent,isSecure)=>{var hr=session.DirectoryCreateTemp(template,creationMode,parent,isSecure,out var directory);return(hr,directory);},templateName,mode,path,secure),
             createSymbolicLink: (s,link,target,type)=>ExecuteGuestSymbolicLinkCreate(s,
@@ -312,6 +320,10 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 (session,p,creationMode)=>{var hr=session.FileOpen(p,VirtualBox.Interop.V7_1_8.FileAccessMode.WriteOnly,VirtualBox.Interop.V7_1_8.FileOpenAction.CreateOrReplace,creationMode,out var file);return(hr,file);},
                 (file,data,wait)=>{var hr=file.Write(data,wait,out var written);return(hr,written);},file=>file.Close(),path,contents,mode,bufferSize,timeout),
 
+            scheduleEnvironmentVariable: (s,name,value)=>ExecuteGuestEnvironmentSet(s,(session,n,v)=>session.EnvironmentScheduleSet(n,v),name,value),
+            unscheduleEnvironmentVariable: (s,name)=>ExecuteGuestEnvironmentUnset(s,(session,n)=>session.EnvironmentScheduleUnset(n),name),
+            getBaseEnvironmentVariable: (s,name)=>ExecuteGuestEnvironmentGet(s,(session,n)=>{var hr=session.EnvironmentGetBaseVariable(n,out var value);return(hr,value);},name),
+            baseEnvironmentVariableExists: (s,name)=>ExecuteGuestEnvironmentExists(s,(session,n)=>{var hr=session.EnvironmentDoesBaseVariableExist(n,out var exists);return(hr,exists);},name),
             createTemporaryDirectory: (s,templateName,mode,path,secure)=>ExecuteGuestDirectoryCreateTemp(s,
                 (session,template,creationMode,parent,isSecure)=>{var hr=session.DirectoryCreateTemp(template,creationMode,parent,isSecure,out var directory);return(hr,directory);},templateName,mode,path,secure),
             createSymbolicLink: (s,link,target,type)=>ExecuteGuestSymbolicLinkCreate(s,
@@ -388,6 +400,10 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 (session,p,creationMode)=>{var hr=session.FileOpen(p,VirtualBox.Interop.V7_2_24.FileAccessMode.WriteOnly,VirtualBox.Interop.V7_2_24.FileOpenAction.CreateOrReplace,creationMode,out var file);return(hr,file);},
                 (file,data,wait)=>{var hr=file.Write(data,wait,out var written);return(hr,written);},file=>file.Close(),path,contents,mode,bufferSize,timeout),
 
+            scheduleEnvironmentVariable: (s,name,value)=>ExecuteGuestEnvironmentSet(s,(session,n,v)=>session.EnvironmentScheduleSet(n,v),name,value),
+            unscheduleEnvironmentVariable: (s,name)=>ExecuteGuestEnvironmentUnset(s,(session,n)=>session.EnvironmentScheduleUnset(n),name),
+            getBaseEnvironmentVariable: (s,name)=>ExecuteGuestEnvironmentGet(s,(session,n)=>{var hr=session.EnvironmentGetBaseVariable(n,out var value);return(hr,value);},name),
+            baseEnvironmentVariableExists: (s,name)=>ExecuteGuestEnvironmentExists(s,(session,n)=>{var hr=session.EnvironmentDoesBaseVariableExist(n,out var exists);return(hr,exists);},name),
             createTemporaryDirectory: (s,templateName,mode,path,secure)=>ExecuteGuestDirectoryCreateTemp(s,
                 (session,template,creationMode,parent,isSecure)=>{var hr=session.DirectoryCreateTemp(template,creationMode,parent,isSecure,out var directory);return(hr,directory);},templateName,mode,path,secure),
             createSymbolicLink: (s,link,target,type)=>ExecuteGuestSymbolicLinkCreate(s,
@@ -451,7 +467,11 @@ public sealed class VirtualBoxMachineSession : IDisposable
         Func<TGuestSession,string,uint,uint,byte[]>? readFile = null,
         Func<TGuestSession,string,byte[],uint,uint,uint,long>? writeFile = null,
         Func<TGuestSession,string,bool,bool>? fileSystemObjectExists = null,
-        Func<TGuestSession,string,uint,string,bool,string>? createTemporaryDirectory = null) where TGuestSession:class
+        Func<TGuestSession,string,uint,string,bool,string>? createTemporaryDirectory = null,
+        Action<TGuestSession,string,string>? scheduleEnvironmentVariable = null,
+        Action<TGuestSession,string>? unscheduleEnvironmentVariable = null,
+        Func<TGuestSession,string,string>? getBaseEnvironmentVariable = null,
+        Func<TGuestSession,string,bool>? baseEnvironmentVariableExists = null) where TGuestSession:class
     {
         using var userValue=BStrHandle.Allocate(user);
         using var passwordValue=BStrHandle.Allocate(password);
@@ -482,7 +502,11 @@ public sealed class VirtualBoxMachineSession : IDisposable
             readFile is null ? null : (path,bufferSize,timeout)=>readFile(session.Value,path,bufferSize,timeout),
             writeFile is null ? null : (path,contents,mode,bufferSize,timeout)=>writeFile(session.Value,path,contents,mode,bufferSize,timeout),
             fileSystemObjectExists is null ? null : (path,follow)=>fileSystemObjectExists(session.Value,path,follow),
-            createTemporaryDirectory is null ? null : (templateName,mode,path,secure)=>createTemporaryDirectory(session.Value,templateName,mode,path,secure));
+            createTemporaryDirectory is null ? null : (templateName,mode,path,secure)=>createTemporaryDirectory(session.Value,templateName,mode,path,secure),
+            scheduleEnvironmentVariable is null ? null : (name,value)=>scheduleEnvironmentVariable(session.Value,name,value),
+            unscheduleEnvironmentVariable is null ? null : name=>unscheduleEnvironmentVariable(session.Value,name),
+            getBaseEnvironmentVariable is null ? null : name=>getBaseEnvironmentVariable(session.Value,name),
+            baseEnvironmentVariableExists is null ? null : name=>baseEnvironmentVariableExists(session.Value,name));
     }
 
     private static VirtualBoxGuestFileInformation ExecuteGuestFileInformation<TGuestSession,TInfo>(TGuestSession session,
@@ -734,6 +758,33 @@ public sealed class VirtualBoxMachineSession : IDisposable
         var result=query(session,pathValue.DangerousGetHandle(),1);
         HResult.ThrowIfFailed(result.Result,"IGuestSession.FileQuerySize");
         return result.Size;
+    }
+
+    private static void ExecuteGuestEnvironmentSet<TGuestSession>(TGuestSession session,Func<TGuestSession,IntPtr,IntPtr,int> set,string name,string value)
+    {
+        using var nameValue=BStrHandle.Allocate(name);
+        using var dataValue=BStrHandle.Allocate(value);
+        HResult.ThrowIfFailed(set(session,nameValue.DangerousGetHandle(),dataValue.DangerousGetHandle()),"IGuestSession.EnvironmentScheduleSet");
+    }
+
+    private static void ExecuteGuestEnvironmentUnset<TGuestSession>(TGuestSession session,Func<TGuestSession,IntPtr,int> unset,string name)
+    {
+        using var nameValue=BStrHandle.Allocate(name);
+        HResult.ThrowIfFailed(unset(session,nameValue.DangerousGetHandle()),"IGuestSession.EnvironmentScheduleUnset");
+    }
+
+    private static string ExecuteGuestEnvironmentGet<TGuestSession>(TGuestSession session,Func<TGuestSession,IntPtr,(int Result,IntPtr Value)> get,string name)
+    {
+        using var nameValue=BStrHandle.Allocate(name);
+        return ReadGuestBStr(()=>get(session,nameValue.DangerousGetHandle()),"IGuestSession.EnvironmentGetBaseVariable");
+    }
+
+    private static bool ExecuteGuestEnvironmentExists<TGuestSession>(TGuestSession session,Func<TGuestSession,IntPtr,(int Result,int Exists)> exists,string name)
+    {
+        using var nameValue=BStrHandle.Allocate(name);
+        var result=exists(session,nameValue.DangerousGetHandle());
+        HResult.ThrowIfFailed(result.Result,"IGuestSession.EnvironmentDoesBaseVariableExist");
+        return result.Exists!=0;
     }
 
     private static string ExecuteGuestDirectoryCreateTemp<TGuestSession>(TGuestSession session,

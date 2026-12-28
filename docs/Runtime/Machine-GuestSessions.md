@@ -144,3 +144,10 @@ PowerShell exposes this through `New-VBoxGuestTemporaryDirectory`, which support
 `CreateDirectory(path, mode, createParents)` can request VirtualBox's `DirectoryCreateFlag.Parents` behavior. When enabled, existing directories are accepted and missing parent directories are created as needed. PowerShell exposes this through `New-VBoxGuestDirectory -CreateParents`.
 
 Guest-session enum flag arrays are marshalled as `SAFEARRAY(VT_I4)` (directory creation, recursive removal, file-copy and process-creation flags); BSTR arrays are reserved for actual string arguments and environment entries.
+
+
+## Guest-session environment variables
+
+`ScheduleEnvironmentVariable(name, value)` and `UnscheduleEnvironmentVariable(name)` manage environment overrides for processes subsequently started in the guest session; they do not mutate the guest's global environment. `GetBaseEnvironmentVariable(name)` and `BaseEnvironmentVariableExists(name)` query the guest's base environment, before scheduled overrides.
+
+PowerShell exposes these operations as `Set-VBoxGuestEnvironmentVariable`, `Remove-VBoxGuestEnvironmentVariable`, `Get-VBoxGuestBaseEnvironmentVariable` and `Test-VBoxGuestBaseEnvironmentVariable`. Mutating cmdlets support `-WhatIf` and `-Confirm`.

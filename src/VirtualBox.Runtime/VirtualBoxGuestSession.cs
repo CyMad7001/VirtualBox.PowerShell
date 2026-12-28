@@ -33,6 +33,10 @@ public sealed class VirtualBoxGuestSession : IDisposable
     private readonly Func<string, byte[], uint, uint, uint, long>? _writeFile;
     private readonly Func<string, bool, bool>? _fileSystemObjectExists;
     private readonly Func<string, uint, string, bool, string>? _createTemporaryDirectory;
+    private readonly Action<string, string>? _scheduleEnvironmentVariable;
+    private readonly Action<string>? _unscheduleEnvironmentVariable;
+    private readonly Func<string, string>? _getBaseEnvironmentVariable;
+    private readonly Func<string, bool>? _baseEnvironmentVariableExists;
     private Action? _onDisposed;
 
     internal VirtualBoxGuestSession(IDisposable lease, Action close,
@@ -51,7 +55,11 @@ public sealed class VirtualBoxGuestSession : IDisposable
         Func<string, uint, uint, byte[]>? readFile = null,
         Func<string, byte[], uint, uint, uint, long>? writeFile = null,
         Func<string, bool, bool>? fileSystemObjectExists = null,
-        Func<string, uint, string, bool, string>? createTemporaryDirectory = null)
+        Func<string, uint, string, bool, string>? createTemporaryDirectory = null,
+        Action<string, string>? scheduleEnvironmentVariable = null,
+        Action<string>? unscheduleEnvironmentVariable = null,
+        Func<string, string>? getBaseEnvironmentVariable = null,
+        Func<string, bool>? baseEnvironmentVariableExists = null)
     {
         _lease = lease ?? throw new ArgumentNullException(nameof(lease));
         _close = close ?? throw new ArgumentNullException(nameof(close));
@@ -77,6 +85,10 @@ public sealed class VirtualBoxGuestSession : IDisposable
         _writeFile = writeFile;
         _fileSystemObjectExists = fileSystemObjectExists;
         _createTemporaryDirectory = createTemporaryDirectory;
+        _scheduleEnvironmentVariable = scheduleEnvironmentVariable;
+        _unscheduleEnvironmentVariable = unscheduleEnvironmentVariable;
+        _getBaseEnvironmentVariable = getBaseEnvironmentVariable;
+        _baseEnvironmentVariableExists = baseEnvironmentVariableExists;
     }
 
     /// <summary>Reads the authenticated guest-session identity and status.</summary>
@@ -251,6 +263,35 @@ public sealed class VirtualBoxGuestSession : IDisposable
             throw new ArgumentException("The temporary-directory template must contain at least one 'X'.", nameof(templateName));
         if (path is null) throw new ArgumentNullException(nameof(path));
         lock (_sync) { ThrowIfDisposed(); return (_createTemporaryDirectory ?? throw new NotSupportedException("Guest temporary-directory creation is unavailable for this session."))(templateName, mode, path, secure); }
+    }
+
+    /// <summary>Schedules an environment-variable value for processes subsequently started in this guest session.</summary>
+    public void ScheduleEnvironmentVariable(string name, string value)
+    {
+        if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("An environment-variable name is required.", nameof(name));
+        if (value is null) throw new ArgumentNullException(nameof(value));
+        lock (_sync) { ThrowIfDisposed(); (_scheduleEnvironmentVariable ?? throw new NotSupportedException("Guest environment scheduling is unavailable for this session."))(name, value); }
+    }
+
+    /// <summary>Removes a scheduled environment-variable override from this guest session.</summary>
+    public void UnscheduleEnvironmentVariable(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("An environment-variable name is required.", nameof(name));
+        lock (_sync) { ThrowIfDisposed(); (_unscheduleEnvironmentVariable ?? throw new NotSupportedException("Guest environment scheduling is unavailable for this session."))(name); }
+    }
+
+    /// <summary>Gets the base guest environment-variable value, excluding scheduled overrides.</summary>
+    public string GetBaseEnvironmentVariable(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("An environment-variable name is required.", nameof(name));
+        lock (_sync) { ThrowIfDisposed(); return (_getBaseEnvironmentVariable ?? throw new NotSupportedException("Guest base environment queries are unavailable for this session."))(name); }
+    }
+
+    /// <summary>Checks whether a variable exists in the base guest environment.</summary>
+    public bool BaseEnvironmentVariableExists(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("An environment-variable name is required.", nameof(name));
+        lock (_sync) { ThrowIfDisposed(); return (_baseEnvironmentVariableExists ?? throw new NotSupportedException("Guest base environment queries are unavailable for this session."))(name); }
     }
 
     private void ThrowIfDisposed()

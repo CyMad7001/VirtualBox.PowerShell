@@ -559,4 +559,42 @@ public sealed class VirtualBoxGuestSessionTests
         AssertComMethod(typeof(VirtualBox.Interop.V7_1_8.IGuestSession), "DirectoryCreate", typeof(IntPtr), typeof(uint), typeof(IntPtr));
         AssertComMethod(typeof(VirtualBox.Interop.V7_2_24.IGuestSession), "DirectoryCreate", typeof(IntPtr), typeof(uint), typeof(IntPtr));
     }
+
+    [Fact]
+    public void AllSupportedReleaseContractsExposeGuestEnvironmentOperations()
+    {
+        AssertGuestEnvironmentAbi(typeof(VirtualBox.Interop.V6_1_4.IGuestSession));
+        AssertGuestEnvironmentAbi(typeof(VirtualBox.Interop.V7_0_6.IGuestSession));
+        AssertGuestEnvironmentAbi(typeof(VirtualBox.Interop.V7_1_8.IGuestSession));
+        AssertGuestEnvironmentAbi(typeof(VirtualBox.Interop.V7_2_24.IGuestSession));
+    }
+
+    private static void AssertGuestEnvironmentAbi(Type session)
+    {
+        AssertComMethod(session,"EnvironmentScheduleSet",typeof(IntPtr),typeof(IntPtr));
+        AssertComMethod(session,"EnvironmentScheduleUnset",typeof(IntPtr));
+        AssertComMethod(session,"EnvironmentGetBaseVariable",typeof(IntPtr),typeof(IntPtr).MakeByRefType());
+        AssertComMethod(session,"EnvironmentDoesBaseVariableExist",typeof(IntPtr),typeof(int).MakeByRefType());
+    }
+
+    [Fact]
+    public void GuestSessionSchedulesAndQueriesEnvironmentVariables()
+    {
+        string? scheduledName=null,scheduledValue=null,unscheduledName=null,getName=null,existsName=null;
+        var session=new VirtualBoxGuestSession(new DisposableProbe(),()=>{},
+            ()=>new VirtualBoxGuestSessionInformation("u","d","n",1,"Started"),
+            scheduleEnvironmentVariable:(name,value)=>{scheduledName=name;scheduledValue=value;},
+            unscheduleEnvironmentVariable:name=>unscheduledName=name,
+            getBaseEnvironmentVariable:name=>{getName=name;return "base-value";},
+            baseEnvironmentVariableExists:name=>{existsName=name;return name=="PATH";});
+        session.ScheduleEnvironmentVariable("APP_MODE","scheduled");
+        Assert.Equal("APP_MODE",scheduledName); Assert.Equal("scheduled",scheduledValue);
+        session.UnscheduleEnvironmentVariable("APP_MODE"); Assert.Equal("APP_MODE",unscheduledName);
+        Assert.Equal("base-value",session.GetBaseEnvironmentVariable("HOME")); Assert.Equal("HOME",getName);
+        Assert.True(session.BaseEnvironmentVariableExists("PATH")); Assert.Equal("PATH",existsName);
+        Assert.Throws<ArgumentException>(()=>session.ScheduleEnvironmentVariable(" ","x"));
+        Assert.Throws<ArgumentNullException>(()=>session.ScheduleEnvironmentVariable("NAME",null!));
+        Assert.Throws<ArgumentException>(()=>session.UnscheduleEnvironmentVariable(" "));
+        session.Dispose(); Assert.Throws<ObjectDisposedException>(()=>session.BaseEnvironmentVariableExists("PATH"));
+    }
 }
