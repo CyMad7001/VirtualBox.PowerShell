@@ -224,7 +224,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
             openDirectory: (s,path,filter)=>CreateGuestDirectory<VirtualBox.Interop.V6_1_4.IGuestSession,VirtualBox.Interop.V6_1_4.IGuestDirectory,VirtualBox.Interop.V6_1_4.IFsObjInfo>(s,
                 (session,p,f,flags)=>{var hr=session.DirectoryOpen(p,f,flags,out var directory);return(hr,directory);},
                 directory=>{var hr=directory.Read(out var info);return(hr,info);},
-                directory=>directory.Rewind(),directory=>directory.Close(),path,filter,
+                directory=>throw new NotSupportedException("IDirectory.Rewind is not available in VirtualBox 6.1.4."),directory=>directory.Close(),path,filter,
                 info=>new VirtualBoxGuestDirectoryEntry(
                     ReadGuestBStr(()=>{var hr=info.Name(out var v);return(hr,v);},"IFsObjInfo.Name"),
                     (VirtualBoxGuestFileSystemObjectType)ReadGuestValue(()=>{var hr=info.Type(out var v);return(hr,(int)v);},"IFsObjInfo.Type"))),
@@ -373,7 +373,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
             openDirectory: (s,path,filter)=>CreateGuestDirectory<VirtualBox.Interop.V7_0_6.IGuestSession,VirtualBox.Interop.V7_0_6.IGuestDirectory,VirtualBox.Interop.V7_0_6.IFsObjInfo>(s,
                 (session,p,f,flags)=>{var hr=session.DirectoryOpen(p,f,flags,out var directory);return(hr,directory);},
                 directory=>{var hr=directory.Read(out var info);return(hr,info);},
-                directory=>directory.Rewind(),directory=>directory.Close(),path,filter,
+                directory=>throw new NotSupportedException("IDirectory.Rewind is not available in VirtualBox 7.0.6."),directory=>directory.Close(),path,filter,
                 info=>new VirtualBoxGuestDirectoryEntry(
                     ReadGuestBStr(()=>{var hr=info.Name(out var v);return(hr,v);},"IFsObjInfo.Name"),
                     (VirtualBoxGuestFileSystemObjectType)ReadGuestValue(()=>{var hr=info.Type(out var v);return(hr,(int)v);},"IFsObjInfo.Type"))),
