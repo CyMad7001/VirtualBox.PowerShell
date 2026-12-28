@@ -1125,7 +1125,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
             getUserDocuments: getUserDocuments is null ? null : ()=>ReadGuestBStr(()=>getUserDocuments(session.Value),"IGuestSession.UserDocuments"),
             getMountPoints: getMountPoints is null ? null : ()=>ReadGuestMountPoints(session.Value,getMountPoints),
             getPathStyle: getPathStyle is null ? null : ()=>ReadGuestPathStyle(session.Value,getPathStyle),
-            startProcessWithOptions: startProcessWithOptions is null ? null : (executable,args,workingDirectory,timeout,outputOptions)=>startProcessWithOptions(session.Value,executable,args,workingDirectory,timeout,outputOptions),
+            startProcessWithOptions: startProcessWithOptions is null ? null : (executable,args,workingDirectory,timeout,outputOptions,environment)=>startProcessWithOptions(session.Value,executable,args,workingDirectory,timeout,outputOptions,environment),
             getEnvironmentBase: getEnvironmentBase is null ? null : ()=>ReadGuestBstrArray(session.Value,getEnvironmentBase,"IGuestSession.EnvironmentBase"),
             getEnvironmentChanges: getEnvironmentChanges is null ? null : ()=>ReadGuestBstrArray(session.Value,getEnvironmentChanges,"IGuestSession.EnvironmentChanges"),
             setEnvironmentChanges: setEnvironmentChanges is null ? null : changes=>SetGuestEnvironmentChanges(session.Value,setEnvironmentChanges,changes),
