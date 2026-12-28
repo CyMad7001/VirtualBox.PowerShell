@@ -24,6 +24,7 @@ public sealed class VirtualBoxGuestSession : IDisposable
     private readonly Action<string>? _removeDirectoryRecursive;
     private readonly Action<string>? _removeFileSystemObject;
     private readonly Func<string, bool, VirtualBoxGuestFileInformation>? _getFileInformation;
+    private readonly Func<string, string, IReadOnlyList<VirtualBoxGuestDirectoryEntry>>? _getDirectoryContents;
     private Action? _onDisposed;
 
     internal VirtualBoxGuestSession(IDisposable lease, Action close,
@@ -33,7 +34,8 @@ public sealed class VirtualBoxGuestSession : IDisposable
         Action<string, string>? copyFileFromGuest = null, Action<string, string>? copyFileToGuest = null,
         Action<string, uint>? createDirectory = null, Action<string>? removeDirectory = null,
         Action<string>? removeDirectoryRecursive = null, Action<string>? removeFileSystemObject = null,
-        Func<string, bool, VirtualBoxGuestFileInformation>? getFileInformation = null)
+        Func<string, bool, VirtualBoxGuestFileInformation>? getFileInformation = null,
+        Func<string, string, IReadOnlyList<VirtualBoxGuestDirectoryEntry>>? getDirectoryContents = null)
     {
         _lease = lease ?? throw new ArgumentNullException(nameof(lease));
         _close = close ?? throw new ArgumentNullException(nameof(close));
@@ -50,6 +52,7 @@ public sealed class VirtualBoxGuestSession : IDisposable
         _removeDirectoryRecursive = removeDirectoryRecursive;
         _removeFileSystemObject = removeFileSystemObject;
         _getFileInformation = getFileInformation;
+        _getDirectoryContents = getDirectoryContents;
     }
 
     /// <summary>Reads the authenticated guest-session identity and status.</summary>
@@ -152,6 +155,14 @@ public sealed class VirtualBoxGuestSession : IDisposable
     {
         if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("A guest filesystem path is required.", nameof(path));
         lock (_sync) { ThrowIfDisposed(); return (_getFileInformation ?? throw new NotSupportedException("Guest filesystem metadata queries are unavailable for this session."))(path, followSymlinks); }
+    }
+
+    /// <summary>Lists guest directory entries matching a DOS/NT wildcard filter.</summary>
+    public IReadOnlyList<VirtualBoxGuestDirectoryEntry> GetDirectoryContents(string path, string filter = "*")
+    {
+        if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("A guest directory path is required.", nameof(path));
+        if (filter is null) throw new ArgumentNullException(nameof(filter));
+        lock (_sync) { ThrowIfDisposed(); return (_getDirectoryContents ?? throw new NotSupportedException("Guest directory enumeration is unavailable for this session."))(path, filter); }
     }
 
     private void ThrowIfDisposed()

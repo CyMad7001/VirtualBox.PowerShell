@@ -150,6 +150,13 @@ public sealed class VirtualBoxMachineSession : IDisposable
             removeDirectoryRecursive: (s,path)=>ExecuteGuestProgressOperation(s,
                 (session,p,flags)=>{var hr=session.DirectoryRemoveRecursive(p,flags,out var progress);return(hr,progress);},path,"IGuestSession.DirectoryRemoveRecursive"),
             removeFileSystemObject: (s,path)=>ExecuteGuestPath(s,(session,p)=>session.FsObjRemove(p),path,"IGuestSession.FsObjRemove"),
+            getDirectoryContents: (s,path,filter)=>ExecuteGuestDirectoryContents<VirtualBox.Interop.V6_1_4.IGuestSession,VirtualBox.Interop.V6_1_4.IGuestDirectory,VirtualBox.Interop.V6_1_4.IFsObjInfo>(s,
+                (session,p,f,flags)=>{var hr=session.DirectoryOpen(p,f,flags,out var directory);return(hr,directory);},
+                directory=>{var hr=directory.Read(out var info);return(hr,info);},
+                directory=>directory.Close(),path,filter,
+                info=>new VirtualBoxGuestDirectoryEntry(
+                    ReadGuestBStr(()=>{var hr=info.Name(out var v);return(hr,v);},"IFsObjInfo.Name"),
+                    (VirtualBoxGuestFileSystemObjectType)ReadGuestValue(()=>{var hr=info.Type(out var v);return(hr,(int)v);},"IFsObjInfo.Type"))),
             getFileInformation: (s,path,follow)=>ExecuteGuestFileInformation<VirtualBox.Interop.V6_1_4.IGuestSession,VirtualBox.Interop.V6_1_4.IFsObjInfo>(s,
                 (session,p,f)=>{var hr=session.FsObjQueryInfo(p,f,out var info);return(hr,info);},path,follow,
                 info=>new VirtualBoxGuestFileInformation(
@@ -202,6 +209,13 @@ public sealed class VirtualBoxMachineSession : IDisposable
             removeDirectoryRecursive: (s,path)=>ExecuteGuestProgressOperation(s,
                 (session,p,flags)=>{var hr=session.DirectoryRemoveRecursive(p,flags,out var progress);return(hr,progress);},path,"IGuestSession.DirectoryRemoveRecursive"),
             removeFileSystemObject: (s,path)=>ExecuteGuestPath(s,(session,p)=>session.FsObjRemove(p),path,"IGuestSession.FsObjRemove"),
+            getDirectoryContents: (s,path,filter)=>ExecuteGuestDirectoryContents<VirtualBox.Interop.V7_0_6.IGuestSession,VirtualBox.Interop.V7_0_6.IGuestDirectory,VirtualBox.Interop.V7_0_6.IFsObjInfo>(s,
+                (session,p,f,flags)=>{var hr=session.DirectoryOpen(p,f,flags,out var directory);return(hr,directory);},
+                directory=>{var hr=directory.Read(out var info);return(hr,info);},
+                directory=>directory.Close(),path,filter,
+                info=>new VirtualBoxGuestDirectoryEntry(
+                    ReadGuestBStr(()=>{var hr=info.Name(out var v);return(hr,v);},"IFsObjInfo.Name"),
+                    (VirtualBoxGuestFileSystemObjectType)ReadGuestValue(()=>{var hr=info.Type(out var v);return(hr,(int)v);},"IFsObjInfo.Type"))),
             getFileInformation: (s,path,follow)=>ExecuteGuestFileInformation<VirtualBox.Interop.V7_0_6.IGuestSession,VirtualBox.Interop.V7_0_6.IFsObjInfo>(s,
                 (session,p,f)=>{var hr=session.FsObjQueryInfo(p,f,out var info);return(hr,info);},path,follow,
                 info=>new VirtualBoxGuestFileInformation(
@@ -254,6 +268,13 @@ public sealed class VirtualBoxMachineSession : IDisposable
             removeDirectoryRecursive: (s,path)=>ExecuteGuestProgressOperation(s,
                 (session,p,flags)=>{var hr=session.DirectoryRemoveRecursive(p,flags,out var progress);return(hr,progress);},path,"IGuestSession.DirectoryRemoveRecursive"),
             removeFileSystemObject: (s,path)=>ExecuteGuestPath(s,(session,p)=>session.FsObjRemove(p),path,"IGuestSession.FsObjRemove"),
+            getDirectoryContents: (s,path,filter)=>ExecuteGuestDirectoryContents<VirtualBox.Interop.V7_1_8.IGuestSession,VirtualBox.Interop.V7_1_8.IGuestDirectory,VirtualBox.Interop.V7_1_8.IFsObjInfo>(s,
+                (session,p,f,flags)=>{var hr=session.DirectoryOpen(p,f,flags,out var directory);return(hr,directory);},
+                directory=>{var hr=directory.Read(out var info);return(hr,info);},
+                directory=>directory.Close(),path,filter,
+                info=>new VirtualBoxGuestDirectoryEntry(
+                    ReadGuestBStr(()=>{var hr=info.Name(out var v);return(hr,v);},"IFsObjInfo.Name"),
+                    (VirtualBoxGuestFileSystemObjectType)ReadGuestValue(()=>{var hr=info.Type(out var v);return(hr,(int)v);},"IFsObjInfo.Type"))),
             getFileInformation: (s,path,follow)=>ExecuteGuestFileInformation<VirtualBox.Interop.V7_1_8.IGuestSession,VirtualBox.Interop.V7_1_8.IFsObjInfo>(s,
                 (session,p,f)=>{var hr=session.FsObjQueryInfo(p,f,out var info);return(hr,info);},path,follow,
                 info=>new VirtualBoxGuestFileInformation(
@@ -306,6 +327,13 @@ public sealed class VirtualBoxMachineSession : IDisposable
             removeDirectoryRecursive: (s,path)=>ExecuteGuestProgressOperation(s,
                 (session,p,flags)=>{var hr=session.DirectoryRemoveRecursive(p,flags,out var progress);return(hr,progress);},path,"IGuestSession.DirectoryRemoveRecursive"),
             removeFileSystemObject: (s,path)=>ExecuteGuestPath(s,(session,p)=>session.FsObjRemove(p),path,"IGuestSession.FsObjRemove"),
+            getDirectoryContents: (s,path,filter)=>ExecuteGuestDirectoryContents<VirtualBox.Interop.V7_2_24.IGuestSession,VirtualBox.Interop.V7_2_24.IGuestDirectory,VirtualBox.Interop.V7_2_24.IFsObjInfo>(s,
+                (session,p,f,flags)=>{var hr=session.DirectoryOpen(p,f,flags,out var directory);return(hr,directory);},
+                directory=>{var hr=directory.Read(out var info);return(hr,info);},
+                directory=>directory.Close(),path,filter,
+                info=>new VirtualBoxGuestDirectoryEntry(
+                    ReadGuestBStr(()=>{var hr=info.Name(out var v);return(hr,v);},"IFsObjInfo.Name"),
+                    (VirtualBoxGuestFileSystemObjectType)ReadGuestValue(()=>{var hr=info.Type(out var v);return(hr,(int)v);},"IFsObjInfo.Type"))),
             getFileInformation: (s,path,follow)=>ExecuteGuestFileInformation<VirtualBox.Interop.V7_2_24.IGuestSession,VirtualBox.Interop.V7_2_24.IFsObjInfo>(s,
                 (session,p,f)=>{var hr=session.FsObjQueryInfo(p,f,out var info);return(hr,info);},path,follow,
                 info=>new VirtualBoxGuestFileInformation(
@@ -345,7 +373,8 @@ public sealed class VirtualBoxMachineSession : IDisposable
         Action<TGuestSession,string>? removeDirectory = null,
         Action<TGuestSession,string>? removeDirectoryRecursive = null,
         Action<TGuestSession,string>? removeFileSystemObject = null,
-        Func<TGuestSession,string,bool,VirtualBoxGuestFileInformation>? getFileInformation = null) where TGuestSession:class
+        Func<TGuestSession,string,bool,VirtualBoxGuestFileInformation>? getFileInformation = null,
+        Func<TGuestSession,string,string,IReadOnlyList<VirtualBoxGuestDirectoryEntry>>? getDirectoryContents = null) where TGuestSession:class
     {
         using var userValue=BStrHandle.Allocate(user);
         using var passwordValue=BStrHandle.Allocate(password);
@@ -367,7 +396,8 @@ public sealed class VirtualBoxMachineSession : IDisposable
             removeDirectory is null ? null : path=>removeDirectory(session.Value,path),
             removeDirectoryRecursive is null ? null : path=>removeDirectoryRecursive(session.Value,path),
             removeFileSystemObject is null ? null : path=>removeFileSystemObject(session.Value,path),
-            getFileInformation is null ? null : (path,follow)=>getFileInformation(session.Value,path,follow));
+            getFileInformation is null ? null : (path,follow)=>getFileInformation(session.Value,path,follow),
+            getDirectoryContents is null ? null : (path,filter)=>getDirectoryContents(session.Value,path,filter));
     }
 
     private static VirtualBoxGuestFileInformation ExecuteGuestFileInformation<TGuestSession,TInfo>(TGuestSession session,
@@ -378,6 +408,40 @@ public sealed class VirtualBoxMachineSession : IDisposable
         var result=query(session,pathValue.DangerousGetHandle(),followSymlinks?1:0);
         using var info=AdoptGuestInterface<TInfo>(result.Result,result.Pointer,"IGuestSession.FsObjQueryInfo");
         return create(info.Value);
+    }
+
+    private static IReadOnlyList<VirtualBoxGuestDirectoryEntry> ExecuteGuestDirectoryContents<TGuestSession,TDirectory,TInfo>(
+        TGuestSession session,Func<TGuestSession,IntPtr,IntPtr,IntPtr,(int Result,IntPtr Pointer)> open,
+        Func<TDirectory,(int Result,IntPtr Pointer)> read,Func<TDirectory,int> close,string path,string filter,
+        Func<TInfo,VirtualBoxGuestDirectoryEntry> create) where TDirectory:class where TInfo:class
+    {
+        using var pathValue=BStrHandle.Allocate(path);
+        using var filterValue=BStrHandle.Allocate(filter);
+        using var flags=ComSafeArrayMarshaller.CreateInt32Array(Array.Empty<int>());
+        var opened=open(session,pathValue.DangerousGetHandle(),filterValue.DangerousGetHandle(),flags.DangerousGetHandle());
+        using var directory=AdoptGuestInterface<TDirectory>(opened.Result,opened.Pointer,"IGuestSession.DirectoryOpen");
+        var entries=new List<VirtualBoxGuestDirectoryEntry>();
+        try
+        {
+            while(true)
+            {
+                var next=read(directory.Value);
+                if(next.Result==unchecked((int)0x80BB0001))
+                {
+                    if(next.Pointer!=IntPtr.Zero) using(var endOfDirectory=ComObjectLease<TInfo>.FromOwnedIUnknown(next.Pointer)) { }
+                    break;
+                }
+                using var info=AdoptGuestInterface<TInfo>(next.Result,next.Pointer,"IDirectory.Read");
+                entries.Add(create(info.Value));
+            }
+        }
+        catch
+        {
+            try { close(directory.Value); } catch { }
+            throw;
+        }
+        HResult.ThrowIfFailed(close(directory.Value),"IDirectory.Close");
+        return entries.AsReadOnly();
     }
 
     private static string ReadGuestBStr(Func<(int Result,IntPtr Value)> getter,string operation)

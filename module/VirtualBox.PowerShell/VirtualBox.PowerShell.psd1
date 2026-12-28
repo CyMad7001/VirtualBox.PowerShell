@@ -159,6 +159,7 @@
         'Close-VBoxMachineSession',
         'New-VBoxGuestSession',
         'Get-VBoxGuestSessionInformation',
+        'Get-VBoxGuestDirectoryEntry',
         'Get-VBoxGuestFileInformation',
         'New-VBoxGuestDirectory',
         'Remove-VBoxGuestDirectory',

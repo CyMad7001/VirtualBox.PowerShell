@@ -84,3 +84,16 @@ PowerShell exposes `Get-VBoxGuestFileInformation`; use `-NoFollowSymlinks` to qu
 Get-VBoxGuestFileInformation -Session $guestSession -Path '/var/log/app.log'
 Get-VBoxGuestFileInformation -Session $guestSession -Path '/var/log/current' -NoFollowSymlinks
 ```
+
+
+## Guest directory enumeration
+
+`VirtualBoxGuestSession.GetDirectoryContents(path, filter)` opens a guest directory, reads its entries, and closes the directory handle before returning. The filter uses DOS/NT wildcard syntax (`*` and `?`) and defaults to `*`. Each immutable `VirtualBoxGuestDirectoryEntry` contains the entry name and its `VirtualBoxGuestFileSystemObjectType`. The implementation uses the `IDirectory.Read` contract shared by VirtualBox 6.1.4, 7.0.6, 7.1.8 and 7.2.24; `VBOX_E_OBJECT_NOT_FOUND` is treated as the normal end-of-directory result.
+
+PowerShell exposes this as `Get-VBoxGuestDirectoryEntry`:
+
+```powershell
+Get-VBoxGuestDirectoryEntry -Session $guestSession -Path '/var/log' -Filter '*.log'
+```
+
+The guest session must remain open for the duration of the operation. Returned entries are detached immutable snapshots; the underlying directory COM object is closed and released before the cmdlet returns.

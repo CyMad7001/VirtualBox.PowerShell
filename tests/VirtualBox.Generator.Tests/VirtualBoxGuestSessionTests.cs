@@ -331,4 +331,54 @@ public sealed class VirtualBoxGuestSessionTests
         session.Dispose();
     }
 
+
+    [Fact]
+    public void AllSupportedReleaseContractsExposeGuestDirectoryEnumeration()
+    {
+        AssertGuestDirectory(typeof(VirtualBox.Interop.V6_1_4.IGuestSession), typeof(VirtualBox.Interop.V6_1_4.IGuestDirectory), typeof(VirtualBox.Interop.V6_1_4.IDirectory), typeof(VirtualBox.Interop.V6_1_4.IFsObjInfo));
+        AssertGuestDirectory(typeof(VirtualBox.Interop.V7_0_6.IGuestSession), typeof(VirtualBox.Interop.V7_0_6.IGuestDirectory), typeof(VirtualBox.Interop.V7_0_6.IDirectory), typeof(VirtualBox.Interop.V7_0_6.IFsObjInfo));
+        AssertGuestDirectory(typeof(VirtualBox.Interop.V7_1_8.IGuestSession), typeof(VirtualBox.Interop.V7_1_8.IGuestDirectory), typeof(VirtualBox.Interop.V7_1_8.IDirectory), typeof(VirtualBox.Interop.V7_1_8.IFsObjInfo));
+        AssertGuestDirectory(typeof(VirtualBox.Interop.V7_2_24.IGuestSession), typeof(VirtualBox.Interop.V7_2_24.IGuestDirectory), typeof(VirtualBox.Interop.V7_2_24.IDirectory), typeof(VirtualBox.Interop.V7_2_24.IFsObjInfo));
+    }
+
+    private static void AssertGuestDirectory(Type session, Type guestDirectory, Type directory, Type fileInfo)
+    {
+        Assert.True(guestDirectory.GetInterfaces().Contains(directory));
+        AssertComMethod(session, "DirectoryOpen", typeof(IntPtr), typeof(IntPtr), typeof(IntPtr), typeof(IntPtr).MakeByRefType());
+        AssertComMethod(directory, "Read", typeof(IntPtr).MakeByRefType());
+        AssertComMethod(directory, "Close");
+        AssertComMethod(fileInfo, "Name", typeof(IntPtr).MakeByRefType());
+        var objectType = fileInfo.GetMethod("Type")!.GetParameters()[0].ParameterType;
+        if (objectType.IsByRef) objectType = objectType.GetElementType()!;
+        Assert.True(objectType.IsEnum);
+        Assert.Equal(typeof(int), Enum.GetUnderlyingType(objectType));
+    }
+
+    [Fact]
+    public void GuestSessionListsDirectoryEntriesAndAppliesFilter()
+    {
+        string? actualPath = null, actualFilter = null;
+        var expected = new[] {
+            new VirtualBoxGuestDirectoryEntry("app.log", VirtualBoxGuestFileSystemObjectType.File),
+            new VirtualBoxGuestDirectoryEntry("archive", VirtualBoxGuestFileSystemObjectType.Directory)
+        };
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"),
+            getDirectoryContents: (path, filter) => { actualPath = path; actualFilter = filter; return expected; });
+        var entries = session.GetDirectoryContents("/var/log", "*.log");
+        Assert.Equal("/var/log", actualPath); Assert.Equal("*.log", actualFilter); Assert.Equal(2, entries.Count);
+        Assert.Equal("app.log", entries[0].Name); Assert.Equal(VirtualBoxGuestFileSystemObjectType.Directory, entries[1].Type);
+        Assert.Throws<ArgumentException>(() => session.GetDirectoryContents(" "));
+        session.Dispose(); Assert.Throws<ObjectDisposedException>(() => session.GetDirectoryContents("/var/log"));
+    }
+
+    [Fact]
+    public void GuestDirectoryEnumerationRequiresConfiguredCallback()
+    {
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"));
+        Assert.Throws<NotSupportedException>(() => session.GetDirectoryContents("/tmp"));
+        Assert.Throws<ArgumentNullException>(() => session.GetDirectoryContents("/tmp", null!));
+        session.Dispose();
+    }
 }
