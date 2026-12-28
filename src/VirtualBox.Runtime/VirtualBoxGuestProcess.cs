@@ -50,6 +50,11 @@ public sealed class VirtualBoxGuestProcess : IDisposable
     /// <summary>Gets the VirtualBox ProcessStatus numeric value.</summary>
     public int Status { get { lock (_sync) { ThrowIfDisposed(); return _getStatus(); } } }
 
+    /// <summary>Gets the typed VirtualBox Guest Control process status.</summary>
+    /// <remarks>Unknown future SDK values remain representable as unnamed enum values; <see cref="Status"/> retains the raw integer.</remarks>
+    public VirtualBoxGuestProcessStatus StatusKind
+    { get { lock (_sync) { ThrowIfDisposed(); return (VirtualBoxGuestProcessStatus)_getStatus(); } } }
+
     /// <summary>Gets the process exit code. VirtualBox may reject this query before termination.</summary>
     public int ExitCode { get { lock (_sync) { ThrowIfDisposed(); return _getExitCode(); } } }
 

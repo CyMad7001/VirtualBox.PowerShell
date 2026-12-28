@@ -275,3 +275,8 @@ $process = Start-VBoxGuestProcess -Session $session -ExecutablePath 'C:\Tools\wo
 ```
 
 The COM `ProcessCreate` flags argument is a SAFEARRAY of individual enum values, not a combined integer bitmask. The runtime therefore expands the managed flags into distinct SDK enum values and deduplicates stdout/stderr capture flags when the convenience `OutputOptions` and `CreationOptions` overlap.
+
+
+## Typed guest process status
+
+`VirtualBoxGuestProcess.Status` remains the raw integer for compatibility. `StatusKind` provides the corresponding `VirtualBoxGuestProcessStatus` enum (`Starting`, `Started`, `Paused`, `Terminating`, normal/abnormal termination, timeout states, `Down` and `Error`). The enum values are verified against all four supported SDK releases. Unknown future values are preserved as unnamed enum values and remain available through the raw `Status` property.

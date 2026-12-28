@@ -32,6 +32,7 @@ public sealed class VirtualBoxGuestProcessTests
 
         Assert.Equal(1234u, process.ProcessId);
         Assert.Equal(100, process.Status);
+        Assert.Equal(VirtualBoxGuestProcessStatus.Started, process.StatusKind);
         Assert.Equal(7, process.ExitCode);
         Assert.True(process.WaitForExit(500));
         process.Terminate();
@@ -41,8 +42,19 @@ public sealed class VirtualBoxGuestProcessTests
         Assert.Equal(1, terminateCalls);
         Assert.Equal(1, lease.DisposeCount);
         Assert.Throws<ObjectDisposedException>(() => _ = process.ProcessId);
+        Assert.Throws<ObjectDisposedException>(() => _ = process.StatusKind);
         Assert.Throws<ObjectDisposedException>(() => process.WaitForExit());
         Assert.Throws<ObjectDisposedException>(() => process.Terminate());
+    }
+
+    [Fact]
+    public void TypedProcessStatusPreservesUnknownFutureValues()
+    {
+        var process = new VirtualBoxGuestProcess(new DisposableProbe(), () => 1, () => 777, () => 0,
+            (_, _) => 0, () => { });
+        Assert.Equal(777, process.Status);
+        Assert.Equal((VirtualBoxGuestProcessStatus)777, process.StatusKind);
+        process.Dispose();
     }
 
     [Fact]
@@ -217,6 +229,41 @@ public sealed class VirtualBoxGuestProcessTests
         Assert.Equal(7, Convert.ToInt32(Enum.Parse(waitResult, "StdOut")));
         Assert.Equal(8, Convert.ToInt32(Enum.Parse(waitResult, "StdErr")));
         Assert.Equal(9, Convert.ToInt32(Enum.Parse(waitResult, "WaitFlagNotSupported")));
+    }
+
+    [Fact]
+    public void ProcessStatusValuesMatchAllSupportedSdkReleases()
+    {
+        AssertProcessStatus(typeof(VirtualBox.Interop.V6_1_4.ProcessStatus));
+        AssertProcessStatus(typeof(VirtualBox.Interop.V7_0_6.ProcessStatus));
+        AssertProcessStatus(typeof(VirtualBox.Interop.V7_1_8.ProcessStatus));
+        AssertProcessStatus(typeof(VirtualBox.Interop.V7_2_24.ProcessStatus));
+
+        Assert.Equal(0, (int)VirtualBoxGuestProcessStatus.Undefined);
+        Assert.Equal(10, (int)VirtualBoxGuestProcessStatus.Starting);
+        Assert.Equal(100, (int)VirtualBoxGuestProcessStatus.Started);
+        Assert.Equal(110, (int)VirtualBoxGuestProcessStatus.Paused);
+        Assert.Equal(480, (int)VirtualBoxGuestProcessStatus.Terminating);
+        Assert.Equal(500, (int)VirtualBoxGuestProcessStatus.TerminatedNormally);
+        Assert.Equal(510, (int)VirtualBoxGuestProcessStatus.TerminatedSignal);
+        Assert.Equal(511, (int)VirtualBoxGuestProcessStatus.TerminatedAbnormally);
+        Assert.Equal(512, (int)VirtualBoxGuestProcessStatus.TimedOutKilled);
+        Assert.Equal(513, (int)VirtualBoxGuestProcessStatus.TimedOutAbnormally);
+        Assert.Equal(600, (int)VirtualBoxGuestProcessStatus.Down);
+        Assert.Equal(800, (int)VirtualBoxGuestProcessStatus.Error);
+    }
+
+    private static void AssertProcessStatus(Type sdkStatus)
+    {
+        var expected = new[]
+        {
+            ("Undefined", 0), ("Starting", 10), ("Started", 100), ("Paused", 110),
+            ("Terminating", 480), ("TerminatedNormally", 500), ("TerminatedSignal", 510),
+            ("TerminatedAbnormally", 511), ("TimedOutKilled", 512), ("TimedOutAbnormally", 513),
+            ("Down", 600), ("Error", 800)
+        };
+        foreach (var item in expected)
+            Assert.Equal(item.Item2, Convert.ToInt32(Enum.Parse(sdkStatus, item.Item1)));
     }
 
     [Fact]
