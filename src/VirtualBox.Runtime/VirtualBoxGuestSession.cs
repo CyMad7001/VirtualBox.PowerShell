@@ -39,6 +39,9 @@ public sealed class VirtualBoxGuestSession : IDisposable
     private readonly Func<string>? _getUserDocuments;
     private readonly Func<IReadOnlyList<string>>? _getMountPoints;
     private readonly Func<VirtualBoxGuestPathStyle>? _getPathStyle;
+    private readonly Func<IReadOnlyList<string>>? _getEnvironmentBase;
+    private readonly Func<IReadOnlyList<string>>? _getEnvironmentChanges;
+    private readonly Action<IReadOnlyList<string>>? _setEnvironmentChanges;
     private readonly Func<string, uint, uint, byte[]>? _readFile;
     private readonly Func<string, byte[], uint, uint, uint, long>? _writeFile;
     private readonly Action<string, long>? _setFileSize;
@@ -84,7 +87,10 @@ public sealed class VirtualBoxGuestSession : IDisposable
         Func<string>? getCurrentDirectory = null, Action<string>? setCurrentDirectory = null,
         Func<string>? getUserHome = null, Func<string>? getUserDocuments = null,
         Func<IReadOnlyList<string>>? getMountPoints = null, Func<VirtualBoxGuestPathStyle>? getPathStyle = null,
-        Func<string, string[], string?, uint, VirtualBoxGuestProcessOutputOptions, VirtualBoxGuestProcess>? startProcessWithOptions = null)
+        Func<string, string[], string?, uint, VirtualBoxGuestProcessOutputOptions, VirtualBoxGuestProcess>? startProcessWithOptions = null,
+        Func<IReadOnlyList<string>>? getEnvironmentBase = null,
+        Func<IReadOnlyList<string>>? getEnvironmentChanges = null,
+        Action<IReadOnlyList<string>>? setEnvironmentChanges = null)
     {
         _lease = lease ?? throw new ArgumentNullException(nameof(lease));
         _close = close ?? throw new ArgumentNullException(nameof(close));
@@ -114,6 +120,9 @@ public sealed class VirtualBoxGuestSession : IDisposable
         _getUserDocuments = getUserDocuments;
         _getMountPoints = getMountPoints;
         _getPathStyle = getPathStyle;
+        _getEnvironmentBase = getEnvironmentBase;
+        _getEnvironmentChanges = getEnvironmentChanges;
+        _setEnvironmentChanges = setEnvironmentChanges;
         _readFile = readFile;
         _writeFile = writeFile;
         _fileSystemObjectExists = fileSystemObjectExists;
@@ -127,6 +136,23 @@ public sealed class VirtualBoxGuestSession : IDisposable
         _writeFileAt = writeFileAt;
         _openFile = openFile;
         _openDirectory = openDirectory;
+    }
+
+    /// <summary>Gets the guest session's base environment as raw entries.</summary>
+    public IReadOnlyList<string> EnvironmentBase
+    { get { lock (_sync) { ThrowIfDisposed(); return Array.AsReadOnly((_getEnvironmentBase ?? throw new NotSupportedException("Guest base-environment snapshots are unavailable."))().ToArray()); } } }
+
+    /// <summary>Gets or replaces the environment changes scheduled for this guest session.</summary>
+    public IReadOnlyList<string> EnvironmentChanges
+    {
+        get { lock (_sync) { ThrowIfDisposed(); return Array.AsReadOnly((_getEnvironmentChanges ?? throw new NotSupportedException("Guest environment-change snapshots are unavailable."))().ToArray()); } }
+        set
+        {
+            if (value is null) throw new ArgumentNullException(nameof(value));
+            if (value.Any(item => item is null)) throw new ArgumentException("Environment change entries cannot be null.", nameof(value));
+            var snapshot = value.ToArray();
+            lock (_sync) { ThrowIfDisposed(); (_setEnvironmentChanges ?? throw new NotSupportedException("Guest environment changes cannot be replaced for this session."))(snapshot); }
+        }
     }
 
     /// <summary>Gets or sets the current working directory used by guest-session filesystem operations.</summary>

@@ -918,6 +918,11 @@ public sealed class VirtualBoxGuestSessionTests
         Assert.Equal(typeof(int), setter!.ReturnType);
         AssertOut(session, "UserHome", typeof(IntPtr));
         AssertOut(session, "UserDocuments", typeof(IntPtr));
+        AssertOut(session, "EnvironmentBase", typeof(IntPtr));
+        AssertOut(session, "EnvironmentChanges", typeof(IntPtr));
+        var environmentChangesSetter = session.GetMethod("EnvironmentChanges", new[] { typeof(IntPtr) });
+        Assert.NotNull(environmentChangesSetter);
+        Assert.Equal(typeof(int), environmentChangesSetter!.ReturnType);
         var pathStyle = session.GetMethod("PathStyle");
         Assert.NotNull(pathStyle);
         Assert.Equal(typeof(int), pathStyle!.ReturnType);
@@ -982,6 +987,28 @@ public sealed class VirtualBoxGuestSessionTests
         Assert.Equal(VirtualBoxGuestProcessOutputOptions.CaptureStandardOutput | VirtualBoxGuestProcessOutputOptions.CaptureStandardError, captured);
         session.Dispose();
         Assert.Throws<ObjectDisposedException>(() => session.StartProcess("/usr/bin/id"));
+    }
+
+
+    [Fact]
+    public void GuestSessionEnvironmentSnapshotsPreserveRawEntriesAndReplaceChanges()
+    {
+        var baseEnvironment = new[] { "PATH=/usr/bin", "TOKEN=a=b=c" };
+        var currentChanges = new[] { "LANG=C" };
+        IReadOnlyList<string>? replacement = null;
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("user", "", "session", 30, "Started"),
+            getEnvironmentBase: () => baseEnvironment,
+            getEnvironmentChanges: () => currentChanges,
+            setEnvironmentChanges: changes => replacement = changes.ToArray());
+
+        Assert.Equal(baseEnvironment, session.EnvironmentBase);
+        Assert.Equal(currentChanges, session.EnvironmentChanges);
+        session.EnvironmentChanges = new[] { "LANG=en_GB.UTF-8", "TOKEN=x=y=z" };
+        Assert.Equal(new[] { "LANG=en_GB.UTF-8", "TOKEN=x=y=z" }, replacement);
+        Assert.Throws<ArgumentNullException>(() => session.EnvironmentChanges = null!);
+        session.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => _ = session.EnvironmentBase);
     }
 
 }

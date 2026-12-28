@@ -271,6 +271,9 @@ public sealed class VirtualBoxMachineSession : IDisposable
             moveFileSystemObject: (s,source,destination,options)=>ExecuteGuestFileSystemObjectMove(s,
                 (session,sourceValue,destinationValue,flags)=>{var hr=session.FsObjMove(sourceValue,destinationValue,flags,out var progress);return(hr,progress);},
                 source,destination,options),
+            getEnvironmentBase: s=>{var hr=s.EnvironmentBase(out var value);return(hr,value);},
+            getEnvironmentChanges: s=>{var hr=s.EnvironmentChanges(out var value);return(hr,value);},
+            setEnvironmentChanges: (s,value)=>s.EnvironmentChanges(value),
             getCurrentDirectory: s=>{var hr=s.CurrentDirectory(out var value);return(hr,value);},
             setCurrentDirectory: (s,value)=>s.CurrentDirectory(value),
             getUserHome: s=>{var hr=s.UserHome(out var value);return(hr,value);},
@@ -476,6 +479,9 @@ public sealed class VirtualBoxMachineSession : IDisposable
             moveFileSystemObject: (s,source,destination,options)=>ExecuteGuestFileSystemObjectMove(s,
                 (session,sourceValue,destinationValue,flags)=>{var hr=session.FsObjMove(sourceValue,destinationValue,flags,out var progress);return(hr,progress);},
                 source,destination,options),
+            getEnvironmentBase: s=>{var hr=s.EnvironmentBase(out var value);return(hr,value);},
+            getEnvironmentChanges: s=>{var hr=s.EnvironmentChanges(out var value);return(hr,value);},
+            setEnvironmentChanges: (s,value)=>s.EnvironmentChanges(value),
             getCurrentDirectory: s=>{var hr=s.CurrentDirectory(out var value);return(hr,value);},
             setCurrentDirectory: (s,value)=>s.CurrentDirectory(value),
             getUserHome: s=>{var hr=s.UserHome(out var value);return(hr,value);},
@@ -681,6 +687,9 @@ public sealed class VirtualBoxMachineSession : IDisposable
             moveFileSystemObject: (s,source,destination,options)=>ExecuteGuestFileSystemObjectMove(s,
                 (session,sourceValue,destinationValue,flags)=>{var hr=session.FsObjMove(sourceValue,destinationValue,flags,out var progress);return(hr,progress);},
                 source,destination,options),
+            getEnvironmentBase: s=>{var hr=s.EnvironmentBase(out var value);return(hr,value);},
+            getEnvironmentChanges: s=>{var hr=s.EnvironmentChanges(out var value);return(hr,value);},
+            setEnvironmentChanges: (s,value)=>s.EnvironmentChanges(value),
             getCurrentDirectory: s=>{var hr=s.CurrentDirectory(out var value);return(hr,value);},
             setCurrentDirectory: (s,value)=>s.CurrentDirectory(value),
             getUserHome: s=>{var hr=s.UserHome(out var value);return(hr,value);},
@@ -887,6 +896,9 @@ public sealed class VirtualBoxMachineSession : IDisposable
             moveFileSystemObject: (s,source,destination,options)=>ExecuteGuestFileSystemObjectMove(s,
                 (session,sourceValue,destinationValue,flags)=>{var hr=session.FsObjMove(sourceValue,destinationValue,flags,out var progress);return(hr,progress);},
                 source,destination,options),
+            getEnvironmentBase: s=>{var hr=s.EnvironmentBase(out var value);return(hr,value);},
+            getEnvironmentChanges: s=>{var hr=s.EnvironmentChanges(out var value);return(hr,value);},
+            setEnvironmentChanges: (s,value)=>s.EnvironmentChanges(value),
             getCurrentDirectory: s=>{var hr=s.CurrentDirectory(out var value);return(hr,value);},
             setCurrentDirectory: (s,value)=>s.CurrentDirectory(value),
             getUserHome: s=>{var hr=s.UserHome(out var value);return(hr,value);},
@@ -986,7 +998,10 @@ public sealed class VirtualBoxMachineSession : IDisposable
         Func<TGuestSession,(int Result,IntPtr Value)>? getUserDocuments = null,
         Func<TGuestSession,(int Result,IntPtr Value)>? getMountPoints = null,
         Func<TGuestSession,(int Result,int Value)>? getPathStyle = null,
-        Func<TGuestSession,string,string[],string?,uint,VirtualBoxGuestProcessOutputOptions,VirtualBoxGuestProcess>? startProcessWithOptions = null) where TGuestSession:class
+        Func<TGuestSession,string,string[],string?,uint,VirtualBoxGuestProcessOutputOptions,VirtualBoxGuestProcess>? startProcessWithOptions = null,
+        Func<TGuestSession,(int Result,IntPtr Value)>? getEnvironmentBase = null,
+        Func<TGuestSession,(int Result,IntPtr Value)>? getEnvironmentChanges = null,
+        Func<TGuestSession,IntPtr,int>? setEnvironmentChanges = null) where TGuestSession:class
     {
         using var userValue=BStrHandle.Allocate(user);
         using var passwordValue=BStrHandle.Allocate(password);
@@ -1034,7 +1049,10 @@ public sealed class VirtualBoxMachineSession : IDisposable
             getUserDocuments: getUserDocuments is null ? null : ()=>ReadGuestBStr(()=>getUserDocuments(session.Value),"IGuestSession.UserDocuments"),
             getMountPoints: getMountPoints is null ? null : ()=>ReadGuestMountPoints(session.Value,getMountPoints),
             getPathStyle: getPathStyle is null ? null : ()=>ReadGuestPathStyle(session.Value,getPathStyle),
-            startProcessWithOptions: startProcessWithOptions is null ? null : (executable,args,workingDirectory,timeout,outputOptions)=>startProcessWithOptions(session.Value,executable,args,workingDirectory,timeout,outputOptions));
+            startProcessWithOptions: startProcessWithOptions is null ? null : (executable,args,workingDirectory,timeout,outputOptions)=>startProcessWithOptions(session.Value,executable,args,workingDirectory,timeout,outputOptions),
+            getEnvironmentBase: getEnvironmentBase is null ? null : ()=>ReadGuestBstrArray(session.Value,getEnvironmentBase,"IGuestSession.EnvironmentBase"),
+            getEnvironmentChanges: getEnvironmentChanges is null ? null : ()=>ReadGuestBstrArray(session.Value,getEnvironmentChanges,"IGuestSession.EnvironmentChanges"),
+            setEnvironmentChanges: setEnvironmentChanges is null ? null : changes=>SetGuestEnvironmentChanges(session.Value,setEnvironmentChanges,changes));
     }
 
     private static VirtualBoxGuestFileInformation ExecuteGuestFileInformation<TGuestSession,TInfo>(TGuestSession session,
@@ -1599,6 +1617,13 @@ public sealed class VirtualBoxMachineSession : IDisposable
     {
         using var value=BStrHandle.Allocate(path);
         HResult.ThrowIfFailed(set(session,value.DangerousGetHandle()),"IGuestSession.CurrentDirectory");
+    }
+
+    private static void SetGuestEnvironmentChanges<TGuestSession>(TGuestSession session,
+        Func<TGuestSession,IntPtr,int> set,IReadOnlyList<string> changes)
+    {
+        using var values=ComSafeArrayMarshaller.CreateBstrArray(changes);
+        HResult.ThrowIfFailed(set(session,values.DangerousGetHandle()),"IGuestSession.EnvironmentChanges");
     }
 
     private static IReadOnlyList<string> ReadGuestMountPoints<TGuestSession>(TGuestSession session,

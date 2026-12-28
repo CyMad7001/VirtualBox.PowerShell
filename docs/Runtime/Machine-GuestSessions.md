@@ -226,3 +226,8 @@ PowerShell exposes `-OutputOptions` on `Start-VBoxGuestProcess`, `Read-VBoxGuest
 
 
 `VirtualBoxGuestProcess` also exposes `ExecutablePath`, `Name`, `Arguments`, and `Environment` snapshots. Argument and environment entries remain separate strings; environment entries are returned as `NAME=value` strings rather than being split, preserving values that contain `=`. Use `Get-VBoxGuestProcessInformation` for a PowerShell object projection of this metadata and the current process status.
+
+
+## Guest-session environment snapshots
+
+`EnvironmentBase` returns the base environment as raw strings, and `EnvironmentChanges` returns the session's scheduled changes. The latter can be replaced as a complete list; entries are passed through unchanged so values containing additional `=` characters are preserved. Existing `ScheduleEnvironmentVariable`, `UnscheduleEnvironmentVariable`, `GetBaseEnvironmentVariable`, and `BaseEnvironmentVariableExists` methods remain available for targeted changes and lookups. PowerShell exposes `Get-VBoxGuestSessionEnvironment` and the `-WhatIf`-aware `Set-VBoxGuestSessionEnvironmentChanges`.
