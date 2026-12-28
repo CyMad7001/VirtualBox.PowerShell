@@ -131,9 +131,9 @@ public sealed class VirtualBoxMachineSession : IDisposable
             (s,path,follow)=>{var hr=s.FileExists(path,follow,out var exists);return(hr,exists);},
             (s,path,follow)=>{var hr=s.DirectoryExists(path,follow,out var exists);return(hr,exists);},
             (s,path,follow)=>{var hr=s.FileQuerySize(path,follow,out var size);return(hr,size);},
-            startProcessWithOptions: (s,executable,args,workingDirectory,timeout,outputOptions)=>{
+            startProcessWithOptions: (s,executable,args,workingDirectory,timeout,outputOptions,environment)=>{
                 if (workingDirectory is not null) throw new NotSupportedException("Guest process working-directory selection requires VirtualBox 7.0 or later.");
-                return CreateGuestProcess<VirtualBox.Interop.V6_1_4.IGuestSession,VirtualBox.Interop.V6_1_4.IProcess>(s,(s,exe,args,cwd,env,flags,timeout)=>{var hr=s.ProcessCreate(exe,args,env,flags,timeout,out var process);return(hr,process);},executable,args,workingDirectory,timeout,outputOptions,
+                return CreateGuestProcess<VirtualBox.Interop.V6_1_4.IGuestSession,VirtualBox.Interop.V6_1_4.IProcess>(s,(s,exe,args,cwd,env,flags,timeout)=>{var hr=s.ProcessCreate(exe,args,env,flags,timeout,out var process);return(hr,process);},executable,args,workingDirectory,timeout,outputOptions,environment,
                     p=>{var hr=p.PID(out var value);return(hr,value);},
                     p=>{var hr=p.Status(out var value);return(hr,(int)value);},
                     p=>{var hr=p.ExitCode(out var value);return(hr,value);},
@@ -357,9 +357,9 @@ public sealed class VirtualBoxMachineSession : IDisposable
             (s,path,follow)=>{var hr=s.DirectoryExists(path,follow,out var exists);return(hr,exists);},
             (s,path,follow)=>{var hr=s.FileQuerySize(path,follow,out var size);return(hr,size);},
             (s,path)=>{var hr=s.FsQueryFreeSpace(path,out var freeSpace);return(hr,freeSpace);},
-            startProcessWithOptions: (s,executable,args,workingDirectory,timeout,outputOptions)=>{
+            startProcessWithOptions: (s,executable,args,workingDirectory,timeout,outputOptions,environment)=>{
                 if (workingDirectory is not null) throw new NotSupportedException("Guest process working-directory selection requires VirtualBox 7.0 or later.");
-                return CreateGuestProcess<VirtualBox.Interop.V7_0_6.IGuestSession,VirtualBox.Interop.V7_0_6.IProcess>(s,(s,exe,args,cwd,env,flags,timeout)=>{var hr=s.ProcessCreate(exe,args,env,flags,timeout,out var process);return(hr,process);},executable,args,workingDirectory,timeout,outputOptions,
+                return CreateGuestProcess<VirtualBox.Interop.V7_0_6.IGuestSession,VirtualBox.Interop.V7_0_6.IProcess>(s,(s,exe,args,cwd,env,flags,timeout)=>{var hr=s.ProcessCreate(exe,args,env,flags,timeout,out var process);return(hr,process);},executable,args,workingDirectory,timeout,outputOptions,environment,
                     p=>{var hr=p.PID(out var value);return(hr,value);},
                     p=>{var hr=p.Status(out var value);return(hr,(int)value);},
                     p=>{var hr=p.ExitCode(out var value);return(hr,value);},
@@ -583,9 +583,9 @@ public sealed class VirtualBoxMachineSession : IDisposable
             (s,path,follow)=>{var hr=s.DirectoryExists(path,follow,out var exists);return(hr,exists);},
             (s,path,follow)=>{var hr=s.FileQuerySize(path,follow,out var size);return(hr,size);},
             (s,path)=>{var hr=s.FsQueryFreeSpace(path,out var freeSpace);return(hr,freeSpace);},
-            startProcessWithOptions: (s,executable,args,workingDirectory,timeout,outputOptions)=>{
+            startProcessWithOptions: (s,executable,args,workingDirectory,timeout,outputOptions,environment)=>{
                 
-                return CreateGuestProcess<VirtualBox.Interop.V7_1_8.IGuestSession,VirtualBox.Interop.V7_1_8.IProcess>(s,(s,exe,args,cwd,env,flags,timeout)=>{var hr=s.ProcessCreate(exe,args,cwd,env,flags,timeout,out var process);return(hr,process);},executable,args,workingDirectory,timeout,outputOptions,
+                return CreateGuestProcess<VirtualBox.Interop.V7_1_8.IGuestSession,VirtualBox.Interop.V7_1_8.IProcess>(s,(s,exe,args,cwd,env,flags,timeout)=>{var hr=s.ProcessCreate(exe,args,cwd,env,flags,timeout,out var process);return(hr,process);},executable,args,workingDirectory,timeout,outputOptions,environment,
                     p=>{var hr=p.PID(out var value);return(hr,value);},
                     p=>{var hr=p.Status(out var value);return(hr,(int)value);},
                     p=>{var hr=p.ExitCode(out var value);return(hr,value);},
@@ -810,9 +810,9 @@ public sealed class VirtualBoxMachineSession : IDisposable
             (s,path,follow)=>{var hr=s.DirectoryExists(path,follow,out var exists);return(hr,exists);},
             (s,path,follow)=>{var hr=s.FileQuerySize(path,follow,out var size);return(hr,size);},
             (s,path)=>{var hr=s.FsQueryFreeSpace(path,out var freeSpace);return(hr,freeSpace);},
-            startProcessWithOptions: (s,executable,args,workingDirectory,timeout,outputOptions)=>{
+            startProcessWithOptions: (s,executable,args,workingDirectory,timeout,outputOptions,environment)=>{
                 
-                return CreateGuestProcess<VirtualBox.Interop.V7_2_24.IGuestSession,VirtualBox.Interop.V7_2_24.IProcess>(s,(s,exe,args,cwd,env,flags,timeout)=>{var hr=s.ProcessCreate(exe,args,cwd,env,flags,timeout,out var process);return(hr,process);},executable,args,workingDirectory,timeout,outputOptions,
+                return CreateGuestProcess<VirtualBox.Interop.V7_2_24.IGuestSession,VirtualBox.Interop.V7_2_24.IProcess>(s,(s,exe,args,cwd,env,flags,timeout)=>{var hr=s.ProcessCreate(exe,args,cwd,env,flags,timeout,out var process);return(hr,process);},executable,args,workingDirectory,timeout,outputOptions,environment,
                     p=>{var hr=p.PID(out var value);return(hr,value);},
                     p=>{var hr=p.Status(out var value);return(hr,(int)value);},
                     p=>{var hr=p.ExitCode(out var value);return(hr,value);},
@@ -1610,7 +1610,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
 
     private static VirtualBoxGuestProcess CreateGuestProcess<TGuestSession,TProcess>(TGuestSession session,
         Func<TGuestSession,IntPtr,IntPtr,IntPtr,IntPtr,IntPtr,uint,(int Result,IntPtr Pointer)> create,
-        string executablePath,string[] arguments,string? workingDirectory,uint timeoutMilliseconds,VirtualBoxGuestProcessOutputOptions outputOptions,
+        string executablePath,string[] arguments,string? workingDirectory,uint timeoutMilliseconds,VirtualBoxGuestProcessOutputOptions outputOptions,string[] environment,
         Func<TProcess,(int Result,uint Value)> getProcessId,Func<TProcess,(int Result,int Value)> getStatus,
         Func<TProcess,(int Result,int Value)> getExitCode,Func<TProcess,uint,uint,(int Result,int Reason)> waitFor,
         Func<TProcess,IReadOnlyList<VirtualBoxGuestProcessWaitForFlag>,uint,(int Result,int Reason)> waitForArray,
@@ -1624,7 +1624,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
     {
         using var executable=BStrHandle.Allocate(executablePath);
         using var argumentArray=ComSafeArrayMarshaller.CreateBstrArray(arguments);
-        using var environmentArray=ComSafeArrayMarshaller.CreateBstrArray(Array.Empty<string>());
+        using var environmentArray=ComSafeArrayMarshaller.CreateBstrArray(environment);
         var createFlags = new List<int>(2);
         if ((outputOptions & VirtualBoxGuestProcessOutputOptions.CaptureStandardOutput) != 0) createFlags.Add(16);
         if ((outputOptions & VirtualBoxGuestProcessOutputOptions.CaptureStandardError) != 0) createFlags.Add(32);
