@@ -184,3 +184,10 @@ PowerShell exposes these operations as `Set-VBoxGuestEnvironmentVariable`, `Remo
 
 
 `VirtualBoxGuestFile.SetAcl(acl, mode)` forwards the ACL string and numeric mode unchanged to `IFile.SetACL`; it does not reinterpret guest-OS ACL syntax. The PowerShell `Set-VBoxGuestFileAcl` cmdlet exposes the same operation and supports `-WhatIf`/`-Confirm`. Supply ACL syntax and mode values appropriate to the guest operating system and its VirtualBox guest additions.
+
+
+### Guest-file event notifications
+
+`VirtualBoxGuestFile.SubscribeEvents()` registers a listener with the open file's `IFile.EventSource`. By default it subscribes to `OnGuestFileStateChanged`, `OnGuestFileOffsetChanged`, `OnGuestFileRead`, `OnGuestFileWrite`, and `OnGuestFileSizeChanged`; callers may provide a non-empty, duplicate-free subset. `WaitForEvent(timeoutMilliseconds)` waits for one notification and returns an immutable `VirtualBoxGuestFileEvent` containing its event type, or null when the wait expires. The runtime acknowledges each received event with `IEventSource.EventProcessed` before returning the snapshot; detailed event payloads are not exposed by this initial notification surface.
+
+PowerShell exposes this through `Register-VBoxGuestFileEvent`, `Wait-VBoxGuestFileEvent`, and `Unregister-VBoxGuestFileEvent`. Dispose the subscription when finished. The owning `VirtualBoxGuestFile` also tracks subscriptions and unregisters/releases them before closing the underlying file handle, including when the parent guest session is disposed.

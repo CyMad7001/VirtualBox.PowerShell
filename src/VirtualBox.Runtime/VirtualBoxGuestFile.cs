@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace VirtualBox.Runtime;
 
@@ -19,11 +20,14 @@ public sealed class VirtualBoxGuestFile : IDisposable
     private readonly Func<long, uint, uint, byte[]>? _readAt;
     private readonly Func<long, byte[], uint, long>? _writeAt;
     private Action? _onDisposed;
+    private readonly Func<IReadOnlyCollection<VirtualBoxGuestFileEventType>, VirtualBoxGuestFileEventSubscription>? _subscribeEvents;
+    private List<IDisposable>? _children;
 
     internal VirtualBoxGuestFile(IDisposable lease, Action close, Func<uint, uint, byte[]> read,
         Func<byte[], uint, uint> write, Func<long, VirtualBoxGuestFileSeekOrigin, long> seek,
         Func<long> getSize, Action<long> setSize, Func<VirtualBoxGuestFileHandleInformation>? getInformation = null, Func<VirtualBoxGuestFileInformation>? queryInfo = null, Action<string, uint>? setAcl = null,
-        Func<long, uint, uint, byte[]>? readAt = null, Func<long, byte[], uint, long>? writeAt = null)
+        Func<long, uint, uint, byte[]>? readAt = null, Func<long, byte[], uint, long>? writeAt = null,
+        Func<IReadOnlyCollection<VirtualBoxGuestFileEventType>, VirtualBoxGuestFileEventSubscription>? subscribeEvents = null)
     {
         _lease = lease ?? throw new ArgumentNullException(nameof(lease));
         _close = close ?? throw new ArgumentNullException(nameof(close));
@@ -37,6 +41,7 @@ public sealed class VirtualBoxGuestFile : IDisposable
         _setAcl = setAcl;
         _readAt = readAt;
         _writeAt = writeAt;
+        _subscribeEvents = subscribeEvents;
     }
 
     /// <summary>Reads up to the requested number of bytes at the current file position.</summary>
@@ -133,6 +138,41 @@ public sealed class VirtualBoxGuestFile : IDisposable
     public VirtualBoxGuestFileInformation QueryInfo()
     { lock (_sync) { ThrowIfDisposed(); return (_queryInfo ?? throw new NotSupportedException("Guest-file object information is unavailable."))(); } }
 
+    /// <summary>Registers a listener for notifications raised by this open guest-file object.</summary>
+    public VirtualBoxGuestFileEventSubscription SubscribeEvents(IEnumerable<VirtualBoxGuestFileEventType>? eventTypes = null)
+    {
+        lock (_sync)
+        {
+            ThrowIfDisposed();
+            var selected = new List<VirtualBoxGuestFileEventType>();
+            if (eventTypes is null)
+            {
+                selected.Add(VirtualBoxGuestFileEventType.OnGuestFileStateChanged);
+                selected.Add(VirtualBoxGuestFileEventType.OnGuestFileOffsetChanged);
+                selected.Add(VirtualBoxGuestFileEventType.OnGuestFileRead);
+                selected.Add(VirtualBoxGuestFileEventType.OnGuestFileWrite);
+                selected.Add(VirtualBoxGuestFileEventType.OnGuestFileSizeChanged);
+            }
+            else
+            {
+                foreach (var eventType in eventTypes)
+                {
+                    if (!Enum.IsDefined(typeof(VirtualBoxGuestFileEventType), eventType))
+                        throw new ArgumentOutOfRangeException(nameof(eventTypes), eventType, "The event type is not a supported guest-file notification.");
+                    if (selected.Contains(eventType))
+                        throw new ArgumentException("Guest-file event types cannot contain duplicates.", nameof(eventTypes));
+                    selected.Add(eventType);
+                }
+                if (selected.Count == 0) throw new ArgumentException("At least one guest-file event type is required.", nameof(eventTypes));
+            }
+
+            var subscribe = _subscribeEvents ?? throw new NotSupportedException("Guest-file event subscriptions are unavailable for this handle.");
+            var subscription = subscribe(selected);
+            (_children ??= new List<IDisposable>()).Add(subscription);
+            return subscription;
+        }
+    }
+
     /// <summary>Gets the current length of the guest file in bytes.</summary>
     public long GetSize()
     { lock (_sync) { ThrowIfDisposed(); return _getSize(); } }
@@ -154,11 +194,21 @@ public sealed class VirtualBoxGuestFile : IDisposable
 
     public void Dispose()
     {
-        IDisposable? lease; Action? callback;
-        lock (_sync) { lease = _lease; _lease = null; callback = _onDisposed; _onDisposed = null; }
+        IDisposable? lease; Action? callback; IDisposable[] children;
+        lock (_sync)
+        {
+            lease = _lease; _lease = null;
+            callback = _onDisposed; _onDisposed = null;
+            children = _children?.ToArray() ?? Array.Empty<IDisposable>();
+            _children = null;
+        }
         if (lease is null) return;
         Exception? failure = null;
-        try { _close(); } catch (Exception ex) { failure = ex; }
+        foreach (var child in children)
+        {
+            try { child.Dispose(); } catch (Exception ex) { failure ??= ex; }
+        }
+        try { _close(); } catch (Exception ex) { failure ??= ex; }
         try { lease.Dispose(); } catch (Exception ex) { failure ??= ex; }
         try { callback?.Invoke(); } catch (Exception ex) { failure ??= ex; }
         if (failure is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
