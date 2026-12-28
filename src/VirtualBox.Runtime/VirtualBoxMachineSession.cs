@@ -161,7 +161,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 (file,data,wait)=>{var hr=file.Write(data,wait,out var written);return(hr,written);},file=>file.Close(),path,contents,mode,bufferSize,timeout),
 
             createTemporaryDirectory: (s,templateName,mode,path,secure)=>ExecuteGuestDirectoryCreateTemp(s,
-                (session,template,creationMode,parent,isSecure)=>{var hr=session.DirectoryCreateTemp(template,creationMode,parent,isSecure?1:0,out var directory);return(hr,directory);},templateName,mode,path,secure),
+                (session,template,creationMode,parent,isSecure)=>{var hr=session.DirectoryCreateTemp(template,creationMode,parent,isSecure,out var directory);return(hr,directory);},templateName,mode,path,secure),
             createSymbolicLink: (s,link,target,type)=>ExecuteGuestSymbolicLinkCreate(s,
                 (session,l,t,kind)=>session.SymlinkCreate(l,t,(VirtualBox.Interop.V6_1_4.SymlinkType)(int)kind),link,target,type),
             symbolicLinkExists: (s,path)=>QueryGuestPath(s,path,(session,p,follow)=>{var hr=session.SymlinkExists(p,out var exists);return(hr,exists);},"IGuestSession.SymlinkExists"),
@@ -237,7 +237,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 (file,data,wait)=>{var hr=file.Write(data,wait,out var written);return(hr,written);},file=>file.Close(),path,contents,mode,bufferSize,timeout),
 
             createTemporaryDirectory: (s,templateName,mode,path,secure)=>ExecuteGuestDirectoryCreateTemp(s,
-                (session,template,creationMode,parent,isSecure)=>{var hr=session.DirectoryCreateTemp(template,creationMode,parent,isSecure?1:0,out var directory);return(hr,directory);},templateName,mode,path,secure),
+                (session,template,creationMode,parent,isSecure)=>{var hr=session.DirectoryCreateTemp(template,creationMode,parent,isSecure,out var directory);return(hr,directory);},templateName,mode,path,secure),
             createSymbolicLink: (s,link,target,type)=>ExecuteGuestSymbolicLinkCreate(s,
                 (session,l,t,kind)=>session.SymlinkCreate(l,t,(VirtualBox.Interop.V7_0_6.SymlinkType)(int)kind),link,target,type),
             symbolicLinkExists: (s,path)=>QueryGuestPath(s,path,(session,p,follow)=>{var hr=session.SymlinkExists(p,out var exists);return(hr,exists);},"IGuestSession.SymlinkExists"),
@@ -313,7 +313,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 (file,data,wait)=>{var hr=file.Write(data,wait,out var written);return(hr,written);},file=>file.Close(),path,contents,mode,bufferSize,timeout),
 
             createTemporaryDirectory: (s,templateName,mode,path,secure)=>ExecuteGuestDirectoryCreateTemp(s,
-                (session,template,creationMode,parent,isSecure)=>{var hr=session.DirectoryCreateTemp(template,creationMode,parent,isSecure?1:0,out var directory);return(hr,directory);},templateName,mode,path,secure),
+                (session,template,creationMode,parent,isSecure)=>{var hr=session.DirectoryCreateTemp(template,creationMode,parent,isSecure,out var directory);return(hr,directory);},templateName,mode,path,secure),
             createSymbolicLink: (s,link,target,type)=>ExecuteGuestSymbolicLinkCreate(s,
                 (session,l,t,kind)=>session.SymlinkCreate(l,t,(VirtualBox.Interop.V7_1_8.SymlinkType)(int)kind),link,target,type),
             symbolicLinkExists: (s,path)=>QueryGuestPath(s,path,(session,p,follow)=>{var hr=session.SymlinkExists(p,out var exists);return(hr,exists);},"IGuestSession.SymlinkExists"),
@@ -389,7 +389,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 (file,data,wait)=>{var hr=file.Write(data,wait,out var written);return(hr,written);},file=>file.Close(),path,contents,mode,bufferSize,timeout),
 
             createTemporaryDirectory: (s,templateName,mode,path,secure)=>ExecuteGuestDirectoryCreateTemp(s,
-                (session,template,creationMode,parent,isSecure)=>{var hr=session.DirectoryCreateTemp(template,creationMode,parent,isSecure?1:0,out var directory);return(hr,directory);},templateName,mode,path,secure),
+                (session,template,creationMode,parent,isSecure)=>{var hr=session.DirectoryCreateTemp(template,creationMode,parent,isSecure,out var directory);return(hr,directory);},templateName,mode,path,secure),
             createSymbolicLink: (s,link,target,type)=>ExecuteGuestSymbolicLinkCreate(s,
                 (session,l,t,kind)=>session.SymlinkCreate(l,t,(VirtualBox.Interop.V7_2_24.SymlinkType)(int)kind),link,target,type),
             symbolicLinkExists: (s,path)=>QueryGuestPath(s,path,(session,p,follow)=>{var hr=session.SymlinkExists(p,out var exists);return(hr,exists);},"IGuestSession.SymlinkExists"),
@@ -737,7 +737,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
     }
 
     private static string ExecuteGuestDirectoryCreateTemp<TGuestSession>(TGuestSession session,
-        Func<TGuestSession,IntPtr,uint,IntPtr,int,(int Result,IntPtr Value)> create,
+        Func<TGuestSession,IntPtr,uint,IntPtr,bool,(int Result,IntPtr Value)> create,
         string templateName,uint mode,string path,bool secure)
     {
         using var templateValue=BStrHandle.Allocate(templateName);

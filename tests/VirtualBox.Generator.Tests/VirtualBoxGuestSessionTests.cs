@@ -527,10 +527,10 @@ public sealed class VirtualBoxGuestSessionTests
     [Fact]
     public void AllSupportedReleaseContractsExposeDirectoryCreateTemp()
     {
-        AssertComMethod(typeof(VirtualBox.Interop.V6_1_4.IGuestSession), "DirectoryCreateTemp", typeof(IntPtr), typeof(uint), typeof(IntPtr), typeof(int), typeof(IntPtr).MakeByRefType());
-        AssertComMethod(typeof(VirtualBox.Interop.V7_0_6.IGuestSession), "DirectoryCreateTemp", typeof(IntPtr), typeof(uint), typeof(IntPtr), typeof(int), typeof(IntPtr).MakeByRefType());
-        AssertComMethod(typeof(VirtualBox.Interop.V7_1_8.IGuestSession), "DirectoryCreateTemp", typeof(IntPtr), typeof(uint), typeof(IntPtr), typeof(int), typeof(IntPtr).MakeByRefType());
-        AssertComMethod(typeof(VirtualBox.Interop.V7_2_24.IGuestSession), "DirectoryCreateTemp", typeof(IntPtr), typeof(uint), typeof(IntPtr), typeof(int), typeof(IntPtr).MakeByRefType());
+        AssertComMethod(typeof(VirtualBox.Interop.V6_1_4.IGuestSession), "DirectoryCreateTemp", typeof(IntPtr), typeof(uint), typeof(IntPtr), typeof(bool), typeof(IntPtr).MakeByRefType());
+        AssertComMethod(typeof(VirtualBox.Interop.V7_0_6.IGuestSession), "DirectoryCreateTemp", typeof(IntPtr), typeof(uint), typeof(IntPtr), typeof(bool), typeof(IntPtr).MakeByRefType());
+        AssertComMethod(typeof(VirtualBox.Interop.V7_1_8.IGuestSession), "DirectoryCreateTemp", typeof(IntPtr), typeof(uint), typeof(IntPtr), typeof(bool), typeof(IntPtr).MakeByRefType());
+        AssertComMethod(typeof(VirtualBox.Interop.V7_2_24.IGuestSession), "DirectoryCreateTemp", typeof(IntPtr), typeof(uint), typeof(IntPtr), typeof(bool), typeof(IntPtr).MakeByRefType());
     }
 
     [Fact]
