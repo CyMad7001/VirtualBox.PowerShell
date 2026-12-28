@@ -216,3 +216,10 @@ PowerShell exposes the operation as `Move-VBoxGuestFileSystemObject`. It support
 `VirtualBoxGuestSession` exposes the guest's `CurrentDirectory` (read/write), `UserHome`, `UserDocuments`, and `PathStyle` properties. Setting `CurrentDirectory` changes the working directory used by subsequent guest-session filesystem operations; it does not change the working directory of processes that have already started. `MountPoints` returns a snapshot of the guest mount-point paths on VirtualBox 7.1 and later. On VirtualBox 6.1 and 7.0, reading `MountPoints` throws `NotSupportedException` rather than returning an empty list.
 
 PowerShell exposes these values through `Get-VBoxGuestSessionPath`. Use `Set-VBoxGuestSessionCurrentDirectory -Session $session -Path <guest-path>` to update the directory; the cmdlet supports `-WhatIf` and `-Confirm`. `PathStyle` reports the guest path convention (`Dos`, `Unix`, or `Unknown`).
+
+
+## Guest process stream I/O
+
+`StartProcess` accepts `VirtualBoxGuestProcessOutputOptions.CaptureStandardOutput` and/or `CaptureStandardError`. These map to the Main API's `WaitForStdOut` and `WaitForStdErr` process-creation flags; output must be requested when the process is created. `VirtualBoxGuestProcess.ReadOutput` reads bytes from standard output or standard error using the API's pipe handles. `WriteInput` sends bytes to standard input, retries partial writes, and can send EOF separately after all bytes have been accepted. Reads return raw bytes so callers control text encoding.
+
+PowerShell exposes `-OutputOptions` on `Start-VBoxGuestProcess`, `Read-VBoxGuestProcessOutput -Stream StandardOutput|StandardError`, and `Write-VBoxGuestProcessInput` (with `-EndOfFile`, `-BufferSize`, `-WhatIf`, and `-Confirm`).

@@ -961,4 +961,27 @@ public sealed class VirtualBoxGuestSessionTests
         session.Dispose();
     }
 
+
+    [Fact]
+    public void GuestSessionPassesOutputCaptureOptionsToProcessFactory()
+    {
+        var expected = new VirtualBoxGuestProcess(new DisposableProbe(), () => 17, () => 100, () => 0, (_, _) => 2, () => { });
+        var captured = VirtualBoxGuestProcessOutputOptions.None;
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("user", "", "session", 30, "Started"),
+            startProcessWithOptions: (executable, arguments, workingDirectory, timeout, options) =>
+            {
+                Assert.Equal("/usr/bin/id", executable);
+                Assert.Equal(1000u, timeout);
+                captured = options;
+                return expected;
+            });
+
+        Assert.Same(expected, session.StartProcess("/usr/bin/id", timeoutMilliseconds: 1000,
+            outputOptions: VirtualBoxGuestProcessOutputOptions.CaptureStandardOutput | VirtualBoxGuestProcessOutputOptions.CaptureStandardError));
+        Assert.Equal(VirtualBoxGuestProcessOutputOptions.CaptureStandardOutput | VirtualBoxGuestProcessOutputOptions.CaptureStandardError, captured);
+        session.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => session.StartProcess("/usr/bin/id"));
+    }
+
 }

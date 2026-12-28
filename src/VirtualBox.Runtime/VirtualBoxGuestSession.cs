@@ -19,6 +19,7 @@ public sealed class VirtualBoxGuestSession : IDisposable
     private readonly Func<string, long>? _getFileSize;
     private readonly Func<string, long>? _getFreeSpace;
     private readonly Func<string, string[], string?, uint, VirtualBoxGuestProcess>? _startProcess;
+    private readonly Func<string, string[], string?, uint, VirtualBoxGuestProcessOutputOptions, VirtualBoxGuestProcess>? _startProcessWithOptions;
     private readonly Action<string, string>? _copyFileFromGuest;
     private readonly Action<string, string>? _copyFileToGuest;
     private readonly Action<string, uint, bool>? _createDirectory;
@@ -82,7 +83,8 @@ public sealed class VirtualBoxGuestSession : IDisposable
         Action<string, string, VirtualBoxGuestFileSystemObjectMoveOptions>? moveFileSystemObject = null,
         Func<string>? getCurrentDirectory = null, Action<string>? setCurrentDirectory = null,
         Func<string>? getUserHome = null, Func<string>? getUserDocuments = null,
-        Func<IReadOnlyList<string>>? getMountPoints = null, Func<VirtualBoxGuestPathStyle>? getPathStyle = null)
+        Func<IReadOnlyList<string>>? getMountPoints = null, Func<VirtualBoxGuestPathStyle>? getPathStyle = null,
+        Func<string, string[], string?, uint, VirtualBoxGuestProcessOutputOptions, VirtualBoxGuestProcess>? startProcessWithOptions = null)
     {
         _lease = lease ?? throw new ArgumentNullException(nameof(lease));
         _close = close ?? throw new ArgumentNullException(nameof(close));
@@ -92,6 +94,7 @@ public sealed class VirtualBoxGuestSession : IDisposable
         _getFileSize = getFileSize;
         _getFreeSpace = getFreeSpace;
         _startProcess = startProcess;
+        _startProcessWithOptions = startProcessWithOptions;
         _copyFileFromGuest = copyFileFromGuest;
         _copyFileToGuest = copyFileToGuest;
         _createDirectory = createDirectory;
@@ -187,7 +190,8 @@ public sealed class VirtualBoxGuestSession : IDisposable
 
     /// <summary>Starts a process in the guest operating system and returns an owned process handle.</summary>
     public VirtualBoxGuestProcess StartProcess(string executablePath, IEnumerable<string>? arguments = null,
-        string? workingDirectory = null, uint timeoutMilliseconds = 30000)
+        string? workingDirectory = null, uint timeoutMilliseconds = 30000,
+        VirtualBoxGuestProcessOutputOptions outputOptions = VirtualBoxGuestProcessOutputOptions.None)
     {
         if (string.IsNullOrWhiteSpace(executablePath)) throw new ArgumentException("A guest executable path is required.", nameof(executablePath));
         if (workingDirectory is not null && string.IsNullOrWhiteSpace(workingDirectory))
@@ -197,8 +201,13 @@ public sealed class VirtualBoxGuestSession : IDisposable
         lock (_sync)
         {
             ThrowIfDisposed();
-            var process = (_startProcess ?? throw new NotSupportedException("Guest process creation is unavailable for this session."))(
-                executablePath, argumentArray, workingDirectory, timeoutMilliseconds);
+            const VirtualBoxGuestProcessOutputOptions validOutputOptions = VirtualBoxGuestProcessOutputOptions.CaptureStandardOutput | VirtualBoxGuestProcessOutputOptions.CaptureStandardError;
+            if ((outputOptions & ~validOutputOptions) != 0) throw new ArgumentOutOfRangeException(nameof(outputOptions));
+            var process = _startProcessWithOptions is not null
+                ? _startProcessWithOptions(executablePath, argumentArray, workingDirectory, timeoutMilliseconds, outputOptions)
+                : outputOptions == VirtualBoxGuestProcessOutputOptions.None
+                    ? (_startProcess ?? throw new NotSupportedException("Guest process creation is unavailable for this session."))(executablePath, argumentArray, workingDirectory, timeoutMilliseconds)
+                    : throw new NotSupportedException("Guest process output capture is unavailable for this session.");
             _processes.Add(process);
             return process;
         }

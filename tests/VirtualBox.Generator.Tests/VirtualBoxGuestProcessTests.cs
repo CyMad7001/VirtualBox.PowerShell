@@ -151,4 +151,56 @@ public sealed class VirtualBoxGuestProcessTests
         Assert.Throws<ObjectDisposedException>(() => process.ProcessId);
     }
 
+
+    [Fact]
+    public void AllSupportedReleasesExposeGuestProcessStreamContractsAndCaptureFlags()
+    {
+        AssertProcessStreamContract(typeof(VirtualBox.Interop.V6_1_4.IProcess), typeof(VirtualBox.Interop.V6_1_4.ProcessCreateFlag), typeof(VirtualBox.Interop.V6_1_4.ProcessInputFlag));
+        AssertProcessStreamContract(typeof(VirtualBox.Interop.V7_0_6.IProcess), typeof(VirtualBox.Interop.V7_0_6.ProcessCreateFlag), typeof(VirtualBox.Interop.V7_0_6.ProcessInputFlag));
+        AssertProcessStreamContract(typeof(VirtualBox.Interop.V7_1_8.IProcess), typeof(VirtualBox.Interop.V7_1_8.ProcessCreateFlag), typeof(VirtualBox.Interop.V7_1_8.ProcessInputFlag));
+        AssertProcessStreamContract(typeof(VirtualBox.Interop.V7_2_24.IProcess), typeof(VirtualBox.Interop.V7_2_24.ProcessCreateFlag), typeof(VirtualBox.Interop.V7_2_24.ProcessInputFlag));
+        Assert.Equal(16, (int)VirtualBoxGuestProcessOutputOptions.CaptureStandardOutput);
+        Assert.Equal(32, (int)VirtualBoxGuestProcessOutputOptions.CaptureStandardError);
+        Assert.Equal(0, (int)VirtualBoxGuestProcessStreamHandle.StandardInput);
+        Assert.Equal(1, (int)VirtualBoxGuestProcessStreamHandle.StandardOutput);
+        Assert.Equal(2, (int)VirtualBoxGuestProcessStreamHandle.StandardError);
+        Assert.Equal(1, (int)VirtualBoxGuestProcessInputOptions.EndOfFile);
+    }
+
+    private static void AssertProcessStreamContract(Type process, Type createFlags, Type inputFlags)
+    {
+        var read = process.GetMethod("Read", new[] { typeof(uint), typeof(uint), typeof(uint), typeof(IntPtr).MakeByRefType() });
+        Assert.NotNull(read);
+        Assert.Equal(typeof(int), read!.ReturnType);
+        var write = process.GetMethod("Write", new[] { typeof(uint), typeof(uint), typeof(IntPtr), typeof(uint), typeof(uint).MakeByRefType() });
+        Assert.NotNull(write);
+        Assert.Equal(typeof(int), write!.ReturnType);
+        Assert.Equal(16, Convert.ToInt32(Enum.Parse(createFlags, "WaitForStdOut")));
+        Assert.Equal(32, Convert.ToInt32(Enum.Parse(createFlags, "WaitForStdErr")));
+        Assert.Equal(1, Convert.ToInt32(Enum.Parse(inputFlags, "EndOfFile")));
+    }
+
+    [Fact]
+    public void ProcessWrapperReadsSelectedOutputAndWritesInputWithEof()
+    {
+        var lease = new DisposableProbe();
+        var lastStream = VirtualBoxGuestProcessStreamHandle.StandardOutput;
+        var lastInput = Array.Empty<byte>();
+        var lastEof = false;
+        var process = new VirtualBoxGuestProcess(lease, () => 8, () => 100, () => 0,
+            (_, _) => 2, () => { },
+            (stream, count, timeout) => { lastStream = stream; Assert.Equal(64u, count); Assert.Equal(250u, timeout); return new byte[] { 1, 2, 3 }; },
+            (data, eof, timeout, bufferSize) => { lastInput = data; lastEof = eof; Assert.Equal(500u, timeout); Assert.Equal(2u, bufferSize); return (uint)data.Length; });
+
+        Assert.Equal(new byte[] { 1, 2, 3 }, process.ReadOutput(VirtualBoxGuestProcessStreamHandle.StandardError, 64, 250));
+        Assert.Equal(VirtualBoxGuestProcessStreamHandle.StandardError, lastStream);
+        Assert.Equal(3u, process.WriteInput(new byte[] { 4, 5, 6 }, endOfFile: true, timeoutMilliseconds: 500, bufferSize: 2));
+        Assert.Equal(new byte[] { 4, 5, 6 }, lastInput);
+        Assert.True(lastEof);
+        Assert.Throws<ArgumentOutOfRangeException>(() => process.ReadOutput(VirtualBoxGuestProcessStreamHandle.StandardInput, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => process.WriteInput(Array.Empty<byte>(), bufferSize: 0));
+        process.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => process.ReadOutput(VirtualBoxGuestProcessStreamHandle.StandardOutput, 1));
+    }
+
 }

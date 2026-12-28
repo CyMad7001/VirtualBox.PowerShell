@@ -12,9 +12,13 @@ public sealed class VirtualBoxGuestProcess : IDisposable
     private readonly Func<int> _getExitCode;
     private readonly Func<uint, uint, int> _waitFor;
     private readonly Action _terminate;
+    private readonly Func<VirtualBoxGuestProcessStreamHandle, uint, uint, byte[]>? _readOutput;
+    private readonly Func<byte[], bool, uint, uint, uint>? _writeInput;
 
     internal VirtualBoxGuestProcess(IDisposable lease, Func<uint> getProcessId,
-        Func<int> getStatus, Func<int> getExitCode, Func<uint, uint, int> waitFor, Action terminate)
+        Func<int> getStatus, Func<int> getExitCode, Func<uint, uint, int> waitFor, Action terminate,
+        Func<VirtualBoxGuestProcessStreamHandle, uint, uint, byte[]>? readOutput = null,
+        Func<byte[], bool, uint, uint, uint>? writeInput = null)
     {
         _lease = lease ?? throw new ArgumentNullException(nameof(lease));
         _getProcessId = getProcessId ?? throw new ArgumentNullException(nameof(getProcessId));
@@ -22,6 +26,8 @@ public sealed class VirtualBoxGuestProcess : IDisposable
         _getExitCode = getExitCode ?? throw new ArgumentNullException(nameof(getExitCode));
         _waitFor = waitFor ?? throw new ArgumentNullException(nameof(waitFor));
         _terminate = terminate ?? throw new ArgumentNullException(nameof(terminate));
+        _readOutput = readOutput;
+        _writeInput = writeInput;
     }
 
     /// <summary>Gets the process identifier assigned by the guest operating system.</summary>
@@ -37,6 +43,23 @@ public sealed class VirtualBoxGuestProcess : IDisposable
     public bool WaitForExit(uint timeoutMilliseconds = 30000)
     {
         lock (_sync) { ThrowIfDisposed(); return _waitFor(2, timeoutMilliseconds) == 2; }
+    }
+
+    /// <summary>Reads bytes from a captured standard-output or standard-error pipe.</summary>
+    public byte[] ReadOutput(VirtualBoxGuestProcessStreamHandle stream, uint bytesToRead, uint timeoutMilliseconds = 30000)
+    {
+        if (stream != VirtualBoxGuestProcessStreamHandle.StandardOutput && stream != VirtualBoxGuestProcessStreamHandle.StandardError)
+            throw new ArgumentOutOfRangeException(nameof(stream), "Only standard output and standard error can be read.");
+        if (bytesToRead == 0) throw new ArgumentOutOfRangeException(nameof(bytesToRead), "The requested read size must be greater than zero.");
+        lock (_sync) { ThrowIfDisposed(); return (_readOutput ?? throw new NotSupportedException("Guest process output reads are unavailable for this process."))(stream, bytesToRead, timeoutMilliseconds); }
+    }
+
+    /// <summary>Writes all supplied bytes to standard input, optionally sending EOF after the data.</summary>
+    public uint WriteInput(byte[] contents, bool endOfFile = false, uint timeoutMilliseconds = 30000, uint bufferSize = 65536)
+    {
+        if (contents is null) throw new ArgumentNullException(nameof(contents));
+        if (bufferSize == 0) throw new ArgumentOutOfRangeException(nameof(bufferSize), "The write buffer size must be greater than zero.");
+        lock (_sync) { ThrowIfDisposed(); return (_writeInput ?? throw new NotSupportedException("Guest process standard-input writes are unavailable for this process."))(contents, endOfFile, timeoutMilliseconds, bufferSize); }
     }
 
     /// <summary>Requests immediate termination of the guest process.</summary>

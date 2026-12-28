@@ -184,6 +184,8 @@
         'Copy-VBoxGuestFileFromGuest',
         'Copy-VBoxGuestFileToGuest',
         'Start-VBoxGuestProcess',
+        'Read-VBoxGuestProcessOutput',
+        'Write-VBoxGuestProcessInput',
         'Wait-VBoxGuestProcess',
         'Stop-VBoxGuestProcess',
         'Get-VBoxGuestFreeSpace',
