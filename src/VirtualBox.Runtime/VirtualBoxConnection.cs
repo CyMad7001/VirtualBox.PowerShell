@@ -480,6 +480,71 @@ public sealed class VirtualBoxConnection : IDisposable
     /// <summary>Gets immutable, release-neutral metadata for the host network interfaces.</summary>
     public IReadOnlyList<VirtualBoxHostNetworkInterface> GetHostNetworkInterfaces() => Adapter.GetHostNetworkInterfaces();
 
+    /// <summary>Gets all IPv4 and IPv6 port-forwarding rules configured on a NAT network.</summary>
+    public IReadOnlyList<VirtualBoxNatPortForwardRule> GetNatPortForwardRules(string networkName)
+    {
+        ValidateNatNetworkName(networkName);
+        var rules = new List<VirtualBoxNatPortForwardRule>();
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4":
+                using (var root = GetRootInterface<VirtualBox.Interop.V6_1_4.IVirtualBox>())
+                    ExecuteNatNetwork(networkName,
+                        name => { var hr = root.Value.FindNATNetworkByName(name, out var pointer); return (hr, pointer); },
+                        pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.INATNetwork>(pointer),
+                        item => ReadNatPortForwardRules(item,
+                            network => { var hr = network.PortForwardRules4(out var value); return (hr, value); },
+                            network => { var hr = network.PortForwardRules6(out var value); return (hr, value); }, rules));
+                break;
+            case "VirtualBox.Interop.V7_0_6":
+                using (var root = GetRootInterface<VirtualBox.Interop.V7_0_6.IVirtualBox>())
+                    ExecuteNatNetwork(networkName,
+                        name => { var hr = root.Value.FindNATNetworkByName(name, out var pointer); return (hr, pointer); },
+                        pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.INATNetwork>(pointer),
+                        item => ReadNatPortForwardRules(item,
+                            network => { var hr = network.PortForwardRules4(out var value); return (hr, value); },
+                            network => { var hr = network.PortForwardRules6(out var value); return (hr, value); }, rules));
+                break;
+            case "VirtualBox.Interop.V7_1_8":
+                using (var root = GetRootInterface<VirtualBox.Interop.V7_1_8.IVirtualBox>())
+                    ExecuteNatNetwork(networkName,
+                        name => { var hr = root.Value.FindNATNetworkByName(name, out var pointer); return (hr, pointer); },
+                        pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.INATNetwork>(pointer),
+                        item => ReadNatPortForwardRules(item,
+                            network => { var hr = network.PortForwardRules4(out var value); return (hr, value); },
+                            network => { var hr = network.PortForwardRules6(out var value); return (hr, value); }, rules));
+                break;
+            case "VirtualBox.Interop.V7_2_24":
+                using (var root = GetRootInterface<VirtualBox.Interop.V7_2_24.IVirtualBox>())
+                    ExecuteNatNetwork(networkName,
+                        name => { var hr = root.Value.FindNATNetworkByName(name, out var pointer); return (hr, pointer); },
+                        pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.INATNetwork>(pointer),
+                        item => ReadNatPortForwardRules(item,
+                            network => { var hr = network.PortForwardRules4(out var value); return (hr, value); },
+                            network => { var hr = network.PortForwardRules6(out var value); return (hr, value); }, rules));
+                break;            default: throw new NotSupportedException($"No NAT-network adapter is registered for '{_profile.InteropNamespace}'.");
+        }
+        return rules.AsReadOnly();
+    }
+
+    private static void ReadNatPortForwardRules<TNetwork>(TNetwork network,
+        Func<TNetwork, (int Result, IntPtr Value)> getIpv4,
+        Func<TNetwork, (int Result, IntPtr Value)> getIpv6,
+        List<VirtualBoxNatPortForwardRule> destination) where TNetwork : class
+    {
+        Read(false, getIpv4);
+        Read(true, getIpv6);
+
+        void Read(bool ipv6, Func<TNetwork, (int Result, IntPtr Value)> getter)
+        {
+            var (result, pointer) = getter(network);
+            HResult.ThrowIfFailed(result, ipv6 ? "INATNetwork.PortForwardRules6" : "INATNetwork.PortForwardRules4");
+            using var array = ComSafeArrayHandle.FromOwned(pointer);
+            foreach (var rule in ComSafeArrayMarshaller.ReadBstrArray(array))
+                destination.Add(VirtualBoxNatPortForwardRule.Parse(rule, ipv6));
+        }
+    }
+
     /// <summary>Adds an IPv4 or IPv6 NAT port-forwarding rule.</summary>
     public void AddNatPortForwardRule(string networkName, string ruleName, VirtualBoxNatProtocol protocol,
         bool ipv6, string hostIP, ushort hostPort, string guestIP, ushort guestPort)

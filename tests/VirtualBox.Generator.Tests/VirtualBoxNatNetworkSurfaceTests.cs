@@ -119,4 +119,44 @@ public sealed class VirtualBoxNatNetworkSurfaceTests
         Assert.Throws<ArgumentException>(() => connection.RemoveNatPortForwardRule("NatNetwork", " ", false));
     }
 
+    [Fact]
+    public void NatPortForwardInventoryExposesReleaseAwareArrayContracts()
+    {
+        AssertMethod(nameof(VirtualBoxConnection.GetNatPortForwardRules), typeof(string));
+        foreach (var type in new[] { typeof(VirtualBox.Interop.V6_1_4.INATNetwork), typeof(VirtualBox.Interop.V7_0_6.INATNetwork), typeof(VirtualBox.Interop.V7_1_8.INATNetwork), typeof(VirtualBox.Interop.V7_2_24.INATNetwork) })
+        {
+            AssertOutGetter(type, "PortForwardRules4", typeof(IntPtr));
+            AssertOutGetter(type, "PortForwardRules6", typeof(IntPtr));
+        }
+    }
+
+    [Fact]
+    public void NatPortForwardRuleParserSupportsIpv4AndBracketedIpv6Addresses()
+    {
+        var ipv4 = VirtualBoxNatPortForwardRule.Parse("web:tcp:[]:8080:[192.168.15.5]:80", false);
+        Assert.Equal("web", ipv4.Name);
+        Assert.Equal(VirtualBoxNatProtocol.Tcp, ipv4.Protocol);
+        Assert.False(ipv4.IPv6);
+        Assert.Equal(string.Empty, ipv4.HostIP);
+        Assert.Equal((ushort)8080, ipv4.HostPort);
+        Assert.Equal("192.168.15.5", ipv4.GuestIP);
+        Assert.Equal((ushort)80, ipv4.GuestPort);
+
+        var ipv6 = VirtualBoxNatPortForwardRule.Parse("ssh:udp:[2001:db8::1]:2222:[2001:db8::15]:22", true);
+        Assert.True(ipv6.IPv6);
+        Assert.Equal("2001:db8::1", ipv6.HostIP);
+        Assert.Equal("2001:db8::15", ipv6.GuestIP);
+        Assert.Equal(VirtualBoxNatProtocol.Udp, ipv6.Protocol);
+        Assert.Equal("ssh:udp:[2001:db8::1]:2222:[2001:db8::15]:22", ipv6.RawRule);
+    }
+
+    [Fact]
+    public void NatPortForwardRuleParserRejectsMalformedRecords()
+    {
+        Assert.Throws<ArgumentNullException>(() => VirtualBoxNatPortForwardRule.Parse(null!, false));
+        Assert.Throws<FormatException>(() => VirtualBoxNatPortForwardRule.Parse("web:icmp:[]:80:[]:80", false));
+        Assert.Throws<FormatException>(() => VirtualBoxNatPortForwardRule.Parse("web:tcp:[]:notaport:[]:80", false));
+        Assert.Throws<FormatException>(() => VirtualBoxNatPortForwardRule.Parse("web:tcp:[::1:80:[]:80", true));
+    }
+
 }

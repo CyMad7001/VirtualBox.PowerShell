@@ -40,3 +40,15 @@ The generated `INATNetwork.AddPortForwardRule` and `RemovePortForwardRule`
 signatures and `NATProtocol` enum values are consistent across all four supported
 release contracts. Empty host/guest IP strings are preserved to allow VirtualBox
 default binding behavior; rule names and network names are required.
+
+
+## Port-forward rule inventory
+
+`GetNatPortForwardRules(networkName)` reads both `INATNetwork.PortForwardRules4` and `PortForwardRules6` and returns immutable `VirtualBoxNatPortForwardRule` snapshots. `Get-VBoxNATPortForwardRule -NetworkName` exposes the structured rule name, protocol, address family, host/guest addresses and ports; use `-IPv6` to restrict the output to IPv6 rules. The parser respects bracketed IPv6 literals and retains the original VirtualBox rule string in `RawRule`.
+
+The two properties are documented `SAFEARRAY(wstring)` values with records formatted as `name:protocol:[host IP]:host port:[guest IP]:guest port`. The generated COM getters are present in VirtualBox 6.1.4, 7.0.6, 7.1.8 and 7.2.24. Returned SAFEARRAYs and COM interfaces are released after the snapshot is created.
+
+```powershell
+Get-VBoxNATPortForwardRule -NetworkName 'NatNetwork'
+Get-VBoxNATPortForwardRule -NetworkName 'NatNetwork' -IPv6
+```

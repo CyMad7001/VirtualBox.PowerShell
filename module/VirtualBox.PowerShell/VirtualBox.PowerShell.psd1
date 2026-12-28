@@ -77,6 +77,7 @@
         'Set-VBoxNATNetwork',
         'Start-VBoxNATNetwork',
         'Stop-VBoxNATNetwork',
+        'Get-VBoxNATPortForwardRule',
         'Add-VBoxNATPortForwardRule',
         'Remove-VBoxNATPortForwardRule',
         'Get-VBoxSnapshot',
