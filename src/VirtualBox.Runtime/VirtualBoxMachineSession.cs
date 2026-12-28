@@ -225,9 +225,30 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 (session,p,f,flags)=>{var hr=session.DirectoryOpen(p,f,flags,out var directory);return(hr,directory);},
                 directory=>{var hr=directory.Read(out var info);return(hr,info);},
                 directory=>throw new NotSupportedException("IDirectory.Rewind is not available in VirtualBox 6.1.4."),directory=>directory.Close(),path,filter,
-                info=>new VirtualBoxGuestDirectoryEntry(
+                info=>
+                {
+                    var metadata = new VirtualBoxGuestFileInformation(
                     ReadGuestBStr(()=>{var hr=info.Name(out var v);return(hr,v);},"IFsObjInfo.Name"),
-                    (VirtualBoxGuestFileSystemObjectType)ReadGuestValue(()=>{var hr=info.Type(out var v);return(hr,(int)v);},"IFsObjInfo.Type"))),
+                    (VirtualBoxGuestFileSystemObjectType)ReadGuestValue(()=>{var hr=info.Type(out var v);return(hr,(int)v);},"IFsObjInfo.Type"),
+                    ReadGuestBStr(()=>{var hr=info.FileAttributes(out var v);return(hr,v);},"IFsObjInfo.FileAttributes"),
+                    ReadGuestValue(()=>{var hr=info.ObjectSize(out var v);return(hr,v);},"IFsObjInfo.ObjectSize"),
+                    ReadGuestValue(()=>{var hr=info.AllocatedSize(out var v);return(hr,v);},"IFsObjInfo.AllocatedSize"),
+                    ReadGuestValue(()=>{var hr=info.AccessTime(out var v);return(hr,v);},"IFsObjInfo.AccessTime"),
+                    ReadGuestValue(()=>{var hr=info.BirthTime(out var v);return(hr,v);},"IFsObjInfo.BirthTime"),
+                    ReadGuestValue(()=>{var hr=info.ChangeTime(out var v);return(hr,v);},"IFsObjInfo.ChangeTime"),
+                    ReadGuestValue(()=>{var hr=info.ModificationTime(out var v);return(hr,v);},"IFsObjInfo.ModificationTime"),
+                    ReadGuestValue(()=>{var hr=info.UID(out var v);return(hr,v);},"IFsObjInfo.UID"),
+                    ReadGuestBStr(()=>{var hr=info.UserName(out var v);return(hr,v);},"IFsObjInfo.UserName"),
+                    ReadGuestValue(()=>{var hr=info.GID(out var v);return(hr,v);},"IFsObjInfo.GID"),
+                    ReadGuestBStr(()=>{var hr=info.GroupName(out var v);return(hr,v);},"IFsObjInfo.GroupName"),
+                    ReadGuestValue(()=>{var hr=info.NodeId(out var v);return(hr,v);},"IFsObjInfo.NodeId"),
+                    ReadGuestValue(()=>{var hr=info.NodeIdDevice(out var v);return(hr,v);},"IFsObjInfo.NodeIdDevice"),
+                    ReadGuestValue(()=>{var hr=info.HardLinks(out var v);return(hr,v);},"IFsObjInfo.HardLinks"),
+                    ReadGuestValue(()=>{var hr=info.DeviceNumber(out var v);return(hr,v);},"IFsObjInfo.DeviceNumber"),
+                    ReadGuestValue(()=>{var hr=info.GenerationId(out var v);return(hr,v);},"IFsObjInfo.GenerationId"),
+                    ReadGuestValue(()=>{var hr=info.UserFlags(out var v);return(hr,v);},"IFsObjInfo.UserFlags"));
+                    return new VirtualBoxGuestDirectoryEntry(metadata.Name, metadata.Type, metadata);
+                }),
 
             scheduleEnvironmentVariable: (s,name,value)=>ExecuteGuestEnvironmentSet(s,(session,n,v)=>session.EnvironmentScheduleSet(n,v),name,value),
             unscheduleEnvironmentVariable: (s,name)=>ExecuteGuestEnvironmentUnset(s,(session,n)=>session.EnvironmentScheduleUnset(n),name),
@@ -245,9 +266,30 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 (session,p,f,flags)=>{var hr=session.DirectoryOpen(p,f,flags,out var directory);return(hr,directory);},
                 directory=>{var hr=directory.Read(out var info);return(hr,info);},
                 directory=>directory.Close(),path,filter,
-                info=>new VirtualBoxGuestDirectoryEntry(
+                info=>
+                {
+                    var metadata = new VirtualBoxGuestFileInformation(
                     ReadGuestBStr(()=>{var hr=info.Name(out var v);return(hr,v);},"IFsObjInfo.Name"),
-                    (VirtualBoxGuestFileSystemObjectType)ReadGuestValue(()=>{var hr=info.Type(out var v);return(hr,(int)v);},"IFsObjInfo.Type"))),
+                    (VirtualBoxGuestFileSystemObjectType)ReadGuestValue(()=>{var hr=info.Type(out var v);return(hr,(int)v);},"IFsObjInfo.Type"),
+                    ReadGuestBStr(()=>{var hr=info.FileAttributes(out var v);return(hr,v);},"IFsObjInfo.FileAttributes"),
+                    ReadGuestValue(()=>{var hr=info.ObjectSize(out var v);return(hr,v);},"IFsObjInfo.ObjectSize"),
+                    ReadGuestValue(()=>{var hr=info.AllocatedSize(out var v);return(hr,v);},"IFsObjInfo.AllocatedSize"),
+                    ReadGuestValue(()=>{var hr=info.AccessTime(out var v);return(hr,v);},"IFsObjInfo.AccessTime"),
+                    ReadGuestValue(()=>{var hr=info.BirthTime(out var v);return(hr,v);},"IFsObjInfo.BirthTime"),
+                    ReadGuestValue(()=>{var hr=info.ChangeTime(out var v);return(hr,v);},"IFsObjInfo.ChangeTime"),
+                    ReadGuestValue(()=>{var hr=info.ModificationTime(out var v);return(hr,v);},"IFsObjInfo.ModificationTime"),
+                    ReadGuestValue(()=>{var hr=info.UID(out var v);return(hr,v);},"IFsObjInfo.UID"),
+                    ReadGuestBStr(()=>{var hr=info.UserName(out var v);return(hr,v);},"IFsObjInfo.UserName"),
+                    ReadGuestValue(()=>{var hr=info.GID(out var v);return(hr,v);},"IFsObjInfo.GID"),
+                    ReadGuestBStr(()=>{var hr=info.GroupName(out var v);return(hr,v);},"IFsObjInfo.GroupName"),
+                    ReadGuestValue(()=>{var hr=info.NodeId(out var v);return(hr,v);},"IFsObjInfo.NodeId"),
+                    ReadGuestValue(()=>{var hr=info.NodeIdDevice(out var v);return(hr,v);},"IFsObjInfo.NodeIdDevice"),
+                    ReadGuestValue(()=>{var hr=info.HardLinks(out var v);return(hr,v);},"IFsObjInfo.HardLinks"),
+                    ReadGuestValue(()=>{var hr=info.DeviceNumber(out var v);return(hr,v);},"IFsObjInfo.DeviceNumber"),
+                    ReadGuestValue(()=>{var hr=info.GenerationId(out var v);return(hr,v);},"IFsObjInfo.GenerationId"),
+                    ReadGuestValue(()=>{var hr=info.UserFlags(out var v);return(hr,v);},"IFsObjInfo.UserFlags"));
+                    return new VirtualBoxGuestDirectoryEntry(metadata.Name, metadata.Type, metadata);
+                }),
             getFileInformation: (s,path,follow)=>ExecuteGuestFileInformation<VirtualBox.Interop.V6_1_4.IGuestSession,VirtualBox.Interop.V6_1_4.IFsObjInfo>(s,
                 (session,p,f)=>{var hr=session.FsObjQueryInfo(p,f,out var info);return(hr,info);},path,follow,
                 info=>new VirtualBoxGuestFileInformation(
@@ -374,9 +416,30 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 (session,p,f,flags)=>{var hr=session.DirectoryOpen(p,f,flags,out var directory);return(hr,directory);},
                 directory=>{var hr=directory.Read(out var info);return(hr,info);},
                 directory=>throw new NotSupportedException("IDirectory.Rewind is not available in VirtualBox 7.0.6."),directory=>directory.Close(),path,filter,
-                info=>new VirtualBoxGuestDirectoryEntry(
+                info=>
+                {
+                    var metadata = new VirtualBoxGuestFileInformation(
                     ReadGuestBStr(()=>{var hr=info.Name(out var v);return(hr,v);},"IFsObjInfo.Name"),
-                    (VirtualBoxGuestFileSystemObjectType)ReadGuestValue(()=>{var hr=info.Type(out var v);return(hr,(int)v);},"IFsObjInfo.Type"))),
+                    (VirtualBoxGuestFileSystemObjectType)ReadGuestValue(()=>{var hr=info.Type(out var v);return(hr,(int)v);},"IFsObjInfo.Type"),
+                    ReadGuestBStr(()=>{var hr=info.FileAttributes(out var v);return(hr,v);},"IFsObjInfo.FileAttributes"),
+                    ReadGuestValue(()=>{var hr=info.ObjectSize(out var v);return(hr,v);},"IFsObjInfo.ObjectSize"),
+                    ReadGuestValue(()=>{var hr=info.AllocatedSize(out var v);return(hr,v);},"IFsObjInfo.AllocatedSize"),
+                    ReadGuestValue(()=>{var hr=info.AccessTime(out var v);return(hr,v);},"IFsObjInfo.AccessTime"),
+                    ReadGuestValue(()=>{var hr=info.BirthTime(out var v);return(hr,v);},"IFsObjInfo.BirthTime"),
+                    ReadGuestValue(()=>{var hr=info.ChangeTime(out var v);return(hr,v);},"IFsObjInfo.ChangeTime"),
+                    ReadGuestValue(()=>{var hr=info.ModificationTime(out var v);return(hr,v);},"IFsObjInfo.ModificationTime"),
+                    ReadGuestValue(()=>{var hr=info.UID(out var v);return(hr,v);},"IFsObjInfo.UID"),
+                    ReadGuestBStr(()=>{var hr=info.UserName(out var v);return(hr,v);},"IFsObjInfo.UserName"),
+                    ReadGuestValue(()=>{var hr=info.GID(out var v);return(hr,v);},"IFsObjInfo.GID"),
+                    ReadGuestBStr(()=>{var hr=info.GroupName(out var v);return(hr,v);},"IFsObjInfo.GroupName"),
+                    ReadGuestValue(()=>{var hr=info.NodeId(out var v);return(hr,v);},"IFsObjInfo.NodeId"),
+                    ReadGuestValue(()=>{var hr=info.NodeIdDevice(out var v);return(hr,v);},"IFsObjInfo.NodeIdDevice"),
+                    ReadGuestValue(()=>{var hr=info.HardLinks(out var v);return(hr,v);},"IFsObjInfo.HardLinks"),
+                    ReadGuestValue(()=>{var hr=info.DeviceNumber(out var v);return(hr,v);},"IFsObjInfo.DeviceNumber"),
+                    ReadGuestValue(()=>{var hr=info.GenerationId(out var v);return(hr,v);},"IFsObjInfo.GenerationId"),
+                    ReadGuestValue(()=>{var hr=info.UserFlags(out var v);return(hr,v);},"IFsObjInfo.UserFlags"));
+                    return new VirtualBoxGuestDirectoryEntry(metadata.Name, metadata.Type, metadata);
+                }),
 
             scheduleEnvironmentVariable: (s,name,value)=>ExecuteGuestEnvironmentSet(s,(session,n,v)=>session.EnvironmentScheduleSet(n,v),name,value),
             unscheduleEnvironmentVariable: (s,name)=>ExecuteGuestEnvironmentUnset(s,(session,n)=>session.EnvironmentScheduleUnset(n),name),
@@ -394,9 +457,30 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 (session,p,f,flags)=>{var hr=session.DirectoryOpen(p,f,flags,out var directory);return(hr,directory);},
                 directory=>{var hr=directory.Read(out var info);return(hr,info);},
                 directory=>directory.Close(),path,filter,
-                info=>new VirtualBoxGuestDirectoryEntry(
+                info=>
+                {
+                    var metadata = new VirtualBoxGuestFileInformation(
                     ReadGuestBStr(()=>{var hr=info.Name(out var v);return(hr,v);},"IFsObjInfo.Name"),
-                    (VirtualBoxGuestFileSystemObjectType)ReadGuestValue(()=>{var hr=info.Type(out var v);return(hr,(int)v);},"IFsObjInfo.Type"))),
+                    (VirtualBoxGuestFileSystemObjectType)ReadGuestValue(()=>{var hr=info.Type(out var v);return(hr,(int)v);},"IFsObjInfo.Type"),
+                    ReadGuestBStr(()=>{var hr=info.FileAttributes(out var v);return(hr,v);},"IFsObjInfo.FileAttributes"),
+                    ReadGuestValue(()=>{var hr=info.ObjectSize(out var v);return(hr,v);},"IFsObjInfo.ObjectSize"),
+                    ReadGuestValue(()=>{var hr=info.AllocatedSize(out var v);return(hr,v);},"IFsObjInfo.AllocatedSize"),
+                    ReadGuestValue(()=>{var hr=info.AccessTime(out var v);return(hr,v);},"IFsObjInfo.AccessTime"),
+                    ReadGuestValue(()=>{var hr=info.BirthTime(out var v);return(hr,v);},"IFsObjInfo.BirthTime"),
+                    ReadGuestValue(()=>{var hr=info.ChangeTime(out var v);return(hr,v);},"IFsObjInfo.ChangeTime"),
+                    ReadGuestValue(()=>{var hr=info.ModificationTime(out var v);return(hr,v);},"IFsObjInfo.ModificationTime"),
+                    ReadGuestValue(()=>{var hr=info.UID(out var v);return(hr,v);},"IFsObjInfo.UID"),
+                    ReadGuestBStr(()=>{var hr=info.UserName(out var v);return(hr,v);},"IFsObjInfo.UserName"),
+                    ReadGuestValue(()=>{var hr=info.GID(out var v);return(hr,v);},"IFsObjInfo.GID"),
+                    ReadGuestBStr(()=>{var hr=info.GroupName(out var v);return(hr,v);},"IFsObjInfo.GroupName"),
+                    ReadGuestValue(()=>{var hr=info.NodeId(out var v);return(hr,v);},"IFsObjInfo.NodeId"),
+                    ReadGuestValue(()=>{var hr=info.NodeIdDevice(out var v);return(hr,v);},"IFsObjInfo.NodeIdDevice"),
+                    ReadGuestValue(()=>{var hr=info.HardLinks(out var v);return(hr,v);},"IFsObjInfo.HardLinks"),
+                    ReadGuestValue(()=>{var hr=info.DeviceNumber(out var v);return(hr,v);},"IFsObjInfo.DeviceNumber"),
+                    ReadGuestValue(()=>{var hr=info.GenerationId(out var v);return(hr,v);},"IFsObjInfo.GenerationId"),
+                    ReadGuestValue(()=>{var hr=info.UserFlags(out var v);return(hr,v);},"IFsObjInfo.UserFlags"));
+                    return new VirtualBoxGuestDirectoryEntry(metadata.Name, metadata.Type, metadata);
+                }),
             getFileInformation: (s,path,follow)=>ExecuteGuestFileInformation<VirtualBox.Interop.V7_0_6.IGuestSession,VirtualBox.Interop.V7_0_6.IFsObjInfo>(s,
                 (session,p,f)=>{var hr=session.FsObjQueryInfo(p,f,out var info);return(hr,info);},path,follow,
                 info=>new VirtualBoxGuestFileInformation(
@@ -523,9 +607,30 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 (session,p,f,flags)=>{var hr=session.DirectoryOpen(p,f,flags,out var directory);return(hr,directory);},
                 directory=>{var hr=directory.Read(out var info);return(hr,info);},
                 directory=>directory.Rewind(),directory=>directory.Close(),path,filter,
-                info=>new VirtualBoxGuestDirectoryEntry(
+                info=>
+                {
+                    var metadata = new VirtualBoxGuestFileInformation(
                     ReadGuestBStr(()=>{var hr=info.Name(out var v);return(hr,v);},"IFsObjInfo.Name"),
-                    (VirtualBoxGuestFileSystemObjectType)ReadGuestValue(()=>{var hr=info.Type(out var v);return(hr,(int)v);},"IFsObjInfo.Type"))),
+                    (VirtualBoxGuestFileSystemObjectType)ReadGuestValue(()=>{var hr=info.Type(out var v);return(hr,(int)v);},"IFsObjInfo.Type"),
+                    ReadGuestBStr(()=>{var hr=info.FileAttributes(out var v);return(hr,v);},"IFsObjInfo.FileAttributes"),
+                    ReadGuestValue(()=>{var hr=info.ObjectSize(out var v);return(hr,v);},"IFsObjInfo.ObjectSize"),
+                    ReadGuestValue(()=>{var hr=info.AllocatedSize(out var v);return(hr,v);},"IFsObjInfo.AllocatedSize"),
+                    ReadGuestValue(()=>{var hr=info.AccessTime(out var v);return(hr,v);},"IFsObjInfo.AccessTime"),
+                    ReadGuestValue(()=>{var hr=info.BirthTime(out var v);return(hr,v);},"IFsObjInfo.BirthTime"),
+                    ReadGuestValue(()=>{var hr=info.ChangeTime(out var v);return(hr,v);},"IFsObjInfo.ChangeTime"),
+                    ReadGuestValue(()=>{var hr=info.ModificationTime(out var v);return(hr,v);},"IFsObjInfo.ModificationTime"),
+                    ReadGuestValue(()=>{var hr=info.UID(out var v);return(hr,v);},"IFsObjInfo.UID"),
+                    ReadGuestBStr(()=>{var hr=info.UserName(out var v);return(hr,v);},"IFsObjInfo.UserName"),
+                    ReadGuestValue(()=>{var hr=info.GID(out var v);return(hr,v);},"IFsObjInfo.GID"),
+                    ReadGuestBStr(()=>{var hr=info.GroupName(out var v);return(hr,v);},"IFsObjInfo.GroupName"),
+                    ReadGuestValue(()=>{var hr=info.NodeId(out var v);return(hr,v);},"IFsObjInfo.NodeId"),
+                    ReadGuestValue(()=>{var hr=info.NodeIdDevice(out var v);return(hr,v);},"IFsObjInfo.NodeIdDevice"),
+                    ReadGuestValue(()=>{var hr=info.HardLinks(out var v);return(hr,v);},"IFsObjInfo.HardLinks"),
+                    ReadGuestValue(()=>{var hr=info.DeviceNumber(out var v);return(hr,v);},"IFsObjInfo.DeviceNumber"),
+                    ReadGuestValue(()=>{var hr=info.GenerationId(out var v);return(hr,v);},"IFsObjInfo.GenerationId"),
+                    ReadGuestValue(()=>{var hr=info.UserFlags(out var v);return(hr,v);},"IFsObjInfo.UserFlags"));
+                    return new VirtualBoxGuestDirectoryEntry(metadata.Name, metadata.Type, metadata);
+                }),
 
             scheduleEnvironmentVariable: (s,name,value)=>ExecuteGuestEnvironmentSet(s,(session,n,v)=>session.EnvironmentScheduleSet(n,v),name,value),
             unscheduleEnvironmentVariable: (s,name)=>ExecuteGuestEnvironmentUnset(s,(session,n)=>session.EnvironmentScheduleUnset(n),name),
@@ -543,9 +648,30 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 (session,p,f,flags)=>{var hr=session.DirectoryOpen(p,f,flags,out var directory);return(hr,directory);},
                 directory=>{var hr=directory.Read(out var info);return(hr,info);},
                 directory=>directory.Close(),path,filter,
-                info=>new VirtualBoxGuestDirectoryEntry(
+                info=>
+                {
+                    var metadata = new VirtualBoxGuestFileInformation(
                     ReadGuestBStr(()=>{var hr=info.Name(out var v);return(hr,v);},"IFsObjInfo.Name"),
-                    (VirtualBoxGuestFileSystemObjectType)ReadGuestValue(()=>{var hr=info.Type(out var v);return(hr,(int)v);},"IFsObjInfo.Type"))),
+                    (VirtualBoxGuestFileSystemObjectType)ReadGuestValue(()=>{var hr=info.Type(out var v);return(hr,(int)v);},"IFsObjInfo.Type"),
+                    ReadGuestBStr(()=>{var hr=info.FileAttributes(out var v);return(hr,v);},"IFsObjInfo.FileAttributes"),
+                    ReadGuestValue(()=>{var hr=info.ObjectSize(out var v);return(hr,v);},"IFsObjInfo.ObjectSize"),
+                    ReadGuestValue(()=>{var hr=info.AllocatedSize(out var v);return(hr,v);},"IFsObjInfo.AllocatedSize"),
+                    ReadGuestValue(()=>{var hr=info.AccessTime(out var v);return(hr,v);},"IFsObjInfo.AccessTime"),
+                    ReadGuestValue(()=>{var hr=info.BirthTime(out var v);return(hr,v);},"IFsObjInfo.BirthTime"),
+                    ReadGuestValue(()=>{var hr=info.ChangeTime(out var v);return(hr,v);},"IFsObjInfo.ChangeTime"),
+                    ReadGuestValue(()=>{var hr=info.ModificationTime(out var v);return(hr,v);},"IFsObjInfo.ModificationTime"),
+                    ReadGuestValue(()=>{var hr=info.UID(out var v);return(hr,v);},"IFsObjInfo.UID"),
+                    ReadGuestBStr(()=>{var hr=info.UserName(out var v);return(hr,v);},"IFsObjInfo.UserName"),
+                    ReadGuestValue(()=>{var hr=info.GID(out var v);return(hr,v);},"IFsObjInfo.GID"),
+                    ReadGuestBStr(()=>{var hr=info.GroupName(out var v);return(hr,v);},"IFsObjInfo.GroupName"),
+                    ReadGuestValue(()=>{var hr=info.NodeId(out var v);return(hr,v);},"IFsObjInfo.NodeId"),
+                    ReadGuestValue(()=>{var hr=info.NodeIdDevice(out var v);return(hr,v);},"IFsObjInfo.NodeIdDevice"),
+                    ReadGuestValue(()=>{var hr=info.HardLinks(out var v);return(hr,v);},"IFsObjInfo.HardLinks"),
+                    ReadGuestValue(()=>{var hr=info.DeviceNumber(out var v);return(hr,v);},"IFsObjInfo.DeviceNumber"),
+                    ReadGuestValue(()=>{var hr=info.GenerationId(out var v);return(hr,v);},"IFsObjInfo.GenerationId"),
+                    ReadGuestValue(()=>{var hr=info.UserFlags(out var v);return(hr,v);},"IFsObjInfo.UserFlags"));
+                    return new VirtualBoxGuestDirectoryEntry(metadata.Name, metadata.Type, metadata);
+                }),
             getFileInformation: (s,path,follow)=>ExecuteGuestFileInformation<VirtualBox.Interop.V7_1_8.IGuestSession,VirtualBox.Interop.V7_1_8.IFsObjInfo>(s,
                 (session,p,f)=>{var hr=session.FsObjQueryInfo(p,f,out var info);return(hr,info);},path,follow,
                 info=>new VirtualBoxGuestFileInformation(
@@ -672,9 +798,30 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 (session,p,f,flags)=>{var hr=session.DirectoryOpen(p,f,flags,out var directory);return(hr,directory);},
                 directory=>{var hr=directory.Read(out var info);return(hr,info);},
                 directory=>directory.Rewind(),directory=>directory.Close(),path,filter,
-                info=>new VirtualBoxGuestDirectoryEntry(
+                info=>
+                {
+                    var metadata = new VirtualBoxGuestFileInformation(
                     ReadGuestBStr(()=>{var hr=info.Name(out var v);return(hr,v);},"IFsObjInfo.Name"),
-                    (VirtualBoxGuestFileSystemObjectType)ReadGuestValue(()=>{var hr=info.Type(out var v);return(hr,(int)v);},"IFsObjInfo.Type"))),
+                    (VirtualBoxGuestFileSystemObjectType)ReadGuestValue(()=>{var hr=info.Type(out var v);return(hr,(int)v);},"IFsObjInfo.Type"),
+                    ReadGuestBStr(()=>{var hr=info.FileAttributes(out var v);return(hr,v);},"IFsObjInfo.FileAttributes"),
+                    ReadGuestValue(()=>{var hr=info.ObjectSize(out var v);return(hr,v);},"IFsObjInfo.ObjectSize"),
+                    ReadGuestValue(()=>{var hr=info.AllocatedSize(out var v);return(hr,v);},"IFsObjInfo.AllocatedSize"),
+                    ReadGuestValue(()=>{var hr=info.AccessTime(out var v);return(hr,v);},"IFsObjInfo.AccessTime"),
+                    ReadGuestValue(()=>{var hr=info.BirthTime(out var v);return(hr,v);},"IFsObjInfo.BirthTime"),
+                    ReadGuestValue(()=>{var hr=info.ChangeTime(out var v);return(hr,v);},"IFsObjInfo.ChangeTime"),
+                    ReadGuestValue(()=>{var hr=info.ModificationTime(out var v);return(hr,v);},"IFsObjInfo.ModificationTime"),
+                    ReadGuestValue(()=>{var hr=info.UID(out var v);return(hr,v);},"IFsObjInfo.UID"),
+                    ReadGuestBStr(()=>{var hr=info.UserName(out var v);return(hr,v);},"IFsObjInfo.UserName"),
+                    ReadGuestValue(()=>{var hr=info.GID(out var v);return(hr,v);},"IFsObjInfo.GID"),
+                    ReadGuestBStr(()=>{var hr=info.GroupName(out var v);return(hr,v);},"IFsObjInfo.GroupName"),
+                    ReadGuestValue(()=>{var hr=info.NodeId(out var v);return(hr,v);},"IFsObjInfo.NodeId"),
+                    ReadGuestValue(()=>{var hr=info.NodeIdDevice(out var v);return(hr,v);},"IFsObjInfo.NodeIdDevice"),
+                    ReadGuestValue(()=>{var hr=info.HardLinks(out var v);return(hr,v);},"IFsObjInfo.HardLinks"),
+                    ReadGuestValue(()=>{var hr=info.DeviceNumber(out var v);return(hr,v);},"IFsObjInfo.DeviceNumber"),
+                    ReadGuestValue(()=>{var hr=info.GenerationId(out var v);return(hr,v);},"IFsObjInfo.GenerationId"),
+                    ReadGuestValue(()=>{var hr=info.UserFlags(out var v);return(hr,v);},"IFsObjInfo.UserFlags"));
+                    return new VirtualBoxGuestDirectoryEntry(metadata.Name, metadata.Type, metadata);
+                }),
 
             scheduleEnvironmentVariable: (s,name,value)=>ExecuteGuestEnvironmentSet(s,(session,n,v)=>session.EnvironmentScheduleSet(n,v),name,value),
             unscheduleEnvironmentVariable: (s,name)=>ExecuteGuestEnvironmentUnset(s,(session,n)=>session.EnvironmentScheduleUnset(n),name),
@@ -692,9 +839,30 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 (session,p,f,flags)=>{var hr=session.DirectoryOpen(p,f,flags,out var directory);return(hr,directory);},
                 directory=>{var hr=directory.Read(out var info);return(hr,info);},
                 directory=>directory.Close(),path,filter,
-                info=>new VirtualBoxGuestDirectoryEntry(
+                info=>
+                {
+                    var metadata = new VirtualBoxGuestFileInformation(
                     ReadGuestBStr(()=>{var hr=info.Name(out var v);return(hr,v);},"IFsObjInfo.Name"),
-                    (VirtualBoxGuestFileSystemObjectType)ReadGuestValue(()=>{var hr=info.Type(out var v);return(hr,(int)v);},"IFsObjInfo.Type"))),
+                    (VirtualBoxGuestFileSystemObjectType)ReadGuestValue(()=>{var hr=info.Type(out var v);return(hr,(int)v);},"IFsObjInfo.Type"),
+                    ReadGuestBStr(()=>{var hr=info.FileAttributes(out var v);return(hr,v);},"IFsObjInfo.FileAttributes"),
+                    ReadGuestValue(()=>{var hr=info.ObjectSize(out var v);return(hr,v);},"IFsObjInfo.ObjectSize"),
+                    ReadGuestValue(()=>{var hr=info.AllocatedSize(out var v);return(hr,v);},"IFsObjInfo.AllocatedSize"),
+                    ReadGuestValue(()=>{var hr=info.AccessTime(out var v);return(hr,v);},"IFsObjInfo.AccessTime"),
+                    ReadGuestValue(()=>{var hr=info.BirthTime(out var v);return(hr,v);},"IFsObjInfo.BirthTime"),
+                    ReadGuestValue(()=>{var hr=info.ChangeTime(out var v);return(hr,v);},"IFsObjInfo.ChangeTime"),
+                    ReadGuestValue(()=>{var hr=info.ModificationTime(out var v);return(hr,v);},"IFsObjInfo.ModificationTime"),
+                    ReadGuestValue(()=>{var hr=info.UID(out var v);return(hr,v);},"IFsObjInfo.UID"),
+                    ReadGuestBStr(()=>{var hr=info.UserName(out var v);return(hr,v);},"IFsObjInfo.UserName"),
+                    ReadGuestValue(()=>{var hr=info.GID(out var v);return(hr,v);},"IFsObjInfo.GID"),
+                    ReadGuestBStr(()=>{var hr=info.GroupName(out var v);return(hr,v);},"IFsObjInfo.GroupName"),
+                    ReadGuestValue(()=>{var hr=info.NodeId(out var v);return(hr,v);},"IFsObjInfo.NodeId"),
+                    ReadGuestValue(()=>{var hr=info.NodeIdDevice(out var v);return(hr,v);},"IFsObjInfo.NodeIdDevice"),
+                    ReadGuestValue(()=>{var hr=info.HardLinks(out var v);return(hr,v);},"IFsObjInfo.HardLinks"),
+                    ReadGuestValue(()=>{var hr=info.DeviceNumber(out var v);return(hr,v);},"IFsObjInfo.DeviceNumber"),
+                    ReadGuestValue(()=>{var hr=info.GenerationId(out var v);return(hr,v);},"IFsObjInfo.GenerationId"),
+                    ReadGuestValue(()=>{var hr=info.UserFlags(out var v);return(hr,v);},"IFsObjInfo.UserFlags"));
+                    return new VirtualBoxGuestDirectoryEntry(metadata.Name, metadata.Type, metadata);
+                }),
             getFileInformation: (s,path,follow)=>ExecuteGuestFileInformation<VirtualBox.Interop.V7_2_24.IGuestSession,VirtualBox.Interop.V7_2_24.IFsObjInfo>(s,
                 (session,p,f)=>{var hr=session.FsObjQueryInfo(p,f,out var info);return(hr,info);},path,follow,
                 info=>new VirtualBoxGuestFileInformation(

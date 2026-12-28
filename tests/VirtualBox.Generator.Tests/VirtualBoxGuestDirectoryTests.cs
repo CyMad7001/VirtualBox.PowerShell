@@ -104,4 +104,20 @@ public sealed class VirtualBoxGuestDirectoryTests
         public Probe(Action? onDispose = null) => _onDispose = onDispose;
         public void Dispose() => _onDispose?.Invoke();
     }
+    [Fact]
+    public void DirectoryEntryRetainsCompleteFilesystemMetadata()
+    {
+        var information = new VirtualBoxGuestFileInformation(
+            "alpha.txt", VirtualBoxGuestFileSystemObjectType.File, "-rw-r--r--", 123, 4096,
+            1, 2, 3, 4, 1000, "user", 100, "group", 55, 2, 1, 0, 7, 9);
+        var entry = new VirtualBoxGuestDirectoryEntry(information.Name, information.Type, information);
+
+        Assert.Equal("alpha.txt", entry.Name);
+        Assert.Equal(VirtualBoxGuestFileSystemObjectType.File, entry.Type);
+        Assert.Same(information, entry.Information);
+        Assert.Equal(123, entry.Information!.ObjectSize);
+        Assert.Equal("user", entry.Information.UserName);
+        Assert.Equal(9u, entry.Information.UserFlags);
+    }
+
 }

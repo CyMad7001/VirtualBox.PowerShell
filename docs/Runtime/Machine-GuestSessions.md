@@ -88,7 +88,7 @@ Get-VBoxGuestFileInformation -Session $guestSession -Path '/var/log/current' -No
 
 ## Guest directory enumeration
 
-`VirtualBoxGuestSession.GetDirectoryContents(path, filter)` opens a guest directory, reads its entries, and closes the directory handle before returning. The filter uses DOS/NT wildcard syntax (`*` and `?`) and defaults to `*`. Each immutable `VirtualBoxGuestDirectoryEntry` contains the entry name and its `VirtualBoxGuestFileSystemObjectType`. The implementation uses the `IDirectory.Read` contract shared by VirtualBox 6.1.4, 7.0.6, 7.1.8 and 7.2.24; `VBOX_E_OBJECT_NOT_FOUND` is treated as the normal end-of-directory result.
+`VirtualBoxGuestSession.GetDirectoryContents(path, filter)` opens a guest directory, reads its entries, and closes the directory handle before returning. The filter uses DOS/NT wildcard syntax (`*` and `?`) and defaults to `*`. Each immutable `VirtualBoxGuestDirectoryEntry` contains the entry name and `VirtualBoxGuestFileSystemObjectType`, plus an optional `Information` snapshot (`VirtualBoxGuestFileInformation`) with attributes, logical/allocated sizes, raw timestamps, ownership, filesystem identifiers, hard-link count, generation ID and user flags. Entries returned by the supported COM adapters populate this metadata; the original two-argument managed constructor remains available for callers creating lightweight entries. The implementation uses the `IDirectory.Read` contract shared by VirtualBox 6.1.4, 7.0.6, 7.1.8 and 7.2.24; `VBOX_E_OBJECT_NOT_FOUND` is treated as the normal end-of-directory result.
 
 PowerShell exposes this as `Get-VBoxGuestDirectoryEntry`:
 
