@@ -1229,6 +1229,66 @@ public sealed class VirtualBoxConnection : IDisposable
         finally { id.Dispose(); }
     }
 
+    /// <summary>Configures a host-only interface with a static IPv4 address and network mask.</summary>
+    /// <param name="interfaceId">Stable VirtualBox interface identifier.</param>
+    /// <param name="ipAddress">IPv4 address to assign.</param>
+    /// <param name="networkMask">IPv4 network mask to assign.</param>
+    public void SetHostOnlyNetworkInterfaceIPv4(string interfaceId, string ipAddress, string networkMask)
+    {
+        if (string.IsNullOrWhiteSpace(interfaceId)) throw new ArgumentException("An interface identifier is required.", nameof(interfaceId));
+        if (string.IsNullOrWhiteSpace(ipAddress)) throw new ArgumentException("An IPv4 address is required.", nameof(ipAddress));
+        if (string.IsNullOrWhiteSpace(networkMask)) throw new ArgumentException("An IPv4 network mask is required.", nameof(networkMask));
+        using var address = BStrHandle.Allocate(ipAddress);
+        using var mask = BStrHandle.Allocate(networkMask);
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4":
+                using (var host = GetHostInterface<VirtualBox.Interop.V6_1_4.IHost>())
+                    ConfigureHostNetworkInterface(host.Value, interfaceId, h => { var hr = h.NetworkInterfaces(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IHostNetworkInterface>(p), i => { var hr = i.Id(out var p); return (hr, p); }, i => { var hr = i.InterfaceType(out var t); return (hr, (int)t); }, i => HResult.ThrowIfFailed(i.EnableStaticIPConfig(address.DangerousGetHandle(), mask.DangerousGetHandle()), "IHostNetworkInterface.EnableStaticIPConfig"));
+                break;
+            case "VirtualBox.Interop.V7_0_6":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_0_6.IHost>())
+                    ConfigureHostNetworkInterface(host.Value, interfaceId, h => { var hr = h.NetworkInterfaces(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IHostNetworkInterface>(p), i => { var hr = i.Id(out var p); return (hr, p); }, i => { var hr = i.InterfaceType(out var t); return (hr, (int)t); }, i => HResult.ThrowIfFailed(i.EnableStaticIPConfig(address.DangerousGetHandle(), mask.DangerousGetHandle()), "IHostNetworkInterface.EnableStaticIPConfig"));
+                break;
+            case "VirtualBox.Interop.V7_1_8":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_1_8.IHost>())
+                    ConfigureHostNetworkInterface(host.Value, interfaceId, h => { var hr = h.NetworkInterfaces(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IHostNetworkInterface>(p), i => { var hr = i.Id(out var p); return (hr, p); }, i => { var hr = i.InterfaceType(out var t); return (hr, (int)t); }, i => HResult.ThrowIfFailed(i.EnableStaticIPConfig(address.DangerousGetHandle(), mask.DangerousGetHandle()), "IHostNetworkInterface.EnableStaticIPConfig"));
+                break;
+            case "VirtualBox.Interop.V7_2_24":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_2_24.IHost>())
+                    ConfigureHostNetworkInterface(host.Value, interfaceId, h => { var hr = h.NetworkInterfaces(out var p); return (hr, p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IHostNetworkInterface>(p), i => { var hr = i.Id(out var p); return (hr, p); }, i => { var hr = i.InterfaceType(out var t); return (hr, (int)t); }, i => HResult.ThrowIfFailed(i.EnableStaticIPConfig(address.DangerousGetHandle(), mask.DangerousGetHandle()), "IHostNetworkInterface.EnableStaticIPConfig"));
+                break;
+            default: throw new NotSupportedException($"Host-only interface configuration is not supported by {_profile.InteropNamespace}.");
+        }
+    }
+
+    private static void ConfigureHostNetworkInterface<THost, TInterface>(THost host, string interfaceId,
+        Func<THost, (int Result, IntPtr Pointer)> getInterfaces, Func<IntPtr, TInterface> createInterface,
+        Func<TInterface, (int Result, IntPtr Pointer)> getId, Func<TInterface, (int Result, int Value)> getType,
+        Action<TInterface> configure) where TInterface : class
+    {
+        var result = getInterfaces(host);
+        using var array = ComSafeArrayHandle.FromOwned(result.Pointer);
+        HResult.ThrowIfFailed(result.Result, "IHost.NetworkInterfaces");
+        var interfaces = ComSafeArrayMarshaller.ReadInterfaceArray<TInterface>(array);
+        try
+        {
+            foreach (var item in interfaces)
+            {
+                var idResult = getId(item);
+                var id = ReadOwnedHostBstr(idResult.Result, idResult.Pointer, "IHostNetworkInterface.Id");
+                if (!string.Equals(id, interfaceId, StringComparison.OrdinalIgnoreCase)) continue;
+                var type = getType(item);
+                HResult.ThrowIfFailed(type.Result, "IHostNetworkInterface.InterfaceType");
+                if (type.Value != 2) throw new ArgumentException("The specified interface is not a host-only network interface.", nameof(interfaceId));
+                configure(item);
+                return;
+            }
+            throw new ArgumentException($"No host network interface with ID '{interfaceId}' was found.", nameof(interfaceId));
+        }
+        finally { foreach (var item in interfaces) ComObjectMarshaller.Release(item); }
+    }
+
     /// <summary>Gets immutable snapshots of host-only networks (VirtualBox 7.0 and later).</summary>
     public IReadOnlyList<VirtualBoxHostOnlyNetwork> GetHostOnlyNetworks()
     {
