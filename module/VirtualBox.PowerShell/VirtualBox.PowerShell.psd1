@@ -200,6 +200,7 @@
         'Read-VBoxGuestFileAt',
         'Write-VBoxGuestFileAt',
         'Open-VBoxGuestFile',
+        'Open-VBoxGuestFileEx',
         'Open-VBoxGuestDirectory',
         'Read-VBoxGuestDirectory',
         'Reset-VBoxGuestDirectory',

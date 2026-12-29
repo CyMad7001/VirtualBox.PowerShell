@@ -55,7 +55,7 @@ public sealed class VirtualBoxGuestSession : IDisposable
     private readonly Action<string, long>? _setFileSize;
     private readonly Func<string, long, uint, uint, byte[]>? _readFileAt;
     private readonly Func<string, long, byte[], uint, long>? _writeFileAt;
-    private readonly Func<string, VirtualBoxGuestFileAccessMode, VirtualBoxGuestFileOpenAction, uint, VirtualBoxGuestFile>? _openFile;
+    private readonly Func<string, VirtualBoxGuestFileAccessMode, VirtualBoxGuestFileOpenAction, int, uint, VirtualBoxGuestFile>? _openFile;
     private readonly Func<string, string, VirtualBoxGuestDirectory>? _openDirectory;
     private readonly Func<string, bool, bool>? _fileSystemObjectExists;
     private readonly Func<string, uint, string, bool, string>? _createTemporaryDirectory;
@@ -89,7 +89,7 @@ public sealed class VirtualBoxGuestSession : IDisposable
         Action<string, long>? setFileSize = null,
         Func<string, long, uint, uint, byte[]>? readFileAt = null,
         Func<string, long, byte[], uint, long>? writeFileAt = null,
-        Func<string, VirtualBoxGuestFileAccessMode, VirtualBoxGuestFileOpenAction, uint, VirtualBoxGuestFile>? openFile = null,
+        Func<string, VirtualBoxGuestFileAccessMode, VirtualBoxGuestFileOpenAction, int, uint, VirtualBoxGuestFile>? openFile = null,
         Func<string, string, VirtualBoxGuestDirectory>? openDirectory = null,
         Action<string, string, VirtualBoxGuestFileSystemObjectMoveOptions>? moveFileSystemObject = null,
         Func<string>? getCurrentDirectory = null, Action<string>? setCurrentDirectory = null,
@@ -524,7 +524,27 @@ public sealed class VirtualBoxGuestSession : IDisposable
         lock (_sync)
         {
             ThrowIfDisposed();
-            var file = (_openFile ?? throw new NotSupportedException("Persistent guest-file handles are unavailable for this session."))(path, accessMode, openAction, creationMode);
+            var file = (_openFile ?? throw new NotSupportedException("Persistent guest-file handles are unavailable for this session."))(path, accessMode, openAction, 0, creationMode);
+            try { file.AttachOnDisposed(() => { lock (_sync) _files.Remove(file); }); _files.Add(file); return file; }
+            catch { file.Dispose(); throw; }
+        }
+    }
+
+    /// <summary>Opens a persistent guest-file handle with explicit sharing semantics.</summary>
+    public VirtualBoxGuestFile OpenFileEx(string path,
+        VirtualBoxGuestFileAccessMode accessMode = VirtualBoxGuestFileAccessMode.ReadWrite,
+        VirtualBoxGuestFileOpenAction openAction = VirtualBoxGuestFileOpenAction.OpenExisting,
+        VirtualBoxGuestFileSharingMode sharingMode = VirtualBoxGuestFileSharingMode.ReadWrite,
+        uint creationMode = 0)
+    {
+        if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("A guest file path is required.", nameof(path));
+        if (!Enum.IsDefined(typeof(VirtualBoxGuestFileAccessMode), accessMode)) throw new ArgumentOutOfRangeException(nameof(accessMode));
+        if (!Enum.IsDefined(typeof(VirtualBoxGuestFileOpenAction), openAction)) throw new ArgumentOutOfRangeException(nameof(openAction));
+        if (!Enum.IsDefined(typeof(VirtualBoxGuestFileSharingMode), sharingMode)) throw new ArgumentOutOfRangeException(nameof(sharingMode));
+        lock (_sync)
+        {
+            ThrowIfDisposed();
+            var file = (_openFile ?? throw new NotSupportedException("Extended guest-file opening is unavailable for this session."))(path, accessMode, openAction, (int)sharingMode, creationMode);
             try { file.AttachOnDisposed(() => { lock (_sync) _files.Remove(file); }); _files.Add(file); return file; }
             catch { file.Dispose(); throw; }
         }

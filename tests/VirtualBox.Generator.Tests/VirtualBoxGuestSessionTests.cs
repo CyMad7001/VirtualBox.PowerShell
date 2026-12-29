@@ -861,7 +861,7 @@ public sealed class VirtualBoxGuestSessionTests
         var openedAction = VirtualBoxGuestFileOpenAction.CreateNew; uint openedMode = 99;
         var session = new VirtualBoxGuestSession(new DisposableProbe(), () => events.Add("session-close"),
             () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"),
-            openFile: (path, access, action, mode) => { openedPath = path; openedAccess = access; openedAction = action; openedMode = mode; return new VirtualBoxGuestFile(lease,
+            openFile: (path, access, action, sharing, mode) => { openedPath = path; openedAccess = access; openedAction = action; Assert.Equal(0, sharing); openedMode = mode; return new VirtualBoxGuestFile(lease,
                 () => events.Add("file-close"), (_, _) => Array.Empty<byte>(), (_, _) => 0,
                 (_, _) => 0, () => 0, _ => { }); });
         var file = session.OpenFile("/tmp/data");
@@ -873,6 +873,69 @@ public sealed class VirtualBoxGuestSessionTests
         Assert.Equal(new[] { "file-close", "session-close" }, events);
         Assert.Equal(1, lease.DisposeCount);
         Assert.Throws<ObjectDisposedException>(() => file.GetSize());
+    }
+
+    [Fact]
+    public void GuestSessionOpenFileExForwardsSharingAndTracksTheReturnedHandle()
+    {
+        var lease = new DisposableProbe();
+        string? actualPath = null;
+        var actualAccess = VirtualBoxGuestFileAccessMode.ReadOnly;
+        var actualAction = VirtualBoxGuestFileOpenAction.OpenExisting;
+        var actualSharing = 0;
+        uint actualMode = 0;
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"),
+            openFile: (path, access, action, sharing, mode) =>
+            {
+                actualPath = path; actualAccess = access; actualAction = action; actualSharing = sharing; actualMode = mode;
+                return new VirtualBoxGuestFile(lease, () => { }, (_, _) => Array.Empty<byte>(), (_, _) => 0,
+                    (_, _) => 0, () => 0, _ => { });
+            });
+        var file = session.OpenFileEx("/tmp/shared", VirtualBoxGuestFileAccessMode.ReadWrite,
+            VirtualBoxGuestFileOpenAction.OpenOrCreate, VirtualBoxGuestFileSharingMode.ReadDelete, 384);
+        Assert.Equal("/tmp/shared", actualPath);
+        Assert.Equal(VirtualBoxGuestFileAccessMode.ReadWrite, actualAccess);
+        Assert.Equal(VirtualBoxGuestFileOpenAction.OpenOrCreate, actualAction);
+        Assert.Equal((int)VirtualBoxGuestFileSharingMode.ReadDelete, actualSharing);
+        Assert.Equal(384u, actualMode);
+        session.Dispose();
+        Assert.Equal(1, lease.DisposeCount);
+        Assert.Throws<ObjectDisposedException>(() => file.GetSize());
+    }
+
+    [Fact]
+    public void GuestSessionOpenFileExValidatesArgumentsAndRequiresExtendedOpenSupport()
+    {
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"));
+        Assert.Throws<ArgumentException>(() => session.OpenFileEx(" "));
+        Assert.Throws<ArgumentOutOfRangeException>(() => session.OpenFileEx("/tmp/file", sharingMode: (VirtualBoxGuestFileSharingMode)0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => session.OpenFileEx("/tmp/file", sharingMode: (VirtualBoxGuestFileSharingMode)8));
+        Assert.Throws<NotSupportedException>(() => session.OpenFileEx("/tmp/file"));
+        session.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => session.OpenFileEx("/tmp/file"));
+    }
+
+    [Fact]
+    public void ExtendedGuestFileOpenAbiAndSharingValuesMatchAllSupportedReleases()
+    {
+        AssertGuestFileExContract(typeof(VirtualBox.Interop.V6_1_4.IGuestSession), typeof(VirtualBox.Interop.V6_1_4.FileAccessMode), typeof(VirtualBox.Interop.V6_1_4.FileOpenAction), typeof(VirtualBox.Interop.V6_1_4.FileSharingMode), typeof(VirtualBox.Interop.V6_1_4.FileOpenExFlag));
+        AssertGuestFileExContract(typeof(VirtualBox.Interop.V7_0_6.IGuestSession), typeof(VirtualBox.Interop.V7_0_6.FileAccessMode), typeof(VirtualBox.Interop.V7_0_6.FileOpenAction), typeof(VirtualBox.Interop.V7_0_6.FileSharingMode), typeof(VirtualBox.Interop.V7_0_6.FileOpenExFlag));
+        AssertGuestFileExContract(typeof(VirtualBox.Interop.V7_1_8.IGuestSession), typeof(VirtualBox.Interop.V7_1_8.FileAccessMode), typeof(VirtualBox.Interop.V7_1_8.FileOpenAction), typeof(VirtualBox.Interop.V7_1_8.FileSharingMode), typeof(VirtualBox.Interop.V7_1_8.FileOpenExFlag));
+        AssertGuestFileExContract(typeof(VirtualBox.Interop.V7_2_24.IGuestSession), typeof(VirtualBox.Interop.V7_2_24.FileAccessMode), typeof(VirtualBox.Interop.V7_2_24.FileOpenAction), typeof(VirtualBox.Interop.V7_2_24.FileSharingMode), typeof(VirtualBox.Interop.V7_2_24.FileOpenExFlag));
+    }
+
+    private static void AssertGuestFileExContract(Type session, Type access, Type action, Type sharing, Type flags)
+    {
+        var method = session.GetMethod("FileOpenEx", new[] { typeof(IntPtr), access, action, sharing, typeof(uint), typeof(IntPtr), typeof(IntPtr).MakeByRefType() });
+        Assert.NotNull(method); Assert.Equal(typeof(int), method!.ReturnType);
+        var expectedSharing = new[] { (Name: "Read", Value: 1), (Name: "Write", Value: 2),
+            (Name: "ReadWrite", Value: 3), (Name: "Delete", Value: 4), (Name: "ReadDelete", Value: 5),
+            (Name: "WriteDelete", Value: 6), (Name: "All", Value: 7) };
+        foreach (var expected in expectedSharing)
+            Assert.Equal(expected.Value, Convert.ToInt32(Enum.Parse(sharing, expected.Name)));
+        Assert.Equal(0, Convert.ToInt32(Enum.Parse(flags, "None")));
     }
 
     [Fact]

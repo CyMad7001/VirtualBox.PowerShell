@@ -187,8 +187,14 @@ public sealed class VirtualBoxMachineSession : IDisposable
             writeFileAt: (s,path,offset,contents,timeout)=>ExecuteGuestFileWriteAt<VirtualBox.Interop.V6_1_4.IGuestSession,VirtualBox.Interop.V6_1_4.IGuestFile>(s,
                 (session,p)=>{var hr=session.FileOpen(p,VirtualBox.Interop.V6_1_4.FileAccessMode.WriteOnly,VirtualBox.Interop.V6_1_4.FileOpenAction.OpenExisting,0,out var file);return(hr,file);},
                 (file,position,data,wait)=>{var hr=file.WriteAt(position,data,wait,out var written);return(hr,written);},file=>file.Close(),path,offset,contents,timeout),
-            openFile: (s,path,access,action,mode)=>CreateGuestFile<VirtualBox.Interop.V6_1_4.IGuestSession,VirtualBox.Interop.V6_1_4.IGuestFile>(s,
-                (session,p,a,o,creationMode)=>{var hr=session.FileOpen(p,(VirtualBox.Interop.V6_1_4.FileAccessMode)a,(VirtualBox.Interop.V6_1_4.FileOpenAction)o,creationMode,out var file);return(hr,file);},
+            openFile: (s,path,access,action,sharing,mode)=>CreateGuestFile<VirtualBox.Interop.V6_1_4.IGuestSession,VirtualBox.Interop.V6_1_4.IGuestFile>(s,
+                (session,p,a,o,sharingMode,creationMode)=>
+                {
+                    if (sharingMode == 0) { var hr=session.FileOpen(p,(VirtualBox.Interop.V6_1_4.FileAccessMode)a,(VirtualBox.Interop.V6_1_4.FileOpenAction)o,creationMode,out var legacyFile);return(hr,legacyFile); }
+                    using var flags=ComSafeArrayMarshaller.CreateInt32Array(new[] { 0 });
+                    var result=session.FileOpenEx(p,(VirtualBox.Interop.V6_1_4.FileAccessMode)a,(VirtualBox.Interop.V6_1_4.FileOpenAction)o,(VirtualBox.Interop.V6_1_4.FileSharingMode)sharingMode,creationMode,flags.DangerousGetHandle(),out var file);
+                    return(result,file);
+                },
                 file=>file.Close(),
                 (file,count,wait)=>{var hr=file.Read(count,wait,out var data);return(hr,data);},
                 (file,data,wait)=>{var hr=file.Write(data,wait,out var written);return(hr,written);},
@@ -239,7 +245,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     (source,listener)=>source.UnregisterListener(listener),
                     eventObject=>{var hr=eventObject.Type(out var type);return(hr,(int)type);},
                     eventTypes),
-                path,access,action,mode),
+                path,access,action,sharing,mode),
             openDirectory: (s,path,filter)=>CreateGuestDirectory<VirtualBox.Interop.V6_1_4.IGuestSession,VirtualBox.Interop.V6_1_4.IGuestDirectory,VirtualBox.Interop.V6_1_4.IFsObjInfo>(s,
                 (session,p,f,flags)=>{var hr=session.DirectoryOpen(p,f,flags,out var directory);return(hr,directory);},
                 directory=>{var hr=directory.Read(out var info);return(hr,info);},
@@ -425,8 +431,14 @@ public sealed class VirtualBoxMachineSession : IDisposable
             writeFileAt: (s,path,offset,contents,timeout)=>ExecuteGuestFileWriteAt<VirtualBox.Interop.V7_0_6.IGuestSession,VirtualBox.Interop.V7_0_6.IGuestFile>(s,
                 (session,p)=>{var hr=session.FileOpen(p,VirtualBox.Interop.V7_0_6.FileAccessMode.WriteOnly,VirtualBox.Interop.V7_0_6.FileOpenAction.OpenExisting,0,out var file);return(hr,file);},
                 (file,position,data,wait)=>{var hr=file.WriteAt(position,data,wait,out var written);return(hr,written);},file=>file.Close(),path,offset,contents,timeout),
-            openFile: (s,path,access,action,mode)=>CreateGuestFile<VirtualBox.Interop.V7_0_6.IGuestSession,VirtualBox.Interop.V7_0_6.IGuestFile>(s,
-                (session,p,a,o,creationMode)=>{var hr=session.FileOpen(p,(VirtualBox.Interop.V7_0_6.FileAccessMode)a,(VirtualBox.Interop.V7_0_6.FileOpenAction)o,creationMode,out var file);return(hr,file);},
+            openFile: (s,path,access,action,sharing,mode)=>CreateGuestFile<VirtualBox.Interop.V7_0_6.IGuestSession,VirtualBox.Interop.V7_0_6.IGuestFile>(s,
+                (session,p,a,o,sharingMode,creationMode)=>
+                {
+                    if (sharingMode == 0) { var hr=session.FileOpen(p,(VirtualBox.Interop.V7_0_6.FileAccessMode)a,(VirtualBox.Interop.V7_0_6.FileOpenAction)o,creationMode,out var legacyFile);return(hr,legacyFile); }
+                    using var flags=ComSafeArrayMarshaller.CreateInt32Array(new[] { 0 });
+                    var result=session.FileOpenEx(p,(VirtualBox.Interop.V7_0_6.FileAccessMode)a,(VirtualBox.Interop.V7_0_6.FileOpenAction)o,(VirtualBox.Interop.V7_0_6.FileSharingMode)sharingMode,creationMode,flags.DangerousGetHandle(),out var file);
+                    return(result,file);
+                },
                 file=>file.Close(),
                 (file,count,wait)=>{var hr=file.Read(count,wait,out var data);return(hr,data);},
                 (file,data,wait)=>{var hr=file.Write(data,wait,out var written);return(hr,written);},
@@ -477,7 +489,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     (source,listener)=>source.UnregisterListener(listener),
                     eventObject=>{var hr=eventObject.Type(out var type);return(hr,(int)type);},
                     eventTypes),
-                path,access,action,mode),
+                path,access,action,sharing,mode),
             openDirectory: (s,path,filter)=>CreateGuestDirectory<VirtualBox.Interop.V7_0_6.IGuestSession,VirtualBox.Interop.V7_0_6.IGuestDirectory,VirtualBox.Interop.V7_0_6.IFsObjInfo>(s,
                 (session,p,f,flags)=>{var hr=session.DirectoryOpen(p,f,flags,out var directory);return(hr,directory);},
                 directory=>{var hr=directory.Read(out var info);return(hr,info);},
@@ -663,8 +675,14 @@ public sealed class VirtualBoxMachineSession : IDisposable
             writeFileAt: (s,path,offset,contents,timeout)=>ExecuteGuestFileWriteAt<VirtualBox.Interop.V7_1_8.IGuestSession,VirtualBox.Interop.V7_1_8.IGuestFile>(s,
                 (session,p)=>{var hr=session.FileOpen(p,VirtualBox.Interop.V7_1_8.FileAccessMode.WriteOnly,VirtualBox.Interop.V7_1_8.FileOpenAction.OpenExisting,0,out var file);return(hr,file);},
                 (file,position,data,wait)=>{var hr=file.WriteAt(position,data,wait,out var written);return(hr,written);},file=>file.Close(),path,offset,contents,timeout),
-            openFile: (s,path,access,action,mode)=>CreateGuestFile<VirtualBox.Interop.V7_1_8.IGuestSession,VirtualBox.Interop.V7_1_8.IGuestFile>(s,
-                (session,p,a,o,creationMode)=>{var hr=session.FileOpen(p,(VirtualBox.Interop.V7_1_8.FileAccessMode)a,(VirtualBox.Interop.V7_1_8.FileOpenAction)o,creationMode,out var file);return(hr,file);},
+            openFile: (s,path,access,action,sharing,mode)=>CreateGuestFile<VirtualBox.Interop.V7_1_8.IGuestSession,VirtualBox.Interop.V7_1_8.IGuestFile>(s,
+                (session,p,a,o,sharingMode,creationMode)=>
+                {
+                    if (sharingMode == 0) { var hr=session.FileOpen(p,(VirtualBox.Interop.V7_1_8.FileAccessMode)a,(VirtualBox.Interop.V7_1_8.FileOpenAction)o,creationMode,out var legacyFile);return(hr,legacyFile); }
+                    using var flags=ComSafeArrayMarshaller.CreateInt32Array(new[] { 0 });
+                    var result=session.FileOpenEx(p,(VirtualBox.Interop.V7_1_8.FileAccessMode)a,(VirtualBox.Interop.V7_1_8.FileOpenAction)o,(VirtualBox.Interop.V7_1_8.FileSharingMode)sharingMode,creationMode,flags.DangerousGetHandle(),out var file);
+                    return(result,file);
+                },
                 file=>file.Close(),
                 (file,count,wait)=>{var hr=file.Read(count,wait,out var data);return(hr,data);},
                 (file,data,wait)=>{var hr=file.Write(data,wait,out var written);return(hr,written);},
@@ -715,7 +733,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     (source,listener)=>source.UnregisterListener(listener),
                     eventObject=>{var hr=eventObject.Type(out var type);return(hr,(int)type);},
                     eventTypes),
-                path,access,action,mode),
+                path,access,action,sharing,mode),
             openDirectory: (s,path,filter)=>CreateGuestDirectory<VirtualBox.Interop.V7_1_8.IGuestSession,VirtualBox.Interop.V7_1_8.IGuestDirectory,VirtualBox.Interop.V7_1_8.IFsObjInfo>(s,
                 (session,p,f,flags)=>{var hr=session.DirectoryOpen(p,f,flags,out var directory);return(hr,directory);},
                 directory=>{var hr=directory.Read(out var info);return(hr,info);},
@@ -902,8 +920,14 @@ public sealed class VirtualBoxMachineSession : IDisposable
             writeFileAt: (s,path,offset,contents,timeout)=>ExecuteGuestFileWriteAt<VirtualBox.Interop.V7_2_24.IGuestSession,VirtualBox.Interop.V7_2_24.IGuestFile>(s,
                 (session,p)=>{var hr=session.FileOpen(p,VirtualBox.Interop.V7_2_24.FileAccessMode.WriteOnly,VirtualBox.Interop.V7_2_24.FileOpenAction.OpenExisting,0,out var file);return(hr,file);},
                 (file,position,data,wait)=>{var hr=file.WriteAt(position,data,wait,out var written);return(hr,written);},file=>file.Close(),path,offset,contents,timeout),
-            openFile: (s,path,access,action,mode)=>CreateGuestFile<VirtualBox.Interop.V7_2_24.IGuestSession,VirtualBox.Interop.V7_2_24.IGuestFile>(s,
-                (session,p,a,o,creationMode)=>{var hr=session.FileOpen(p,(VirtualBox.Interop.V7_2_24.FileAccessMode)a,(VirtualBox.Interop.V7_2_24.FileOpenAction)o,creationMode,out var file);return(hr,file);},
+            openFile: (s,path,access,action,sharing,mode)=>CreateGuestFile<VirtualBox.Interop.V7_2_24.IGuestSession,VirtualBox.Interop.V7_2_24.IGuestFile>(s,
+                (session,p,a,o,sharingMode,creationMode)=>
+                {
+                    if (sharingMode == 0) { var hr=session.FileOpen(p,(VirtualBox.Interop.V7_2_24.FileAccessMode)a,(VirtualBox.Interop.V7_2_24.FileOpenAction)o,creationMode,out var legacyFile);return(hr,legacyFile); }
+                    using var flags=ComSafeArrayMarshaller.CreateInt32Array(new[] { 0 });
+                    var result=session.FileOpenEx(p,(VirtualBox.Interop.V7_2_24.FileAccessMode)a,(VirtualBox.Interop.V7_2_24.FileOpenAction)o,(VirtualBox.Interop.V7_2_24.FileSharingMode)sharingMode,creationMode,flags.DangerousGetHandle(),out var file);
+                    return(result,file);
+                },
                 file=>file.Close(),
                 (file,count,wait)=>{var hr=file.Read(count,wait,out var data);return(hr,data);},
                 (file,data,wait)=>{var hr=file.Write(data,wait,out var written);return(hr,written);},
@@ -954,7 +978,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     (source,listener)=>source.UnregisterListener(listener),
                     eventObject=>{var hr=eventObject.Type(out var type);return(hr,(int)type);},
                     eventTypes),
-                path,access,action,mode),
+                path,access,action,sharing,mode),
             openDirectory: (s,path,filter)=>CreateGuestDirectory<VirtualBox.Interop.V7_2_24.IGuestSession,VirtualBox.Interop.V7_2_24.IGuestDirectory,VirtualBox.Interop.V7_2_24.IFsObjInfo>(s,
                 (session,p,f,flags)=>{var hr=session.DirectoryOpen(p,f,flags,out var directory);return(hr,directory);},
                 directory=>{var hr=directory.Read(out var info);return(hr,info);},
@@ -1109,7 +1133,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
         Action<TGuestSession,string,long>? setFileSize = null,
         Func<TGuestSession,string,long,uint,uint,byte[]>? readFileAt = null,
         Func<TGuestSession,string,long,byte[],uint,long>? writeFileAt = null,
-        Func<TGuestSession,string,VirtualBoxGuestFileAccessMode,VirtualBoxGuestFileOpenAction,uint,VirtualBoxGuestFile>? openFile = null,
+        Func<TGuestSession,string,VirtualBoxGuestFileAccessMode,VirtualBoxGuestFileOpenAction,int,uint,VirtualBoxGuestFile>? openFile = null,
         Func<TGuestSession,string,string,VirtualBoxGuestDirectory>? openDirectory = null,
         Action<TGuestSession,string,string,VirtualBoxGuestFileSystemObjectMoveOptions>? moveFileSystemObject = null,
         Func<TGuestSession,(int Result,IntPtr Value)>? getCurrentDirectory = null,
@@ -1168,7 +1192,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
             setFileSize is null ? null : (path,size)=>setFileSize(session.Value,path,size),
             readFileAt is null ? null : (path,offset,count,timeout)=>readFileAt(session.Value,path,offset,count,timeout),
             writeFileAt is null ? null : (path,offset,contents,timeout)=>writeFileAt(session.Value,path,offset,contents,timeout),
-            openFile is null ? null : (path,access,action,mode)=>openFile(session.Value,path,access,action,mode),
+            openFile is null ? null : (path,access,action,sharing,mode)=>openFile(session.Value,path,access,action,sharing,mode),
             openDirectory is null ? null : (path,filter)=>openDirectory(session.Value,path,filter),
             moveFileSystemObject: moveFileSystemObject is null ? null : (source,destination,options)=>moveFileSystemObject(session.Value,source,destination,options),
             getCurrentDirectory: getCurrentDirectory is null ? null : ()=>ReadGuestBStr(()=>getCurrentDirectory(session.Value),"IGuestSession.CurrentDirectory"),
@@ -1420,7 +1444,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
     }
 
     private static VirtualBoxGuestFile CreateGuestFile<TGuestSession,TFile>(TGuestSession session,
-        Func<TGuestSession,IntPtr,int,int,uint,(int Result,IntPtr Pointer)> open,Func<TFile,int> close,
+        Func<TGuestSession,IntPtr,int,int,int,uint,(int Result,IntPtr Pointer)> open,Func<TFile,int> close,
         Func<TFile,uint,uint,(int Result,IntPtr Data)> read,Func<TFile,IntPtr,uint,(int Result,uint Written)> write,
         Func<TFile,long,VirtualBoxGuestFileSeekOrigin,(int Result,long Position)> seek,
         Func<TFile,(int Result,long Size)> querySize,Func<TFile,long,int> setSize,
@@ -1429,11 +1453,12 @@ public sealed class VirtualBoxMachineSession : IDisposable
         Func<TFile,long,uint,uint,(int Result,IntPtr Data)> readAt,
         Func<TFile,long,IntPtr,uint,(int Result,uint Written)> writeAt,
         Func<TFile,IReadOnlyCollection<VirtualBoxGuestFileEventType>,VirtualBoxGuestFileEventSubscription> subscribeEvents,
-        string path,VirtualBoxGuestFileAccessMode access,VirtualBoxGuestFileOpenAction action,uint creationMode) where TFile:class
+        string path,VirtualBoxGuestFileAccessMode access,VirtualBoxGuestFileOpenAction action,int sharingMode,uint creationMode) where TFile:class
     {
         using var pathValue=BStrHandle.Allocate(path);
-        var opened=open(session,pathValue.DangerousGetHandle(),(int)access,(int)action,creationMode);
-        var file=AdoptGuestInterface<TFile>(opened.Result,opened.Pointer,"IGuestSession.FileOpen");
+        var opened=open(session,pathValue.DangerousGetHandle(),(int)access,(int)action,sharingMode,creationMode);
+        var operation = sharingMode == 0 ? "IGuestSession.FileOpen" : "IGuestSession.FileOpenEx";
+        var file=AdoptGuestInterface<TFile>(opened.Result,opened.Pointer,operation);
         return new VirtualBoxGuestFile(file,
             ()=>HResult.ThrowIfFailed(close(file.Value),"IGuestFile.Close"),
             (count,timeout)=>
