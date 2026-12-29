@@ -1743,4 +1743,74 @@ public sealed class VirtualBoxGuestSessionTests
         session.Dispose();
     }
 
+    [Fact]
+    public void AllSupportedReleaseContractsExposeRemoteGuestFileAndDirectoryCollections()
+    {
+        AssertRemoteCollections(typeof(VirtualBox.Interop.V6_1_4.IGuestSession), typeof(VirtualBox.Interop.V6_1_4.IFile), typeof(VirtualBox.Interop.V6_1_4.IDirectory));
+        AssertRemoteCollections(typeof(VirtualBox.Interop.V7_0_6.IGuestSession), typeof(VirtualBox.Interop.V7_0_6.IFile), typeof(VirtualBox.Interop.V7_0_6.IDirectory));
+        AssertRemoteCollections(typeof(VirtualBox.Interop.V7_1_8.IGuestSession), typeof(VirtualBox.Interop.V7_1_8.IFile), typeof(VirtualBox.Interop.V7_1_8.IDirectory));
+        AssertRemoteCollections(typeof(VirtualBox.Interop.V7_2_24.IGuestSession), typeof(VirtualBox.Interop.V7_2_24.IFile), typeof(VirtualBox.Interop.V7_2_24.IDirectory));
+    }
+
+    private static void AssertRemoteCollections(Type session, Type file, Type directory)
+    {
+        AssertComMethod(session, "Files", typeof(IntPtr).MakeByRefType());
+        AssertComMethod(session, "Directories", typeof(IntPtr).MakeByRefType());
+        AssertComMethod(file, "Id", typeof(uint).MakeByRefType());
+        AssertComMethod(file, "Filename", typeof(IntPtr).MakeByRefType());
+        AssertComMethod(directory, "DirectoryName", typeof(IntPtr).MakeByRefType());
+    }
+
+    [Fact]
+    public void RemoteGuestFileAndDirectoryCollectionsReturnImmutableSnapshots()
+    {
+        var files = new List<VirtualBoxGuestFileHandleInformation>
+        {
+            new VirtualBoxGuestFileHandleInformation(11, "/tmp/a.txt"),
+            new VirtualBoxGuestFileHandleInformation(12, "/tmp/b.txt")
+        };
+        var directories = new List<string> { "/tmp", "/var/log" };
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"),
+            getFileHandles: () => files, getDirectoryNames: () => directories);
+
+        var fileSnapshot = session.GetFileHandles();
+        var directorySnapshot = session.GetDirectoryNames();
+        files.Clear(); directories.Add("/home");
+
+        Assert.Equal(new uint[] { 11, 12 }, fileSnapshot.Select(item => item.Id));
+        Assert.Equal(new[] { "/tmp/a.txt", "/tmp/b.txt" }, fileSnapshot.Select(item => item.Filename));
+        Assert.Equal(new[] { "/tmp", "/var/log" }, directorySnapshot);
+        Assert.Throws<NotSupportedException>(() => ((IList<VirtualBoxGuestFileHandleInformation>)fileSnapshot).Clear());
+        Assert.Throws<NotSupportedException>(() => ((IList<string>)directorySnapshot).Add("/etc"));
+        Assert.All(typeof(VirtualBoxGuestFileHandleInformation).GetProperties(), property => Assert.False(property.CanWrite));
+        Assert.Empty(session.Files); Assert.Empty(session.Directories);
+        session.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => session.GetFileHandles());
+        Assert.Throws<ObjectDisposedException>(() => session.GetDirectoryNames());
+    }
+
+    [Fact]
+    public void RemoteGuestCollectionsRequireAdaptersAndRejectInvalidSnapshots()
+    {
+        var unsupported = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"));
+        Assert.Throws<NotSupportedException>(() => unsupported.GetFileHandles());
+        Assert.Throws<NotSupportedException>(() => unsupported.GetDirectoryNames());
+        unsupported.Dispose();
+
+        var zero = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"),
+            getFileHandles: () => new[] { new VirtualBoxGuestFileHandleInformation(1, "/a"), new VirtualBoxGuestFileHandleInformation(1, "/b") });
+        Assert.Throws<InvalidOperationException>(() => zero.GetFileHandles()); zero.Dispose();
+
+        var empty = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"), getDirectoryNames: () => new[] { "/tmp", " " });
+        Assert.Throws<InvalidOperationException>(() => empty.GetDirectoryNames()); empty.Dispose();
+
+        var duplicate = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"), getDirectoryNames: () => new[] { "/tmp", "/tmp" });
+        Assert.Throws<InvalidOperationException>(() => duplicate.GetDirectoryNames()); duplicate.Dispose();
+    }
+
 }

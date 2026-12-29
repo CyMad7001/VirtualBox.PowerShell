@@ -413,7 +413,14 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 (source,listener,eventPointer)=>source.EventProcessed(listener,eventPointer),
                 (source,listener)=>source.UnregisterListener(listener),
                 eventObject=>{var hr=eventObject.Type(out var type);return(hr,(int)type);},
-                eventTypes));
+                eventTypes),
+            getFileHandles: session=>ReadGuestFileHandles<VirtualBox.Interop.V6_1_4.IGuestSession,VirtualBox.Interop.V6_1_4.IFile>(session,
+                s=>{var hr=s.Files(out var value);return(hr,value);},
+                file=>{var hr=file.Id(out var value);return(hr,value);},
+                file=>{var hr=file.Filename(out var value);return(hr,value);}),
+            getDirectoryNames: session=>ReadGuestDirectoryNames<VirtualBox.Interop.V6_1_4.IGuestSession,VirtualBox.Interop.V6_1_4.IDirectory>(session,
+                s=>{var hr=s.Directories(out var value);return(hr,value);},
+                directory=>{var hr=directory.DirectoryName(out var value);return(hr,value);}));
 
     private static VirtualBoxGuestSession CreateGuestSession(VirtualBox.Interop.V7_0_6.IGuest guest,string user,string password,string domain,string name) =>
         CreateGuestSessionCore<VirtualBox.Interop.V7_0_6.IGuest,VirtualBox.Interop.V7_0_6.IGuestSession>(guest,user,password,domain,name,
@@ -723,7 +730,14 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 (source,listener,eventPointer)=>source.EventProcessed(listener,eventPointer),
                 (source,listener)=>source.UnregisterListener(listener),
                 eventObject=>{var hr=eventObject.Type(out var type);return(hr,(int)type);},
-                eventTypes));
+                eventTypes),
+            getFileHandles: session=>ReadGuestFileHandles<VirtualBox.Interop.V7_0_6.IGuestSession,VirtualBox.Interop.V7_0_6.IFile>(session,
+                s=>{var hr=s.Files(out var value);return(hr,value);},
+                file=>{var hr=file.Id(out var value);return(hr,value);},
+                file=>{var hr=file.Filename(out var value);return(hr,value);}),
+            getDirectoryNames: session=>ReadGuestDirectoryNames<VirtualBox.Interop.V7_0_6.IGuestSession,VirtualBox.Interop.V7_0_6.IDirectory>(session,
+                s=>{var hr=s.Directories(out var value);return(hr,value);},
+                directory=>{var hr=directory.DirectoryName(out var value);return(hr,value);}));
 
     private static VirtualBoxGuestSession CreateGuestSession(VirtualBox.Interop.V7_1_8.IGuest guest,string user,string password,string domain,string name) =>
         CreateGuestSessionCore<VirtualBox.Interop.V7_1_8.IGuest,VirtualBox.Interop.V7_1_8.IGuestSession>(guest,user,password,domain,name,
@@ -1034,7 +1048,14 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 (source,listener,eventPointer)=>source.EventProcessed(listener,eventPointer),
                 (source,listener)=>source.UnregisterListener(listener),
                 eventObject=>{var hr=eventObject.Type(out var type);return(hr,(int)type);},
-                eventTypes));
+                eventTypes),
+            getFileHandles: session=>ReadGuestFileHandles<VirtualBox.Interop.V7_1_8.IGuestSession,VirtualBox.Interop.V7_1_8.IFile>(session,
+                s=>{var hr=s.Files(out var value);return(hr,value);},
+                file=>{var hr=file.Id(out var value);return(hr,value);},
+                file=>{var hr=file.Filename(out var value);return(hr,value);}),
+            getDirectoryNames: session=>ReadGuestDirectoryNames<VirtualBox.Interop.V7_1_8.IGuestSession,VirtualBox.Interop.V7_1_8.IDirectory>(session,
+                s=>{var hr=s.Directories(out var value);return(hr,value);},
+                directory=>{var hr=directory.DirectoryName(out var value);return(hr,value);}));
 
     private static VirtualBoxGuestSession CreateGuestSession(VirtualBox.Interop.V7_2_24.IGuest guest,string user,string password,string domain,string name) =>
         CreateGuestSessionCore<VirtualBox.Interop.V7_2_24.IGuest,VirtualBox.Interop.V7_2_24.IGuestSession>(guest,user,password,domain,name,
@@ -1345,7 +1366,14 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 (source,listener,eventPointer)=>source.EventProcessed(listener,eventPointer),
                 (source,listener)=>source.UnregisterListener(listener),
                 eventObject=>{var hr=eventObject.Type(out var type);return(hr,(int)type);},
-                eventTypes));
+                eventTypes),
+            getFileHandles: session=>ReadGuestFileHandles<VirtualBox.Interop.V7_2_24.IGuestSession,VirtualBox.Interop.V7_2_24.IFile>(session,
+                s=>{var hr=s.Files(out var value);return(hr,value);},
+                file=>{var hr=file.Id(out var value);return(hr,value);},
+                file=>{var hr=file.Filename(out var value);return(hr,value);}),
+            getDirectoryNames: session=>ReadGuestDirectoryNames<VirtualBox.Interop.V7_2_24.IGuestSession,VirtualBox.Interop.V7_2_24.IDirectory>(session,
+                s=>{var hr=s.Directories(out var value);return(hr,value);},
+                directory=>{var hr=directory.DirectoryName(out var value);return(hr,value);}));
 
     private static VirtualBoxGuestSession CreateGuestSessionCore<TGuest,TGuestSession>(TGuest guest,string user,string password,string domain,string name,
         Func<TGuest,IntPtr,IntPtr,IntPtr,IntPtr,(int Result,IntPtr Pointer)> create,Func<TGuestSession,int> close,
@@ -1411,7 +1439,9 @@ public sealed class VirtualBoxMachineSession : IDisposable
         Action<TGuestSession,string[],string,VirtualBoxGuestFileSystemObjectMoveOptions>? moveFileSystemObjects = null,
         Action<TGuestSession,string[],string,VirtualBoxGuestFileCopyOptions>? copyFileSystemObjects = null,
         Action<TGuestSession,string,bool,string,uint>? setFileSystemObjectAcl = null,
-        Func<TGuestSession,IReadOnlyCollection<VirtualBoxGuestSessionEventType>,VirtualBoxGuestSessionEventSubscription>? subscribeEvents = null) where TGuestSession:class
+        Func<TGuestSession,IReadOnlyCollection<VirtualBoxGuestSessionEventType>,VirtualBoxGuestSessionEventSubscription>? subscribeEvents = null,
+        Func<TGuestSession,IReadOnlyList<VirtualBoxGuestFileHandleInformation>>? getFileHandles = null,
+        Func<TGuestSession,IReadOnlyList<string>>? getDirectoryNames = null) where TGuestSession:class
     {
         using var userValue=BStrHandle.Allocate(user);
         using var passwordValue=BStrHandle.Allocate(password);
@@ -1481,7 +1511,9 @@ public sealed class VirtualBoxMachineSession : IDisposable
              moveFileSystemObjects: moveFileSystemObjects is null ? null : (sources,destination,options)=>moveFileSystemObjects(session.Value,sources,destination,options),
              copyFileSystemObjects: copyFileSystemObjects is null ? null : (sources,destination,options)=>copyFileSystemObjects(session.Value,sources,destination,options),
              setFileSystemObjectAcl: setFileSystemObjectAcl is null ? null : (path,follow,acl,mode)=>setFileSystemObjectAcl(session.Value,path,follow,acl,mode),
-             subscribeEvents: subscribeEvents is null ? null : eventTypes=>subscribeEvents(session.Value,eventTypes));
+             subscribeEvents: subscribeEvents is null ? null : eventTypes=>subscribeEvents(session.Value,eventTypes),
+             getFileHandles: getFileHandles is null ? null : ()=>getFileHandles(session.Value),
+             getDirectoryNames: getDirectoryNames is null ? null : ()=>getDirectoryNames(session.Value));
     }
 
     private static VirtualBoxGuestFileInformation ExecuteGuestFileInformation<TGuestSession,TInfo>(TGuestSession session,
@@ -2258,6 +2290,56 @@ public sealed class VirtualBoxMachineSession : IDisposable
             ()=>ReadGuestBstrArray(process,getArguments,"IProcess.Arguments"),
             ()=>ReadGuestBstrArray(process,getEnvironment,"IProcess.Environment"),
             (flags,timeout)=>{var value=waitForArray(process,flags,timeout);HResult.ThrowIfFailed(value.Result,"IProcess.WaitForArray");return (VirtualBoxGuestProcessWaitResult)value.Reason;});
+    }
+
+    private static IReadOnlyList<VirtualBoxGuestFileHandleInformation> ReadGuestFileHandles<TGuestSession,TFile>(
+        TGuestSession session, Func<TGuestSession,(int Result,IntPtr Pointer)> getFiles,
+        Func<TFile,(int Result,uint Id)> getId, Func<TFile,(int Result,IntPtr Filename)> getFilename) where TFile:class
+    {
+        var result=getFiles(session);
+        using var array=ComSafeArrayHandle.FromOwned(result.Pointer);
+        HResult.ThrowIfFailed(result.Result,"IGuestSession.Files");
+        var files=ComSafeArrayMarshaller.ReadInterfaceArray<TFile>(array);
+        try
+        {
+            var snapshot=new List<VirtualBoxGuestFileHandleInformation>(files.Count);
+            var seen=new HashSet<uint>();
+            foreach(var file in files)
+            {
+                var id=getId(file); HResult.ThrowIfFailed(id.Result,"IFile.Id");
+                if(id.Id==0) throw new InvalidOperationException("VirtualBox returned a zero guest file identifier.");
+                if(!seen.Add(id.Id)) throw new InvalidOperationException($"VirtualBox returned duplicate guest file identifier {id.Id}.");
+                var filename=getFilename(file);
+                snapshot.Add(new VirtualBoxGuestFileHandleInformation(id.Id,ReadGuestBStr(()=>filename,"IFile.Filename")));
+            }
+            return Array.AsReadOnly(snapshot.ToArray());
+        }
+        finally { foreach(var file in files) ComObjectMarshaller.Release(file); }
+    }
+
+    private static IReadOnlyList<string> ReadGuestDirectoryNames<TGuestSession,TDirectory>(
+        TGuestSession session, Func<TGuestSession,(int Result,IntPtr Pointer)> getDirectories,
+        Func<TDirectory,(int Result,IntPtr Name)> getName) where TDirectory:class
+    {
+        var result=getDirectories(session);
+        using var array=ComSafeArrayHandle.FromOwned(result.Pointer);
+        HResult.ThrowIfFailed(result.Result,"IGuestSession.Directories");
+        var directories=ComSafeArrayMarshaller.ReadInterfaceArray<TDirectory>(array);
+        try
+        {
+            var snapshot=new List<string>(directories.Count);
+            var seen=new HashSet<string>(StringComparer.Ordinal);
+            foreach(var directory in directories)
+            {
+                var name=getName(directory);
+                var value=ReadGuestBStr(()=>name,"IDirectory.DirectoryName");
+                if(string.IsNullOrWhiteSpace(value)) throw new InvalidOperationException("VirtualBox returned an empty guest directory name.");
+                if(!seen.Add(value)) throw new InvalidOperationException($"VirtualBox returned duplicate guest directory name '{value}'.");
+                snapshot.Add(value);
+            }
+            return Array.AsReadOnly(snapshot.ToArray());
+        }
+        finally { foreach(var directory in directories) ComObjectMarshaller.Release(directory); }
     }
 
     private static IReadOnlyList<uint> ReadGuestProcessIds<TGuestSession,TProcess>(

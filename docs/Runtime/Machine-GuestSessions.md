@@ -353,3 +353,10 @@ Copy-VBoxGuestDirectoryToGuest -Session $guestSession -HostPath 'C:\Temp\payload
 Call `WaitForEvent(timeoutMilliseconds)` on the returned `VirtualBoxGuestSessionEventSubscription` to retrieve one immutable `VirtualBoxGuestSessionEvent` containing the event category. It returns `null` when the timeout expires without an event. The timeout is expressed in milliseconds and cannot exceed `Int32.MaxValue`, matching the COM event-source contract. The event object is acknowledged with `IEventSource.EventProcessed` before it is returned.
 
 Dispose the subscription when it is no longer needed. The guest session owns subscriptions created through `SubscribeEvents()` and disposes them before closing the underlying COM session, including when the session itself is disposed. The subscription does not expose raw COM event or listener pointers.
+
+
+## Remote guest-session file and directory collections
+
+`GetFileHandles()` and `GetDirectoryNames()` return immutable, point-in-time snapshots of the remote `IGuestSession.Files` and `IGuestSession.Directories` COM collections. The file snapshot contains each open file's VirtualBox identifier and guest-side filename. The directory snapshot contains each open directory's guest-side directory name. The runtime releases every COM interface reference acquired while reading these arrays; the returned values are managed snapshots and do not own or close the remote handles.
+
+These APIs are deliberately distinct from the existing `Files` and `Directories` properties on `VirtualBoxGuestSession`, which track managed file and directory handles created and owned by the current PowerShell/.NET client. The remote collection reflects the SDK's actual COM collection at the instant of the query and can change immediately afterward.

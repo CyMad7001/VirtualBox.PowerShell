@@ -1,23 +1,18 @@
 namespace VirtualBox.Runtime;
 
-/// <summary>Immutable snapshot of the metadata and current state of an open guest-file handle.</summary>
+/// <summary>Immutable identity information for a file handle in the remote guest-session collection.</summary>
 public sealed class VirtualBoxGuestFileHandleInformation
 {
-    public uint Id { get; }
-    public long InitialSize { get; }
-    public long Offset { get; }
-    public VirtualBoxGuestFileStatus Status { get; }
-    public string FileName { get; }
-    public uint CreationMode { get; }
-    public VirtualBoxGuestFileOpenAction OpenAction { get; }
-    public VirtualBoxGuestFileAccessMode AccessMode { get; }
-
-    public VirtualBoxGuestFileHandleInformation(uint id, long initialSize, long offset,
-        VirtualBoxGuestFileStatus status, string fileName, uint creationMode,
-        VirtualBoxGuestFileOpenAction openAction, VirtualBoxGuestFileAccessMode accessMode)
+    internal VirtualBoxGuestFileHandleInformation(uint id, string filename)
     {
-        Id = id; InitialSize = initialSize; Offset = offset; Status = status;
-        FileName = fileName ?? string.Empty; CreationMode = creationMode;
-        OpenAction = openAction; AccessMode = accessMode;
+        if (id == 0) throw new System.ArgumentOutOfRangeException(nameof(id));
+        Id = id;
+        Filename = filename ?? throw new System.ArgumentNullException(nameof(filename));
     }
+
+    /// <summary>The VirtualBox guest file identifier.</summary>
+    public uint Id { get; }
+
+    /// <summary>The guest-side filename associated with the open file handle.</summary>
+    public string Filename { get; }
 }

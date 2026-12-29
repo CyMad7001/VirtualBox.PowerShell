@@ -36,6 +36,8 @@ public sealed class VirtualBoxGuestSession : IDisposable
     private readonly Action<string[], string, VirtualBoxGuestFileCopyOptions>? _copyFileSystemObjects;
     private readonly Action<string, bool, string, uint>? _setFileSystemObjectAcl;
     private readonly Func<IReadOnlyList<uint>>? _getProcessIds;
+    private readonly Func<IReadOnlyList<VirtualBoxGuestFileHandleInformation>>? _getFileHandles;
+    private readonly Func<IReadOnlyList<string>>? _getDirectoryNames;
     private readonly Func<IReadOnlyCollection<VirtualBoxGuestSessionEventType>, VirtualBoxGuestSessionEventSubscription>? _subscribeEvents;
     private readonly Func<string, bool, VirtualBoxGuestFileInformation>? _getFileInformation;
     private readonly Func<string, string, IReadOnlyList<VirtualBoxGuestDirectoryEntry>>? _getDirectoryContents;
@@ -128,6 +130,8 @@ public sealed class VirtualBoxGuestSession : IDisposable
          Action<string[], string, VirtualBoxGuestFileCopyOptions>? copyFileSystemObjects = null,
          Action<string, bool, string, uint>? setFileSystemObjectAcl = null,
          Func<IReadOnlyList<uint>>? getProcessIds = null,
+         Func<IReadOnlyList<VirtualBoxGuestFileHandleInformation>>? getFileHandles = null,
+         Func<IReadOnlyList<string>>? getDirectoryNames = null,
          Func<IReadOnlyCollection<VirtualBoxGuestSessionEventType>, VirtualBoxGuestSessionEventSubscription>? subscribeEvents = null)
     {
         _lease = lease ?? throw new ArgumentNullException(nameof(lease));
@@ -192,6 +196,8 @@ public sealed class VirtualBoxGuestSession : IDisposable
         _copyFileSystemObjects = copyFileSystemObjects;
         _setFileSystemObjectAcl = setFileSystemObjectAcl;
         _getProcessIds = getProcessIds;
+        _getFileHandles = getFileHandles;
+        _getDirectoryNames = getDirectoryNames;
         _subscribeEvents = subscribeEvents;
     }
 
@@ -520,6 +526,39 @@ public sealed class VirtualBoxGuestSession : IDisposable
             var snapshot = processIds.ToArray();
             if (snapshot.Any(processId => processId == 0)) throw new InvalidOperationException("VirtualBox returned a zero guest process identifier.");
             if (snapshot.Distinct().Count() != snapshot.Length) throw new InvalidOperationException("VirtualBox returned duplicate guest process identifiers.");
+            return Array.AsReadOnly(snapshot);
+        }
+    }
+
+    /// <summary>Gets an immutable snapshot of file handles currently reported by the remote guest session.</summary>
+    /// <remarks>This is the remote COM collection, not the locally owned <see cref="Files"/> collection.</remarks>
+    public IReadOnlyList<VirtualBoxGuestFileHandleInformation> GetFileHandles()
+    {
+        lock (_sync)
+        {
+            ThrowIfDisposed();
+            var handles = (_getFileHandles ?? throw new NotSupportedException("Remote guest file-handle enumeration is unavailable for this session."))();
+            if (handles is null) throw new InvalidOperationException("The guest file-handle adapter returned null.");
+            var snapshot = handles.ToArray();
+            if (snapshot.Any(item => item is null)) throw new InvalidOperationException("The guest file-handle adapter returned a null entry.");
+            if (snapshot.Any(item => item.Id == 0)) throw new InvalidOperationException("VirtualBox returned a zero guest file identifier.");
+            if (snapshot.Select(item => item.Id).Distinct().Count() != snapshot.Length) throw new InvalidOperationException("VirtualBox returned duplicate guest file identifiers.");
+            return Array.AsReadOnly(snapshot);
+        }
+    }
+
+    /// <summary>Gets an immutable snapshot of directory names currently reported by the remote guest session.</summary>
+    /// <remarks>This is the remote COM collection, not the locally owned <see cref="Directories"/> collection.</remarks>
+    public IReadOnlyList<string> GetDirectoryNames()
+    {
+        lock (_sync)
+        {
+            ThrowIfDisposed();
+            var names = (_getDirectoryNames ?? throw new NotSupportedException("Remote guest directory enumeration is unavailable for this session."))();
+            if (names is null) throw new InvalidOperationException("The guest directory adapter returned null.");
+            var snapshot = names.ToArray();
+            if (snapshot.Any(string.IsNullOrWhiteSpace)) throw new InvalidOperationException("VirtualBox returned an empty guest directory name.");
+            if (snapshot.Distinct(StringComparer.Ordinal).Count() != snapshot.Length) throw new InvalidOperationException("VirtualBox returned duplicate guest directory names.");
             return Array.AsReadOnly(snapshot);
         }
     }
