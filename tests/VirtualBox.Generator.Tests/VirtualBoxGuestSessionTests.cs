@@ -1231,6 +1231,71 @@ public sealed class VirtualBoxGuestSessionTests
 
 
     [Fact]
+    public void GuestSessionStartProcessExForwardsCpuAffinityAndTracksTheProcess()
+    {
+        var expected = new VirtualBoxGuestProcess(new DisposableProbe(), () => 41, () => 100, () => 0, (_, _) => 2, () => { });
+        long[]? capturedAffinity = null;
+        string? capturedExecutable = null, capturedWorkingDirectory = null;
+        string[]? capturedArguments = null, capturedEnvironment = null;
+        uint capturedTimeout = 0;
+        var capturedOutput = VirtualBoxGuestProcessOutputOptions.None;
+        var capturedCreation = VirtualBoxGuestProcessCreationOptions.None;
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("user", "", "session", 30, "Started"),
+            startProcessEx: (executable, arguments, workingDirectory, timeout, output, environment, creation, affinity) =>
+            {
+                capturedExecutable = executable; capturedArguments = arguments; capturedWorkingDirectory = workingDirectory;
+                capturedTimeout = timeout; capturedOutput = output; capturedEnvironment = environment;
+                capturedCreation = creation; capturedAffinity = affinity; return expected;
+            });
+        var result = session.StartProcessEx("/usr/bin/task", new[] { "--quiet" }, "/var/tmp", 1500,
+            VirtualBoxGuestProcessOutputOptions.CaptureStandardOutput, new[] { "LANG=C" },
+            VirtualBoxGuestProcessCreationOptions.Hidden, new long[] { 0, 2, 5 });
+        Assert.Same(expected, result);
+        Assert.Equal("/usr/bin/task", capturedExecutable);
+        Assert.Equal(new[] { "--quiet" }, capturedArguments);
+        Assert.Equal("/var/tmp", capturedWorkingDirectory);
+        Assert.Equal(1500u, capturedTimeout);
+        Assert.Equal(VirtualBoxGuestProcessOutputOptions.CaptureStandardOutput, capturedOutput);
+        Assert.Equal(new[] { "LANG=C" }, capturedEnvironment);
+        Assert.Equal(VirtualBoxGuestProcessCreationOptions.Hidden, capturedCreation);
+        Assert.Equal(new long[] { 0, 2, 5 }, capturedAffinity);
+        session.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => expected.ProcessId);
+    }
+
+    [Fact]
+    public void GuestSessionStartProcessExValidatesAffinityAndRequiresCapability()
+    {
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("user", "", "session", 30, "Started"));
+        Assert.Throws<ArgumentOutOfRangeException>(() => session.StartProcessEx("/usr/bin/task", cpuAffinity: new long[] { -1 }));
+        Assert.Throws<ArgumentException>(() => session.StartProcessEx("/usr/bin/task", cpuAffinity: new long[] { 0, 0 }));
+        Assert.Throws<NotSupportedException>(() => session.StartProcessEx("/usr/bin/task"));
+        session.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => session.StartProcessEx("/usr/bin/task"));
+    }
+
+    [Fact]
+    public void ProcessCreateExAbiAndDefaultPriorityMatchAllSupportedReleases()
+    {
+        AssertProcessCreateExContract(typeof(VirtualBox.Interop.V6_1_4.IGuestSession), typeof(VirtualBox.Interop.V6_1_4.ProcessPriority), false);
+        AssertProcessCreateExContract(typeof(VirtualBox.Interop.V7_0_6.IGuestSession), typeof(VirtualBox.Interop.V7_0_6.ProcessPriority), false);
+        AssertProcessCreateExContract(typeof(VirtualBox.Interop.V7_1_8.IGuestSession), typeof(VirtualBox.Interop.V7_1_8.ProcessPriority), true);
+        AssertProcessCreateExContract(typeof(VirtualBox.Interop.V7_2_24.IGuestSession), typeof(VirtualBox.Interop.V7_2_24.ProcessPriority), true);
+    }
+
+    private static void AssertProcessCreateExContract(Type session, Type priority, bool hasWorkingDirectory)
+    {
+        var parameters = hasWorkingDirectory
+            ? new[] { typeof(IntPtr), typeof(IntPtr), typeof(IntPtr), typeof(IntPtr), typeof(IntPtr), typeof(uint), priority, typeof(IntPtr), typeof(IntPtr).MakeByRefType() }
+            : new[] { typeof(IntPtr), typeof(IntPtr), typeof(IntPtr), typeof(IntPtr), typeof(uint), priority, typeof(IntPtr), typeof(IntPtr).MakeByRefType() };
+        var method = session.GetMethod("ProcessCreateEx", parameters);
+        Assert.NotNull(method); Assert.Equal(typeof(int), method!.ReturnType);
+        Assert.Equal(1, Convert.ToInt32(Enum.Parse(priority, "Default")));
+    }
+
+    [Fact]
     public void LegacyGuestSessionFactoryDoesNotSilentlyIgnoreEnvironmentOverrides()
     {
         var called = false;

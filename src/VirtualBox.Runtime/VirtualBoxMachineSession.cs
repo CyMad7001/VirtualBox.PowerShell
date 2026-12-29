@@ -147,6 +147,22 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     (p,handle,toRead,timeout)=>{var hr=p.Read(handle,toRead,timeout,out var data);return(hr,data);},
                     (p,handle,flags,data,timeout)=>{var hr=p.Write(handle,flags,data,timeout,out var written);return(hr,written);});
             },
+            startProcessEx: (s,executable,args,workingDirectory,timeout,outputOptions,environment,creationOptions,affinity)=>{
+                if (workingDirectory is not null) throw new NotSupportedException("ProcessCreateEx working-directory selection requires VirtualBox 7.1 or later.");
+                return CreateGuestProcess<VirtualBox.Interop.V6_1_4.IGuestSession,VirtualBox.Interop.V6_1_4.IProcess>(s,(s,exe,args,cwd,env,flags,timeout)=>{using var affinityArray=ComSafeArrayMarshaller.CreateInt64Array(affinity);var hr=s.ProcessCreateEx(exe,args,env,flags,timeout,VirtualBox.Interop.V6_1_4.ProcessPriority.Default,affinityArray.DangerousGetHandle(),out var process);return(hr,process);},executable,args,workingDirectory,timeout,outputOptions,environment,creationOptions,
+                    p=>{var hr=p.PID(out var value);return(hr,value);},
+                    p=>{var hr=p.Status(out var value);return(hr,(int)value);},
+                    p=>{var hr=p.ExitCode(out var value);return(hr,value);},
+                    (p,waitFor,waitTimeout)=>{var hr=p.WaitFor(waitFor,waitTimeout,out var reason);return(hr,(int)reason);},
+                    (p,flags,timeout)=>{var values=new List<int>(flags.Count);foreach(var flag in flags)values.Add((int)flag);using var array=ComSafeArrayMarshaller.CreateInt32Array(values);var hr=p.WaitForArray(array.DangerousGetHandle(),timeout,out var reason);return(hr,(int)reason);},
+                    p=>p.Terminate(),
+                    p=>{var hr=p.ExecutablePath(out var value);return(hr,value);},
+                    p=>{var hr=p.Name(out var value);return(hr,value);},
+                    p=>{var hr=p.Arguments(out var value);return(hr,value);},
+                    p=>{var hr=p.Environment(out var value);return(hr,value);},
+                    (p,handle,toRead,timeout)=>{var hr=p.Read(handle,toRead,timeout,out var data);return(hr,data);},
+                    (p,handle,flags,data,timeout)=>{var hr=p.Write(handle,flags,data,timeout,out var written);return(hr,written);},operationName:"IGuestSession.ProcessCreateEx");
+            },
             copyFileFromGuest: (s,guestPath,hostPath)=>ExecuteGuestFileCopy(s,
                 (session,source,destination,flags)=>{var hr=session.FileCopyFromGuest(source,destination,flags,out var progress);return(hr,progress);},
                 guestPath,hostPath,"IGuestSession.FileCopyFromGuest"),
@@ -393,6 +409,22 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     p=>{var hr=p.Environment(out var value);return(hr,value);},
                     (p,handle,toRead,timeout)=>{var hr=p.Read(handle,toRead,timeout,out var data);return(hr,data);},
                     (p,handle,flags,data,timeout)=>{var hr=p.Write(handle,flags,data,timeout,out var written);return(hr,written);});
+            },
+            startProcessEx: (s,executable,args,workingDirectory,timeout,outputOptions,environment,creationOptions,affinity)=>{
+                if (workingDirectory is not null) throw new NotSupportedException("ProcessCreateEx working-directory selection requires VirtualBox 7.1 or later.");
+                return CreateGuestProcess<VirtualBox.Interop.V7_0_6.IGuestSession,VirtualBox.Interop.V7_0_6.IProcess>(s,(s,exe,args,cwd,env,flags,timeout)=>{using var affinityArray=ComSafeArrayMarshaller.CreateInt64Array(affinity);var hr=s.ProcessCreateEx(exe,args,env,flags,timeout,VirtualBox.Interop.V7_0_6.ProcessPriority.Default,affinityArray.DangerousGetHandle(),out var process);return(hr,process);},executable,args,workingDirectory,timeout,outputOptions,environment,creationOptions,
+                    p=>{var hr=p.PID(out var value);return(hr,value);},
+                    p=>{var hr=p.Status(out var value);return(hr,(int)value);},
+                    p=>{var hr=p.ExitCode(out var value);return(hr,value);},
+                    (p,waitFor,waitTimeout)=>{var hr=p.WaitFor(waitFor,waitTimeout,out var reason);return(hr,(int)reason);},
+                    (p,flags,timeout)=>{var values=new List<int>(flags.Count);foreach(var flag in flags)values.Add((int)flag);using var array=ComSafeArrayMarshaller.CreateInt32Array(values);var hr=p.WaitForArray(array.DangerousGetHandle(),timeout,out var reason);return(hr,(int)reason);},
+                    p=>p.Terminate(),
+                    p=>{var hr=p.ExecutablePath(out var value);return(hr,value);},
+                    p=>{var hr=p.Name(out var value);return(hr,value);},
+                    p=>{var hr=p.Arguments(out var value);return(hr,value);},
+                    p=>{var hr=p.Environment(out var value);return(hr,value);},
+                    (p,handle,toRead,timeout)=>{var hr=p.Read(handle,toRead,timeout,out var data);return(hr,data);},
+                    (p,handle,flags,data,timeout)=>{var hr=p.Write(handle,flags,data,timeout,out var written);return(hr,written);},operationName:"IGuestSession.ProcessCreateEx");
             },
             copyFileFromGuest: (s,guestPath,hostPath)=>ExecuteGuestFileCopy(s,
                 (session,source,destination,flags)=>{var hr=session.FileCopyFromGuest(source,destination,flags,out var progress);return(hr,progress);},
@@ -641,6 +673,22 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     (p,handle,toRead,timeout)=>{var hr=p.Read(handle,toRead,timeout,out var data);return(hr,data);},
                     (p,handle,flags,data,timeout)=>{var hr=p.Write(handle,flags,data,timeout,out var written);return(hr,written);});
             },
+            startProcessEx: (s,executable,args,workingDirectory,timeout,outputOptions,environment,creationOptions,affinity)=>{
+                
+                return CreateGuestProcess<VirtualBox.Interop.V7_1_8.IGuestSession,VirtualBox.Interop.V7_1_8.IProcess>(s,(s,exe,args,cwd,env,flags,timeout)=>{using var affinityArray=ComSafeArrayMarshaller.CreateInt64Array(affinity);var hr=s.ProcessCreateEx(exe,args,cwd,env,flags,timeout,VirtualBox.Interop.V7_1_8.ProcessPriority.Default,affinityArray.DangerousGetHandle(),out var process);return(hr,process);},executable,args,workingDirectory,timeout,outputOptions,environment,creationOptions,
+                    p=>{var hr=p.PID(out var value);return(hr,value);},
+                    p=>{var hr=p.Status(out var value);return(hr,(int)value);},
+                    p=>{var hr=p.ExitCode(out var value);return(hr,value);},
+                    (p,waitFor,waitTimeout)=>{var hr=p.WaitFor(waitFor,waitTimeout,out var reason);return(hr,(int)reason);},
+                    (p,flags,timeout)=>{var values=new List<int>(flags.Count);foreach(var flag in flags)values.Add((int)flag);using var array=ComSafeArrayMarshaller.CreateInt32Array(values);var hr=p.WaitForArray(array.DangerousGetHandle(),timeout,out var reason);return(hr,(int)reason);},
+                    p=>p.Terminate(),
+                    p=>{var hr=p.ExecutablePath(out var value);return(hr,value);},
+                    p=>{var hr=p.Name(out var value);return(hr,value);},
+                    p=>{var hr=p.Arguments(out var value);return(hr,value);},
+                    p=>{var hr=p.Environment(out var value);return(hr,value);},
+                    (p,handle,toRead,timeout)=>{var hr=p.Read(handle,toRead,timeout,out var data);return(hr,data);},
+                    (p,handle,flags,data,timeout)=>{var hr=p.Write(handle,flags,data,timeout,out var written);return(hr,written);},operationName:"IGuestSession.ProcessCreateEx");
+            },
             copyFileFromGuest: (s,guestPath,hostPath)=>ExecuteGuestFileCopy(s,
                 (session,source,destination,flags)=>{var hr=session.FileCopyFromGuest(source,destination,flags,out var progress);return(hr,progress);},
                 guestPath,hostPath,"IGuestSession.FileCopyFromGuest"),
@@ -888,6 +936,22 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     p=>{var hr=p.Environment(out var value);return(hr,value);},
                     (p,handle,toRead,timeout)=>{var hr=p.Read(handle,toRead,timeout,out var data);return(hr,data);},
                     (p,handle,flags,data,timeout)=>{var hr=p.Write(handle,flags,data,timeout,out var written);return(hr,written);});
+            },
+            startProcessEx: (s,executable,args,workingDirectory,timeout,outputOptions,environment,creationOptions,affinity)=>{
+                
+                return CreateGuestProcess<VirtualBox.Interop.V7_2_24.IGuestSession,VirtualBox.Interop.V7_2_24.IProcess>(s,(s,exe,args,cwd,env,flags,timeout)=>{using var affinityArray=ComSafeArrayMarshaller.CreateInt64Array(affinity);var hr=s.ProcessCreateEx(exe,args,cwd,env,flags,timeout,VirtualBox.Interop.V7_2_24.ProcessPriority.Default,affinityArray.DangerousGetHandle(),out var process);return(hr,process);},executable,args,workingDirectory,timeout,outputOptions,environment,creationOptions,
+                    p=>{var hr=p.PID(out var value);return(hr,value);},
+                    p=>{var hr=p.Status(out var value);return(hr,(int)value);},
+                    p=>{var hr=p.ExitCode(out var value);return(hr,value);},
+                    (p,waitFor,waitTimeout)=>{var hr=p.WaitFor(waitFor,waitTimeout,out var reason);return(hr,(int)reason);},
+                    (p,flags,timeout)=>{var values=new List<int>(flags.Count);foreach(var flag in flags)values.Add((int)flag);using var array=ComSafeArrayMarshaller.CreateInt32Array(values);var hr=p.WaitForArray(array.DangerousGetHandle(),timeout,out var reason);return(hr,(int)reason);},
+                    p=>p.Terminate(),
+                    p=>{var hr=p.ExecutablePath(out var value);return(hr,value);},
+                    p=>{var hr=p.Name(out var value);return(hr,value);},
+                    p=>{var hr=p.Arguments(out var value);return(hr,value);},
+                    p=>{var hr=p.Environment(out var value);return(hr,value);},
+                    (p,handle,toRead,timeout)=>{var hr=p.Read(handle,toRead,timeout,out var data);return(hr,data);},
+                    (p,handle,flags,data,timeout)=>{var hr=p.Write(handle,flags,data,timeout,out var written);return(hr,written);},operationName:"IGuestSession.ProcessCreateEx");
             },
             copyFileFromGuest: (s,guestPath,hostPath)=>ExecuteGuestFileCopy(s,
                 (session,source,destination,flags)=>{var hr=session.FileCopyFromGuest(source,destination,flags,out var progress);return(hr,progress);},
@@ -1155,6 +1219,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
         Func<TGuestSession,(int Result,IntPtr Value)>? getMountPoints = null,
         Func<TGuestSession,(int Result,int Value)>? getPathStyle = null,
         Func<TGuestSession,string,string[],string?,uint,VirtualBoxGuestProcessOutputOptions,string[],VirtualBoxGuestProcessCreationOptions,VirtualBoxGuestProcess>? startProcessWithOptions = null,
+        Func<TGuestSession,string,string[],string?,uint,VirtualBoxGuestProcessOutputOptions,string[],VirtualBoxGuestProcessCreationOptions,long[],VirtualBoxGuestProcess>? startProcessEx = null,
         Func<TGuestSession,(int Result,IntPtr Value)>? getEnvironmentBase = null,
         Func<TGuestSession,(int Result,IntPtr Value)>? getEnvironmentChanges = null,
         Func<TGuestSession,IntPtr,int>? setEnvironmentChanges = null,
@@ -1215,6 +1280,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
             getMountPoints: getMountPoints is null ? null : ()=>ReadGuestMountPoints(session.Value,getMountPoints),
             getPathStyle: getPathStyle is null ? null : ()=>ReadGuestPathStyle(session.Value,getPathStyle),
             startProcessWithOptions: startProcessWithOptions is null ? null : (executable,args,workingDirectory,timeout,outputOptions,environment,creationOptions)=>startProcessWithOptions(session.Value,executable,args,workingDirectory,timeout,outputOptions,environment,creationOptions),
+            startProcessEx: startProcessEx is null ? null : (executable,args,workingDirectory,timeout,outputOptions,environment,creationOptions,affinity)=>startProcessEx(session.Value,executable,args,workingDirectory,timeout,outputOptions,environment,creationOptions,affinity),
             getEnvironmentBase: getEnvironmentBase is null ? null : ()=>ReadGuestBstrArray(session.Value,getEnvironmentBase,"IGuestSession.EnvironmentBase"),
             getEnvironmentChanges: getEnvironmentChanges is null ? null : ()=>ReadGuestBstrArray(session.Value,getEnvironmentChanges,"IGuestSession.EnvironmentChanges"),
             setEnvironmentChanges: setEnvironmentChanges is null ? null : changes=>SetGuestEnvironmentChanges(session.Value,setEnvironmentChanges,changes),
@@ -1805,7 +1871,8 @@ public sealed class VirtualBoxMachineSession : IDisposable
         Func<TProcess,(int Result,IntPtr Value)> getArguments,
         Func<TProcess,(int Result,IntPtr Value)> getEnvironment,
         Func<TProcess,uint,uint,uint,(int Result,IntPtr Data)> readOutput,
-        Func<TProcess,uint,uint,IntPtr,uint,(int Result,uint Written)> writeInput) where TProcess:class
+        Func<TProcess,uint,uint,IntPtr,uint,(int Result,uint Written)> writeInput,
+    string operationName = "IGuestSession.ProcessCreate") where TProcess:class
     {
         using var executable=BStrHandle.Allocate(executablePath);
         using var argumentArray=ComSafeArrayMarshaller.CreateBstrArray(arguments);
@@ -1815,7 +1882,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
         var result=create(session,executable.DangerousGetHandle(),argumentArray.DangerousGetHandle(),
             workingDirectoryValue?.DangerousGetHandle() ?? IntPtr.Zero,environmentArray.DangerousGetHandle(),
             flagsArray.DangerousGetHandle(),timeoutMilliseconds);
-        var lease=AdoptGuestInterface<TProcess>(result.Result,result.Pointer,"IGuestSession.ProcessCreate");
+        var lease=AdoptGuestInterface<TProcess>(result.Result,result.Pointer,operationName);
         try
         {
             return WrapGuestProcess(lease,lease.Value,

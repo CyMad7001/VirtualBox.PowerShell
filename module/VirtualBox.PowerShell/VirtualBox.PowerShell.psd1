@@ -187,6 +187,7 @@
         'Copy-VBoxGuestFileFromGuest',
         'Copy-VBoxGuestFileToGuest',
         'Start-VBoxGuestProcess',
+        'Start-VBoxGuestProcessEx',
         'Read-VBoxGuestProcessOutput',
         'Write-VBoxGuestProcessInput',
         'Get-VBoxGuestProcess',

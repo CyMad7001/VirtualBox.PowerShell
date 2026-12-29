@@ -20,6 +20,7 @@ public sealed class VirtualBoxGuestSession : IDisposable
     private readonly Func<string, long>? _getFreeSpace;
     private readonly Func<string, string[], string?, uint, VirtualBoxGuestProcess>? _startProcess;
     private readonly Func<string, string[], string?, uint, VirtualBoxGuestProcessOutputOptions, string[], VirtualBoxGuestProcessCreationOptions, VirtualBoxGuestProcess>? _startProcessWithOptions;
+    private readonly Func<string, string[], string?, uint, VirtualBoxGuestProcessOutputOptions, string[], VirtualBoxGuestProcessCreationOptions, long[], VirtualBoxGuestProcess>? _startProcessEx;
     private readonly Action<string, string>? _copyFileFromGuest;
     private readonly Action<string, string>? _copyFileToGuest;
     private readonly Action<string, uint, bool>? _createDirectory;
@@ -107,7 +108,8 @@ public sealed class VirtualBoxGuestSession : IDisposable
         Action<string, string, VirtualBoxGuestDirectoryCopyOptions>? copyDirectory = null,
          Action<string, string, VirtualBoxGuestDirectoryCopyOptions>? copyDirectoryFromGuest = null,
          Action<string, string, VirtualBoxGuestDirectoryCopyOptions>? copyDirectoryToGuest = null,
-         Func<string, uint, string, bool, string>? createTemporaryFile = null)
+         Func<string, uint, string, bool, string>? createTemporaryFile = null,
+         Func<string, string[], string?, uint, VirtualBoxGuestProcessOutputOptions, string[], VirtualBoxGuestProcessCreationOptions, long[], VirtualBoxGuestProcess>? startProcessEx = null)
     {
         _lease = lease ?? throw new ArgumentNullException(nameof(lease));
         _close = close ?? throw new ArgumentNullException(nameof(close));
@@ -118,6 +120,7 @@ public sealed class VirtualBoxGuestSession : IDisposable
         _getFreeSpace = getFreeSpace;
         _startProcess = startProcess;
         _startProcessWithOptions = startProcessWithOptions;
+        _startProcessEx = startProcessEx;
         _copyFileFromGuest = copyFileFromGuest;
         _copyFileToGuest = copyFileToGuest;
         _createDirectory = createDirectory;
@@ -279,6 +282,49 @@ public sealed class VirtualBoxGuestSession : IDisposable
                 : outputOptions == VirtualBoxGuestProcessOutputOptions.None && environmentArray.Length == 0 && creationOptions == VirtualBoxGuestProcessCreationOptions.None
                     ? (_startProcess ?? throw new NotSupportedException("Guest process creation is unavailable for this session."))(executablePath, argumentArray, workingDirectory, timeoutMilliseconds)
                     : throw new NotSupportedException("Guest process creation with environment overrides, output capture or creation options is unavailable for this session.");
+            _processes.Add(process);
+            return process;
+        }
+    }
+
+    /// <summary>Starts a guest process using ProcessCreateEx, optionally constraining it to guest CPU numbers.</summary>
+    /// <remarks>Process priority is the SDK-defined Default value. Guest Additions or the guest OS may ignore CPU affinity. Working-directory selection is unavailable on VirtualBox 6.1.4 and 7.0.6 for this extended operation.</remarks>
+    public VirtualBoxGuestProcess StartProcessEx(string executablePath, IEnumerable<string>? arguments = null,
+        string? workingDirectory = null, uint timeoutMilliseconds = 30000,
+        VirtualBoxGuestProcessOutputOptions outputOptions = VirtualBoxGuestProcessOutputOptions.None,
+        IEnumerable<string>? environment = null,
+        VirtualBoxGuestProcessCreationOptions creationOptions = VirtualBoxGuestProcessCreationOptions.None,
+        IEnumerable<long>? cpuAffinity = null)
+    {
+        if (string.IsNullOrWhiteSpace(executablePath)) throw new ArgumentException("A guest executable path is required.", nameof(executablePath));
+        if (workingDirectory is not null && string.IsNullOrWhiteSpace(workingDirectory))
+            throw new ArgumentException("A working directory must be null or a non-empty guest path.", nameof(workingDirectory));
+        var argumentArray = arguments?.ToArray() ?? Array.Empty<string>();
+        if (argumentArray.Any(argument => argument is null)) throw new ArgumentException("Guest process arguments cannot contain null values.", nameof(arguments));
+        var environmentArray = environment?.ToArray() ?? Array.Empty<string>();
+        for (var index = 0; index < environmentArray.Length; index++)
+        {
+            var entry = environmentArray[index];
+            if (entry is null || entry.IndexOf('\0') >= 0 || entry.IndexOf('=') <= 0)
+                throw new ArgumentException("Each guest process environment entry must use NAME=value format and contain no null characters.", nameof(environment));
+        }
+        var affinityArray = cpuAffinity?.ToArray() ?? Array.Empty<long>();
+        var affinitySet = new HashSet<long>();
+        foreach (var cpu in affinityArray)
+        {
+            if (cpu < 0) throw new ArgumentOutOfRangeException(nameof(cpuAffinity), "Guest CPU affinity identifiers cannot be negative.");
+            if (!affinitySet.Add(cpu)) throw new ArgumentException("Guest CPU affinity identifiers must be unique.", nameof(cpuAffinity));
+        }
+        lock (_sync)
+        {
+            ThrowIfDisposed();
+            const VirtualBoxGuestProcessOutputOptions validOutputOptions = VirtualBoxGuestProcessOutputOptions.CaptureStandardOutput | VirtualBoxGuestProcessOutputOptions.CaptureStandardError;
+            if ((outputOptions & ~validOutputOptions) != 0) throw new ArgumentOutOfRangeException(nameof(outputOptions));
+            const VirtualBoxGuestProcessCreationOptions validCreationOptions = (VirtualBoxGuestProcessCreationOptions)255;
+            if ((creationOptions & ~validCreationOptions) != 0) throw new ArgumentOutOfRangeException(nameof(creationOptions));
+            var process = (_startProcessEx ?? throw new NotSupportedException("Extended guest process creation (ProcessCreateEx) is unavailable for this session."))(
+                executablePath, argumentArray, workingDirectory, timeoutMilliseconds, outputOptions, environmentArray, creationOptions, affinityArray);
+            if (process is null) throw new InvalidOperationException("The extended guest process factory returned null.");
             _processes.Add(process);
             return process;
         }

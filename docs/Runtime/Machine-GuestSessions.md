@@ -269,6 +269,8 @@ $process = Start-VBoxGuestProcess -Session $session `
 The process factory receives a defensive snapshot of the entries. Invalid entries (missing a non-empty name before the first `=`, or containing a null character) are rejected before COM is called. Legacy guest-session factories that do not expose the extended process-creation callback reject non-empty environment overrides rather than silently ignoring them.
 
 
+`VirtualBoxGuestSession.StartProcessEx(...)` uses `IGuestSession.ProcessCreateEx` and accepts a `cpuAffinity` list of guest CPU numbers. The upstream API currently exposes only `ProcessPriority.Default`; affinity is best-effort and may be ignored by Guest Additions or the guest OS. VirtualBox 6.1.4 and 7.0.6 do not expose the working-directory parameter on `ProcessCreateEx`, so specifying `workingDirectory` with this method is rejected on those releases. `Start-VBoxGuestProcessEx` exposes the extended operation with `-CpuAffinity`, `-WhatIf`, and `-Confirm`.
+
 ## Guest process creation flags
 
 `VirtualBoxGuestSession.StartProcess` and `Start-VBoxGuestProcess` expose `CreationOptions` for the Guest Control `ProcessCreateFlag` values: wait only for process start, ignore orphaned processes, hidden-window execution, user-profile loading, stdout/stderr wait support, argument expansion and unquoted arguments. The managed values are reconciled against the generated COM contracts for VirtualBox 6.1.4, 7.0.6, 7.1.8 and 7.2.24.
