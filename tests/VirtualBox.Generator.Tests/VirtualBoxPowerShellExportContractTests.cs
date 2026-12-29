@@ -159,6 +159,29 @@ public sealed class VirtualBoxPowerShellExportContractTests
         }
     }
 
+    [Fact]
+    public void GuestProcessEventCommandsAreUniqueAndDelegateToRuntimeSubscription()
+    {
+        var module = File.ReadAllText(Path.Combine(FindModuleRoot(), "VirtualBox.PowerShell.psm1"));
+        var commands = new[]
+        {
+            (Name: "Register-VBoxGuestProcessEvent", Call: "$Process.SubscribeEvents"),
+            (Name: "Wait-VBoxGuestProcessEvent", Call: "$Subscription.WaitForEvent"),
+            (Name: "Unregister-VBoxGuestProcessEvent", Call: "$Subscription.Dispose()")
+        };
+
+        foreach (var command in commands)
+        {
+            var declarations = Regex.Matches(module, @"(?im)^function\s+" + Regex.Escape(command.Name) + @"\s*\{", RegexOptions.CultureInvariant);
+            Assert.Single(declarations);
+            var start = declarations[0].Index;
+            var next = Regex.Match(module.Substring(start + 1), @"(?im)^function\s+[A-Za-z][A-Za-z0-9-]*\s*\{", RegexOptions.CultureInvariant);
+            var end = next.Success ? start + 1 + next.Index : module.IndexOf("Export-ModuleMember", start, StringComparison.OrdinalIgnoreCase);
+            Assert.True(end > start);
+            Assert.Contains(command.Call, module.Substring(start, end - start), StringComparison.Ordinal);
+        }
+    }
+
     private static string FindModuleRoot()
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory);
