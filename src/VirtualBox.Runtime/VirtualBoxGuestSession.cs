@@ -103,7 +103,9 @@ public sealed class VirtualBoxGuestSession : IDisposable
         Func<IReadOnlyList<VirtualBoxGuestSessionWaitForFlag>, uint, VirtualBoxGuestSessionWaitResult>? waitForAny = null,
         Func<uint>? getId = null, Func<uint>? getProtocolVersion = null,
         Action<string, string, VirtualBoxGuestFileCopyOptions>? copyFile = null,
-        Action<string, string, VirtualBoxGuestDirectoryCopyOptions>? copyDirectory = null)
+        Action<string, string, VirtualBoxGuestDirectoryCopyOptions>? copyDirectory = null,
+         Action<string, string, VirtualBoxGuestDirectoryCopyOptions>? copyDirectoryFromGuest = null,
+         Action<string, string, VirtualBoxGuestDirectoryCopyOptions>? copyDirectoryToGuest = null)
     {
         _lease = lease ?? throw new ArgumentNullException(nameof(lease));
         _close = close ?? throw new ArgumentNullException(nameof(close));
