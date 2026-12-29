@@ -318,6 +318,9 @@ public sealed class VirtualBoxMachineSession : IDisposable
             getId: s=>{var hr=s.Id(out var value);return(hr,value);},
             getProtocolVersion: s=>{var hr=s.ProtocolVersion(out var value);return(hr,value);},
             waitForArray: (s,flags,timeout)=>{var values=new List<int>(flags.Count);foreach(var flag in flags)values.Add((int)flag);using var array=ComSafeArrayMarshaller.CreateInt32Array(values);var hr=s.WaitForArray(array.DangerousGetHandle(),timeout,out var reason);return(hr,(int)reason);},
+            getProcessIds: s=>ReadGuestProcessIds<VirtualBox.Interop.V6_1_4.IGuestSession,VirtualBox.Interop.V6_1_4.IProcess>(s,
+                session=>{var hr=session.Processes(out var processes);return(hr,processes);},
+                process=>{var hr=process.PID(out var processId);return(hr,processId);}),
             getProcess: (s,pid)=>GetGuestProcess<VirtualBox.Interop.V6_1_4.IGuestSession,VirtualBox.Interop.V6_1_4.IProcess>(s,pid,
                 (session,processId)=>{var hr=session.ProcessGet(processId,out var pointer);return(hr,pointer);},
                 p=>{var hr=p.PID(out var value);return(hr,value);},
@@ -599,6 +602,9 @@ public sealed class VirtualBoxMachineSession : IDisposable
             getId: s=>{var hr=s.Id(out var value);return(hr,value);},
             getProtocolVersion: s=>{var hr=s.ProtocolVersion(out var value);return(hr,value);},
             waitForArray: (s,flags,timeout)=>{var values=new List<int>(flags.Count);foreach(var flag in flags)values.Add((int)flag);using var array=ComSafeArrayMarshaller.CreateInt32Array(values);var hr=s.WaitForArray(array.DangerousGetHandle(),timeout,out var reason);return(hr,(int)reason);},
+            getProcessIds: s=>ReadGuestProcessIds<VirtualBox.Interop.V7_0_6.IGuestSession,VirtualBox.Interop.V7_0_6.IProcess>(s,
+                session=>{var hr=session.Processes(out var processes);return(hr,processes);},
+                process=>{var hr=process.PID(out var processId);return(hr,processId);}),
             getProcess: (s,pid)=>GetGuestProcess<VirtualBox.Interop.V7_0_6.IGuestSession,VirtualBox.Interop.V7_0_6.IProcess>(s,pid,
                 (session,processId)=>{var hr=session.ProcessGet(processId,out var pointer);return(hr,pointer);},
                 p=>{var hr=p.PID(out var value);return(hr,value);},
@@ -897,6 +903,9 @@ public sealed class VirtualBoxMachineSession : IDisposable
             getId: s=>{var hr=s.Id(out var value);return(hr,value);},
             getProtocolVersion: s=>{var hr=s.ProtocolVersion(out var value);return(hr,value);},
             waitForArray: (s,flags,timeout)=>{var values=new List<int>(flags.Count);foreach(var flag in flags)values.Add((int)flag);using var array=ComSafeArrayMarshaller.CreateInt32Array(values);var hr=s.WaitForArray(array.DangerousGetHandle(),timeout,out var reason);return(hr,(int)reason);},
+            getProcessIds: s=>ReadGuestProcessIds<VirtualBox.Interop.V7_1_8.IGuestSession,VirtualBox.Interop.V7_1_8.IProcess>(s,
+                session=>{var hr=session.Processes(out var processes);return(hr,processes);},
+                process=>{var hr=process.PID(out var processId);return(hr,processId);}),
             getProcess: (s,pid)=>GetGuestProcess<VirtualBox.Interop.V7_1_8.IGuestSession,VirtualBox.Interop.V7_1_8.IProcess>(s,pid,
                 (session,processId)=>{var hr=session.ProcessGet(processId,out var pointer);return(hr,pointer);},
                 p=>{var hr=p.PID(out var value);return(hr,value);},
@@ -1196,6 +1205,9 @@ public sealed class VirtualBoxMachineSession : IDisposable
             getId: s=>{var hr=s.Id(out var value);return(hr,value);},
             getProtocolVersion: s=>{var hr=s.ProtocolVersion(out var value);return(hr,value);},
             waitForArray: (s,flags,timeout)=>{var values=new List<int>(flags.Count);foreach(var flag in flags)values.Add((int)flag);using var array=ComSafeArrayMarshaller.CreateInt32Array(values);var hr=s.WaitForArray(array.DangerousGetHandle(),timeout,out var reason);return(hr,(int)reason);},
+            getProcessIds: s=>ReadGuestProcessIds<VirtualBox.Interop.V7_2_24.IGuestSession,VirtualBox.Interop.V7_2_24.IProcess>(s,
+                session=>{var hr=session.Processes(out var processes);return(hr,processes);},
+                process=>{var hr=process.PID(out var processId);return(hr,processId);}),
             getProcess: (s,pid)=>GetGuestProcess<VirtualBox.Interop.V7_2_24.IGuestSession,VirtualBox.Interop.V7_2_24.IProcess>(s,pid,
                 (session,processId)=>{var hr=session.ProcessGet(processId,out var pointer);return(hr,pointer);},
                 p=>{var hr=p.PID(out var value);return(hr,value);},
@@ -1347,6 +1359,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
         Func<TGuestSession,(int Result,IntPtr Value)>? getEnvironmentChanges = null,
         Func<TGuestSession,IntPtr,int>? setEnvironmentChanges = null,
         Func<TGuestSession,uint,VirtualBoxGuestProcess>? getProcess = null,
+        Func<TGuestSession,IReadOnlyList<uint>>? getProcessIds = null,
         Func<TGuestSession,IReadOnlyList<VirtualBoxGuestSessionWaitForFlag>,uint,(int Result,int Reason)>? waitForArray = null,
         Func<TGuestSession,(int Result,uint Value)>? getId = null,
         Func<TGuestSession,(int Result,uint Value)>? getProtocolVersion = null,
@@ -1415,6 +1428,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
             getEnvironmentChanges: getEnvironmentChanges is null ? null : ()=>ReadGuestBstrArray(session.Value,getEnvironmentChanges,"IGuestSession.EnvironmentChanges"),
             setEnvironmentChanges: setEnvironmentChanges is null ? null : changes=>SetGuestEnvironmentChanges(session.Value,setEnvironmentChanges,changes),
             getProcess: getProcess is null ? null : processId=>getProcess(session.Value,processId),
+            getProcessIds: getProcessIds is null ? null : ()=>getProcessIds(session.Value),
             waitForAny: waitForArray is null ? null : (flags,timeout)=>{var value=waitForArray(session.Value,flags,timeout);HResult.ThrowIfFailed(value.Result,"IGuestSession.WaitForArray");return (VirtualBoxGuestSessionWaitResult)value.Reason;},
             getId: getId is null ? null : ()=>ReadGuestUInt32(session.Value,getId,"IGuestSession.Id"),
             getProtocolVersion: getProtocolVersion is null ? null : ()=>ReadGuestUInt32(session.Value,getProtocolVersion,"IGuestSession.ProtocolVersion"),
@@ -2134,6 +2148,38 @@ public sealed class VirtualBoxMachineSession : IDisposable
             ()=>ReadGuestBstrArray(process,getArguments,"IProcess.Arguments"),
             ()=>ReadGuestBstrArray(process,getEnvironment,"IProcess.Environment"),
             (flags,timeout)=>{var value=waitForArray(process,flags,timeout);HResult.ThrowIfFailed(value.Result,"IProcess.WaitForArray");return (VirtualBoxGuestProcessWaitResult)value.Reason;});
+    }
+
+    private static IReadOnlyList<uint> ReadGuestProcessIds<TGuestSession,TProcess>(
+        TGuestSession session,
+        Func<TGuestSession,(int Result,IntPtr Pointer)> getProcesses,
+        Func<TProcess,(int Result,uint ProcessId)> getProcessId)
+        where TProcess : class
+    {
+        var result = getProcesses(session);
+        using var processesArray = ComSafeArrayHandle.FromOwned(result.Pointer);
+        HResult.ThrowIfFailed(result.Result, "IGuestSession.Processes");
+        var processes = ComSafeArrayMarshaller.ReadInterfaceArray<TProcess>(processesArray);
+        try
+        {
+            var processIds = new List<uint>(processes.Count);
+            var seen = new HashSet<uint>();
+            foreach (var process in processes)
+            {
+                var processId = getProcessId(process);
+                HResult.ThrowIfFailed(processId.Result, "IProcess.PID");
+                if (processId.ProcessId == 0)
+                    throw new InvalidOperationException("VirtualBox returned a zero guest process identifier.");
+                if (!seen.Add(processId.ProcessId))
+                    throw new InvalidOperationException($"VirtualBox returned duplicate guest process identifier {processId.ProcessId}.");
+                processIds.Add(processId.ProcessId);
+            }
+            return Array.AsReadOnly(processIds.ToArray());
+        }
+        finally
+        {
+            foreach (var process in processes) ComObjectMarshaller.Release(process);
+        }
     }
 
     private static VirtualBoxGuestProcess GetGuestProcess<TGuestSession,TProcess>(TGuestSession session,uint processId,

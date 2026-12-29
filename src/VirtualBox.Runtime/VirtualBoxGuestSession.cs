@@ -34,6 +34,7 @@ public sealed class VirtualBoxGuestSession : IDisposable
     private readonly Action<string[], string, VirtualBoxGuestFileSystemObjectMoveOptions>? _moveFileSystemObjects;
     private readonly Action<string[], string, VirtualBoxGuestFileCopyOptions>? _copyFileSystemObjects;
     private readonly Action<string, bool, string, uint>? _setFileSystemObjectAcl;
+    private readonly Func<IReadOnlyList<uint>>? _getProcessIds;
     private readonly Func<string, bool, VirtualBoxGuestFileInformation>? _getFileInformation;
     private readonly Func<string, string, IReadOnlyList<VirtualBoxGuestDirectoryEntry>>? _getDirectoryContents;
     private readonly Action<string, string, VirtualBoxGuestSymbolicLinkType>? _createSymbolicLink;
@@ -123,7 +124,8 @@ public sealed class VirtualBoxGuestSession : IDisposable
          Action<string[]>? removeFileSystemObjects = null,
          Action<string[], string, VirtualBoxGuestFileSystemObjectMoveOptions>? moveFileSystemObjects = null,
          Action<string[], string, VirtualBoxGuestFileCopyOptions>? copyFileSystemObjects = null,
-         Action<string, bool, string, uint>? setFileSystemObjectAcl = null)
+         Action<string, bool, string, uint>? setFileSystemObjectAcl = null,
+         Func<IReadOnlyList<uint>>? getProcessIds = null)
     {
         _lease = lease ?? throw new ArgumentNullException(nameof(lease));
         _close = close ?? throw new ArgumentNullException(nameof(close));
@@ -186,6 +188,7 @@ public sealed class VirtualBoxGuestSession : IDisposable
         _moveFileSystemObjects = moveFileSystemObjects;
         _copyFileSystemObjects = copyFileSystemObjects;
         _setFileSystemObjectAcl = setFileSystemObjectAcl;
+        _getProcessIds = getProcessIds;
     }
 
     /// <summary>Gets the guest session's base environment as raw entries.</summary>
@@ -464,6 +467,22 @@ public sealed class VirtualBoxGuestSession : IDisposable
         var snapshot = new VirtualBoxGuestSessionWaitForFlag[flags.Count];
         flags.CopyTo(snapshot);
         lock (_sync) { ThrowIfDisposed(); return (_waitForAny ?? throw new NotSupportedException("Guest-session wait-array operations are unavailable."))(Array.AsReadOnly(snapshot), timeoutMilliseconds); }
+    }
+
+    /// <summary>Gets a point-in-time snapshot of process identifiers currently associated with this guest session.</summary>
+    /// <remarks>The identifiers are obtained from the VirtualBox IGuestSession.Processes SAFEARRAY. Processes can exit immediately after the snapshot; use <see cref="GetProcess"/> to acquire a live handle.</remarks>
+    public IReadOnlyList<uint> GetProcessIds()
+    {
+        lock (_sync)
+        {
+            ThrowIfDisposed();
+            var processIds = (_getProcessIds ?? throw new NotSupportedException("Guest process enumeration is unavailable for this session."))();
+            if (processIds is null) throw new InvalidOperationException("The guest process enumeration adapter returned null.");
+            var snapshot = processIds.ToArray();
+            if (snapshot.Any(processId => processId == 0)) throw new InvalidOperationException("VirtualBox returned a zero guest process identifier.");
+            if (snapshot.Distinct().Count() != snapshot.Length) throw new InvalidOperationException("VirtualBox returned duplicate guest process identifiers.");
+            return Array.AsReadOnly(snapshot);
+        }
     }
 
     /// <summary>Gets an owned process handle for a process already associated with this guest session.</summary>
