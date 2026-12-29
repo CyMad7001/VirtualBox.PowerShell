@@ -220,7 +220,9 @@
         'Test-VBoxGuestDirectory',
         'Close-VBoxGuestSession',
         'Copy-VBoxGuestFile',
-        'Copy-VBoxGuestDirectory'
+        'Copy-VBoxGuestDirectory',
+    'Copy-VBoxGuestDirectoryFromGuest',
+    'Copy-VBoxGuestDirectoryToGuest'
     )
     CmdletsToExport = @()
     VariablesToExport = @()

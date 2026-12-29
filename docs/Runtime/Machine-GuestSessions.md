@@ -282,6 +282,17 @@ The COM `ProcessCreate` flags argument is a SAFEARRAY of individual enum values,
 `VirtualBoxGuestProcess.Status` remains the raw integer for compatibility. `StatusKind` provides the corresponding `VirtualBoxGuestProcessStatus` enum (`Starting`, `Started`, `Paused`, `Terminating`, normal/abnormal termination, timeout states, `Down` and `Error`). The enum values are verified against all four supported SDK releases. Unknown future values are preserved as unnamed enum values and remain available through the raw `Status` property.
 
 
+## Host/guest directory transfer
+
+`VirtualBoxGuestSession.CopyDirectoryFromGuest(guestPath, hostPath, options)` copies a guest directory tree to the host. `CopyDirectoryToGuest(hostPath, guestPath, options)` copies a host directory tree into the guest. Both wait for the Guest Control progress result and propagate operation failures. The `VirtualBoxGuestDirectoryCopyOptions` flags are shared with guest-to-guest directory copy: `CopyIntoExisting`, `Recursive`, and `FollowLinks`. VirtualBox 6.1.4 supports only `CopyIntoExisting`; recursive and follow-link options are available from VirtualBox 7.0 onward. Host paths use the host OS path syntax and guest paths use the guest OS path syntax.
+
+PowerShell commands `Copy-VBoxGuestDirectoryFromGuest` and `Copy-VBoxGuestDirectoryToGuest` expose these operations, including `-Options`, `-WhatIf`, and `-Confirm`:
+
+```powershell
+Copy-VBoxGuestDirectoryFromGuest -Session $guestSession -GuestPath '/var/log/app' -HostPath 'C:\Temp\app' -Options Recursive -WhatIf
+Copy-VBoxGuestDirectoryToGuest -Session $guestSession -HostPath 'C:\Temp\payload' -GuestPath '/tmp/payload' -Options Recursive -WhatIf
+```
+
 ## Guest-to-guest file and directory copy
 
 `VirtualBoxGuestSession.CopyFile` and `CopyDirectory` copy between paths inside the guest without routing file contents through the host. The PowerShell commands `Copy-VBoxGuestFile` and `Copy-VBoxGuestDirectory` expose these operations and support `-WhatIf`/`-Confirm`.

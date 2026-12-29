@@ -35,6 +35,8 @@ public sealed class VirtualBoxGuestSession : IDisposable
     private readonly Action<string, string, VirtualBoxGuestFileSystemObjectMoveOptions>? _moveFileSystemObject;
     private readonly Action<string, string, VirtualBoxGuestFileCopyOptions>? _copyFile;
     private readonly Action<string, string, VirtualBoxGuestDirectoryCopyOptions>? _copyDirectory;
+    private readonly Action<string, string, VirtualBoxGuestDirectoryCopyOptions>? _copyDirectoryFromGuest;
+    private readonly Action<string, string, VirtualBoxGuestDirectoryCopyOptions>? _copyDirectoryToGuest;
     private readonly Func<string>? _getCurrentDirectory;
     private readonly Action<string>? _setCurrentDirectory;
     private readonly Func<string>? _getUserHome;
@@ -127,6 +129,8 @@ public sealed class VirtualBoxGuestSession : IDisposable
         _moveFileSystemObject = moveFileSystemObject;
         _copyFile = copyFile;
         _copyDirectory = copyDirectory;
+        _copyDirectoryFromGuest = copyDirectoryFromGuest;
+        _copyDirectoryToGuest = copyDirectoryToGuest;
         _getCurrentDirectory = getCurrentDirectory;
         _setCurrentDirectory = setCurrentDirectory;
         _getUserHome = getUserHome;
@@ -321,6 +325,32 @@ public sealed class VirtualBoxGuestSession : IDisposable
         if (string.IsNullOrWhiteSpace(hostPath)) throw new ArgumentException("A host source path is required.", nameof(hostPath));
         if (string.IsNullOrWhiteSpace(guestPath)) throw new ArgumentException("A guest destination path is required.", nameof(guestPath));
         lock (_sync) { ThrowIfDisposed(); (_copyFileToGuest ?? throw new NotSupportedException("Host-to-guest file copy is unavailable for this session."))(hostPath, guestPath); }
+    }
+
+    /// <summary>Copies a guest directory tree to a host filesystem path and waits for completion.</summary>
+    /// <remarks>Recursive and follow-link flags require VirtualBox 7.0 or later.</remarks>
+    public void CopyDirectoryFromGuest(string guestPath, string hostPath,
+        VirtualBoxGuestDirectoryCopyOptions options = VirtualBoxGuestDirectoryCopyOptions.None)
+    {
+        if (string.IsNullOrWhiteSpace(guestPath)) throw new ArgumentException("A guest source directory is required.", nameof(guestPath));
+        if (string.IsNullOrWhiteSpace(hostPath)) throw new ArgumentException("A host destination directory is required.", nameof(hostPath));
+        const VirtualBoxGuestDirectoryCopyOptions all = VirtualBoxGuestDirectoryCopyOptions.CopyIntoExisting |
+            VirtualBoxGuestDirectoryCopyOptions.Recursive | VirtualBoxGuestDirectoryCopyOptions.FollowLinks;
+        if ((options & ~all) != 0) throw new ArgumentOutOfRangeException(nameof(options));
+        lock (_sync) { ThrowIfDisposed(); (_copyDirectoryFromGuest ?? throw new NotSupportedException("Guest-to-host directory copy is unavailable for this session."))(guestPath, hostPath, options); }
+    }
+
+    /// <summary>Copies a host directory tree to a guest filesystem path and waits for completion.</summary>
+    /// <remarks>Recursive and follow-link flags require VirtualBox 7.0 or later.</remarks>
+    public void CopyDirectoryToGuest(string hostPath, string guestPath,
+        VirtualBoxGuestDirectoryCopyOptions options = VirtualBoxGuestDirectoryCopyOptions.None)
+    {
+        if (string.IsNullOrWhiteSpace(hostPath)) throw new ArgumentException("A host source directory is required.", nameof(hostPath));
+        if (string.IsNullOrWhiteSpace(guestPath)) throw new ArgumentException("A guest destination directory is required.", nameof(guestPath));
+        const VirtualBoxGuestDirectoryCopyOptions all = VirtualBoxGuestDirectoryCopyOptions.CopyIntoExisting |
+            VirtualBoxGuestDirectoryCopyOptions.Recursive | VirtualBoxGuestDirectoryCopyOptions.FollowLinks;
+        if ((options & ~all) != 0) throw new ArgumentOutOfRangeException(nameof(options));
+        lock (_sync) { ThrowIfDisposed(); (_copyDirectoryToGuest ?? throw new NotSupportedException("Host-to-guest directory copy is unavailable for this session."))(hostPath, guestPath, options); }
     }
 
     /// <summary>Creates a guest directory. The default mode grants read/write/execute to user, group and others.</summary>

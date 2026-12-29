@@ -25,6 +25,25 @@ public sealed class VirtualBoxGuestFileSystemCopyTests
     }
 
     [Fact]
+    public void AllSupportedReleaseContractsExposeDirectoryTransferOperations()
+    {
+        AssertDirectoryTransfer(typeof(VirtualBox.Interop.V6_1_4.IGuestSession));
+        AssertDirectoryTransfer(typeof(VirtualBox.Interop.V7_0_6.IGuestSession));
+        AssertDirectoryTransfer(typeof(VirtualBox.Interop.V7_1_8.IGuestSession));
+        AssertDirectoryTransfer(typeof(VirtualBox.Interop.V7_2_24.IGuestSession));
+    }
+
+    private static void AssertDirectoryTransfer(Type session)
+    {
+        foreach (var name in new[] { "DirectoryCopyFromGuest", "DirectoryCopyToGuest" })
+        {
+            var method = session.GetMethod(name, new[] { typeof(IntPtr), typeof(IntPtr), typeof(IntPtr), typeof(IntPtr).MakeByRefType() });
+            Assert.NotNull(method);
+            Assert.Equal(typeof(int), method!.ReturnType);
+        }
+    }
+
+    [Fact]
     public void FileCopyFlagsAreMarshalledAsDistinctSdkValues()
     {
         var options = VirtualBoxGuestFileCopyOptions.NoReplace | VirtualBoxGuestFileCopyOptions.FollowLinks |

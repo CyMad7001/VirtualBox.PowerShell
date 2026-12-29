@@ -281,6 +281,43 @@ public sealed class VirtualBoxGuestSessionTests
     }
 
     [Fact]
+    public void GuestSessionDirectoryTransferOperationsForwardPathsAndOptions()
+    {
+        string? guestSource = null, hostDestination = null, hostSource = null, guestDestination = null;
+        VirtualBoxGuestDirectoryCopyOptions fromOptions = VirtualBoxGuestDirectoryCopyOptions.None;
+        VirtualBoxGuestDirectoryCopyOptions toOptions = VirtualBoxGuestDirectoryCopyOptions.None;
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"),
+            copyDirectoryFromGuest: (guest, host, options) => { guestSource = guest; hostDestination = host; fromOptions = options; },
+            copyDirectoryToGuest: (host, guest, options) => { hostSource = host; guestDestination = guest; toOptions = options; });
+        var options = VirtualBoxGuestDirectoryCopyOptions.CopyIntoExisting | VirtualBoxGuestDirectoryCopyOptions.Recursive;
+        session.CopyDirectoryFromGuest("/var/log/tree", "C:\\Temp\\tree", options);
+        session.CopyDirectoryToGuest("C:\\Temp\\input", "/tmp/input", options);
+        Assert.Equal("/var/log/tree", guestSource);
+        Assert.Equal("C:\\Temp\\tree", hostDestination);
+        Assert.Equal("C:\\Temp\\input", hostSource);
+        Assert.Equal("/tmp/input", guestDestination);
+        Assert.Equal(options, fromOptions);
+        Assert.Equal(options, toOptions);
+        session.Dispose();
+    }
+
+    [Fact]
+    public void GuestSessionDirectoryTransferValidatesPathsOptionsAndCapabilities()
+    {
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"));
+        Assert.Throws<ArgumentException>(() => session.CopyDirectoryFromGuest(" ", "C:\\Temp"));
+        Assert.Throws<ArgumentException>(() => session.CopyDirectoryFromGuest("/tmp", " "));
+        Assert.Throws<ArgumentException>(() => session.CopyDirectoryToGuest(" ", "/tmp"));
+        Assert.Throws<ArgumentException>(() => session.CopyDirectoryToGuest("C:\\Temp", " "));
+        Assert.Throws<ArgumentOutOfRangeException>(() => session.CopyDirectoryFromGuest("/tmp", "C:\\Temp", (VirtualBoxGuestDirectoryCopyOptions)8));
+        Assert.Throws<NotSupportedException>(() => session.CopyDirectoryFromGuest("/tmp", "C:\\Temp"));
+        Assert.Throws<NotSupportedException>(() => session.CopyDirectoryToGuest("C:\\Temp", "/tmp"));
+        session.Dispose();
+    }
+
+    [Fact]
     public void GuestSessionDirectoryMutationsValidatePathsAndRequireCapabilities()
     {
         var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
