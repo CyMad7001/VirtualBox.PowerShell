@@ -2,6 +2,7 @@ using System;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using Xunit;
+using VirtualBox.Runtime;
 
 namespace VirtualBox.Generator.Tests;
 
