@@ -71,7 +71,9 @@ public sealed class VirtualBoxPowerShellExportContractTests
             "Set-VBoxHostOnlyNetworkInterfaceIPv4",
             "Set-VBoxHostOnlyNetworkInterfaceIPv6",
             "Enable-VBoxHostOnlyNetworkInterfaceDHCP",
-            "Invoke-VBoxHostOnlyNetworkInterfaceDHCPRediscovery"
+            "Invoke-VBoxHostOnlyNetworkInterfaceDHCPRediscovery",
+            "New-VBoxHostOnlyNetworkInterface",
+            "Remove-VBoxHostOnlyNetworkInterface"
         };
 
         foreach (var command in commands)
