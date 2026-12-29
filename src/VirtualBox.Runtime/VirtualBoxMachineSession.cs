@@ -153,6 +153,12 @@ public sealed class VirtualBoxMachineSession : IDisposable
             copyFileToGuest: (s,hostPath,guestPath)=>ExecuteGuestFileCopy(s,
                 (session,source,destination,flags)=>{var hr=session.FileCopyToGuest(source,destination,flags,out var progress);return(hr,progress);},
                 hostPath,guestPath,"IGuestSession.FileCopyToGuest"),
+            copyFile: (s,source,destination,options)=>ExecuteGuestFileSystemCopy(s,
+                (session,sourceValue,destinationValue,flags)=>{var hr=session.FileCopy(sourceValue,destinationValue,flags,out var progress);return(hr,progress);},
+                source,destination,BuildGuestFileCopyFlags(options),"IGuestSession.FileCopy"),
+            copyDirectory: (s,source,destination,options)=>ExecuteGuestFileSystemCopy(s,
+                (session,sourceValue,destinationValue,flags)=>{var hr=session.DirectoryCopy(sourceValue,destinationValue,flags,out var progress);return(hr,progress);},
+                source,destination,BuildGuestDirectoryCopyFlags(options, supportsAdvancedOptions: false),"IGuestSession.DirectoryCopy"),
             createDirectory: (s,path,mode,createParents)=>ExecuteGuestDirectoryCreate(s,(session,p,flags)=>session.DirectoryCreate(p,mode,flags),path,mode,createParents),
             removeDirectory: (s,path)=>ExecuteGuestPath(s,(session,p)=>session.DirectoryRemove(p),path,"IGuestSession.DirectoryRemove"),
             removeDirectoryRecursive: (s,path)=>ExecuteGuestProgressOperation(s,
@@ -379,6 +385,12 @@ public sealed class VirtualBoxMachineSession : IDisposable
             copyFileToGuest: (s,hostPath,guestPath)=>ExecuteGuestFileCopy(s,
                 (session,source,destination,flags)=>{var hr=session.FileCopyToGuest(source,destination,flags,out var progress);return(hr,progress);},
                 hostPath,guestPath,"IGuestSession.FileCopyToGuest"),
+            copyFile: (s,source,destination,options)=>ExecuteGuestFileSystemCopy(s,
+                (session,sourceValue,destinationValue,flags)=>{var hr=session.FileCopy(sourceValue,destinationValue,flags,out var progress);return(hr,progress);},
+                source,destination,BuildGuestFileCopyFlags(options),"IGuestSession.FileCopy"),
+            copyDirectory: (s,source,destination,options)=>ExecuteGuestFileSystemCopy(s,
+                (session,sourceValue,destinationValue,flags)=>{var hr=session.DirectoryCopy(sourceValue,destinationValue,flags,out var progress);return(hr,progress);},
+                source,destination,BuildGuestDirectoryCopyFlags(options, supportsAdvancedOptions: true),"IGuestSession.DirectoryCopy"),
             createDirectory: (s,path,mode,createParents)=>ExecuteGuestDirectoryCreate(s,(session,p,flags)=>session.DirectoryCreate(p,mode,flags),path,mode,createParents),
             removeDirectory: (s,path)=>ExecuteGuestPath(s,(session,p)=>session.DirectoryRemove(p),path,"IGuestSession.DirectoryRemove"),
             removeDirectoryRecursive: (s,path)=>ExecuteGuestProgressOperation(s,
@@ -605,6 +617,12 @@ public sealed class VirtualBoxMachineSession : IDisposable
             copyFileToGuest: (s,hostPath,guestPath)=>ExecuteGuestFileCopy(s,
                 (session,source,destination,flags)=>{var hr=session.FileCopyToGuest(source,destination,flags,out var progress);return(hr,progress);},
                 hostPath,guestPath,"IGuestSession.FileCopyToGuest"),
+            copyFile: (s,source,destination,options)=>ExecuteGuestFileSystemCopy(s,
+                (session,sourceValue,destinationValue,flags)=>{var hr=session.FileCopy(sourceValue,destinationValue,flags,out var progress);return(hr,progress);},
+                source,destination,BuildGuestFileCopyFlags(options),"IGuestSession.FileCopy"),
+            copyDirectory: (s,source,destination,options)=>ExecuteGuestFileSystemCopy(s,
+                (session,sourceValue,destinationValue,flags)=>{var hr=session.DirectoryCopy(sourceValue,destinationValue,flags,out var progress);return(hr,progress);},
+                source,destination,BuildGuestDirectoryCopyFlags(options, supportsAdvancedOptions: true),"IGuestSession.DirectoryCopy"),
             createDirectory: (s,path,mode,createParents)=>ExecuteGuestDirectoryCreate(s,(session,p,flags)=>session.DirectoryCreate(p,mode,flags),path,mode,createParents),
             removeDirectory: (s,path)=>ExecuteGuestPath(s,(session,p)=>session.DirectoryRemove(p),path,"IGuestSession.DirectoryRemove"),
             removeDirectoryRecursive: (s,path)=>ExecuteGuestProgressOperation(s,
@@ -832,6 +850,12 @@ public sealed class VirtualBoxMachineSession : IDisposable
             copyFileToGuest: (s,hostPath,guestPath)=>ExecuteGuestFileCopy(s,
                 (session,source,destination,flags)=>{var hr=session.FileCopyToGuest(source,destination,flags,out var progress);return(hr,progress);},
                 hostPath,guestPath,"IGuestSession.FileCopyToGuest"),
+            copyFile: (s,source,destination,options)=>ExecuteGuestFileSystemCopy(s,
+                (session,sourceValue,destinationValue,flags)=>{var hr=session.FileCopy(sourceValue,destinationValue,flags,out var progress);return(hr,progress);},
+                source,destination,BuildGuestFileCopyFlags(options),"IGuestSession.FileCopy"),
+            copyDirectory: (s,source,destination,options)=>ExecuteGuestFileSystemCopy(s,
+                (session,sourceValue,destinationValue,flags)=>{var hr=session.DirectoryCopy(sourceValue,destinationValue,flags,out var progress);return(hr,progress);},
+                source,destination,BuildGuestDirectoryCopyFlags(options, supportsAdvancedOptions: true),"IGuestSession.DirectoryCopy"),
             createDirectory: (s,path,mode,createParents)=>ExecuteGuestDirectoryCreate(s,(session,p,flags)=>session.DirectoryCreate(p,mode,flags),path,mode,createParents),
             removeDirectory: (s,path)=>ExecuteGuestPath(s,(session,p)=>session.DirectoryRemove(p),path,"IGuestSession.DirectoryRemove"),
             removeDirectoryRecursive: (s,path)=>ExecuteGuestProgressOperation(s,
@@ -1077,7 +1101,9 @@ public sealed class VirtualBoxMachineSession : IDisposable
         Func<TGuestSession,uint,VirtualBoxGuestProcess>? getProcess = null,
         Func<TGuestSession,IReadOnlyList<VirtualBoxGuestSessionWaitForFlag>,uint,(int Result,int Reason)>? waitForArray = null,
         Func<TGuestSession,(int Result,uint Value)>? getId = null,
-        Func<TGuestSession,(int Result,uint Value)>? getProtocolVersion = null) where TGuestSession:class
+        Func<TGuestSession,(int Result,uint Value)>? getProtocolVersion = null,
+        Action<TGuestSession,string,string,VirtualBoxGuestFileCopyOptions>? copyFile = null,
+        Action<TGuestSession,string,string,VirtualBoxGuestDirectoryCopyOptions>? copyDirectory = null) where TGuestSession:class
     {
         using var userValue=BStrHandle.Allocate(user);
         using var passwordValue=BStrHandle.Allocate(password);
@@ -1132,7 +1158,9 @@ public sealed class VirtualBoxMachineSession : IDisposable
             getProcess: getProcess is null ? null : processId=>getProcess(session.Value,processId),
             waitForAny: waitForArray is null ? null : (flags,timeout)=>{var value=waitForArray(session.Value,flags,timeout);HResult.ThrowIfFailed(value.Result,"IGuestSession.WaitForArray");return (VirtualBoxGuestSessionWaitResult)value.Reason;},
             getId: getId is null ? null : ()=>ReadGuestUInt32(session.Value,getId,"IGuestSession.Id"),
-            getProtocolVersion: getProtocolVersion is null ? null : ()=>ReadGuestUInt32(session.Value,getProtocolVersion,"IGuestSession.ProtocolVersion"));
+            getProtocolVersion: getProtocolVersion is null ? null : ()=>ReadGuestUInt32(session.Value,getProtocolVersion,"IGuestSession.ProtocolVersion"),
+            copyFile: copyFile is null ? null : (source,destination,options)=>copyFile(session.Value,source,destination,options),
+            copyDirectory: copyDirectory is null ? null : (source,destination,options)=>copyDirectory(session.Value,source,destination,options));
     }
 
     private static VirtualBoxGuestFileInformation ExecuteGuestFileInformation<TGuestSession,TInfo>(TGuestSession session,
@@ -1461,6 +1489,50 @@ public sealed class VirtualBoxMachineSession : IDisposable
         using var newValue=BStrHandle.Allocate(newPath);
         using var flags=ComSafeArrayMarshaller.CreateInt32Array(replace ? new[] { 1 } : Array.Empty<int>());
         HResult.ThrowIfFailed(rename(session,oldValue.DangerousGetHandle(),newValue.DangerousGetHandle(),flags.DangerousGetHandle()),"IGuestSession.FsObjRename");
+    }
+
+    internal static int[] BuildGuestFileCopyFlags(VirtualBoxGuestFileCopyOptions options)
+    {
+        const VirtualBoxGuestFileCopyOptions all = VirtualBoxGuestFileCopyOptions.NoReplace |
+            VirtualBoxGuestFileCopyOptions.FollowLinks | VirtualBoxGuestFileCopyOptions.Update;
+        if ((options & ~all) != 0) throw new ArgumentOutOfRangeException(nameof(options));
+        var flags = new List<int>(3);
+        if (options.HasFlag(VirtualBoxGuestFileCopyOptions.NoReplace)) flags.Add(1);
+        if (options.HasFlag(VirtualBoxGuestFileCopyOptions.FollowLinks)) flags.Add(2);
+        if (options.HasFlag(VirtualBoxGuestFileCopyOptions.Update)) flags.Add(4);
+        return flags.ToArray();
+    }
+
+    internal static int[] BuildGuestDirectoryCopyFlags(VirtualBoxGuestDirectoryCopyOptions options, bool supportsAdvancedOptions)
+    {
+        const VirtualBoxGuestDirectoryCopyOptions all = VirtualBoxGuestDirectoryCopyOptions.CopyIntoExisting |
+            VirtualBoxGuestDirectoryCopyOptions.Recursive | VirtualBoxGuestDirectoryCopyOptions.FollowLinks;
+        if ((options & ~all) != 0) throw new ArgumentOutOfRangeException(nameof(options));
+        const VirtualBoxGuestDirectoryCopyOptions advanced = VirtualBoxGuestDirectoryCopyOptions.Recursive |
+            VirtualBoxGuestDirectoryCopyOptions.FollowLinks;
+        if (!supportsAdvancedOptions && (options & advanced) != 0)
+            throw new NotSupportedException("Recursive and follow-link directory copy flags require VirtualBox 7.0 or later.");
+        var flags = new List<int>(3);
+        if (options.HasFlag(VirtualBoxGuestDirectoryCopyOptions.CopyIntoExisting)) flags.Add(1);
+        if (options.HasFlag(VirtualBoxGuestDirectoryCopyOptions.Recursive)) flags.Add(2);
+        if (options.HasFlag(VirtualBoxGuestDirectoryCopyOptions.FollowLinks)) flags.Add(4);
+        return flags.ToArray();
+    }
+
+    private static void ExecuteGuestFileSystemCopy<TGuestSession>(TGuestSession session,
+        Func<TGuestSession,IntPtr,IntPtr,IntPtr,(int Result,IntPtr Progress)> copy,
+        string sourcePath,string destinationPath,int[] flagValues,string operation)
+    {
+        using var source=BStrHandle.Allocate(sourcePath);
+        using var destination=BStrHandle.Allocate(destinationPath);
+        using var flags=ComSafeArrayMarshaller.CreateInt32Array(flagValues);
+        var result=copy(session,source.DangerousGetHandle(),destination.DangerousGetHandle(),flags.DangerousGetHandle());
+        using var progress=AdoptGuestInterface<VirtualBox.Interop.V7_2_24.IProgress>(result.Result,result.Progress,operation);
+        HResult.ThrowIfFailed(progress.Value.WaitForCompletion(-1),"IProgress.WaitForCompletion");
+        HResult.ThrowIfFailed(progress.Value.Completed(out var completed),"IProgress.Completed");
+        if(completed==0)throw new TimeoutException($"{operation} did not complete.");
+        HResult.ThrowIfFailed(progress.Value.ResultCode(out var resultCode),"IProgress.ResultCode");
+        HResult.ThrowIfFailed(resultCode,operation);
     }
 
     private static void ExecuteGuestFileSystemObjectMove<TGuestSession>(TGuestSession session,

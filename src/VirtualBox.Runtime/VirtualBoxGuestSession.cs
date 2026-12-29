@@ -33,6 +33,8 @@ public sealed class VirtualBoxGuestSession : IDisposable
     private readonly Func<string, string>? _readSymbolicLink;
     private readonly Action<string, string, bool>? _renameFileSystemObject;
     private readonly Action<string, string, VirtualBoxGuestFileSystemObjectMoveOptions>? _moveFileSystemObject;
+    private readonly Action<string, string, VirtualBoxGuestFileCopyOptions>? _copyFile;
+    private readonly Action<string, string, VirtualBoxGuestDirectoryCopyOptions>? _copyDirectory;
     private readonly Func<string>? _getCurrentDirectory;
     private readonly Action<string>? _setCurrentDirectory;
     private readonly Func<string>? _getUserHome;
@@ -97,7 +99,9 @@ public sealed class VirtualBoxGuestSession : IDisposable
         Action<IReadOnlyList<string>>? setEnvironmentChanges = null,
         Func<uint, VirtualBoxGuestProcess>? getProcess = null,
         Func<IReadOnlyList<VirtualBoxGuestSessionWaitForFlag>, uint, VirtualBoxGuestSessionWaitResult>? waitForAny = null,
-        Func<uint>? getId = null, Func<uint>? getProtocolVersion = null)
+        Func<uint>? getId = null, Func<uint>? getProtocolVersion = null,
+        Action<string, string, VirtualBoxGuestFileCopyOptions>? copyFile = null,
+        Action<string, string, VirtualBoxGuestDirectoryCopyOptions>? copyDirectory = null)
     {
         _lease = lease ?? throw new ArgumentNullException(nameof(lease));
         _close = close ?? throw new ArgumentNullException(nameof(close));
@@ -121,6 +125,8 @@ public sealed class VirtualBoxGuestSession : IDisposable
         _readSymbolicLink = readSymbolicLink;
         _renameFileSystemObject = renameFileSystemObject;
         _moveFileSystemObject = moveFileSystemObject;
+        _copyFile = copyFile;
+        _copyDirectory = copyDirectory;
         _getCurrentDirectory = getCurrentDirectory;
         _setCurrentDirectory = setCurrentDirectory;
         _getUserHome = getUserHome;
@@ -405,6 +411,31 @@ public sealed class VirtualBoxGuestSession : IDisposable
             ThrowIfDisposed();
             (_moveFileSystemObject ?? throw new NotSupportedException("Guest filesystem-object moves are unavailable for this session."))(sourcePath, destinationPath, options);
         }
+    }
+
+    /// <summary>Copies a file from one guest path to another and waits for the Guest Control progress result.</summary>
+    public void CopyFile(string sourcePath, string destinationPath,
+        VirtualBoxGuestFileCopyOptions options = VirtualBoxGuestFileCopyOptions.None)
+    {
+        if (string.IsNullOrWhiteSpace(sourcePath)) throw new ArgumentException("A guest source path is required.", nameof(sourcePath));
+        if (string.IsNullOrWhiteSpace(destinationPath)) throw new ArgumentException("A guest destination path is required.", nameof(destinationPath));
+        const VirtualBoxGuestFileCopyOptions all = VirtualBoxGuestFileCopyOptions.NoReplace |
+            VirtualBoxGuestFileCopyOptions.FollowLinks | VirtualBoxGuestFileCopyOptions.Update;
+        if ((options & ~all) != 0) throw new ArgumentOutOfRangeException(nameof(options));
+        lock (_sync) { ThrowIfDisposed(); (_copyFile ?? throw new NotSupportedException("Guest-to-guest file copy is unavailable for this session."))(sourcePath, destinationPath, options); }
+    }
+
+    /// <summary>Copies a guest directory tree to another guest path.</summary>
+    /// <remarks>Recursive and follow-link options require VirtualBox 7.0 or later; VirtualBox 6.1 supports CopyIntoExisting only.</remarks>
+    public void CopyDirectory(string sourcePath, string destinationPath,
+        VirtualBoxGuestDirectoryCopyOptions options = VirtualBoxGuestDirectoryCopyOptions.None)
+    {
+        if (string.IsNullOrWhiteSpace(sourcePath)) throw new ArgumentException("A guest source directory is required.", nameof(sourcePath));
+        if (string.IsNullOrWhiteSpace(destinationPath)) throw new ArgumentException("A guest destination directory is required.", nameof(destinationPath));
+        const VirtualBoxGuestDirectoryCopyOptions all = VirtualBoxGuestDirectoryCopyOptions.CopyIntoExisting |
+            VirtualBoxGuestDirectoryCopyOptions.Recursive | VirtualBoxGuestDirectoryCopyOptions.FollowLinks;
+        if ((options & ~all) != 0) throw new ArgumentOutOfRangeException(nameof(options));
+        lock (_sync) { ThrowIfDisposed(); (_copyDirectory ?? throw new NotSupportedException("Guest-to-guest directory copy is unavailable for this session."))(sourcePath, destinationPath, options); }
     }
 
     /// <summary>Reads the complete guest file into a byte array using bounded chunks.</summary>
