@@ -87,6 +87,8 @@
         'Set-VBoxHostOnlyNetworkInterfaceIPv6',
         'Enable-VBoxHostOnlyNetworkInterfaceDHCP',
         'Invoke-VBoxHostOnlyNetworkInterfaceDHCPRediscovery',
+        'New-VBoxHostOnlyNetworkInterface',
+        'Remove-VBoxHostOnlyNetworkInterface',
         'Get-VBoxHostNetworkInterface',
         'Get-VBoxMachineGuestProperty',
         'Get-VBoxMachineSharedFolder',
