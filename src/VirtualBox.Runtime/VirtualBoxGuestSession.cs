@@ -11,6 +11,7 @@ public sealed class VirtualBoxGuestSession : IDisposable
     private readonly List<VirtualBoxGuestProcess> _processes = new List<VirtualBoxGuestProcess>();
     private readonly List<VirtualBoxGuestFile> _files = new List<VirtualBoxGuestFile>();
     private readonly List<VirtualBoxGuestDirectory> _directories = new List<VirtualBoxGuestDirectory>();
+    private readonly List<VirtualBoxGuestSessionEventSubscription> _eventSubscriptions = new List<VirtualBoxGuestSessionEventSubscription>();
     private IDisposable? _lease;
     private readonly Action _close;
     private readonly Func<VirtualBoxGuestSessionInformation> _getInformation;
@@ -35,6 +36,7 @@ public sealed class VirtualBoxGuestSession : IDisposable
     private readonly Action<string[], string, VirtualBoxGuestFileCopyOptions>? _copyFileSystemObjects;
     private readonly Action<string, bool, string, uint>? _setFileSystemObjectAcl;
     private readonly Func<IReadOnlyList<uint>>? _getProcessIds;
+    private readonly Func<IReadOnlyCollection<VirtualBoxGuestSessionEventType>, VirtualBoxGuestSessionEventSubscription>? _subscribeEvents;
     private readonly Func<string, bool, VirtualBoxGuestFileInformation>? _getFileInformation;
     private readonly Func<string, string, IReadOnlyList<VirtualBoxGuestDirectoryEntry>>? _getDirectoryContents;
     private readonly Action<string, string, VirtualBoxGuestSymbolicLinkType>? _createSymbolicLink;
@@ -125,7 +127,8 @@ public sealed class VirtualBoxGuestSession : IDisposable
          Action<string[], string, VirtualBoxGuestFileSystemObjectMoveOptions>? moveFileSystemObjects = null,
          Action<string[], string, VirtualBoxGuestFileCopyOptions>? copyFileSystemObjects = null,
          Action<string, bool, string, uint>? setFileSystemObjectAcl = null,
-         Func<IReadOnlyList<uint>>? getProcessIds = null)
+         Func<IReadOnlyList<uint>>? getProcessIds = null,
+         Func<IReadOnlyCollection<VirtualBoxGuestSessionEventType>, VirtualBoxGuestSessionEventSubscription>? subscribeEvents = null)
     {
         _lease = lease ?? throw new ArgumentNullException(nameof(lease));
         _close = close ?? throw new ArgumentNullException(nameof(close));
@@ -189,6 +192,7 @@ public sealed class VirtualBoxGuestSession : IDisposable
         _copyFileSystemObjects = copyFileSystemObjects;
         _setFileSystemObjectAcl = setFileSystemObjectAcl;
         _getProcessIds = getProcessIds;
+        _subscribeEvents = subscribeEvents;
     }
 
     /// <summary>Gets the guest session's base environment as raw entries.</summary>
@@ -471,6 +475,41 @@ public sealed class VirtualBoxGuestSession : IDisposable
 
     /// <summary>Gets a point-in-time snapshot of process identifiers currently associated with this guest session.</summary>
     /// <remarks>The identifiers are obtained from the VirtualBox IGuestSession.Processes SAFEARRAY. Processes can exit immediately after the snapshot; use <see cref="GetProcess"/> to acquire a live handle.</remarks>
+    /// <summary>Registers a listener for guest-session and guest-process lifecycle notifications.</summary>
+    public VirtualBoxGuestSessionEventSubscription SubscribeEvents(IEnumerable<VirtualBoxGuestSessionEventType>? eventTypes = null)
+    {
+        lock (_sync)
+        {
+            ThrowIfDisposed();
+            var selected = new List<VirtualBoxGuestSessionEventType>();
+            if (eventTypes is null)
+            {
+                selected.Add(VirtualBoxGuestSessionEventType.OnGuestSessionStateChanged);
+                selected.Add(VirtualBoxGuestSessionEventType.OnGuestProcessRegistered);
+                selected.Add(VirtualBoxGuestSessionEventType.OnGuestProcessStateChanged);
+                selected.Add(VirtualBoxGuestSessionEventType.OnGuestProcessInputNotify);
+                selected.Add(VirtualBoxGuestSessionEventType.OnGuestProcessOutput);
+            }
+            else
+            {
+                foreach (var eventType in eventTypes)
+                {
+                    if (!Enum.IsDefined(typeof(VirtualBoxGuestSessionEventType), eventType))
+                        throw new ArgumentOutOfRangeException(nameof(eventTypes), eventType, "The event type is not a supported guest-session notification.");
+                    if (selected.Contains(eventType))
+                        throw new ArgumentException("Guest-session event types cannot contain duplicates.", nameof(eventTypes));
+                    selected.Add(eventType);
+                }
+                if (selected.Count == 0) throw new ArgumentException("At least one guest-session event type is required.", nameof(eventTypes));
+            }
+
+            var subscribe = _subscribeEvents ?? throw new NotSupportedException("Guest-session event subscriptions are unavailable for this session.");
+            var subscription = subscribe(selected.AsReadOnly());
+            _eventSubscriptions.Add(subscription);
+            return subscription;
+        }
+    }
+
     public IReadOnlyList<uint> GetProcessIds()
     {
         lock (_sync)
@@ -855,16 +894,21 @@ public sealed class VirtualBoxGuestSession : IDisposable
 
     public void Dispose()
     {
-        IDisposable? lease; Action? callback; VirtualBoxGuestProcess[] processes; VirtualBoxGuestFile[] files; VirtualBoxGuestDirectory[] directories;
+        IDisposable? lease; Action? callback; VirtualBoxGuestProcess[] processes; VirtualBoxGuestFile[] files; VirtualBoxGuestDirectory[] directories; VirtualBoxGuestSessionEventSubscription[] eventSubscriptions;
         lock (_sync)
         {
             lease = _lease; _lease = null; callback = _onDisposed; _onDisposed = null;
             processes = _processes.ToArray(); _processes.Clear();
             files = _files.ToArray(); _files.Clear();
             directories = _directories.ToArray(); _directories.Clear();
+            eventSubscriptions = _eventSubscriptions.ToArray(); _eventSubscriptions.Clear();
         }
         if (lease is null) return;
         Exception? failure = null;
+        foreach (var subscription in eventSubscriptions)
+        {
+            try { subscription.Dispose(); } catch (Exception ex) { failure ??= ex; }
+        }
         foreach (var directory in directories)
         {
             try { directory.Dispose(); } catch (Exception ex) { failure ??= ex; }

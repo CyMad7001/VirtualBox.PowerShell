@@ -344,3 +344,12 @@ Copy-VBoxGuestDirectoryToGuest -Session $guestSession -HostPath 'C:\Temp\payload
 `VirtualBoxGuestSession.CopyFile` and `CopyDirectory` expose the guest-to-guest Main API operations without routing file contents through the host. The PowerShell commands `Copy-VBoxGuestFile` and `Copy-VBoxGuestDirectory` expose them and support `-WhatIf`/`-Confirm`.
 
 **Upstream implementation limitation:** the VirtualBox XIDL currently marks `IGuestSession.FileCopy` and `IGuestSession.DirectoryCopy` as `E_NOTIMPL`. These SDK methods preserve the ABI and propagate that HRESULT; do not assume guest-to-guest copying is available in current Guest Additions. Use `CopyFromGuest`/`CopyToGuest` for bulk host/guest file transfers, and `CopyDirectoryFromGuest`/`CopyDirectoryToGuest` for recursive directory transfers. The file-copy options (`NoReplace`, `FollowLinks`, `Update`) and directory-copy options (`CopyIntoExisting`, `Recursive`, `FollowLinks`) are retained for forward compatibility; VirtualBox 6.1.4 exposes only the first directory flag, with the additional flags present from 7.0 onward.
+
+
+## Guest-session event notifications
+
+`VirtualBoxGuestSession.SubscribeEvents()` registers a listener with the session's `IGuestSession.EventSource`. By default it subscribes to guest-session state changes and guest-process registration, state, input-notification and output events. Pass a non-empty collection of `VirtualBoxGuestSessionEventType` values to restrict the categories. Duplicate or undefined values are rejected.
+
+Call `WaitForEvent(timeoutMilliseconds)` on the returned `VirtualBoxGuestSessionEventSubscription` to retrieve one immutable `VirtualBoxGuestSessionEvent` containing the event category. It returns `null` when the timeout expires without an event. The timeout is expressed in milliseconds and cannot exceed `Int32.MaxValue`, matching the COM event-source contract. The event object is acknowledged with `IEventSource.EventProcessed` before it is returned.
+
+Dispose the subscription when it is no longer needed. The guest session owns subscriptions created through `SubscribeEvents()` and disposes them before closing the underlying COM session, including when the session itself is disposed. The subscription does not expose raw COM event or listener pointers.

@@ -404,7 +404,16 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 sources,destination,options,"IGuestSession.FsObjCopyArray"),
             setFileSystemObjectAcl: (s,path,follow,acl,mode)=>ExecuteGuestFileSystemObjectSetAcl(s,
                 (session,pathValue,followFlag,aclValue,modeValue)=>session.FsObjSetACL(pathValue,followFlag,aclValue,modeValue),
-                path,follow,acl,mode,"IGuestSession.FsObjSetACL"));
+                path,follow,acl,mode,"IGuestSession.FsObjSetACL"),
+            subscribeEvents: (session,eventTypes)=>CreateGuestSessionEventSubscription<VirtualBox.Interop.V6_1_4.IGuestSession,VirtualBox.Interop.V6_1_4.IEventSource,VirtualBox.Interop.V6_1_4.IEventListener,VirtualBox.Interop.V6_1_4.IEvent>(
+                session, s=>{var hr=s.EventSource(out var pointer);return(hr,pointer);},
+                source=>{var hr=source.CreateListener(out var pointer);return(hr,pointer);},
+                (source,listener,interesting,active)=>source.RegisterListener(listener,interesting,active),
+                (source,listener,timeout)=>{var hr=source.GetEvent(listener,timeout,out var pointer);return(hr,pointer);},
+                (source,listener,eventPointer)=>source.EventProcessed(listener,eventPointer),
+                (source,listener)=>source.UnregisterListener(listener),
+                eventObject=>{var hr=eventObject.Type(out var type);return(hr,(int)type);},
+                eventTypes));
 
     private static VirtualBoxGuestSession CreateGuestSession(VirtualBox.Interop.V7_0_6.IGuest guest,string user,string password,string domain,string name) =>
         CreateGuestSessionCore<VirtualBox.Interop.V7_0_6.IGuest,VirtualBox.Interop.V7_0_6.IGuestSession>(guest,user,password,domain,name,
@@ -705,7 +714,16 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 sources,destination,options,"IGuestSession.FsObjCopyArray"),
             setFileSystemObjectAcl: (s,path,follow,acl,mode)=>ExecuteGuestFileSystemObjectSetAcl(s,
                 (session,pathValue,followFlag,aclValue,modeValue)=>session.FsObjSetACL(pathValue,followFlag,aclValue,modeValue),
-                path,follow,acl,mode,"IGuestSession.FsObjSetACL"));
+                path,follow,acl,mode,"IGuestSession.FsObjSetACL"),
+            subscribeEvents: (session,eventTypes)=>CreateGuestSessionEventSubscription<VirtualBox.Interop.V7_0_6.IGuestSession,VirtualBox.Interop.V7_0_6.IEventSource,VirtualBox.Interop.V7_0_6.IEventListener,VirtualBox.Interop.V7_0_6.IEvent>(
+                session, s=>{var hr=s.EventSource(out var pointer);return(hr,pointer);},
+                source=>{var hr=source.CreateListener(out var pointer);return(hr,pointer);},
+                (source,listener,interesting,active)=>source.RegisterListener(listener,interesting,active),
+                (source,listener,timeout)=>{var hr=source.GetEvent(listener,timeout,out var pointer);return(hr,pointer);},
+                (source,listener,eventPointer)=>source.EventProcessed(listener,eventPointer),
+                (source,listener)=>source.UnregisterListener(listener),
+                eventObject=>{var hr=eventObject.Type(out var type);return(hr,(int)type);},
+                eventTypes));
 
     private static VirtualBoxGuestSession CreateGuestSession(VirtualBox.Interop.V7_1_8.IGuest guest,string user,string password,string domain,string name) =>
         CreateGuestSessionCore<VirtualBox.Interop.V7_1_8.IGuest,VirtualBox.Interop.V7_1_8.IGuestSession>(guest,user,password,domain,name,
@@ -1007,7 +1025,16 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 sources,destination,options,"IGuestSession.FsObjCopyArray"),
             setFileSystemObjectAcl: (s,path,follow,acl,mode)=>ExecuteGuestFileSystemObjectSetAcl(s,
                 (session,pathValue,followFlag,aclValue,modeValue)=>session.FsObjSetACL(pathValue,followFlag,aclValue,modeValue),
-                path,follow,acl,mode,"IGuestSession.FsObjSetACL"));
+                path,follow,acl,mode,"IGuestSession.FsObjSetACL"),
+            subscribeEvents: (session,eventTypes)=>CreateGuestSessionEventSubscription<VirtualBox.Interop.V7_1_8.IGuestSession,VirtualBox.Interop.V7_1_8.IEventSource,VirtualBox.Interop.V7_1_8.IEventListener,VirtualBox.Interop.V7_1_8.IEvent>(
+                session, s=>{var hr=s.EventSource(out var pointer);return(hr,pointer);},
+                source=>{var hr=source.CreateListener(out var pointer);return(hr,pointer);},
+                (source,listener,interesting,active)=>source.RegisterListener(listener,interesting,active),
+                (source,listener,timeout)=>{var hr=source.GetEvent(listener,timeout,out var pointer);return(hr,pointer);},
+                (source,listener,eventPointer)=>source.EventProcessed(listener,eventPointer),
+                (source,listener)=>source.UnregisterListener(listener),
+                eventObject=>{var hr=eventObject.Type(out var type);return(hr,(int)type);},
+                eventTypes));
 
     private static VirtualBoxGuestSession CreateGuestSession(VirtualBox.Interop.V7_2_24.IGuest guest,string user,string password,string domain,string name) =>
         CreateGuestSessionCore<VirtualBox.Interop.V7_2_24.IGuest,VirtualBox.Interop.V7_2_24.IGuestSession>(guest,user,password,domain,name,
@@ -1309,7 +1336,16 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 sources,destination,options,"IGuestSession.FsObjCopyArray"),
             setFileSystemObjectAcl: (s,path,follow,acl,mode)=>ExecuteGuestFileSystemObjectSetAcl(s,
                 (session,pathValue,followFlag,aclValue,modeValue)=>session.FsObjSetACL(pathValue,followFlag,aclValue,modeValue),
-                path,follow,acl,mode,"IGuestSession.FsObjSetACL"));
+                path,follow,acl,mode,"IGuestSession.FsObjSetACL"),
+            subscribeEvents: (session,eventTypes)=>CreateGuestSessionEventSubscription<VirtualBox.Interop.V7_2_24.IGuestSession,VirtualBox.Interop.V7_2_24.IEventSource,VirtualBox.Interop.V7_2_24.IEventListener,VirtualBox.Interop.V7_2_24.IEvent>(
+                session, s=>{var hr=s.EventSource(out var pointer);return(hr,pointer);},
+                source=>{var hr=source.CreateListener(out var pointer);return(hr,pointer);},
+                (source,listener,interesting,active)=>source.RegisterListener(listener,interesting,active),
+                (source,listener,timeout)=>{var hr=source.GetEvent(listener,timeout,out var pointer);return(hr,pointer);},
+                (source,listener,eventPointer)=>source.EventProcessed(listener,eventPointer),
+                (source,listener)=>source.UnregisterListener(listener),
+                eventObject=>{var hr=eventObject.Type(out var type);return(hr,(int)type);},
+                eventTypes));
 
     private static VirtualBoxGuestSession CreateGuestSessionCore<TGuest,TGuestSession>(TGuest guest,string user,string password,string domain,string name,
         Func<TGuest,IntPtr,IntPtr,IntPtr,IntPtr,(int Result,IntPtr Pointer)> create,Func<TGuestSession,int> close,
@@ -1374,7 +1410,8 @@ public sealed class VirtualBoxMachineSession : IDisposable
         Action<TGuestSession,string[]>? removeFileSystemObjects = null,
         Action<TGuestSession,string[],string,VirtualBoxGuestFileSystemObjectMoveOptions>? moveFileSystemObjects = null,
         Action<TGuestSession,string[],string,VirtualBoxGuestFileCopyOptions>? copyFileSystemObjects = null,
-        Action<TGuestSession,string,bool,string,uint>? setFileSystemObjectAcl = null) where TGuestSession:class
+        Action<TGuestSession,string,bool,string,uint>? setFileSystemObjectAcl = null,
+        Func<TGuestSession,IReadOnlyCollection<VirtualBoxGuestSessionEventType>,VirtualBoxGuestSessionEventSubscription>? subscribeEvents = null) where TGuestSession:class
     {
         using var userValue=BStrHandle.Allocate(user);
         using var passwordValue=BStrHandle.Allocate(password);
@@ -1443,7 +1480,8 @@ public sealed class VirtualBoxMachineSession : IDisposable
              removeFileSystemObjects: removeFileSystemObjects is null ? null : paths=>removeFileSystemObjects(session.Value,paths),
              moveFileSystemObjects: moveFileSystemObjects is null ? null : (sources,destination,options)=>moveFileSystemObjects(session.Value,sources,destination,options),
              copyFileSystemObjects: copyFileSystemObjects is null ? null : (sources,destination,options)=>copyFileSystemObjects(session.Value,sources,destination,options),
-             setFileSystemObjectAcl: setFileSystemObjectAcl is null ? null : (path,follow,acl,mode)=>setFileSystemObjectAcl(session.Value,path,follow,acl,mode));
+             setFileSystemObjectAcl: setFileSystemObjectAcl is null ? null : (path,follow,acl,mode)=>setFileSystemObjectAcl(session.Value,path,follow,acl,mode),
+             subscribeEvents: subscribeEvents is null ? null : eventTypes=>subscribeEvents(session.Value,eventTypes));
     }
 
     private static VirtualBoxGuestFileInformation ExecuteGuestFileInformation<TGuestSession,TInfo>(TGuestSession session,
@@ -1551,6 +1589,78 @@ public sealed class VirtualBoxMachineSession : IDisposable
         try { HResult.ThrowIfFailed(setSize(file.Value,size),"IGuestFile.SetSize"); }
         catch { try { close(file.Value); } catch { } throw; }
         HResult.ThrowIfFailed(close(file.Value),"IGuestFile.Close");
+    }
+
+    private static VirtualBoxGuestSessionEventSubscription CreateGuestSessionEventSubscription<TSession,TEventSource,TListener,TEvent>(
+        TSession session,Func<TSession,(int Result,IntPtr Pointer)> getEventSource,
+        Func<TEventSource,(int Result,IntPtr Pointer)> createListener,
+        Func<TEventSource,IntPtr,IntPtr,int,int> registerListener,
+        Func<TEventSource,IntPtr,int,(int Result,IntPtr Pointer)> getEvent,
+        Func<TEventSource,IntPtr,IntPtr,int> eventProcessed,
+        Func<TEventSource,IntPtr,int> unregisterListener,
+        Func<TEvent,(int Result,int Type)> getEventType,
+        IReadOnlyCollection<VirtualBoxGuestSessionEventType> eventTypes)
+        where TSession:class where TEventSource:class where TListener:class where TEvent:class
+    {
+        var sourceResult=getEventSource(session);
+        var source=AdoptGuestInterface<TEventSource>(sourceResult.Result,sourceResult.Pointer,"IGuestSession.EventSource");
+        ComObjectLease<TListener>? listener=null;
+        ComInterfacePointerHandle? listenerPointer=null;
+        var registered=false;
+        try
+        {
+            var listenerResult=createListener(source.Value);
+            listener=AdoptGuestInterface<TListener>(listenerResult.Result,listenerResult.Pointer,"IEventSource.CreateListener");
+            listenerPointer=ComInterfacePointerHandle.Adopt(Marshal.GetComInterfaceForObject(listener.Value,typeof(TListener)));
+            var interestingValues=new List<int>(eventTypes.Count);
+            foreach(var eventType in eventTypes) interestingValues.Add((int)eventType);
+            using(var interesting=ComSafeArrayMarshaller.CreateInt32Array(interestingValues))
+                HResult.ThrowIfFailed(registerListener(source.Value,listenerPointer.DangerousGetHandle(),interesting.DangerousGetHandle(),1),"IEventSource.RegisterListener");
+            registered=true;
+
+            var ownedListener=listener;
+            var ownedPointer=listenerPointer;
+            return new VirtualBoxGuestSessionEventSubscription(source,ownedListener,ownedPointer,timeout=>
+            {
+                var result=getEvent(source.Value,ownedPointer.DangerousGetHandle(),timeout);
+                if(result.Pointer==IntPtr.Zero)
+                {
+                    HResult.ThrowIfFailed(result.Result,"IEventSource.GetEvent");
+                    return null;
+                }
+                var eventLease=AdoptGuestInterface<TEvent>(result.Result,result.Pointer,"IEventSource.GetEvent");
+                using(eventLease)
+                using(var eventPointer=ComInterfacePointerHandle.Adopt(Marshal.GetComInterfaceForObject(eventLease.Value,typeof(TEvent))))
+                {
+                    Exception? failure=null; int eventType=0;
+                    try
+                    {
+                        var typeResult=getEventType(eventLease.Value);
+                        HResult.ThrowIfFailed(typeResult.Result,"IEvent.Type");
+                        eventType=typeResult.Type;
+                    }
+                    catch(Exception ex) { failure=ex; }
+                    try
+                    {
+                        HResult.ThrowIfFailed(eventProcessed(source.Value,ownedPointer.DangerousGetHandle(),eventPointer.DangerousGetHandle()),"IEventSource.EventProcessed");
+                    }
+                    catch(Exception ex) { failure ??= ex; }
+                    if(failure is not null) throw failure;
+                    return new VirtualBoxGuestSessionEvent((VirtualBoxGuestSessionEventType)eventType);
+                }
+            },()=>HResult.ThrowIfFailed(unregisterListener(source.Value,ownedPointer.DangerousGetHandle()),"IEventSource.UnregisterListener"));
+        }
+        catch
+        {
+            if(registered && listenerPointer is not null)
+            {
+                try { unregisterListener(source.Value,listenerPointer.DangerousGetHandle()); } catch { }
+            }
+            try { listenerPointer?.Dispose(); } catch { }
+            try { listener?.Dispose(); } catch { }
+            try { source.Dispose(); } catch { }
+            throw;
+        }
     }
 
     private static VirtualBoxGuestFileEventSubscription CreateGuestFileEventSubscription<TFile,TEventSource,TListener,TEvent>(
