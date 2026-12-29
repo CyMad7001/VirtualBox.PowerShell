@@ -1072,7 +1072,7 @@ public sealed class VirtualBoxGuestSessionTests
     [Fact]
     public void GuestFileHandleInformationIsImmutableAndReturnedByHandle()
     {
-        var information = new VirtualBoxGuestFileHandleSnapshot(7, 128, 16, VirtualBoxGuestFileStatus.Open,
+        var information = new VirtualBoxGuestFileHandleInformation(7, 128, 16, VirtualBoxGuestFileStatus.Open,
             "/tmp/data.bin", 420, VirtualBoxGuestFileOpenAction.OpenExisting, VirtualBoxGuestFileAccessMode.ReadWrite);
         var objectInformation = new VirtualBoxGuestFileInformation("data.bin", VirtualBoxGuestFileSystemObjectType.File,
             "-rw-r--r--", 128, 4096, 1, 2, 3, 4, 1000, "user", 1000, "group", 5, 6, 1, 0, 7, 0);
@@ -1088,7 +1088,7 @@ public sealed class VirtualBoxGuestSessionTests
         Assert.Equal(7u, information.Id); Assert.Equal(128L, information.InitialSize);
         Assert.Equal(16L, information.Offset); Assert.Equal(VirtualBoxGuestFileStatus.Open, information.Status);
         Assert.Equal("/tmp/data.bin", information.FileName); Assert.Equal(420u, information.CreationMode);
-        Assert.All(typeof(VirtualBoxGuestFileHandleSnapshot).GetProperties(), property => Assert.False(property.CanWrite));
+        Assert.All(typeof(VirtualBoxGuestFileHandleInformation).GetProperties(), property => Assert.False(property.CanWrite));
         file.Dispose();
         Assert.Throws<ObjectDisposedException>(() => file.GetInformation());
         Assert.Throws<ObjectDisposedException>(() => file.QueryInfo());

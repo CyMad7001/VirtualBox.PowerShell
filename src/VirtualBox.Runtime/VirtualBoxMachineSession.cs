@@ -223,7 +223,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 (file,offset,origin)=>{var hr=file.Seek(offset,(VirtualBox.Interop.V6_1_4.FileSeekOrigin)(int)origin,out var position);return(hr,position);},
                 file=>{var hr=file.QuerySize(out var size);return(hr,size);},
                 (file,size)=>file.SetSize(size),
-                file=>new VirtualBoxGuestFileHandleSnapshot(
+                file=>new VirtualBoxGuestFileHandleInformation(
                     ReadGuestValue(()=>{var hr=file.Id(out var value);return(hr,value);},"IFile.Id"),
                     ReadGuestValue(()=>{var hr=file.InitialSize(out var value);return(hr,value);},"IFile.InitialSize"),
                     ReadGuestValue(()=>{var hr=file.Offset(out var value);return(hr,value);},"IFile.Offset"),
@@ -523,7 +523,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 (file,offset,origin)=>{var hr=file.Seek(offset,(VirtualBox.Interop.V7_0_6.FileSeekOrigin)(int)origin,out var position);return(hr,position);},
                 file=>{var hr=file.QuerySize(out var size);return(hr,size);},
                 (file,size)=>file.SetSize(size),
-                file=>new VirtualBoxGuestFileHandleSnapshot(
+                file=>new VirtualBoxGuestFileHandleInformation(
                     ReadGuestValue(()=>{var hr=file.Id(out var value);return(hr,value);},"IFile.Id"),
                     ReadGuestValue(()=>{var hr=file.InitialSize(out var value);return(hr,value);},"IFile.InitialSize"),
                     ReadGuestValue(()=>{var hr=file.Offset(out var value);return(hr,value);},"IFile.Offset"),
@@ -840,7 +840,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 (file,offset,origin)=>{var hr=file.Seek(offset,(VirtualBox.Interop.V7_1_8.FileSeekOrigin)(int)origin,out var position);return(hr,position);},
                 file=>{var hr=file.QuerySize(out var size);return(hr,size);},
                 (file,size)=>file.SetSize(size),
-                file=>new VirtualBoxGuestFileHandleSnapshot(
+                file=>new VirtualBoxGuestFileHandleInformation(
                     ReadGuestValue(()=>{var hr=file.Id(out var value);return(hr,value);},"IFile.Id"),
                     ReadGuestValue(()=>{var hr=file.InitialSize(out var value);return(hr,value);},"IFile.InitialSize"),
                     ReadGuestValue(()=>{var hr=file.Offset(out var value);return(hr,value);},"IFile.Offset"),
@@ -1158,7 +1158,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 (file,offset,origin)=>{var hr=file.Seek(offset,(VirtualBox.Interop.V7_2_24.FileSeekOrigin)(int)origin,out var position);return(hr,position);},
                 file=>{var hr=file.QuerySize(out var size);return(hr,size);},
                 (file,size)=>file.SetSize(size),
-                file=>new VirtualBoxGuestFileHandleSnapshot(
+                file=>new VirtualBoxGuestFileHandleInformation(
                     ReadGuestValue(()=>{var hr=file.Id(out var value);return(hr,value);},"IFile.Id"),
                     ReadGuestValue(()=>{var hr=file.InitialSize(out var value);return(hr,value);},"IFile.InitialSize"),
                     ReadGuestValue(()=>{var hr=file.Offset(out var value);return(hr,value);},"IFile.Offset"),
@@ -1857,7 +1857,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
         Func<TFile,uint,uint,(int Result,IntPtr Data)> read,Func<TFile,IntPtr,uint,(int Result,uint Written)> write,
         Func<TFile,long,VirtualBoxGuestFileSeekOrigin,(int Result,long Position)> seek,
         Func<TFile,(int Result,long Size)> querySize,Func<TFile,long,int> setSize,
-        Func<TFile,VirtualBoxGuestFileHandleSnapshot> getInformation,
+        Func<TFile,VirtualBoxGuestFileHandleInformation> getInformation,
         Func<TFile,VirtualBoxGuestFileInformation> queryInfo,Func<TFile,IntPtr,uint,int> setAcl,
         Func<TFile,long,uint,uint,(int Result,IntPtr Data)> readAt,
         Func<TFile,long,IntPtr,uint,(int Result,uint Written)> writeAt,
