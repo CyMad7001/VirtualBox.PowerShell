@@ -13,7 +13,15 @@ public enum VirtualBoxProcessorFeature
     VirtVmsaveVmload = 6
 }
 
-/// <summary>CPU architectures used by the VirtualBox host and execution-engine APIs.</summary>
+/// <summary>Platform architecture returned by IHost.Architecture in VirtualBox 7.1.8 and later.</summary>
+public enum VirtualBoxPlatformArchitecture
+{
+    None = 0,
+    X86 = 1,
+    ARM = 2
+}
+
+/// <summary>CPU architectures accepted by IHost.IsExecutionEngineSupported in VirtualBox 7.1.8 and later.</summary>
 public enum VirtualBoxCpuArchitecture
 {
     Any = 0,

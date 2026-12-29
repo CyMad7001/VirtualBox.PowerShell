@@ -651,42 +651,36 @@ public sealed class VirtualBoxConnection : IDisposable
         }
     }
 
-    /// <summary>Gets the host CPU architecture. Available from VirtualBox 7.0.6.</summary>
-    public VirtualBoxCpuArchitecture GetHostArchitecture()
+    /// <summary>Gets the host platform architecture. Available from VirtualBox 7.1.8.</summary>
+    public VirtualBoxPlatformArchitecture GetHostArchitecture()
     {
         switch (_profile.InteropNamespace)
         {
-            case "VirtualBox.Interop.V7_0_6":
-                using (var host = GetHostInterface<VirtualBox.Interop.V7_0_6.IHost>())
-                {
-                    HResult.ThrowIfFailed(host.Value.Architecture(out var value), "IHost.Architecture");
-                    return (VirtualBoxCpuArchitecture)(int)value;
-                }
             case "VirtualBox.Interop.V7_1_8":
                 using (var host = GetHostInterface<VirtualBox.Interop.V7_1_8.IHost>())
                 {
                     HResult.ThrowIfFailed(host.Value.Architecture(out var value), "IHost.Architecture");
-                    return (VirtualBoxCpuArchitecture)(int)value;
+                    return (VirtualBoxPlatformArchitecture)(int)value;
                 }
             case "VirtualBox.Interop.V7_2_24":
                 using (var host = GetHostInterface<VirtualBox.Interop.V7_2_24.IHost>())
                 {
                     HResult.ThrowIfFailed(host.Value.Architecture(out var value), "IHost.Architecture");
-                    return (VirtualBoxCpuArchitecture)(int)value;
+                    return (VirtualBoxPlatformArchitecture)(int)value;
                 }
             default:
-                throw new NotSupportedException("IHost.Architecture is available from VirtualBox 7.0.6.");
+                throw new NotSupportedException("IHost.Architecture is available from VirtualBox 7.1.8.");
         }
     }
 
-    /// <summary>Queries a host CPU CPUID leaf. Available on x86/AMD64 hosts from VirtualBox 7.1.8.</summary>
+    /// <summary>Queries a host CPU CPUID leaf. Available on X86 platform hosts from VirtualBox 7.1.8.</summary>
     public VirtualBoxHostCpuIdLeaf GetHostProcessorCpuidLeaf(uint cpuId, uint leaf, uint subLeaf)
     {
         if (_profile.InteropNamespace != "VirtualBox.Interop.V7_1_8" && _profile.InteropNamespace != "VirtualBox.Interop.V7_2_24")
             throw new NotSupportedException("Host CPUID queries are available from VirtualBox 7.1.8.");
         var architecture = GetHostArchitecture();
-        if (architecture != VirtualBoxCpuArchitecture.X86 && architecture != VirtualBoxCpuArchitecture.AMD64)
-            throw new NotSupportedException($"Host CPUID queries are not available for architecture '{architecture}'.");
+        if (architecture != VirtualBoxPlatformArchitecture.X86)
+            throw new NotSupportedException($"Host CPUID queries are not available for platform architecture '{architecture}'.");
 
         switch (_profile.InteropNamespace)
         {

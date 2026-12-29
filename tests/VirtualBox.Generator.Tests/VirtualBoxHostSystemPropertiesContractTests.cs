@@ -108,32 +108,39 @@ public sealed class VirtualBoxHostSystemPropertiesContractTests
         if (release == "6.1.4")
         {
             Assert.DoesNotContain("VirtVmsaveVmload", Enum.GetNames(processorFeature));
+        }
+        else
+        {
+            AssertEnumValue(processorFeature, "VirtVmsaveVmload", 6);
+            Assert.Equal(6, (int)VirtualBoxProcessorFeature.VirtVmsaveVmload);
+        }
+
+        if (release == "6.1.4" || release == "7.0.6")
+        {
             Assert.Null(host.GetMethod("Architecture"));
             Assert.Null(host.GetMethod("X86"));
             Assert.Null(host.GetMethod("IsExecutionEngineSupported"));
             return;
         }
 
-        AssertEnumValue(processorFeature, "VirtVmsaveVmload", 6);
-        Assert.Equal(6, (int)VirtualBoxProcessorFeature.VirtVmsaveVmload);
+        var platformArchitecture = host.Assembly.GetType(host.Namespace + ".PlatformArchitecture", throwOnError: true)!;
+        AssertMethodParameters(host, "Architecture", platformArchitecture.MakeByRefType());
+        AssertEnumValue(platformArchitecture, "None", 0);
+        AssertEnumValue(platformArchitecture, "x86", 1);
+        AssertEnumValue(platformArchitecture, "ARM", 2);
+        Assert.Equal(0, (int)VirtualBoxPlatformArchitecture.None);
+        Assert.Equal(1, (int)VirtualBoxPlatformArchitecture.X86);
+        Assert.Equal(2, (int)VirtualBoxPlatformArchitecture.ARM);
+
         var cpuArchitecture = host.Assembly.GetType(host.Namespace + ".CPUArchitecture", throwOnError: true)!;
-        AssertMethodParameters(host, "Architecture", cpuArchitecture.MakeByRefType());
         AssertEnumValue(cpuArchitecture, "Any", 0);
         AssertEnumValue(cpuArchitecture, "x86", 1);
         AssertEnumValue(cpuArchitecture, "AMD64", 2);
+        AssertEnumValue(cpuArchitecture, "ARMv8_32", 3);
+        AssertEnumValue(cpuArchitecture, "ARMv8_64", 4);
         Assert.Equal(0, (int)VirtualBoxCpuArchitecture.Any);
         Assert.Equal(1, (int)VirtualBoxCpuArchitecture.X86);
         Assert.Equal(2, (int)VirtualBoxCpuArchitecture.AMD64);
-
-        if (release == "7.0.6")
-        {
-            Assert.Null(host.GetMethod("X86"));
-            Assert.Null(host.GetMethod("IsExecutionEngineSupported"));
-            return;
-        }
-
-        AssertEnumValue(cpuArchitecture, "ARMv8_32", 3);
-        AssertEnumValue(cpuArchitecture, "ARMv8_64", 4);
         Assert.Equal(3, (int)VirtualBoxCpuArchitecture.ARMv8_32);
         Assert.Equal(4, (int)VirtualBoxCpuArchitecture.ARMv8_64);
         var executionEngine = host.Assembly.GetType(host.Namespace + ".VMExecutionEngine", throwOnError: true)!;

@@ -192,7 +192,7 @@ public sealed class VirtualBoxConnectionTests
         AssertTypedMethod(nameof(VirtualBoxConnection.GetHostProcessorDescription), typeof(string), typeof(uint));
         AssertTypedMethod(nameof(VirtualBoxConnection.GenerateHostMacAddress), typeof(string));
         AssertTypedMethod(nameof(VirtualBoxConnection.GetHostUtcTime), typeof(DateTimeOffset));
-        AssertTypedMethod(nameof(VirtualBoxConnection.GetHostArchitecture), typeof(VirtualBoxCpuArchitecture));
+        AssertTypedMethod(nameof(VirtualBoxConnection.GetHostArchitecture), typeof(VirtualBoxPlatformArchitecture));
         AssertTypedMethod(nameof(VirtualBoxConnection.GetHostProcessorCpuidLeaf), typeof(VirtualBoxHostCpuIdLeaf), typeof(uint), typeof(uint), typeof(uint));
         AssertTypedMethod(nameof(VirtualBoxConnection.IsHostExecutionEngineSupported), typeof(bool), typeof(VirtualBoxCpuArchitecture), typeof(VirtualBoxVmExecutionEngine));
     }

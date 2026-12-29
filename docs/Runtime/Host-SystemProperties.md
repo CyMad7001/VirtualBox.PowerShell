@@ -11,8 +11,8 @@ VirtualBoxConnection exposes release-neutral queries for host processor and plat
 | IsHostProcessorFeatureSupported(feature) | All supported releases | Boolean capability result |
 | GenerateHostMacAddress() | All supported releases | New VirtualBox-formatted MAC address string; does not change host configuration |
 | GetHostUtcTime() | All supported releases | DateTimeOffset converted from VirtualBox UTC milliseconds |
-| GetHostArchitecture() | 7.0.6+ | VirtualBoxCpuArchitecture |
-| GetHostProcessorCpuidLeaf(cpuId, leaf, subLeaf) | 7.1.8+ on x86/AMD64 | VirtualBoxHostCpuIdLeaf containing EAX, EBX, ECX and EDX |
+| GetHostArchitecture() | 7.1.8+ | VirtualBoxPlatformArchitecture |
+| GetHostProcessorCpuidLeaf(cpuId, leaf, subLeaf) | 7.1.8+ on X86 platform hosts | VirtualBoxHostCpuIdLeaf containing EAX, EBX, ECX and EDX |
 | IsHostExecutionEngineSupported(architecture, engine) | 7.1.8+ | Boolean support result |
 
 Processor IDs are passed through to VirtualBox; the server validates that the requested CPU is available. Processor speeds are reported in MHz. GetHostUtcTime converts the IHost.UTCTime millisecond value to DateTimeOffset.
@@ -20,9 +20,10 @@ Processor IDs are passed through to VirtualBox; the server validates that the re
 ## Version-aware enums
 
 - VirtualBoxProcessorFeature mirrors the IHost ProcessorFeature values. VirtVmsaveVmload is only present from 7.0.6; requesting it on 6.1.4 throws NotSupportedException.
-- VirtualBoxCpuArchitecture is available from 7.0.6. The 7.0.6 contract contains Any, X86 and AMD64; 7.1.8+ adds ARMv8_32 and ARMv8_64.
+- VirtualBoxPlatformArchitecture mirrors IHost.Architecture from 7.1.8+: None, X86 and ARM.
+- VirtualBoxCpuArchitecture is a separate 7.1.8+ enum used by IHost.IsExecutionEngineSupported: Any, X86, AMD64, ARMv8_32 and ARMv8_64.
 - VirtualBoxVmExecutionEngine mirrors the 7.1.8+ contract: NotSet, Default, HwVirt, NativeApi, Interpreter and Recompiler.
-- GetHostProcessorCpuidLeaf uses IHost.X86 and IHostX86.GetProcessorCPUIDLeaf. It is exposed only for the release families that publish IHost.X86 and is intended for x86/AMD64 hosts.
+- GetHostProcessorCpuidLeaf uses IHost.X86 and IHostX86.GetProcessorCPUIDLeaf. It is exposed only for the release families that publish IHost.X86 and is intended for hosts whose PlatformArchitecture is X86.
 
 ## PowerShell
 
