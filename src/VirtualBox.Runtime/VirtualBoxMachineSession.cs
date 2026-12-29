@@ -1726,9 +1726,9 @@ public sealed class VirtualBoxMachineSession : IDisposable
         Func<TGuestSession,IntPtr,IntPtr,IntPtr,IntPtr,(int Result,IntPtr Progress)> copy,
         string[] sources,string[] filters,string[] flags,string destination,string operation)
     {
-        using var sourceValues=ComSafeArrayMarshaller.CreateBStrArray(sources);
-        using var filterValues=ComSafeArrayMarshaller.CreateBStrArray(filters);
-        using var flagValues=ComSafeArrayMarshaller.CreateBStrArray(flags);
+        using var sourceValues=ComSafeArrayMarshaller.CreateBstrArray(sources);
+        using var filterValues=ComSafeArrayMarshaller.CreateBstrArray(filters);
+        using var flagValues=ComSafeArrayMarshaller.CreateBstrArray(flags);
         using var destinationValue=BStrHandle.Allocate(destination);
         var result=copy(session,sourceValues.DangerousGetHandle(),filterValues.DangerousGetHandle(),flagValues.DangerousGetHandle(),destinationValue.DangerousGetHandle());
         using var progress=AdoptGuestInterface<VirtualBox.Interop.V7_2_24.IProgress>(result.Result,result.Progress,operation);
