@@ -199,6 +199,10 @@ PowerShell exposes these operations as `Set-VBoxGuestEnvironmentVariable`, `Remo
 
 `VirtualBoxGuestSession.Files`, `.Directories`, and `.Processes` return read-only snapshots of the file, directory, and process handles currently owned by that managed session. Disposing a child handle removes it from subsequent snapshots; previously returned snapshots remain unchanged. These are managed-handle collections, not a live enumeration of objects opened by unrelated raw COM clients.
 
+## Enumerating guest processes
+
+`VirtualBoxGuestSession.GetProcessIds()` returns a point-in-time snapshot of process identifiers exposed by the VirtualBox `IGuestSession.Processes` SAFEARRAY property. It is distinct from the managed `Processes` property, which contains only process handles opened and owned by this `VirtualBoxGuestSession` instance. Use `GetProcess(processId)` to acquire an owned handle for a process returned by the snapshot. Processes may exit between enumeration and handle acquisition, so callers must handle the normal process-not-found race. The COM interface SAFEARRAY and each returned `IProcess` reference are released deterministically after PID extraction. The `Processes` property ABI is verified for VirtualBox 6.1.4, 7.0.6, 7.1.8 and 7.2.24.
+
 ## Guest temporary files
 
 `VirtualBoxGuestSession.CreateTemporaryFile(templateName, path, mode, secure)` creates a uniquely named file in an absolute guest directory. The template must contain at least one `X`; the first consecutive group is replaced with random alphanumeric characters. The default mode is decimal `384` (`0600`), and secure creation defaults to `true`. In secure mode the guest API ignores the mode and may reject guest OSes that cannot guarantee the requested security. The SDK reads the created file's guest filename and closes the creation handle before returning the path; call `OpenFile` or `OpenFileEx` if a live handle is needed. `New-VBoxGuestTemporaryFile` exposes the operation with `-WhatIf` and `-Confirm`.

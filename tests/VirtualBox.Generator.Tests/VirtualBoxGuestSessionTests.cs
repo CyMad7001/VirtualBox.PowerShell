@@ -40,6 +40,61 @@ public sealed class VirtualBoxGuestSessionTests
     {var method=typeof(VirtualBoxMachineSession).GetMethod(nameof(VirtualBoxMachineSession.CreateGuestSession));Assert.NotNull(method);Assert.Equal(typeof(VirtualBoxGuestSession),method!.ReturnType);Assert.Equal(4,method.GetParameters().Length);}
 
     [Fact]
+    public void AllSupportedReleaseContractsExposeGuestSessionProcessCollection()
+    {
+        AssertProcessCollection(typeof(VirtualBox.Interop.V6_1_4.IGuestSession));
+        AssertProcessCollection(typeof(VirtualBox.Interop.V7_0_6.IGuestSession));
+        AssertProcessCollection(typeof(VirtualBox.Interop.V7_1_8.IGuestSession));
+        AssertProcessCollection(typeof(VirtualBox.Interop.V7_2_24.IGuestSession));
+    }
+
+    private static void AssertProcessCollection(Type session)
+    {
+        var processes = session.GetMethod("Processes", new[] { typeof(IntPtr).MakeByRefType() });
+        Assert.NotNull(processes);
+        Assert.Equal(typeof(int), processes!.ReturnType);
+    }
+
+    [Fact]
+    public void GetProcessIdsReturnsImmutableSnapshotFromConfiguredAdapter()
+    {
+        var values = new List<uint> { 17, 23 };
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"),
+            getProcessIds: () => values);
+
+        var snapshot = session.GetProcessIds();
+        values.Add(42);
+
+        Assert.Equal(new uint[] { 17, 23 }, snapshot);
+        Assert.Throws<NotSupportedException>(() => ((IList<uint>)snapshot).Add(99));
+        Assert.Empty(session.Processes);
+        session.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => session.GetProcessIds());
+    }
+
+    [Fact]
+    public void GetProcessIdsRequiresConfiguredAdapterAndRejectsInvalidSnapshots()
+    {
+        var unsupported = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"));
+        Assert.Throws<NotSupportedException>(() => unsupported.GetProcessIds());
+        unsupported.Dispose();
+
+        var zero = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"),
+            getProcessIds: () => new uint[] { 0 });
+        Assert.Throws<InvalidOperationException>(() => zero.GetProcessIds());
+        zero.Dispose();
+
+        var duplicate = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"),
+            getProcessIds: () => new uint[] { 17, 17 });
+        Assert.Throws<InvalidOperationException>(() => duplicate.GetProcessIds());
+        duplicate.Dispose();
+    }
+
+    [Fact]
     public void GuestSessionDisposalClosesAndReleasesExactlyOnce()
     {
         var events=new List<string>();var lease=new DisposableProbe();
