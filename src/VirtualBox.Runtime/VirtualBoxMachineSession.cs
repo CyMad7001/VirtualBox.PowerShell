@@ -223,7 +223,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 (file,offset,origin)=>{var hr=file.Seek(offset,(VirtualBox.Interop.V6_1_4.FileSeekOrigin)(int)origin,out var position);return(hr,position);},
                 file=>{var hr=file.QuerySize(out var size);return(hr,size);},
                 (file,size)=>file.SetSize(size),
-                file=>new VirtualBoxGuestFileHandleInformation(
+                file=>new VirtualBoxGuestFileHandleSnapshot(
                     ReadGuestValue(()=>{var hr=file.Id(out var value);return(hr,value);},"IFile.Id"),
                     ReadGuestValue(()=>{var hr=file.InitialSize(out var value);return(hr,value);},"IFile.InitialSize"),
                     ReadGuestValue(()=>{var hr=file.Offset(out var value);return(hr,value);},"IFile.Offset"),
@@ -523,7 +523,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 (file,offset,origin)=>{var hr=file.Seek(offset,(VirtualBox.Interop.V7_0_6.FileSeekOrigin)(int)origin,out var position);return(hr,position);},
                 file=>{var hr=file.QuerySize(out var size);return(hr,size);},
                 (file,size)=>file.SetSize(size),
-                file=>new VirtualBoxGuestFileHandleInformation(
+                file=>new VirtualBoxGuestFileHandleSnapshot(
                     ReadGuestValue(()=>{var hr=file.Id(out var value);return(hr,value);},"IFile.Id"),
                     ReadGuestValue(()=>{var hr=file.InitialSize(out var value);return(hr,value);},"IFile.InitialSize"),
                     ReadGuestValue(()=>{var hr=file.Offset(out var value);return(hr,value);},"IFile.Offset"),
@@ -840,7 +840,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 (file,offset,origin)=>{var hr=file.Seek(offset,(VirtualBox.Interop.V7_1_8.FileSeekOrigin)(int)origin,out var position);return(hr,position);},
                 file=>{var hr=file.QuerySize(out var size);return(hr,size);},
                 (file,size)=>file.SetSize(size),
-                file=>new VirtualBoxGuestFileHandleInformation(
+                file=>new VirtualBoxGuestFileHandleSnapshot(
                     ReadGuestValue(()=>{var hr=file.Id(out var value);return(hr,value);},"IFile.Id"),
                     ReadGuestValue(()=>{var hr=file.InitialSize(out var value);return(hr,value);},"IFile.InitialSize"),
                     ReadGuestValue(()=>{var hr=file.Offset(out var value);return(hr,value);},"IFile.Offset"),
@@ -1158,7 +1158,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 (file,offset,origin)=>{var hr=file.Seek(offset,(VirtualBox.Interop.V7_2_24.FileSeekOrigin)(int)origin,out var position);return(hr,position);},
                 file=>{var hr=file.QuerySize(out var size);return(hr,size);},
                 (file,size)=>file.SetSize(size),
-                file=>new VirtualBoxGuestFileHandleInformation(
+                file=>new VirtualBoxGuestFileHandleSnapshot(
                     ReadGuestValue(()=>{var hr=file.Id(out var value);return(hr,value);},"IFile.Id"),
                     ReadGuestValue(()=>{var hr=file.InitialSize(out var value);return(hr,value);},"IFile.InitialSize"),
                     ReadGuestValue(()=>{var hr=file.Offset(out var value);return(hr,value);},"IFile.Offset"),
@@ -1440,7 +1440,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
         Action<TGuestSession,string[],string,VirtualBoxGuestFileCopyOptions>? copyFileSystemObjects = null,
         Action<TGuestSession,string,bool,string,uint>? setFileSystemObjectAcl = null,
         Func<TGuestSession,IReadOnlyCollection<VirtualBoxGuestSessionEventType>,VirtualBoxGuestSessionEventSubscription>? subscribeEvents = null,
-        Func<TGuestSession,IReadOnlyList<VirtualBoxGuestFileHandleInformation>>? getFileHandles = null,
+        Func<TGuestSession,IReadOnlyList<VirtualBoxGuestFileHandleSnapshot>>? getFileHandles = null,
         Func<TGuestSession,IReadOnlyList<string>>? getDirectoryNames = null) where TGuestSession:class
     {
         using var userValue=BStrHandle.Allocate(user);
@@ -1857,7 +1857,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
         Func<TFile,uint,uint,(int Result,IntPtr Data)> read,Func<TFile,IntPtr,uint,(int Result,uint Written)> write,
         Func<TFile,long,VirtualBoxGuestFileSeekOrigin,(int Result,long Position)> seek,
         Func<TFile,(int Result,long Size)> querySize,Func<TFile,long,int> setSize,
-        Func<TFile,VirtualBoxGuestFileHandleInformation> getInformation,
+        Func<TFile,VirtualBoxGuestFileHandleSnapshot> getInformation,
         Func<TFile,VirtualBoxGuestFileInformation> queryInfo,Func<TFile,IntPtr,uint,int> setAcl,
         Func<TFile,long,uint,uint,(int Result,IntPtr Data)> readAt,
         Func<TFile,long,IntPtr,uint,(int Result,uint Written)> writeAt,
@@ -2292,7 +2292,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
             (flags,timeout)=>{var value=waitForArray(process,flags,timeout);HResult.ThrowIfFailed(value.Result,"IProcess.WaitForArray");return (VirtualBoxGuestProcessWaitResult)value.Reason;});
     }
 
-    private static IReadOnlyList<VirtualBoxGuestFileHandleInformation> ReadGuestFileHandles<TGuestSession,TFile>(
+    private static IReadOnlyList<VirtualBoxGuestFileHandleSnapshot> ReadGuestFileHandles<TGuestSession,TFile>(
         TGuestSession session, Func<TGuestSession,(int Result,IntPtr Pointer)> getFiles,
         Func<TFile,(int Result,uint Id)> getId, Func<TFile,(int Result,IntPtr Filename)> getFilename) where TFile:class
     {
@@ -2302,7 +2302,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
         var files=ComSafeArrayMarshaller.ReadInterfaceArray<TFile>(array);
         try
         {
-            var snapshot=new List<VirtualBoxGuestFileHandleInformation>(files.Count);
+            var snapshot=new List<VirtualBoxGuestFileHandleSnapshot>(files.Count);
             var seen=new HashSet<uint>();
             foreach(var file in files)
             {
@@ -2310,7 +2310,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 if(id.Id==0) throw new InvalidOperationException("VirtualBox returned a zero guest file identifier.");
                 if(!seen.Add(id.Id)) throw new InvalidOperationException($"VirtualBox returned duplicate guest file identifier {id.Id}.");
                 var filename=getFilename(file);
-                snapshot.Add(new VirtualBoxGuestFileHandleInformation(id.Id,ReadGuestBStr(()=>filename,"IFile.Filename")));
+                snapshot.Add(new VirtualBoxGuestFileHandleSnapshot(id.Id,ReadGuestBStr(()=>filename,"IFile.Filename")));
             }
             return Array.AsReadOnly(snapshot.ToArray());
         }

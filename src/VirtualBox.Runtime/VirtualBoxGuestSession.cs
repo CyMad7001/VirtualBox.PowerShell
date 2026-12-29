@@ -36,7 +36,7 @@ public sealed class VirtualBoxGuestSession : IDisposable
     private readonly Action<string[], string, VirtualBoxGuestFileCopyOptions>? _copyFileSystemObjects;
     private readonly Action<string, bool, string, uint>? _setFileSystemObjectAcl;
     private readonly Func<IReadOnlyList<uint>>? _getProcessIds;
-    private readonly Func<IReadOnlyList<VirtualBoxGuestFileHandleInformation>>? _getFileHandles;
+    private readonly Func<IReadOnlyList<VirtualBoxGuestFileHandleSnapshot>>? _getFileHandles;
     private readonly Func<IReadOnlyList<string>>? _getDirectoryNames;
     private readonly Func<IReadOnlyCollection<VirtualBoxGuestSessionEventType>, VirtualBoxGuestSessionEventSubscription>? _subscribeEvents;
     private readonly Func<string, bool, VirtualBoxGuestFileInformation>? _getFileInformation;
@@ -130,7 +130,7 @@ public sealed class VirtualBoxGuestSession : IDisposable
          Action<string[], string, VirtualBoxGuestFileCopyOptions>? copyFileSystemObjects = null,
          Action<string, bool, string, uint>? setFileSystemObjectAcl = null,
          Func<IReadOnlyList<uint>>? getProcessIds = null,
-         Func<IReadOnlyList<VirtualBoxGuestFileHandleInformation>>? getFileHandles = null,
+         Func<IReadOnlyList<VirtualBoxGuestFileHandleSnapshot>>? getFileHandles = null,
          Func<IReadOnlyList<string>>? getDirectoryNames = null,
          Func<IReadOnlyCollection<VirtualBoxGuestSessionEventType>, VirtualBoxGuestSessionEventSubscription>? subscribeEvents = null)
     {
@@ -532,7 +532,7 @@ public sealed class VirtualBoxGuestSession : IDisposable
 
     /// <summary>Gets an immutable snapshot of file handles currently reported by the remote guest session.</summary>
     /// <remarks>This is the remote COM collection, not the locally owned <see cref="Files"/> collection.</remarks>
-    public IReadOnlyList<VirtualBoxGuestFileHandleInformation> GetFileHandles()
+    public IReadOnlyList<VirtualBoxGuestFileHandleSnapshot> GetFileHandles()
     {
         lock (_sync)
         {

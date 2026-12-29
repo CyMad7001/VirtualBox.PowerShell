@@ -1072,7 +1072,7 @@ public sealed class VirtualBoxGuestSessionTests
     [Fact]
     public void GuestFileHandleInformationIsImmutableAndReturnedByHandle()
     {
-        var information = new VirtualBoxGuestFileHandleInformation(7, 128, 16, VirtualBoxGuestFileStatus.Open,
+        var information = new VirtualBoxGuestFileHandleSnapshot(7, 128, 16, VirtualBoxGuestFileStatus.Open,
             "/tmp/data.bin", 420, VirtualBoxGuestFileOpenAction.OpenExisting, VirtualBoxGuestFileAccessMode.ReadWrite);
         var objectInformation = new VirtualBoxGuestFileInformation("data.bin", VirtualBoxGuestFileSystemObjectType.File,
             "-rw-r--r--", 128, 4096, 1, 2, 3, 4, 1000, "user", 1000, "group", 5, 6, 1, 0, 7, 0);
@@ -1088,7 +1088,7 @@ public sealed class VirtualBoxGuestSessionTests
         Assert.Equal(7u, information.Id); Assert.Equal(128L, information.InitialSize);
         Assert.Equal(16L, information.Offset); Assert.Equal(VirtualBoxGuestFileStatus.Open, information.Status);
         Assert.Equal("/tmp/data.bin", information.FileName); Assert.Equal(420u, information.CreationMode);
-        Assert.All(typeof(VirtualBoxGuestFileHandleInformation).GetProperties(), property => Assert.False(property.CanWrite));
+        Assert.All(typeof(VirtualBoxGuestFileHandleSnapshot).GetProperties(), property => Assert.False(property.CanWrite));
         file.Dispose();
         Assert.Throws<ObjectDisposedException>(() => file.GetInformation());
         Assert.Throws<ObjectDisposedException>(() => file.QueryInfo());
@@ -1764,10 +1764,10 @@ public sealed class VirtualBoxGuestSessionTests
     [Fact]
     public void RemoteGuestFileAndDirectoryCollectionsReturnImmutableSnapshots()
     {
-        var files = new List<VirtualBoxGuestFileHandleInformation>
+        var files = new List<VirtualBoxGuestFileHandleSnapshot>
         {
-            new VirtualBoxGuestFileHandleInformation(11, "/tmp/a.txt"),
-            new VirtualBoxGuestFileHandleInformation(12, "/tmp/b.txt")
+            new VirtualBoxGuestFileHandleSnapshot(11, "/tmp/a.txt"),
+            new VirtualBoxGuestFileHandleSnapshot(12, "/tmp/b.txt")
         };
         var directories = new List<string> { "/tmp", "/var/log" };
         var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
@@ -1781,9 +1781,9 @@ public sealed class VirtualBoxGuestSessionTests
         Assert.Equal(new uint[] { 11, 12 }, fileSnapshot.Select(item => item.Id));
         Assert.Equal(new[] { "/tmp/a.txt", "/tmp/b.txt" }, fileSnapshot.Select(item => item.Filename));
         Assert.Equal(new[] { "/tmp", "/var/log" }, directorySnapshot);
-        Assert.Throws<NotSupportedException>(() => ((IList<VirtualBoxGuestFileHandleInformation>)fileSnapshot).Clear());
+        Assert.Throws<NotSupportedException>(() => ((IList<VirtualBoxGuestFileHandleSnapshot>)fileSnapshot).Clear());
         Assert.Throws<NotSupportedException>(() => ((IList<string>)directorySnapshot).Add("/etc"));
-        Assert.All(typeof(VirtualBoxGuestFileHandleInformation).GetProperties(), property => Assert.False(property.CanWrite));
+        Assert.All(typeof(VirtualBoxGuestFileHandleSnapshot).GetProperties(), property => Assert.False(property.CanWrite));
         Assert.Empty(session.Files); Assert.Empty(session.Directories);
         session.Dispose();
         Assert.Throws<ObjectDisposedException>(() => session.GetFileHandles());
@@ -1801,7 +1801,7 @@ public sealed class VirtualBoxGuestSessionTests
 
         var zero = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
             () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"),
-            getFileHandles: () => new[] { new VirtualBoxGuestFileHandleInformation(1, "/a"), new VirtualBoxGuestFileHandleInformation(1, "/b") });
+            getFileHandles: () => new[] { new VirtualBoxGuestFileHandleSnapshot(1, "/a"), new VirtualBoxGuestFileHandleSnapshot(1, "/b") });
         Assert.Throws<InvalidOperationException>(() => zero.GetFileHandles()); zero.Dispose();
 
         var empty = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
