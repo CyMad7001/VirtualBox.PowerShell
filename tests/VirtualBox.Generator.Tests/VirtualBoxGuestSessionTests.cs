@@ -932,6 +932,26 @@ public sealed class VirtualBoxGuestSessionTests
     }
 
     [Fact]
+    public void GuestSessionChildCollectionsReturnOwnedHandleSnapshots()
+    {
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"),
+            openFile: (path, access, action, sharing, mode) => new VirtualBoxGuestFile(new DisposableProbe(), () => { },
+                (_, _) => Array.Empty<byte>(), (_, _) => 0, (_, _) => 0, () => 0, _ => { }));
+        var file = session.OpenFile("/tmp/owned-file");
+        var snapshot = session.Files;
+        Assert.Single(snapshot); Assert.Same(file, snapshot[0]);
+        Assert.Empty(session.Directories); Assert.Empty(session.Processes);
+        file.Dispose();
+        Assert.Empty(session.Files);
+        Assert.Single(snapshot);
+        session.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => session.Files);
+        Assert.Throws<ObjectDisposedException>(() => session.Directories);
+        Assert.Throws<ObjectDisposedException>(() => session.Processes);
+    }
+
+    [Fact]
     public void GuestSessionOpenFileExForwardsSharingAndTracksTheReturnedHandle()
     {
         var lease = new DisposableProbe();

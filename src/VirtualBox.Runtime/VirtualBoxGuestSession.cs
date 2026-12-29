@@ -191,6 +191,24 @@ public sealed class VirtualBoxGuestSession : IDisposable
     }
 
     /// <summary>Gets or sets the current working directory used by guest-session filesystem operations.</summary>
+    /// <summary>Gets a snapshot of guest-file handles currently owned by this managed session.</summary>
+    public IReadOnlyList<VirtualBoxGuestFile> Files
+    {
+        get { lock (_sync) { ThrowIfDisposed(); return _files.ToArray(); } }
+    }
+
+    /// <summary>Gets a snapshot of guest-directory handles currently owned by this managed session.</summary>
+    public IReadOnlyList<VirtualBoxGuestDirectory> Directories
+    {
+        get { lock (_sync) { ThrowIfDisposed(); return _directories.ToArray(); } }
+    }
+
+    /// <summary>Gets a snapshot of guest-process handles currently owned by this managed session.</summary>
+    public IReadOnlyList<VirtualBoxGuestProcess> Processes
+    {
+        get { lock (_sync) { ThrowIfDisposed(); return _processes.ToArray(); } }
+    }
+
     public string CurrentDirectory
     {
         get { lock (_sync) { ThrowIfDisposed(); return (_getCurrentDirectory ?? throw new NotSupportedException("Guest current-directory queries are unavailable for this session."))(); } }

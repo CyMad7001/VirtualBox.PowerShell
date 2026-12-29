@@ -169,6 +169,10 @@ PowerShell exposes these operations as `Set-VBoxGuestEnvironmentVariable`, `Remo
 
 
 
+## Managed session child collections
+
+`VirtualBoxGuestSession.Files`, `.Directories`, and `.Processes` return read-only snapshots of the file, directory, and process handles currently owned by that managed session. Disposing a child handle removes it from subsequent snapshots; previously returned snapshots remain unchanged. These are managed-handle collections, not a live enumeration of objects opened by unrelated raw COM clients.
+
 ## Guest temporary files
 
 `VirtualBoxGuestSession.CreateTemporaryFile(templateName, path, mode, secure)` creates a uniquely named file in an absolute guest directory. The template must contain at least one `X`; the first consecutive group is replaced with random alphanumeric characters. The default mode is decimal `384` (`0600`), and secure creation defaults to `true`. In secure mode the guest API ignores the mode and may reject guest OSes that cannot guarantee the requested security. The SDK reads the created file's guest filename and closes the creation handle before returning the path; call `OpenFile` or `OpenFileEx` if a live handle is needed. `New-VBoxGuestTemporaryFile` exposes the operation with `-WhatIf` and `-Confirm`.
