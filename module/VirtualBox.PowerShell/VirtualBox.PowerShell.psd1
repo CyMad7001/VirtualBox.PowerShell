@@ -166,6 +166,7 @@
         'Wait-VBoxGuestSessionAny',
         'Get-VBoxGuestDirectoryEntry',
         'Get-VBoxGuestFileInformation',
+        'Get-VBoxGuestFileSystemInformation',
         'Get-VBoxGuestSymbolicLinkTarget',
         'New-VBoxGuestSymbolicLink',
         'New-VBoxGuestTemporaryDirectory',

@@ -419,6 +419,91 @@ public sealed class VirtualBoxGuestSessionTests
 
 
     [Fact]
+    public void GuestSessionFileSystemInformationReturnsSnapshotAndValidatesLifetime()
+    {
+        string? capturedPath = null;
+        var expected = new VirtualBoxGuestFileSystemInformation(1024, 4096, 512, 512, 123,
+            isRemote: false, isCaseSensitive: true, isReadOnly: false, isCompressed: false,
+            supportsFileCompression: true, maxComponent: 255, fileSystemType: "ext4", label: "rootfs", mountPoint: "/");
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"),
+            getFileSystemInformation: path => { capturedPath = path; return expected; });
+
+        Assert.Same(expected, session.GetFileSystemInformation("/var/log"));
+        Assert.Equal("/var/log", capturedPath);
+        Assert.Equal(1024L, expected.FreeSize);
+        Assert.Equal(4096L, expected.TotalSize);
+        Assert.Equal(512u, expected.BlockSize);
+        Assert.Equal(512u, expected.SectorSize);
+        Assert.Equal(123u, expected.SerialNumber);
+        Assert.False(expected.IsRemote);
+        Assert.True(expected.IsCaseSensitive);
+        Assert.False(expected.IsReadOnly);
+        Assert.False(expected.IsCompressed);
+        Assert.True(expected.SupportsFileCompression);
+        Assert.Equal(255u, expected.MaxComponent);
+        Assert.Equal("ext4", expected.FileSystemType);
+        Assert.Equal("rootfs", expected.Label);
+        Assert.Equal("/", expected.MountPoint);
+
+        session.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => session.GetFileSystemInformation("/var/log"));
+    }
+
+    [Fact]
+    public void GuestSessionFileSystemInformationValidatesPathAndCapability()
+    {
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"));
+        Assert.Throws<ArgumentException>(() => session.GetFileSystemInformation(" "));
+        Assert.Throws<NotSupportedException>(() => session.GetFileSystemInformation("/"));
+        session.Dispose();
+    }
+
+    [Fact]
+    public void GuestSessionFileSystemInformationPropagatesQueryFailures()
+    {
+        var expected = new System.Runtime.InteropServices.COMException("Guest filesystem query failed.", unchecked((int)0x80004005));
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"),
+            getFileSystemInformation: _ => throw expected);
+        Assert.Same(expected, Assert.Throws<System.Runtime.InteropServices.COMException>(() => session.GetFileSystemInformation("/")));
+        session.Dispose();
+    }
+
+    [Fact]
+    public void FsQueryInfoIsVersionGatedAndUsesTheInheritedFilesystemInfoContract()
+    {
+        Assert.Null(typeof(VirtualBox.Interop.V6_1_4.IGuestSession).GetMethod("FsQueryInfo"));
+        AssertGuestFileSystemInformation(typeof(VirtualBox.Interop.V7_0_6.IGuestSession),
+            typeof(VirtualBox.Interop.V7_0_6.IGuestFsInfo), typeof(VirtualBox.Interop.V7_0_6.IFsInfo));
+        AssertGuestFileSystemInformation(typeof(VirtualBox.Interop.V7_1_8.IGuestSession),
+            typeof(VirtualBox.Interop.V7_1_8.IGuestFsInfo), typeof(VirtualBox.Interop.V7_1_8.IFsInfo));
+        AssertGuestFileSystemInformation(typeof(VirtualBox.Interop.V7_2_24.IGuestSession),
+            typeof(VirtualBox.Interop.V7_2_24.IGuestFsInfo), typeof(VirtualBox.Interop.V7_2_24.IFsInfo));
+    }
+
+    private static void AssertGuestFileSystemInformation(Type session, Type guestFsInfo, Type fsInfo)
+    {
+        AssertComMethod(session, "FsQueryInfo", typeof(IntPtr), typeof(IntPtr).MakeByRefType());
+        Assert.True(guestFsInfo.GetInterfaces().Contains(fsInfo));
+        AssertComMethod(fsInfo, "FreeSize", typeof(long).MakeByRefType());
+        AssertComMethod(fsInfo, "TotalSize", typeof(long).MakeByRefType());
+        AssertComMethod(fsInfo, "BlockSize", typeof(uint).MakeByRefType());
+        AssertComMethod(fsInfo, "SectorSize", typeof(uint).MakeByRefType());
+        AssertComMethod(fsInfo, "SerialNumber", typeof(uint).MakeByRefType());
+        AssertComMethod(fsInfo, "IsRemote", typeof(int).MakeByRefType());
+        AssertComMethod(fsInfo, "IsCaseSensitive", typeof(int).MakeByRefType());
+        AssertComMethod(fsInfo, "IsReadOnly", typeof(int).MakeByRefType());
+        AssertComMethod(fsInfo, "IsCompressed", typeof(int).MakeByRefType());
+        AssertComMethod(fsInfo, "SupportsFileCompression", typeof(int).MakeByRefType());
+        AssertComMethod(fsInfo, "MaxComponent", typeof(uint).MakeByRefType());
+        AssertComMethod(fsInfo, "Type", typeof(IntPtr).MakeByRefType());
+        AssertComMethod(fsInfo, "Label", typeof(IntPtr).MakeByRefType());
+        AssertComMethod(fsInfo, "MountPoint", typeof(IntPtr).MakeByRefType());
+    }
+
+    [Fact]
     public void AllSupportedReleaseContractsExposeGuestDirectoryEnumeration()
     {
         AssertGuestDirectory(typeof(VirtualBox.Interop.V6_1_4.IGuestSession), typeof(VirtualBox.Interop.V6_1_4.IGuestDirectory), typeof(VirtualBox.Interop.V6_1_4.IDirectory), typeof(VirtualBox.Interop.V6_1_4.IFsObjInfo));

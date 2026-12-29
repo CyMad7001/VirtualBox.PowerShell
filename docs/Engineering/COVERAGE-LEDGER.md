@@ -37,6 +37,8 @@ Real installed-runtime CI targets: 6.1.50, 7.0.20, 7.1.8 and 7.2.24.
 | PowerShell command surface | Partial | Module packaging and 5.1/7 smoke tests; network adapter get/set and property cmdlets; NAT engine get/set and TCP/UDP redirect add/remove cmdlets with WhatIf/Confirm; Set-VBoxMachine accepts -VRAMSize, Get-VBoxMachineSummary projects VRAMSizeMB, and PowerShell smoke tests assert both surfaces | Add commands for remaining completed managed vertical slices (medium backing-storage and destructive merge operations now exposed) |
 | Complete Main API projection | Discovered | Catalog is broader than managed wrappers | Track every XIDL member and publish measured coverage only |
 
+| Guest control sessions, files, directories and processes | Partial | Authenticated guest sessions and owned child handles; process creation flags, typed status and stream I/O; guest file/directory handles, sequential and offset I/O, metadata, path operations, symbolic links and environment changes; guest-to-guest and host/guest file/directory transfers; FsQueryInfo/IGuestFsInfo snapshots are implemented and ABI-tested for VirtualBox 7.0.6, 7.1.8 and 7.2.24 (not present in 6.1.4); module smoke tests cover Windows PowerShell 5.1 and PowerShell 7 | Implement FsObjRemoveArray, FsObjMoveArray, FsObjCopyArray and FsObjSetACL; continue the member-level guest collection/event audit and installed-runtime guest-control coverage |
+
 ## Required evidence before changing a row to Implemented
 
 - Public managed API and any intended PowerShell command exist.

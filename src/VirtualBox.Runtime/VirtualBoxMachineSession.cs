@@ -658,7 +658,24 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     ReadGuestValue(()=>{var hr=info.HardLinks(out var v);return(hr,v);},"IFsObjInfo.HardLinks"),
                     ReadGuestValue(()=>{var hr=info.DeviceNumber(out var v);return(hr,v);},"IFsObjInfo.DeviceNumber"),
                     ReadGuestValue(()=>{var hr=info.GenerationId(out var v);return(hr,v);},"IFsObjInfo.GenerationId"),
-                    ReadGuestValue(()=>{var hr=info.UserFlags(out var v);return(hr,v);},"IFsObjInfo.UserFlags"))));
+                    ReadGuestValue(()=>{var hr=info.UserFlags(out var v);return(hr,v);},"IFsObjInfo.UserFlags"))),
+            getFileSystemInformation: (s,path)=>ExecuteGuestFileSystemInformation<VirtualBox.Interop.V7_0_6.IGuestSession,VirtualBox.Interop.V7_0_6.IGuestFsInfo>(s,
+                (session,p)=>{var hr=session.FsQueryInfo(p,out var info);return(hr,info);},path,
+                info=>new VirtualBoxGuestFileSystemInformation(
+                    ReadGuestValue(()=>{var hr=info.FreeSize(out var value);return(hr,value);},"IFsInfo.FreeSize"),
+                    ReadGuestValue(()=>{var hr=info.TotalSize(out var value);return(hr,value);},"IFsInfo.TotalSize"),
+                    ReadGuestValue(()=>{var hr=info.BlockSize(out var value);return(hr,value);},"IFsInfo.BlockSize"),
+                    ReadGuestValue(()=>{var hr=info.SectorSize(out var value);return(hr,value);},"IFsInfo.SectorSize"),
+                    ReadGuestValue(()=>{var hr=info.SerialNumber(out var value);return(hr,value);},"IFsInfo.SerialNumber"),
+                    ReadGuestValue(()=>{var hr=info.IsRemote(out var value);return(hr,value);},"IFsInfo.IsRemote")!=0,
+                    ReadGuestValue(()=>{var hr=info.IsCaseSensitive(out var value);return(hr,value);},"IFsInfo.IsCaseSensitive")!=0,
+                    ReadGuestValue(()=>{var hr=info.IsReadOnly(out var value);return(hr,value);},"IFsInfo.IsReadOnly")!=0,
+                    ReadGuestValue(()=>{var hr=info.IsCompressed(out var value);return(hr,value);},"IFsInfo.IsCompressed")!=0,
+                    ReadGuestValue(()=>{var hr=info.SupportsFileCompression(out var value);return(hr,value);},"IFsInfo.SupportsFileCompression")!=0,
+                    ReadGuestValue(()=>{var hr=info.MaxComponent(out var value);return(hr,value);},"IFsInfo.MaxComponent"),
+                    ReadGuestBStr(()=>{var hr=info.Type(out var value);return(hr,value);},"IFsInfo.Type"),
+                    ReadGuestBStr(()=>{var hr=info.Label(out var value);return(hr,value);},"IFsInfo.Label"),
+                    ReadGuestBStr(()=>{var hr=info.MountPoint(out var value);return(hr,value);},"IFsInfo.MountPoint"))));
 
     private static VirtualBoxGuestSession CreateGuestSession(VirtualBox.Interop.V7_1_8.IGuest guest,string user,string password,string domain,string name) =>
         CreateGuestSessionCore<VirtualBox.Interop.V7_1_8.IGuest,VirtualBox.Interop.V7_1_8.IGuestSession>(guest,user,password,domain,name,
@@ -928,7 +945,24 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     ReadGuestValue(()=>{var hr=info.HardLinks(out var v);return(hr,v);},"IFsObjInfo.HardLinks"),
                     ReadGuestValue(()=>{var hr=info.DeviceNumber(out var v);return(hr,v);},"IFsObjInfo.DeviceNumber"),
                     ReadGuestValue(()=>{var hr=info.GenerationId(out var v);return(hr,v);},"IFsObjInfo.GenerationId"),
-                    ReadGuestValue(()=>{var hr=info.UserFlags(out var v);return(hr,v);},"IFsObjInfo.UserFlags"))));
+                    ReadGuestValue(()=>{var hr=info.UserFlags(out var v);return(hr,v);},"IFsObjInfo.UserFlags"))),
+            getFileSystemInformation: (s,path)=>ExecuteGuestFileSystemInformation<VirtualBox.Interop.V7_1_8.IGuestSession,VirtualBox.Interop.V7_1_8.IGuestFsInfo>(s,
+                (session,p)=>{var hr=session.FsQueryInfo(p,out var info);return(hr,info);},path,
+                info=>new VirtualBoxGuestFileSystemInformation(
+                    ReadGuestValue(()=>{var hr=info.FreeSize(out var value);return(hr,value);},"IFsInfo.FreeSize"),
+                    ReadGuestValue(()=>{var hr=info.TotalSize(out var value);return(hr,value);},"IFsInfo.TotalSize"),
+                    ReadGuestValue(()=>{var hr=info.BlockSize(out var value);return(hr,value);},"IFsInfo.BlockSize"),
+                    ReadGuestValue(()=>{var hr=info.SectorSize(out var value);return(hr,value);},"IFsInfo.SectorSize"),
+                    ReadGuestValue(()=>{var hr=info.SerialNumber(out var value);return(hr,value);},"IFsInfo.SerialNumber"),
+                    ReadGuestValue(()=>{var hr=info.IsRemote(out var value);return(hr,value);},"IFsInfo.IsRemote")!=0,
+                    ReadGuestValue(()=>{var hr=info.IsCaseSensitive(out var value);return(hr,value);},"IFsInfo.IsCaseSensitive")!=0,
+                    ReadGuestValue(()=>{var hr=info.IsReadOnly(out var value);return(hr,value);},"IFsInfo.IsReadOnly")!=0,
+                    ReadGuestValue(()=>{var hr=info.IsCompressed(out var value);return(hr,value);},"IFsInfo.IsCompressed")!=0,
+                    ReadGuestValue(()=>{var hr=info.SupportsFileCompression(out var value);return(hr,value);},"IFsInfo.SupportsFileCompression")!=0,
+                    ReadGuestValue(()=>{var hr=info.MaxComponent(out var value);return(hr,value);},"IFsInfo.MaxComponent"),
+                    ReadGuestBStr(()=>{var hr=info.Type(out var value);return(hr,value);},"IFsInfo.Type"),
+                    ReadGuestBStr(()=>{var hr=info.Label(out var value);return(hr,value);},"IFsInfo.Label"),
+                    ReadGuestBStr(()=>{var hr=info.MountPoint(out var value);return(hr,value);},"IFsInfo.MountPoint"))));
 
     private static VirtualBoxGuestSession CreateGuestSession(VirtualBox.Interop.V7_2_24.IGuest guest,string user,string password,string domain,string name) =>
         CreateGuestSessionCore<VirtualBox.Interop.V7_2_24.IGuest,VirtualBox.Interop.V7_2_24.IGuestSession>(guest,user,password,domain,name,
@@ -1198,7 +1232,24 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     ReadGuestValue(()=>{var hr=info.HardLinks(out var v);return(hr,v);},"IFsObjInfo.HardLinks"),
                     ReadGuestValue(()=>{var hr=info.DeviceNumber(out var v);return(hr,v);},"IFsObjInfo.DeviceNumber"),
                     ReadGuestValue(()=>{var hr=info.GenerationId(out var v);return(hr,v);},"IFsObjInfo.GenerationId"),
-                    ReadGuestValue(()=>{var hr=info.UserFlags(out var v);return(hr,v);},"IFsObjInfo.UserFlags"))));
+                    ReadGuestValue(()=>{var hr=info.UserFlags(out var v);return(hr,v);},"IFsObjInfo.UserFlags"))),
+            getFileSystemInformation: (s,path)=>ExecuteGuestFileSystemInformation<VirtualBox.Interop.V7_2_24.IGuestSession,VirtualBox.Interop.V7_2_24.IGuestFsInfo>(s,
+                (session,p)=>{var hr=session.FsQueryInfo(p,out var info);return(hr,info);},path,
+                info=>new VirtualBoxGuestFileSystemInformation(
+                    ReadGuestValue(()=>{var hr=info.FreeSize(out var value);return(hr,value);},"IFsInfo.FreeSize"),
+                    ReadGuestValue(()=>{var hr=info.TotalSize(out var value);return(hr,value);},"IFsInfo.TotalSize"),
+                    ReadGuestValue(()=>{var hr=info.BlockSize(out var value);return(hr,value);},"IFsInfo.BlockSize"),
+                    ReadGuestValue(()=>{var hr=info.SectorSize(out var value);return(hr,value);},"IFsInfo.SectorSize"),
+                    ReadGuestValue(()=>{var hr=info.SerialNumber(out var value);return(hr,value);},"IFsInfo.SerialNumber"),
+                    ReadGuestValue(()=>{var hr=info.IsRemote(out var value);return(hr,value);},"IFsInfo.IsRemote")!=0,
+                    ReadGuestValue(()=>{var hr=info.IsCaseSensitive(out var value);return(hr,value);},"IFsInfo.IsCaseSensitive")!=0,
+                    ReadGuestValue(()=>{var hr=info.IsReadOnly(out var value);return(hr,value);},"IFsInfo.IsReadOnly")!=0,
+                    ReadGuestValue(()=>{var hr=info.IsCompressed(out var value);return(hr,value);},"IFsInfo.IsCompressed")!=0,
+                    ReadGuestValue(()=>{var hr=info.SupportsFileCompression(out var value);return(hr,value);},"IFsInfo.SupportsFileCompression")!=0,
+                    ReadGuestValue(()=>{var hr=info.MaxComponent(out var value);return(hr,value);},"IFsInfo.MaxComponent"),
+                    ReadGuestBStr(()=>{var hr=info.Type(out var value);return(hr,value);},"IFsInfo.Type"),
+                    ReadGuestBStr(()=>{var hr=info.Label(out var value);return(hr,value);},"IFsInfo.Label"),
+                    ReadGuestBStr(()=>{var hr=info.MountPoint(out var value);return(hr,value);},"IFsInfo.MountPoint"))));
 
     private static VirtualBoxGuestSession CreateGuestSessionCore<TGuest,TGuestSession>(TGuest guest,string user,string password,string domain,string name,
         Func<TGuest,IntPtr,IntPtr,IntPtr,IntPtr,(int Result,IntPtr Pointer)> create,Func<TGuestSession,int> close,
@@ -1257,7 +1308,8 @@ public sealed class VirtualBoxMachineSession : IDisposable
         Action<TGuestSession,string,string,VirtualBoxGuestDirectoryCopyOptions>? copyDirectoryToGuest = null,
         Action<TGuestSession,string[],string[],string[],string>? copyFromGuest = null,
         Action<TGuestSession,string[],string[],string[],string>? copyToGuest = null,
-        Func<TGuestSession,string,uint,string,bool,string>? createTemporaryFile = null) where TGuestSession:class
+        Func<TGuestSession,string,uint,string,bool,string>? createTemporaryFile = null,
+        Func<TGuestSession,string,VirtualBoxGuestFileSystemInformation>? getFileSystemInformation = null) where TGuestSession:class
     {
         using var userValue=BStrHandle.Allocate(user);
         using var passwordValue=BStrHandle.Allocate(password);
@@ -1320,7 +1372,8 @@ public sealed class VirtualBoxMachineSession : IDisposable
              copyDirectoryToGuest: copyDirectoryToGuest is null ? null : (hostPath,guestPath,options)=>copyDirectoryToGuest(session.Value,hostPath,guestPath,options),
              copyFromGuest: copyFromGuest is null ? null : (sources,filters,flags,destination)=>copyFromGuest(session.Value,sources,filters,flags,destination),
              copyToGuest: copyToGuest is null ? null : (sources,filters,flags,destination)=>copyToGuest(session.Value,sources,filters,flags,destination),
-             createTemporaryFile: createTemporaryFile is null ? null : (templateName,mode,path,secure)=>createTemporaryFile(session.Value,templateName,mode,path,secure));
+             createTemporaryFile: createTemporaryFile is null ? null : (templateName,mode,path,secure)=>createTemporaryFile(session.Value,templateName,mode,path,secure),
+             getFileSystemInformation: getFileSystemInformation is null ? null : path=>getFileSystemInformation(session.Value,path));
     }
 
     private static VirtualBoxGuestFileInformation ExecuteGuestFileInformation<TGuestSession,TInfo>(TGuestSession session,
@@ -1330,6 +1383,16 @@ public sealed class VirtualBoxMachineSession : IDisposable
         using var pathValue=BStrHandle.Allocate(path);
         var result=query(session,pathValue.DangerousGetHandle(),followSymlinks?1:0);
         using var info=AdoptGuestInterface<TInfo>(result.Result,result.Pointer,"IGuestSession.FsObjQueryInfo");
+        return create(info.Value);
+    }
+
+    private static VirtualBoxGuestFileSystemInformation ExecuteGuestFileSystemInformation<TGuestSession,TInfo>(TGuestSession session,
+        Func<TGuestSession,IntPtr,(int Result,IntPtr Pointer)> query,string path,
+        Func<TInfo,VirtualBoxGuestFileSystemInformation> create) where TInfo:class
+    {
+        using var pathValue=BStrHandle.Allocate(path);
+        var result=query(session,pathValue.DangerousGetHandle());
+        using var info=AdoptGuestInterface<TInfo>(result.Result,result.Pointer,"IGuestSession.FsQueryInfo");
         return create(info.Value);
     }
 

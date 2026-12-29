@@ -18,6 +18,7 @@ public sealed class VirtualBoxGuestSession : IDisposable
     private readonly Func<string, bool>? _directoryExists;
     private readonly Func<string, long>? _getFileSize;
     private readonly Func<string, long>? _getFreeSpace;
+    private readonly Func<string, VirtualBoxGuestFileSystemInformation>? _getFileSystemInformation;
     private readonly Func<string, string[], string?, uint, VirtualBoxGuestProcess>? _startProcess;
     private readonly Func<string, string[], string?, uint, VirtualBoxGuestProcessOutputOptions, string[], VirtualBoxGuestProcessCreationOptions, VirtualBoxGuestProcess>? _startProcessWithOptions;
     private readonly Func<string, string[], string?, uint, VirtualBoxGuestProcessOutputOptions, string[], VirtualBoxGuestProcessCreationOptions, long[], VirtualBoxGuestProcess>? _startProcessEx;
@@ -113,7 +114,8 @@ public sealed class VirtualBoxGuestSession : IDisposable
          Func<string, uint, string, bool, string>? createTemporaryFile = null,
          Func<string, string[], string?, uint, VirtualBoxGuestProcessOutputOptions, string[], VirtualBoxGuestProcessCreationOptions, long[], VirtualBoxGuestProcess>? startProcessEx = null,
          Action<string[], string[], string[], string>? copyFromGuest = null,
-         Action<string[], string[], string[], string>? copyToGuest = null)
+         Action<string[], string[], string[], string>? copyToGuest = null,
+         Func<string, VirtualBoxGuestFileSystemInformation>? getFileSystemInformation = null)
     {
         _lease = lease ?? throw new ArgumentNullException(nameof(lease));
         _close = close ?? throw new ArgumentNullException(nameof(close));
@@ -171,6 +173,7 @@ public sealed class VirtualBoxGuestSession : IDisposable
         _openFile = openFile;
         _openDirectory = openDirectory;
         _createTemporaryFile = createTemporaryFile;
+        _getFileSystemInformation = getFileSystemInformation;
     }
 
     /// <summary>Gets the guest session's base environment as raw entries.</summary>
@@ -273,6 +276,17 @@ public sealed class VirtualBoxGuestSession : IDisposable
     {
         if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("A guest filesystem path is required.", nameof(path));
         lock (_sync) { ThrowIfDisposed(); return (_getFreeSpace ?? throw new NotSupportedException("Guest filesystem free-space queries require VirtualBox 7.0 or later."))(path); }
+    }
+
+    /// <summary>Gets metadata for the guest filesystem containing the specified path (VirtualBox 7.0+).</summary>
+    public VirtualBoxGuestFileSystemInformation GetFileSystemInformation(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("A guest filesystem path is required.", nameof(path));
+        lock (_sync)
+        {
+            ThrowIfDisposed();
+            return (_getFileSystemInformation ?? throw new NotSupportedException("Guest filesystem metadata queries require VirtualBox 7.0 or later."))(path);
+        }
     }
 
     /// <summary>Starts a process in the guest operating system and returns an owned process handle.</summary>

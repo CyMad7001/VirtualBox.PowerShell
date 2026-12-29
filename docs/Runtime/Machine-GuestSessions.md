@@ -32,7 +32,21 @@ Get-VBoxGuestFileSize -Session $guestSession -Path '/var/log/syslog'
 Get-VBoxGuestFreeSpace -Session $guestSession -Path '/var/log'
 ```
 
-The session must remain open for the duration of the query. Disposing the guest session or its parent machine session prevents further queries. `IGuestSession.FileExists`, `DirectoryExists` and `FileQuerySize` ABI signatures are verified; `FsQueryFreeSpace` is verified for VirtualBox 7.0.6, 7.1.8 and 7.2.24 only for VirtualBox 6.1.4, 7.0.6, 7.1.8 and 7.2.24.
+The session must remain open for the duration of the query. Disposing the guest session or its parent machine session prevents further queries. The path is interpreted using the guest operating system's path rules. The `IGuestSession.FileExists`, `DirectoryExists` and `FileQuerySize` ABI signatures are verified for VirtualBox 6.1.4, 7.0.6, 7.1.8 and 7.2.24; `FsQueryFreeSpace` is verified for 7.0.6, 7.1.8 and 7.2.24 only.
+
+### Guest filesystem metadata
+
+`VirtualBoxGuestSession.GetFileSystemInformation(path)` returns an immutable snapshot of the guest filesystem containing the path. The snapshot includes free and total size, block and sector sizes, serial number, remote/case-sensitive/read-only/compression capabilities, maximum component length, filesystem type, volume label and mount point. Values are read from the `IGuestFsInfo` interface inherited from `IFsInfo`; the returned COM interface is released deterministically after the snapshot is created.
+
+This operation is available in VirtualBox 7.0.6, 7.1.8 and 7.2.24. VirtualBox 6.1.4 does not declare `IGuestSession.FsQueryInfo`, so the managed API reports `NotSupportedException` on that release rather than attempting an unsupported call.
+
+PowerShell exposes the snapshot as `Get-VBoxGuestFileSystemInformation`:
+
+~~~powershell
+Get-VBoxGuestFileSystemInformation -Session $guestSession -Path '/var/log'
+~~~
+
+The FsQueryInfo method and inherited IFsInfo property signatures are checked against each supported 7.x generated COM contract.
 
 ## Guest process execution
 
