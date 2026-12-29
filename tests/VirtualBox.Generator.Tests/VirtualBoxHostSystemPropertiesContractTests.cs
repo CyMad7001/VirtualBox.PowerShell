@@ -77,6 +77,103 @@ public sealed class VirtualBoxHostSystemPropertiesContractTests
         Assert.Equal(typeof(uint?), typeof(VirtualBox.Runtime.VirtualBoxSystemProperties).GetProperty("FreeDiskSpacePercentError")!.PropertyType);
     }
 
+    [Theory]
+    [InlineData("6.1.4")]
+    [InlineData("7.0.6")]
+    [InlineData("7.1.8")]
+    [InlineData("7.2.24")]
+    public void HostProcessorCapabilityMembersMatchTheReleaseSpecificComAbi(string release)
+    {
+        var (host, _) = GetContracts(release);
+        var processorFeature = host.Assembly.GetType(host.Namespace + ".ProcessorFeature", throwOnError: true)!;
+
+        AssertMethodParameters(host, "GetProcessorSpeed", typeof(uint), typeof(uint).MakeByRefType());
+        AssertMethodParameters(host, "GetProcessorFeature", processorFeature, typeof(int).MakeByRefType());
+        AssertMethodParameters(host, "GetProcessorDescription", typeof(uint), typeof(IntPtr).MakeByRefType());
+        AssertMethodParameters(host, "GenerateMACAddress", typeof(IntPtr).MakeByRefType());
+        AssertMethodParameters(host, "UTCTime", typeof(long).MakeByRefType());
+        AssertEnumValue(processorFeature, "HWVirtEx", 0);
+        Assert.Equal(0, (int)VirtualBoxProcessorFeature.HWVirtEx);
+        Assert.Equal(1, (int)VirtualBoxProcessorFeature.PAE);
+        Assert.Equal(2, (int)VirtualBoxProcessorFeature.LongMode);
+        Assert.Equal(3, (int)VirtualBoxProcessorFeature.NestedPaging);
+        Assert.Equal(4, (int)VirtualBoxProcessorFeature.UnrestrictedGuest);
+        Assert.Equal(5, (int)VirtualBoxProcessorFeature.NestedHWVirt);
+        AssertEnumValue(processorFeature, "PAE", 1);
+        AssertEnumValue(processorFeature, "LongMode", 2);
+        AssertEnumValue(processorFeature, "NestedPaging", 3);
+        AssertEnumValue(processorFeature, "UnrestrictedGuest", 4);
+        AssertEnumValue(processorFeature, "NestedHWVirt", 5);
+
+        if (release == "6.1.4")
+        {
+            Assert.DoesNotContain("VirtVmsaveVmload", Enum.GetNames(processorFeature));
+            Assert.Null(host.GetMethod("Architecture"));
+            Assert.Null(host.GetMethod("X86"));
+            Assert.Null(host.GetMethod("IsExecutionEngineSupported"));
+            return;
+        }
+
+        AssertEnumValue(processorFeature, "VirtVmsaveVmload", 6);
+        Assert.Equal(6, (int)VirtualBoxProcessorFeature.VirtVmsaveVmload);
+        var cpuArchitecture = host.Assembly.GetType(host.Namespace + ".CPUArchitecture", throwOnError: true)!;
+        AssertMethodParameters(host, "Architecture", cpuArchitecture.MakeByRefType());
+        AssertEnumValue(cpuArchitecture, "Any", 0);
+        AssertEnumValue(cpuArchitecture, "x86", 1);
+        AssertEnumValue(cpuArchitecture, "AMD64", 2);
+        Assert.Equal(0, (int)VirtualBoxCpuArchitecture.Any);
+        Assert.Equal(1, (int)VirtualBoxCpuArchitecture.X86);
+        Assert.Equal(2, (int)VirtualBoxCpuArchitecture.AMD64);
+
+        if (release == "7.0.6")
+        {
+            Assert.Null(host.GetMethod("X86"));
+            Assert.Null(host.GetMethod("IsExecutionEngineSupported"));
+            return;
+        }
+
+        AssertEnumValue(cpuArchitecture, "ARMv8_32", 3);
+        AssertEnumValue(cpuArchitecture, "ARMv8_64", 4);
+        Assert.Equal(3, (int)VirtualBoxCpuArchitecture.ARMv8_32);
+        Assert.Equal(4, (int)VirtualBoxCpuArchitecture.ARMv8_64);
+        var executionEngine = host.Assembly.GetType(host.Namespace + ".VMExecutionEngine", throwOnError: true)!;
+        AssertMethodParameters(host, "X86", typeof(IntPtr).MakeByRefType());
+        AssertMethodParameters(host, "IsExecutionEngineSupported", cpuArchitecture, executionEngine, typeof(int).MakeByRefType());
+        AssertEnumValue(executionEngine, "NotSet", 0);
+        AssertEnumValue(executionEngine, "Default", 1);
+        AssertEnumValue(executionEngine, "HwVirt", 2);
+        AssertEnumValue(executionEngine, "NativeApi", 3);
+        AssertEnumValue(executionEngine, "Interpreter", 4);
+        AssertEnumValue(executionEngine, "Recompiler", 5);
+        Assert.Equal(0, (int)VirtualBoxVmExecutionEngine.NotSet);
+        Assert.Equal(1, (int)VirtualBoxVmExecutionEngine.Default);
+        Assert.Equal(2, (int)VirtualBoxVmExecutionEngine.HwVirt);
+        Assert.Equal(3, (int)VirtualBoxVmExecutionEngine.NativeApi);
+        Assert.Equal(4, (int)VirtualBoxVmExecutionEngine.Interpreter);
+        Assert.Equal(5, (int)VirtualBoxVmExecutionEngine.Recompiler);
+
+        var hostX86 = host.Assembly.GetType(host.Namespace + ".IHostX86", throwOnError: true)!;
+        Assert.True(hostX86.IsInterface);
+        AssertMethodParameters(hostX86, "GetProcessorCPUIDLeaf",
+            typeof(uint), typeof(uint), typeof(uint),
+            typeof(uint).MakeByRefType(), typeof(uint).MakeByRefType(),
+            typeof(uint).MakeByRefType(), typeof(uint).MakeByRefType());
+    }
+
+    private static void AssertMethodParameters(Type contract, string methodName, params Type[] parameterTypes)
+    {
+        var method = contract.GetMethod(methodName, BindingFlags.Instance | BindingFlags.Public,
+            binder: null, types: parameterTypes, modifiers: null);
+        Assert.NotNull(method);
+        Assert.Equal(typeof(int), method!.ReturnType);
+        Assert.Equal(parameterTypes, System.Linq.Enumerable.Select(method.GetParameters(), parameter => parameter.ParameterType));
+    }
+
+    private static void AssertEnumValue(Type enumType, string name, int expected)
+    {
+        Assert.Equal(expected, Convert.ToInt32(Enum.Parse(enumType, name)));
+    }
+
     private static (Type Host, Type SystemProperties) GetContracts(string release) => release switch
     {
         "6.1.4" => (typeof(VirtualBox.Interop.V6_1_4.IHost), typeof(VirtualBox.Interop.V6_1_4.ISystemProperties)),

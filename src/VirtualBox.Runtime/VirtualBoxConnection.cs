@@ -476,6 +476,292 @@ public sealed class VirtualBoxConnection : IDisposable
     /// <summary>Gets a release-neutral snapshot of host hardware and operating-system information.</summary>
     public VirtualBoxHost GetHostInfo() => Adapter.GetHost();
 
+    /// <summary>Gets the speed in MHz of the specified host processor.</summary>
+    public uint GetHostProcessorSpeed(uint cpuId)
+    {
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4":
+                using (var host = GetHostInterface<VirtualBox.Interop.V6_1_4.IHost>())
+                {
+                    HResult.ThrowIfFailed(host.Value.GetProcessorSpeed(cpuId, out var speed), "IHost.GetProcessorSpeed");
+                    return speed;
+                }
+            case "VirtualBox.Interop.V7_0_6":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_0_6.IHost>())
+                {
+                    HResult.ThrowIfFailed(host.Value.GetProcessorSpeed(cpuId, out var speed), "IHost.GetProcessorSpeed");
+                    return speed;
+                }
+            case "VirtualBox.Interop.V7_1_8":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_1_8.IHost>())
+                {
+                    HResult.ThrowIfFailed(host.Value.GetProcessorSpeed(cpuId, out var speed), "IHost.GetProcessorSpeed");
+                    return speed;
+                }
+            case "VirtualBox.Interop.V7_2_24":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_2_24.IHost>())
+                {
+                    HResult.ThrowIfFailed(host.Value.GetProcessorSpeed(cpuId, out var speed), "IHost.GetProcessorSpeed");
+                    return speed;
+                }
+            default:
+                throw new NotSupportedException($"Host processor queries are not supported by '{_profile.InteropNamespace}'.");
+        }
+    }
+
+    /// <summary>Determines whether the host supports a processor feature.</summary>
+    public bool IsHostProcessorFeatureSupported(VirtualBoxProcessorFeature feature)
+    {
+        if (!Enum.IsDefined(typeof(VirtualBoxProcessorFeature), feature))
+            throw new ArgumentOutOfRangeException(nameof(feature));
+        if (_profile.InteropNamespace == "VirtualBox.Interop.V6_1_4" && feature == VirtualBoxProcessorFeature.VirtVmsaveVmload)
+            throw new NotSupportedException("VirtVmsaveVmload is not defined by the VirtualBox 6.1.4 API.");
+
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4":
+                using (var host = GetHostInterface<VirtualBox.Interop.V6_1_4.IHost>())
+                {
+                    HResult.ThrowIfFailed(host.Value.GetProcessorFeature((VirtualBox.Interop.V6_1_4.ProcessorFeature)(int)feature, out var supported), "IHost.GetProcessorFeature");
+                    return supported != 0;
+                }
+            case "VirtualBox.Interop.V7_0_6":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_0_6.IHost>())
+                {
+                    HResult.ThrowIfFailed(host.Value.GetProcessorFeature((VirtualBox.Interop.V7_0_6.ProcessorFeature)(int)feature, out var supported), "IHost.GetProcessorFeature");
+                    return supported != 0;
+                }
+            case "VirtualBox.Interop.V7_1_8":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_1_8.IHost>())
+                {
+                    HResult.ThrowIfFailed(host.Value.GetProcessorFeature((VirtualBox.Interop.V7_1_8.ProcessorFeature)(int)feature, out var supported), "IHost.GetProcessorFeature");
+                    return supported != 0;
+                }
+            case "VirtualBox.Interop.V7_2_24":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_2_24.IHost>())
+                {
+                    HResult.ThrowIfFailed(host.Value.GetProcessorFeature((VirtualBox.Interop.V7_2_24.ProcessorFeature)(int)feature, out var supported), "IHost.GetProcessorFeature");
+                    return supported != 0;
+                }
+            default:
+                throw new NotSupportedException($"Host processor queries are not supported by '{_profile.InteropNamespace}'.");
+        }
+    }
+
+    /// <summary>Gets the host processor description for the specified CPU identifier.</summary>
+    public string GetHostProcessorDescription(uint cpuId)
+    {
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4":
+                using (var host = GetHostInterface<VirtualBox.Interop.V6_1_4.IHost>())
+                {
+                    var result = host.Value.GetProcessorDescription(cpuId, out var pointer);
+                    return ReadOwnedHostBstr(result, pointer, "IHost.GetProcessorDescription");
+                }
+            case "VirtualBox.Interop.V7_0_6":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_0_6.IHost>())
+                {
+                    var result = host.Value.GetProcessorDescription(cpuId, out var pointer);
+                    return ReadOwnedHostBstr(result, pointer, "IHost.GetProcessorDescription");
+                }
+            case "VirtualBox.Interop.V7_1_8":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_1_8.IHost>())
+                {
+                    var result = host.Value.GetProcessorDescription(cpuId, out var pointer);
+                    return ReadOwnedHostBstr(result, pointer, "IHost.GetProcessorDescription");
+                }
+            case "VirtualBox.Interop.V7_2_24":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_2_24.IHost>())
+                {
+                    var result = host.Value.GetProcessorDescription(cpuId, out var pointer);
+                    return ReadOwnedHostBstr(result, pointer, "IHost.GetProcessorDescription");
+                }
+            default:
+                throw new NotSupportedException($"Host processor queries are not supported by '{_profile.InteropNamespace}'.");
+        }
+    }
+
+    /// <summary>Generates a VirtualBox-formatted MAC address without changing host configuration.</summary>
+    public string GenerateHostMacAddress()
+    {
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4":
+                using (var host = GetHostInterface<VirtualBox.Interop.V6_1_4.IHost>())
+                {
+                    var result = host.Value.GenerateMACAddress(out var pointer);
+                    return ReadOwnedHostBstr(result, pointer, "IHost.GenerateMACAddress");
+                }
+            case "VirtualBox.Interop.V7_0_6":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_0_6.IHost>())
+                {
+                    var result = host.Value.GenerateMACAddress(out var pointer);
+                    return ReadOwnedHostBstr(result, pointer, "IHost.GenerateMACAddress");
+                }
+            case "VirtualBox.Interop.V7_1_8":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_1_8.IHost>())
+                {
+                    var result = host.Value.GenerateMACAddress(out var pointer);
+                    return ReadOwnedHostBstr(result, pointer, "IHost.GenerateMACAddress");
+                }
+            case "VirtualBox.Interop.V7_2_24":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_2_24.IHost>())
+                {
+                    var result = host.Value.GenerateMACAddress(out var pointer);
+                    return ReadOwnedHostBstr(result, pointer, "IHost.GenerateMACAddress");
+                }
+            default:
+                throw new NotSupportedException($"Host MAC generation is not supported by '{_profile.InteropNamespace}'.");
+        }
+    }
+
+    /// <summary>Gets the host UTC time as a DateTimeOffset.</summary>
+    public DateTimeOffset GetHostUtcTime()
+    {
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4":
+                using (var host = GetHostInterface<VirtualBox.Interop.V6_1_4.IHost>())
+                {
+                    HResult.ThrowIfFailed(host.Value.UTCTime(out var value), "IHost.UTCTime");
+                    return DateTimeOffset.FromUnixTimeMilliseconds(value);
+                }
+            case "VirtualBox.Interop.V7_0_6":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_0_6.IHost>())
+                {
+                    HResult.ThrowIfFailed(host.Value.UTCTime(out var value), "IHost.UTCTime");
+                    return DateTimeOffset.FromUnixTimeMilliseconds(value);
+                }
+            case "VirtualBox.Interop.V7_1_8":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_1_8.IHost>())
+                {
+                    HResult.ThrowIfFailed(host.Value.UTCTime(out var value), "IHost.UTCTime");
+                    return DateTimeOffset.FromUnixTimeMilliseconds(value);
+                }
+            case "VirtualBox.Interop.V7_2_24":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_2_24.IHost>())
+                {
+                    HResult.ThrowIfFailed(host.Value.UTCTime(out var value), "IHost.UTCTime");
+                    return DateTimeOffset.FromUnixTimeMilliseconds(value);
+                }
+            default:
+                throw new NotSupportedException($"Host UTC time is not supported by '{_profile.InteropNamespace}'.");
+        }
+    }
+
+    /// <summary>Gets the host CPU architecture. Available from VirtualBox 7.0.6.</summary>
+    public VirtualBoxCpuArchitecture GetHostArchitecture()
+    {
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V7_0_6":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_0_6.IHost>())
+                {
+                    HResult.ThrowIfFailed(host.Value.Architecture(out var value), "IHost.Architecture");
+                    return (VirtualBoxCpuArchitecture)(int)value;
+                }
+            case "VirtualBox.Interop.V7_1_8":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_1_8.IHost>())
+                {
+                    HResult.ThrowIfFailed(host.Value.Architecture(out var value), "IHost.Architecture");
+                    return (VirtualBoxCpuArchitecture)(int)value;
+                }
+            case "VirtualBox.Interop.V7_2_24":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_2_24.IHost>())
+                {
+                    HResult.ThrowIfFailed(host.Value.Architecture(out var value), "IHost.Architecture");
+                    return (VirtualBoxCpuArchitecture)(int)value;
+                }
+            default:
+                throw new NotSupportedException("IHost.Architecture is available from VirtualBox 7.0.6.");
+        }
+    }
+
+    /// <summary>Queries a host CPU CPUID leaf. Available on x86/AMD64 hosts from VirtualBox 7.1.8.</summary>
+    public VirtualBoxHostCpuIdLeaf GetHostProcessorCpuidLeaf(uint cpuId, uint leaf, uint subLeaf)
+    {
+        if (_profile.InteropNamespace != "VirtualBox.Interop.V7_1_8" && _profile.InteropNamespace != "VirtualBox.Interop.V7_2_24")
+            throw new NotSupportedException("Host CPUID queries are available from VirtualBox 7.1.8.");
+        var architecture = GetHostArchitecture();
+        if (architecture != VirtualBoxCpuArchitecture.X86 && architecture != VirtualBoxCpuArchitecture.AMD64)
+            throw new NotSupportedException($"Host CPUID queries are not available for architecture '{architecture}'.");
+
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V7_1_8":
+            {
+                using var host = GetHostInterface<VirtualBox.Interop.V7_1_8.IHost>();
+                var result = host.Value.X86(out var pointer);
+                if (pointer == IntPtr.Zero)
+                {
+                    HResult.ThrowIfFailed(result, "IHost.X86");
+                    throw new InvalidOperationException("IHost.X86 returned a null interface pointer.");
+                }
+                using var x86 = ComObjectLease<VirtualBox.Interop.V7_1_8.IHostX86>.FromOwnedIUnknown(pointer);
+                HResult.ThrowIfFailed(result, "IHost.X86");
+                HResult.ThrowIfFailed(x86.Value.GetProcessorCPUIDLeaf(cpuId, leaf, subLeaf, out var eax, out var ebx, out var ecx, out var edx), "IHostX86.GetProcessorCPUIDLeaf");
+                return new VirtualBoxHostCpuIdLeaf(cpuId, leaf, subLeaf, eax, ebx, ecx, edx);
+            }
+            case "VirtualBox.Interop.V7_2_24":
+            {
+                using var host = GetHostInterface<VirtualBox.Interop.V7_2_24.IHost>();
+                var result = host.Value.X86(out var pointer);
+                if (pointer == IntPtr.Zero)
+                {
+                    HResult.ThrowIfFailed(result, "IHost.X86");
+                    throw new InvalidOperationException("IHost.X86 returned a null interface pointer.");
+                }
+                using var x86 = ComObjectLease<VirtualBox.Interop.V7_2_24.IHostX86>.FromOwnedIUnknown(pointer);
+                HResult.ThrowIfFailed(result, "IHost.X86");
+                HResult.ThrowIfFailed(x86.Value.GetProcessorCPUIDLeaf(cpuId, leaf, subLeaf, out var eax, out var ebx, out var ecx, out var edx), "IHostX86.GetProcessorCPUIDLeaf");
+                return new VirtualBoxHostCpuIdLeaf(cpuId, leaf, subLeaf, eax, ebx, ecx, edx);
+            }
+            default:
+                throw new NotSupportedException("Host CPUID queries are available from VirtualBox 7.1.8 on x86/AMD64 hosts.");
+        }
+    }
+
+    /// <summary>Checks whether a VirtualBox execution engine is supported by a CPU architecture.</summary>
+    public bool IsHostExecutionEngineSupported(VirtualBoxCpuArchitecture architecture, VirtualBoxVmExecutionEngine engine)
+    {
+        if (!Enum.IsDefined(typeof(VirtualBoxCpuArchitecture), architecture))
+            throw new ArgumentOutOfRangeException(nameof(architecture));
+        if (!Enum.IsDefined(typeof(VirtualBoxVmExecutionEngine), engine))
+            throw new ArgumentOutOfRangeException(nameof(engine));
+
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V7_1_8":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_1_8.IHost>())
+                {
+                    HResult.ThrowIfFailed(host.Value.IsExecutionEngineSupported(
+                        (VirtualBox.Interop.V7_1_8.CPUArchitecture)(int)architecture,
+                        (VirtualBox.Interop.V7_1_8.VMExecutionEngine)(int)engine,
+                        out var supported), "IHost.IsExecutionEngineSupported");
+                    return supported != 0;
+                }
+            case "VirtualBox.Interop.V7_2_24":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_2_24.IHost>())
+                {
+                    HResult.ThrowIfFailed(host.Value.IsExecutionEngineSupported(
+                        (VirtualBox.Interop.V7_2_24.CPUArchitecture)(int)architecture,
+                        (VirtualBox.Interop.V7_2_24.VMExecutionEngine)(int)engine,
+                        out var supported), "IHost.IsExecutionEngineSupported");
+                    return supported != 0;
+                }
+            default:
+                throw new NotSupportedException("Execution-engine support queries are available from VirtualBox 7.1.8.");
+        }
+    }
+
+    private static string ReadOwnedHostBstr(int result, IntPtr pointer, string operation)
+    {
+        using var value = BStrHandle.FromOwned(pointer);
+        HResult.ThrowIfFailed(result, operation);
+        return value.ToManagedString();
+    }
 
     /// <summary>Gets immutable, release-neutral metadata for the host network interfaces.</summary>
     public IReadOnlyList<VirtualBoxHostNetworkInterface> GetHostNetworkInterfaces() => Adapter.GetHostNetworkInterfaces();

@@ -60,6 +60,23 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         Assert.True(hostInfo.MemorySize > 0);
         Assert.False(string.IsNullOrWhiteSpace(hostInfo.OperatingSystem));
 
+        _ = connection.GetHostProcessorSpeed(0);
+        Assert.False(string.IsNullOrWhiteSpace(connection.GetHostProcessorDescription(0)));
+        _ = connection.IsHostProcessorFeatureSupported(VirtualBoxProcessorFeature.HWVirtEx);
+        Assert.False(string.IsNullOrWhiteSpace(connection.GenerateHostMacAddress()));
+        var hostUtcTime = connection.GetHostUtcTime();
+        Assert.InRange(Math.Abs((DateTimeOffset.UtcNow - hostUtcTime).TotalMinutes), 0, 10);
+        var hostArchitecture = connection.GetHostArchitecture();
+        Assert.True(Enum.IsDefined(typeof(VirtualBoxCpuArchitecture), hostArchitecture));
+        _ = connection.IsHostExecutionEngineSupported(hostArchitecture, VirtualBoxVmExecutionEngine.Default);
+        if (hostArchitecture is VirtualBoxCpuArchitecture.X86 or VirtualBoxCpuArchitecture.AMD64)
+        {
+            var cpuid = connection.GetHostProcessorCpuidLeaf(0, 0, 0);
+            Assert.True(cpuid.Eax > 0);
+            Assert.Equal(0u, cpuid.Leaf);
+            Assert.Equal(0u, cpuid.SubLeaf);
+        }
+
         var systemPropertiesInfo = connection.GetSystemPropertiesInfo();
         Assert.True(systemPropertiesInfo.MinGuestRAM > 0);
         Assert.True(systemPropertiesInfo.MaxGuestRAM >= systemPropertiesInfo.MinGuestRAM);

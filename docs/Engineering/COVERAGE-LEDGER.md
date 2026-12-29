@@ -1,4 +1,4 @@
-# Main API managed coverage ledger
+| Host/system properties, host network and USB | Partial | Host hardware/OS snapshots, host network interfaces and USB inventory/filter management; processor speed and description, processor-feature queries, MAC generation, UTC time, CPU architecture, CPUID leaf and execution-engine support with release-aware enum mappings | Continue audit of host-only NIC lifecycle, DVD/floppy/audio/video inventories, host name servers/domain/search strings, USB source operations and remaining IHost members |
 
 This ledger is the source of truth for claims about callable managed and PowerShell coverage. The generated XIDL catalog and generated COM inventory are metadata/discovery outputs, not proof that an operation is exposed by the managed SDK.
 

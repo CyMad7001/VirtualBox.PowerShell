@@ -19,6 +19,7 @@ This directory documents the version-neutral managed runtime and its PowerShell 
 ## Metadata and settings
 
 - [Global and machine extra data](ExtraData.md)
+- [Host system and processor capabilities](Host-SystemProperties.md)
 
 ## Other runtime areas
 

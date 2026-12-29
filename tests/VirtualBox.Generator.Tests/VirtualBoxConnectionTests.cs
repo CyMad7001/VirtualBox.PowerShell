@@ -184,6 +184,42 @@ public sealed class VirtualBoxConnectionTests
         Assert.Throws<ArgumentException>(() => connection.StartDhcpServer("HostOnlyNetwork", trunkName!, trunkType!));
     }
 
+    [Fact]
+    public void HostProcessorCapabilityMethodsExposeVersionNeutralManagedSignatures()
+    {
+        AssertTypedMethod(nameof(VirtualBoxConnection.GetHostProcessorSpeed), typeof(uint), typeof(uint));
+        AssertTypedMethod(nameof(VirtualBoxConnection.IsHostProcessorFeatureSupported), typeof(bool), typeof(VirtualBoxProcessorFeature));
+        AssertTypedMethod(nameof(VirtualBoxConnection.GetHostProcessorDescription), typeof(string), typeof(uint));
+        AssertTypedMethod(nameof(VirtualBoxConnection.GenerateHostMacAddress), typeof(string));
+        AssertTypedMethod(nameof(VirtualBoxConnection.GetHostUtcTime), typeof(DateTimeOffset));
+        AssertTypedMethod(nameof(VirtualBoxConnection.GetHostArchitecture), typeof(VirtualBoxCpuArchitecture));
+        AssertTypedMethod(nameof(VirtualBoxConnection.GetHostProcessorCpuidLeaf), typeof(VirtualBoxHostCpuIdLeaf), typeof(uint), typeof(uint), typeof(uint));
+        AssertTypedMethod(nameof(VirtualBoxConnection.IsHostExecutionEngineSupported), typeof(bool), typeof(VirtualBoxCpuArchitecture), typeof(VirtualBoxVmExecutionEngine));
+    }
+
+    [Fact]
+    public void HostProcessorFeatureQueryRejectsUnknownValuesBeforeComAccess()
+    {
+        var connection = (VirtualBoxConnection)RuntimeHelpers.GetUninitializedObject(typeof(VirtualBoxConnection));
+        Assert.Throws<ArgumentOutOfRangeException>(() => connection.IsHostProcessorFeatureSupported((VirtualBoxProcessorFeature)999));
+    }
+
+    [Fact]
+    public void HostExecutionEngineQueryRejectsUnknownValuesBeforeComAccess()
+    {
+        var connection = (VirtualBoxConnection)RuntimeHelpers.GetUninitializedObject(typeof(VirtualBoxConnection));
+        Assert.Throws<ArgumentOutOfRangeException>(() => connection.IsHostExecutionEngineSupported((VirtualBoxCpuArchitecture)999, VirtualBoxVmExecutionEngine.Default));
+        Assert.Throws<ArgumentOutOfRangeException>(() => connection.IsHostExecutionEngineSupported(VirtualBoxCpuArchitecture.Any, (VirtualBoxVmExecutionEngine)999));
+    }
+
+    private static void AssertTypedMethod(string name, Type returnType, params Type[] parameterTypes)
+    {
+        var method = typeof(VirtualBoxConnection).GetMethod(name);
+        Assert.NotNull(method);
+        Assert.Equal(returnType, method!.ReturnType);
+        Assert.Equal(parameterTypes, System.Linq.Enumerable.Select(method.GetParameters(), parameter => parameter.ParameterType));
+    }
+
     private static void AssertMethod(string name, params Type[] parameterTypes)
     {
         var method = typeof(VirtualBoxConnection).GetMethod(name);
