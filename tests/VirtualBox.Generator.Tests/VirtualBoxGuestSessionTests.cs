@@ -42,17 +42,20 @@ public sealed class VirtualBoxGuestSessionTests
     [Fact]
     public void AllSupportedReleaseContractsExposeGuestSessionProcessCollection()
     {
-        AssertProcessCollection(typeof(VirtualBox.Interop.V6_1_4.IGuestSession));
-        AssertProcessCollection(typeof(VirtualBox.Interop.V7_0_6.IGuestSession));
-        AssertProcessCollection(typeof(VirtualBox.Interop.V7_1_8.IGuestSession));
-        AssertProcessCollection(typeof(VirtualBox.Interop.V7_2_24.IGuestSession));
+        AssertProcessCollection(typeof(VirtualBox.Interop.V6_1_4.IGuestSession), typeof(VirtualBox.Interop.V6_1_4.IProcess));
+        AssertProcessCollection(typeof(VirtualBox.Interop.V7_0_6.IGuestSession), typeof(VirtualBox.Interop.V7_0_6.IProcess));
+        AssertProcessCollection(typeof(VirtualBox.Interop.V7_1_8.IGuestSession), typeof(VirtualBox.Interop.V7_1_8.IProcess));
+        AssertProcessCollection(typeof(VirtualBox.Interop.V7_2_24.IGuestSession), typeof(VirtualBox.Interop.V7_2_24.IProcess));
     }
 
-    private static void AssertProcessCollection(Type session)
+    private static void AssertProcessCollection(Type session, Type process)
     {
         var processes = session.GetMethod("Processes", new[] { typeof(IntPtr).MakeByRefType() });
         Assert.NotNull(processes);
         Assert.Equal(typeof(int), processes!.ReturnType);
+        var processId = process.GetMethod("PID", new[] { typeof(uint).MakeByRefType() });
+        Assert.NotNull(processId);
+        Assert.Equal(typeof(int), processId!.ReturnType);
     }
 
     [Fact]
