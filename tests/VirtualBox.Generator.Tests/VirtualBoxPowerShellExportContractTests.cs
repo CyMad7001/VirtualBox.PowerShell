@@ -62,6 +62,35 @@ public sealed class VirtualBoxPowerShellExportContractTests
         }
     }
 
+    [Fact]
+    public void HostOnlyInterfaceMutationCommandsAreUniqueAndRequireShouldProcess()
+    {
+        var module = File.ReadAllText(Path.Combine(FindModuleRoot(), "VirtualBox.PowerShell.psm1"));
+        var commands = new[]
+        {
+            "Set-VBoxHostOnlyNetworkInterfaceIPv4",
+            "Set-VBoxHostOnlyNetworkInterfaceIPv6",
+            "Enable-VBoxHostOnlyNetworkInterfaceDHCP",
+            "Invoke-VBoxHostOnlyNetworkInterfaceDHCPRediscovery"
+        };
+
+        foreach (var command in commands)
+        {
+            var declarations = Regex.Matches(
+                module,
+                @"(?im)^function\s+" + Regex.Escape(command) + @"\s*\{",
+                RegexOptions.CultureInvariant);
+            Assert.Single(declarations);
+            var start = declarations[0].Index;
+            var next = Regex.Match(module.Substring(start), @"(?im)^function\s+[A-Za-z][A-Za-z0-9-]*\s*\{", RegexOptions.CultureInvariant);
+            var end = next.Success && next.Index > 0 ? start + next.Index : module.IndexOf("Export-ModuleMember", start, StringComparison.OrdinalIgnoreCase);
+            Assert.True(end > start);
+            var body = module.Substring(start, end - start);
+            Assert.Contains("SupportsShouldProcess=$true", body, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("$PSCmdlet.ShouldProcess", body, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
     private static string FindModuleRoot()
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory);
