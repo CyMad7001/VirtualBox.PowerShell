@@ -1458,7 +1458,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
     }
 
     private static string CreateGuestTemporaryFilePath<TGuestSession,TFile>(TGuestSession session,
-        Func<TGuestSession,IntPtr,uint,IntPtr,int,(int Result,IntPtr Pointer)> create,
+        Func<TGuestSession,IntPtr,uint,IntPtr,bool,(int Result,IntPtr Pointer)> create,
         Func<TFile,(int Result,IntPtr Value)> getFilename,Func<TFile,int> close,
         string templateName,uint mode,string path,bool secure) where TFile:class
     {
