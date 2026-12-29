@@ -209,6 +209,7 @@
         'Start-VBoxGuestProcessEx',
         'Read-VBoxGuestProcessOutput',
         'Write-VBoxGuestProcessInput',
+        'Get-VBoxGuestProcessId',
         'Get-VBoxGuestProcess',
         'Get-VBoxGuestProcessInformation',
         'Wait-VBoxGuestProcessAny',
