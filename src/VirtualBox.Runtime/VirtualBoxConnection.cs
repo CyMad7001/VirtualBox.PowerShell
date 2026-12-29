@@ -1106,6 +1106,129 @@ public sealed class VirtualBoxConnection : IDisposable
         }
     }
 
+    /// <summary>Starts creation of a host-only network interface.</summary>
+    /// <remarks>The returned operation owns its progress object. Dispose it to wait for completion and release COM resources.</remarks>
+    public VirtualBoxHostOnlyNetworkInterfaceCreation CreateHostOnlyNetworkInterface()
+    {
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4":
+                using (var host = GetHostInterface<VirtualBox.Interop.V6_1_4.IHost>())
+                    return CreateHostOnlyNetworkInterfaceCore(
+                        (out IntPtr item, out IntPtr progress) => host.Value.CreateHostOnlyNetworkInterface(out item, out progress),
+                        pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IHostNetworkInterface>(pointer),
+                        item => { var hr = item.Id(out var value); return (hr, value); });
+            case "VirtualBox.Interop.V7_0_6":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_0_6.IHost>())
+                    return CreateHostOnlyNetworkInterfaceCore(
+                        (out IntPtr item, out IntPtr progress) => host.Value.CreateHostOnlyNetworkInterface(out item, out progress),
+                        pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IHostNetworkInterface>(pointer),
+                        item => { var hr = item.Id(out var value); return (hr, value); });
+            case "VirtualBox.Interop.V7_1_8":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_1_8.IHost>())
+                    return CreateHostOnlyNetworkInterfaceCore(
+                        (out IntPtr item, out IntPtr progress) => host.Value.CreateHostOnlyNetworkInterface(out item, out progress),
+                        pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IHostNetworkInterface>(pointer),
+                        item => { var hr = item.Id(out var value); return (hr, value); });
+            case "VirtualBox.Interop.V7_2_24":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_2_24.IHost>())
+                    return CreateHostOnlyNetworkInterfaceCore(
+                        (out IntPtr item, out IntPtr progress) => host.Value.CreateHostOnlyNetworkInterface(out item, out progress),
+                        pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IHostNetworkInterface>(pointer),
+                        item => { var hr = item.Id(out var value); return (hr, value); });
+            default:
+                throw new NotSupportedException($"Host-only interface creation is not supported by {_profile.InteropNamespace}.");
+        }
+    }
+
+    private delegate int CreateHostOnlyInterfaceCall(out IntPtr interfacePointer, out IntPtr progressPointer);
+    private delegate int RemoveHostOnlyInterfaceCall(IntPtr interfaceId, out IntPtr progressPointer);
+
+    private static VirtualBoxHostOnlyNetworkInterfaceCreation CreateHostOnlyNetworkInterfaceCore<TInterface>(
+        CreateHostOnlyInterfaceCall create,
+        Func<IntPtr, TInterface> createInterface,
+        Func<TInterface, (int Result, IntPtr Pointer)> getId) where TInterface : class
+    {
+        var result = create(out var interfacePointer, out var progressPointer);
+        if (result < 0)
+        {
+            if (interfacePointer != IntPtr.Zero) Marshal.Release(interfacePointer);
+            if (progressPointer != IntPtr.Zero) Marshal.Release(progressPointer);
+            HResult.ThrowIfFailed(result, "IHost.CreateHostOnlyNetworkInterface");
+        }
+        if (interfacePointer == IntPtr.Zero) throw new InvalidOperationException("VirtualBox created no host network interface object.");
+        if (progressPointer == IntPtr.Zero)
+        {
+            Marshal.Release(interfacePointer);
+            throw new InvalidOperationException("VirtualBox returned no creation progress object.");
+        }
+        TInterface? item = null;
+        VirtualBoxProgress? progress = null;
+        var progressPointerTransferred = false;
+        try
+        {
+            item = createInterface(interfacePointer);
+            var idResult = getId(item);
+            var id = ReadOwnedHostBstr(idResult.Result, idResult.Pointer, "IHostNetworkInterface.Id");
+            ComObjectMarshaller.Release(item);
+            item = null;
+            progressPointerTransferred = true;
+            progress = CreateExtensionPackProgress(progressPointer, static () => { });
+            var creation = new VirtualBoxHostOnlyNetworkInterfaceCreation(id, progress);
+            progress = null;
+            return creation;
+        }
+        catch
+        {
+            ComObjectMarshaller.Release(item);
+            progress?.Dispose();
+            if (!progressPointerTransferred) Marshal.Release(progressPointer);
+            throw;
+        }
+    }
+
+    /// <summary>Starts removal of the specified host-only network interface.</summary>
+    /// <param name="interfaceId">Stable interface identifier returned by GetHostNetworkInterfaces or CreateHostOnlyNetworkInterface.</param>
+    public VirtualBoxProgress RemoveHostOnlyNetworkInterface(string interfaceId)
+    {
+        if (string.IsNullOrWhiteSpace(interfaceId)) throw new ArgumentException("An interface identifier is required.", nameof(interfaceId));
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4":
+                using (var host = GetHostInterface<VirtualBox.Interop.V6_1_4.IHost>())
+                    return RemoveHostOnlyNetworkInterfaceCore((id, out IntPtr progress) => host.Value.RemoveHostOnlyNetworkInterface(id, out progress), interfaceId);
+            case "VirtualBox.Interop.V7_0_6":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_0_6.IHost>())
+                    return RemoveHostOnlyNetworkInterfaceCore((id, out IntPtr progress) => host.Value.RemoveHostOnlyNetworkInterface(id, out progress), interfaceId);
+            case "VirtualBox.Interop.V7_1_8":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_1_8.IHost>())
+                    return RemoveHostOnlyNetworkInterfaceCore((id, out IntPtr progress) => host.Value.RemoveHostOnlyNetworkInterface(id, out progress), interfaceId);
+            case "VirtualBox.Interop.V7_2_24":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_2_24.IHost>())
+                    return RemoveHostOnlyNetworkInterfaceCore((id, out IntPtr progress) => host.Value.RemoveHostOnlyNetworkInterface(id, out progress), interfaceId);
+            default:
+                throw new NotSupportedException($"Host-only interface removal is not supported by {_profile.InteropNamespace}.");
+        }
+    }
+
+    private static VirtualBoxProgress RemoveHostOnlyNetworkInterfaceCore(
+        RemoveHostOnlyInterfaceCall remove, string interfaceId)
+    {
+        var id = BStrHandle.Allocate(interfaceId);
+        try
+        {
+            var result = remove(id.DangerousGetHandle(), out var progressPointer);
+            if (result < 0)
+            {
+                if (progressPointer != IntPtr.Zero) Marshal.Release(progressPointer);
+                HResult.ThrowIfFailed(result, "IHost.RemoveHostOnlyNetworkInterface");
+            }
+            if (progressPointer == IntPtr.Zero) throw new InvalidOperationException("VirtualBox returned no removal progress object.");
+            return CreateExtensionPackProgress(progressPointer, static () => { });
+        }
+        finally { id.Dispose(); }
+    }
+
     /// <summary>Gets immutable snapshots of host-only networks (VirtualBox 7.0 and later).</summary>
     public IReadOnlyList<VirtualBoxHostOnlyNetwork> GetHostOnlyNetworks()
     {

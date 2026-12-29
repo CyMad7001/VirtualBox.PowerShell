@@ -58,6 +58,24 @@ public sealed class VirtualBoxConnectionTests
     }
 
     [Fact]
+    public void HostOnlyNetworkLifecycleMethodsExposeOwnedProgressContracts()
+    {
+        var create = typeof(VirtualBoxConnection).GetMethod(nameof(VirtualBoxConnection.CreateHostOnlyNetworkInterface));
+        Assert.NotNull(create);
+        Assert.Equal(typeof(VirtualBoxHostOnlyNetworkInterfaceCreation), create!.ReturnType);
+        Assert.Empty(create.GetParameters());
+
+        var remove = typeof(VirtualBoxConnection).GetMethod(nameof(VirtualBoxConnection.RemoveHostOnlyNetworkInterface));
+        Assert.NotNull(remove);
+        Assert.Equal(typeof(VirtualBoxProgress), remove!.ReturnType);
+        Assert.Equal(typeof(string), remove.GetParameters()[0].ParameterType);
+
+        Assert.Equal(typeof(string), typeof(VirtualBoxHostOnlyNetworkInterfaceCreation).GetProperty(nameof(VirtualBoxHostOnlyNetworkInterfaceCreation.InterfaceId))!.PropertyType);
+        Assert.Equal(typeof(VirtualBoxProgress), typeof(VirtualBoxHostOnlyNetworkInterfaceCreation).GetProperty(nameof(VirtualBoxHostOnlyNetworkInterfaceCreation.Progress))!.PropertyType);
+        Assert.True(typeof(IDisposable).IsAssignableFrom(typeof(VirtualBoxHostOnlyNetworkInterfaceCreation)));
+    }
+
+    [Fact]
     public void CreateMediumExposesFormatLocationAccessAndDeviceType()
     {
         var method = typeof(VirtualBoxConnection).GetMethod(nameof(VirtualBoxConnection.CreateMedium));

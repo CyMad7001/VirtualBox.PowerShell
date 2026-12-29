@@ -36,6 +36,24 @@ public sealed class VirtualBoxHostSystemPropertiesContractTests
     [InlineData("7.0.6")]
     [InlineData("7.1.8")]
     [InlineData("7.2.24")]
+    public void HostOnlyNetworkLifecycleMethodsMatchTheReleaseSpecificComAbi(string release)
+    {
+        var (host, _) = GetContracts(release);
+        AssertMethodParameters(host, "CreateHostOnlyNetworkInterface", typeof(IntPtr).MakeByRefType(), typeof(IntPtr).MakeByRefType());
+        AssertMethodParameters(host, "RemoveHostOnlyNetworkInterface", typeof(IntPtr), typeof(IntPtr).MakeByRefType());
+
+        var networkInterface = host.Assembly.GetType(host.Namespace + ".IHostNetworkInterface", throwOnError: true)!;
+        AssertMethodParameters(networkInterface, "EnableStaticIPConfig", typeof(IntPtr), typeof(IntPtr));
+        AssertMethodParameters(networkInterface, "EnableDynamicIPConfig");
+        AssertMethodParameters(networkInterface, "DHCPRediscover");
+        AssertMethodParameters(networkInterface, "EnableStaticIPConfigV6", typeof(IntPtr), typeof(uint));
+    }
+
+    [Theory]
+    [InlineData("6.1.4")]
+    [InlineData("7.0.6")]
+    [InlineData("7.1.8")]
+    [InlineData("7.2.24")]
     public void SystemPropertiesContract_ExposesTheCommonGuestLimitsAndDefaults(string release)
     {
         var (_, properties) = GetContracts(release);
