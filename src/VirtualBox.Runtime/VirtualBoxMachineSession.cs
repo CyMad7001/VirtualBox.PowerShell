@@ -1464,7 +1464,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
     {
         using var templateValue=BStrHandle.Allocate(templateName);
         using var pathValue=BStrHandle.Allocate(path);
-        var created=create(session,templateValue.DangerousGetHandle(),mode,pathValue.DangerousGetHandle(),secure?1:0);
+        var created=create(session,templateValue.DangerousGetHandle(),mode,pathValue.DangerousGetHandle(),secure);
         using var file=AdoptGuestInterface<TFile>(created.Result,created.Pointer,"IGuestSession.FileCreateTemp");
         var closeAttempted=false;
         try
