@@ -1196,16 +1196,16 @@ public sealed class VirtualBoxConnection : IDisposable
         {
             case "VirtualBox.Interop.V6_1_4":
                 using (var host = GetHostInterface<VirtualBox.Interop.V6_1_4.IHost>())
-                    return RemoveHostOnlyNetworkInterfaceCore((id, out IntPtr progress) => host.Value.RemoveHostOnlyNetworkInterface(id, out progress), interfaceId);
+                    return RemoveHostOnlyNetworkInterfaceCore((IntPtr id, out IntPtr progress) => host.Value.RemoveHostOnlyNetworkInterface(id, out progress), interfaceId);
             case "VirtualBox.Interop.V7_0_6":
                 using (var host = GetHostInterface<VirtualBox.Interop.V7_0_6.IHost>())
-                    return RemoveHostOnlyNetworkInterfaceCore((id, out IntPtr progress) => host.Value.RemoveHostOnlyNetworkInterface(id, out progress), interfaceId);
+                    return RemoveHostOnlyNetworkInterfaceCore((IntPtr id, out IntPtr progress) => host.Value.RemoveHostOnlyNetworkInterface(id, out progress), interfaceId);
             case "VirtualBox.Interop.V7_1_8":
                 using (var host = GetHostInterface<VirtualBox.Interop.V7_1_8.IHost>())
-                    return RemoveHostOnlyNetworkInterfaceCore((id, out IntPtr progress) => host.Value.RemoveHostOnlyNetworkInterface(id, out progress), interfaceId);
+                    return RemoveHostOnlyNetworkInterfaceCore((IntPtr id, out IntPtr progress) => host.Value.RemoveHostOnlyNetworkInterface(id, out progress), interfaceId);
             case "VirtualBox.Interop.V7_2_24":
                 using (var host = GetHostInterface<VirtualBox.Interop.V7_2_24.IHost>())
-                    return RemoveHostOnlyNetworkInterfaceCore((id, out IntPtr progress) => host.Value.RemoveHostOnlyNetworkInterface(id, out progress), interfaceId);
+                    return RemoveHostOnlyNetworkInterfaceCore((IntPtr id, out IntPtr progress) => host.Value.RemoveHostOnlyNetworkInterface(id, out progress), interfaceId);
             default:
                 throw new NotSupportedException($"Host-only interface removal is not supported by {_profile.InteropNamespace}.");
         }
