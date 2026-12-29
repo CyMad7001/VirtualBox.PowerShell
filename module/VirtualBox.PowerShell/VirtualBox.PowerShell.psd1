@@ -210,6 +210,8 @@
         'Read-VBoxGuestProcessOutput',
         'Write-VBoxGuestProcessInput',
         'Get-VBoxGuestProcessId',
+        'Get-VBoxGuestSessionFileHandle',
+        'Get-VBoxGuestSessionDirectoryName',
         'Get-VBoxGuestProcess',
         'Get-VBoxGuestProcessInformation',
         'Wait-VBoxGuestProcessAny',
