@@ -26,6 +26,16 @@ public sealed class VirtualBoxHostNetworkInterfaceSurfaceTests
         Assert.Equal(2, (int)VirtualBoxHostNetworkInterfaceType.HostOnly);
     }
 
+    [Fact]
+    public void ConnectionExposesStaticIpv4ConfigurationByStableInterfaceId()
+    {
+        var method = typeof(VirtualBoxConnection).GetMethod(nameof(VirtualBoxConnection.SetHostOnlyNetworkInterfaceIPv4));
+        Assert.NotNull(method);
+        Assert.Equal(typeof(void), method!.ReturnType);
+        Assert.Equal(new[] { typeof(string), typeof(string), typeof(string) },
+            method.GetParameters().Select(parameter => parameter.ParameterType).ToArray());
+    }
+
     [Theory]
     [InlineData("6.1.4")]
     [InlineData("7.0.6")]
