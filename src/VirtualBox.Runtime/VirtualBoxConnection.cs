@@ -1289,6 +1289,51 @@ public sealed class VirtualBoxConnection : IDisposable
         finally { foreach (var item in interfaces) ComObjectMarshaller.Release(item); }
     }
 
+    /// <summary>Configures a host-only interface with a static IPv6 address and prefix length.</summary>
+    public void SetHostOnlyNetworkInterfaceIPv6(string interfaceId, string ipAddress, uint networkPrefixLength)
+    {
+        if (string.IsNullOrWhiteSpace(interfaceId)) throw new ArgumentException("An interface identifier is required.", nameof(interfaceId));
+        if (string.IsNullOrWhiteSpace(ipAddress)) throw new ArgumentException("An IPv6 address is required.", nameof(ipAddress));
+        if (networkPrefixLength > 128) throw new ArgumentOutOfRangeException(nameof(networkPrefixLength), networkPrefixLength, "An IPv6 prefix length must be between 0 and 128.");
+        using var address = BStrHandle.Allocate(ipAddress);
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4": using (var host = GetHostInterface<VirtualBox.Interop.V6_1_4.IHost>()) ConfigureHostNetworkInterface(host.Value, interfaceId, h => { var hr=h.NetworkInterfaces(out var p); return (hr,p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IHostNetworkInterface>(p), i => { var hr=i.Id(out var p); return (hr,p); }, i => { var hr=i.InterfaceType(out var t); return (hr,(int)t); }, i => HResult.ThrowIfFailed(i.EnableStaticIPConfigV6(address.DangerousGetHandle(), networkPrefixLength), "IHostNetworkInterface.EnableStaticIPConfigV6")); break;
+            case "VirtualBox.Interop.V7_0_6": using (var host = GetHostInterface<VirtualBox.Interop.V7_0_6.IHost>()) ConfigureHostNetworkInterface(host.Value, interfaceId, h => { var hr=h.NetworkInterfaces(out var p); return (hr,p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IHostNetworkInterface>(p), i => { var hr=i.Id(out var p); return (hr,p); }, i => { var hr=i.InterfaceType(out var t); return (hr,(int)t); }, i => HResult.ThrowIfFailed(i.EnableStaticIPConfigV6(address.DangerousGetHandle(), networkPrefixLength), "IHostNetworkInterface.EnableStaticIPConfigV6")); break;
+            case "VirtualBox.Interop.V7_1_8": using (var host = GetHostInterface<VirtualBox.Interop.V7_1_8.IHost>()) ConfigureHostNetworkInterface(host.Value, interfaceId, h => { var hr=h.NetworkInterfaces(out var p); return (hr,p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IHostNetworkInterface>(p), i => { var hr=i.Id(out var p); return (hr,p); }, i => { var hr=i.InterfaceType(out var t); return (hr,(int)t); }, i => HResult.ThrowIfFailed(i.EnableStaticIPConfigV6(address.DangerousGetHandle(), networkPrefixLength), "IHostNetworkInterface.EnableStaticIPConfigV6")); break;
+            case "VirtualBox.Interop.V7_2_24": using (var host = GetHostInterface<VirtualBox.Interop.V7_2_24.IHost>()) ConfigureHostNetworkInterface(host.Value, interfaceId, h => { var hr=h.NetworkInterfaces(out var p); return (hr,p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IHostNetworkInterface>(p), i => { var hr=i.Id(out var p); return (hr,p); }, i => { var hr=i.InterfaceType(out var t); return (hr,(int)t); }, i => HResult.ThrowIfFailed(i.EnableStaticIPConfigV6(address.DangerousGetHandle(), networkPrefixLength), "IHostNetworkInterface.EnableStaticIPConfigV6")); break;
+            default: throw new NotSupportedException($"Host-only interface configuration is not supported by {_profile.InteropNamespace}.");
+        }
+    }
+
+    /// <summary>Enables dynamic IPv4 configuration (DHCP) on a host-only interface.</summary>
+    public void EnableHostOnlyNetworkInterfaceDHCP(string interfaceId)
+    {
+        if (string.IsNullOrWhiteSpace(interfaceId)) throw new ArgumentException("An interface identifier is required.", nameof(interfaceId));
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4": using (var host = GetHostInterface<VirtualBox.Interop.V6_1_4.IHost>()) ConfigureHostNetworkInterface(host.Value, interfaceId, h => { var hr=h.NetworkInterfaces(out var p); return (hr,p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IHostNetworkInterface>(p), i => { var hr=i.Id(out var p); return (hr,p); }, i => { var hr=i.InterfaceType(out var t); return (hr,(int)t); }, i => HResult.ThrowIfFailed(i.EnableDynamicIPConfig(), "IHostNetworkInterface.EnableDynamicIPConfig")); break;
+            case "VirtualBox.Interop.V7_0_6": using (var host = GetHostInterface<VirtualBox.Interop.V7_0_6.IHost>()) ConfigureHostNetworkInterface(host.Value, interfaceId, h => { var hr=h.NetworkInterfaces(out var p); return (hr,p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IHostNetworkInterface>(p), i => { var hr=i.Id(out var p); return (hr,p); }, i => { var hr=i.InterfaceType(out var t); return (hr,(int)t); }, i => HResult.ThrowIfFailed(i.EnableDynamicIPConfig(), "IHostNetworkInterface.EnableDynamicIPConfig")); break;
+            case "VirtualBox.Interop.V7_1_8": using (var host = GetHostInterface<VirtualBox.Interop.V7_1_8.IHost>()) ConfigureHostNetworkInterface(host.Value, interfaceId, h => { var hr=h.NetworkInterfaces(out var p); return (hr,p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IHostNetworkInterface>(p), i => { var hr=i.Id(out var p); return (hr,p); }, i => { var hr=i.InterfaceType(out var t); return (hr,(int)t); }, i => HResult.ThrowIfFailed(i.EnableDynamicIPConfig(), "IHostNetworkInterface.EnableDynamicIPConfig")); break;
+            case "VirtualBox.Interop.V7_2_24": using (var host = GetHostInterface<VirtualBox.Interop.V7_2_24.IHost>()) ConfigureHostNetworkInterface(host.Value, interfaceId, h => { var hr=h.NetworkInterfaces(out var p); return (hr,p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IHostNetworkInterface>(p), i => { var hr=i.Id(out var p); return (hr,p); }, i => { var hr=i.InterfaceType(out var t); return (hr,(int)t); }, i => HResult.ThrowIfFailed(i.EnableDynamicIPConfig(), "IHostNetworkInterface.EnableDynamicIPConfig")); break;
+            default: throw new NotSupportedException($"Host-only interface configuration is not supported by {_profile.InteropNamespace}.");
+        }
+    }
+
+    /// <summary>Requests DHCP rediscovery on a host-only interface.</summary>
+    public void RediscoverHostOnlyNetworkInterfaceDHCP(string interfaceId)
+    {
+        if (string.IsNullOrWhiteSpace(interfaceId)) throw new ArgumentException("An interface identifier is required.", nameof(interfaceId));
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4": using (var host = GetHostInterface<VirtualBox.Interop.V6_1_4.IHost>()) ConfigureHostNetworkInterface(host.Value, interfaceId, h => { var hr=h.NetworkInterfaces(out var p); return (hr,p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IHostNetworkInterface>(p), i => { var hr=i.Id(out var p); return (hr,p); }, i => { var hr=i.InterfaceType(out var t); return (hr,(int)t); }, i => HResult.ThrowIfFailed(i.DHCPRediscover(), "IHostNetworkInterface.DHCPRediscover")); break;
+            case "VirtualBox.Interop.V7_0_6": using (var host = GetHostInterface<VirtualBox.Interop.V7_0_6.IHost>()) ConfigureHostNetworkInterface(host.Value, interfaceId, h => { var hr=h.NetworkInterfaces(out var p); return (hr,p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IHostNetworkInterface>(p), i => { var hr=i.Id(out var p); return (hr,p); }, i => { var hr=i.InterfaceType(out var t); return (hr,(int)t); }, i => HResult.ThrowIfFailed(i.DHCPRediscover(), "IHostNetworkInterface.DHCPRediscover")); break;
+            case "VirtualBox.Interop.V7_1_8": using (var host = GetHostInterface<VirtualBox.Interop.V7_1_8.IHost>()) ConfigureHostNetworkInterface(host.Value, interfaceId, h => { var hr=h.NetworkInterfaces(out var p); return (hr,p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IHostNetworkInterface>(p), i => { var hr=i.Id(out var p); return (hr,p); }, i => { var hr=i.InterfaceType(out var t); return (hr,(int)t); }, i => HResult.ThrowIfFailed(i.DHCPRediscover(), "IHostNetworkInterface.DHCPRediscover")); break;
+            case "VirtualBox.Interop.V7_2_24": using (var host = GetHostInterface<VirtualBox.Interop.V7_2_24.IHost>()) ConfigureHostNetworkInterface(host.Value, interfaceId, h => { var hr=h.NetworkInterfaces(out var p); return (hr,p); }, p => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IHostNetworkInterface>(p), i => { var hr=i.Id(out var p); return (hr,p); }, i => { var hr=i.InterfaceType(out var t); return (hr,(int)t); }, i => HResult.ThrowIfFailed(i.DHCPRediscover(), "IHostNetworkInterface.DHCPRediscover")); break;
+            default: throw new NotSupportedException($"Host-only interface configuration is not supported by {_profile.InteropNamespace}.");
+        }
+    }
+
     /// <summary>Gets immutable snapshots of host-only networks (VirtualBox 7.0 and later).</summary>
     public IReadOnlyList<VirtualBoxHostOnlyNetwork> GetHostOnlyNetworks()
     {
