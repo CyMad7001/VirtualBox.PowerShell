@@ -389,7 +389,19 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     ReadGuestValue(()=>{var hr=info.HardLinks(out var v);return(hr,v);},"IFsObjInfo.HardLinks"),
                     ReadGuestValue(()=>{var hr=info.DeviceNumber(out var v);return(hr,v);},"IFsObjInfo.DeviceNumber"),
                     ReadGuestValue(()=>{var hr=info.GenerationId(out var v);return(hr,v);},"IFsObjInfo.GenerationId"),
-                    ReadGuestValue(()=>{var hr=info.UserFlags(out var v);return(hr,v);},"IFsObjInfo.UserFlags"))));
+                    ReadGuestValue(()=>{var hr=info.UserFlags(out var v);return(hr,v);},"IFsObjInfo.UserFlags"))),
+            removeFileSystemObjects: (s,paths)=>ExecuteGuestFileSystemObjectRemoveArray(s,
+                (session,pathArray)=>{var hr=session.FsObjRemoveArray(pathArray,out var progress);return(hr,progress);},
+                paths,"IGuestSession.FsObjRemoveArray"),
+            moveFileSystemObjects: (s,sources,destination,options)=>ExecuteGuestFileSystemObjectMoveArray(s,
+                (session,sourceArray,destinationValue,flags)=>{var hr=session.FsObjMoveArray(sourceArray,destinationValue,flags,out var progress);return(hr,progress);},
+                sources,destination,options,"IGuestSession.FsObjMoveArray"),
+            copyFileSystemObjects: (s,sources,destination,options)=>ExecuteGuestFileSystemObjectCopyArray(s,
+                (session,sourceArray,destinationValue,flags)=>{var hr=session.FsObjCopyArray(sourceArray,destinationValue,flags,out var progress);return(hr,progress);},
+                sources,destination,options,"IGuestSession.FsObjCopyArray"),
+            setFileSystemObjectAcl: (s,path,follow,acl,mode)=>ExecuteGuestFileSystemObjectSetAcl(s,
+                (session,pathValue,followFlag,aclValue,modeValue)=>session.FsObjSetACL(pathValue,followFlag,aclValue,modeValue),
+                path,follow,acl,mode,"IGuestSession.FsObjSetACL"));
 
     private static VirtualBoxGuestSession CreateGuestSession(VirtualBox.Interop.V7_0_6.IGuest guest,string user,string password,string domain,string name) =>
         CreateGuestSessionCore<VirtualBox.Interop.V7_0_6.IGuest,VirtualBox.Interop.V7_0_6.IGuestSession>(guest,user,password,domain,name,
@@ -675,7 +687,19 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     ReadGuestValue(()=>{var hr=info.MaxComponent(out var value);return(hr,value);},"IFsInfo.MaxComponent"),
                     ReadGuestBStr(()=>{var hr=info.Type(out var value);return(hr,value);},"IFsInfo.Type"),
                     ReadGuestBStr(()=>{var hr=info.Label(out var value);return(hr,value);},"IFsInfo.Label"),
-                    ReadGuestBStr(()=>{var hr=info.MountPoint(out var value);return(hr,value);},"IFsInfo.MountPoint"))));
+                    ReadGuestBStr(()=>{var hr=info.MountPoint(out var value);return(hr,value);},"IFsInfo.MountPoint"))),
+            removeFileSystemObjects: (s,paths)=>ExecuteGuestFileSystemObjectRemoveArray(s,
+                (session,pathArray)=>{var hr=session.FsObjRemoveArray(pathArray,out var progress);return(hr,progress);},
+                paths,"IGuestSession.FsObjRemoveArray"),
+            moveFileSystemObjects: (s,sources,destination,options)=>ExecuteGuestFileSystemObjectMoveArray(s,
+                (session,sourceArray,destinationValue,flags)=>{var hr=session.FsObjMoveArray(sourceArray,destinationValue,flags,out var progress);return(hr,progress);},
+                sources,destination,options,"IGuestSession.FsObjMoveArray"),
+            copyFileSystemObjects: (s,sources,destination,options)=>ExecuteGuestFileSystemObjectCopyArray(s,
+                (session,sourceArray,destinationValue,flags)=>{var hr=session.FsObjCopyArray(sourceArray,destinationValue,flags,out var progress);return(hr,progress);},
+                sources,destination,options,"IGuestSession.FsObjCopyArray"),
+            setFileSystemObjectAcl: (s,path,follow,acl,mode)=>ExecuteGuestFileSystemObjectSetAcl(s,
+                (session,pathValue,followFlag,aclValue,modeValue)=>session.FsObjSetACL(pathValue,followFlag,aclValue,modeValue),
+                path,follow,acl,mode,"IGuestSession.FsObjSetACL"));
 
     private static VirtualBoxGuestSession CreateGuestSession(VirtualBox.Interop.V7_1_8.IGuest guest,string user,string password,string domain,string name) =>
         CreateGuestSessionCore<VirtualBox.Interop.V7_1_8.IGuest,VirtualBox.Interop.V7_1_8.IGuestSession>(guest,user,password,domain,name,
@@ -962,7 +986,19 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     ReadGuestValue(()=>{var hr=info.MaxComponent(out var value);return(hr,value);},"IFsInfo.MaxComponent"),
                     ReadGuestBStr(()=>{var hr=info.Type(out var value);return(hr,value);},"IFsInfo.Type"),
                     ReadGuestBStr(()=>{var hr=info.Label(out var value);return(hr,value);},"IFsInfo.Label"),
-                    ReadGuestBStr(()=>{var hr=info.MountPoint(out var value);return(hr,value);},"IFsInfo.MountPoint"))));
+                    ReadGuestBStr(()=>{var hr=info.MountPoint(out var value);return(hr,value);},"IFsInfo.MountPoint"))),
+            removeFileSystemObjects: (s,paths)=>ExecuteGuestFileSystemObjectRemoveArray(s,
+                (session,pathArray)=>{var hr=session.FsObjRemoveArray(pathArray,out var progress);return(hr,progress);},
+                paths,"IGuestSession.FsObjRemoveArray"),
+            moveFileSystemObjects: (s,sources,destination,options)=>ExecuteGuestFileSystemObjectMoveArray(s,
+                (session,sourceArray,destinationValue,flags)=>{var hr=session.FsObjMoveArray(sourceArray,destinationValue,flags,out var progress);return(hr,progress);},
+                sources,destination,options,"IGuestSession.FsObjMoveArray"),
+            copyFileSystemObjects: (s,sources,destination,options)=>ExecuteGuestFileSystemObjectCopyArray(s,
+                (session,sourceArray,destinationValue,flags)=>{var hr=session.FsObjCopyArray(sourceArray,destinationValue,flags,out var progress);return(hr,progress);},
+                sources,destination,options,"IGuestSession.FsObjCopyArray"),
+            setFileSystemObjectAcl: (s,path,follow,acl,mode)=>ExecuteGuestFileSystemObjectSetAcl(s,
+                (session,pathValue,followFlag,aclValue,modeValue)=>session.FsObjSetACL(pathValue,followFlag,aclValue,modeValue),
+                path,follow,acl,mode,"IGuestSession.FsObjSetACL"));
 
     private static VirtualBoxGuestSession CreateGuestSession(VirtualBox.Interop.V7_2_24.IGuest guest,string user,string password,string domain,string name) =>
         CreateGuestSessionCore<VirtualBox.Interop.V7_2_24.IGuest,VirtualBox.Interop.V7_2_24.IGuestSession>(guest,user,password,domain,name,
@@ -1249,7 +1285,19 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     ReadGuestValue(()=>{var hr=info.MaxComponent(out var value);return(hr,value);},"IFsInfo.MaxComponent"),
                     ReadGuestBStr(()=>{var hr=info.Type(out var value);return(hr,value);},"IFsInfo.Type"),
                     ReadGuestBStr(()=>{var hr=info.Label(out var value);return(hr,value);},"IFsInfo.Label"),
-                    ReadGuestBStr(()=>{var hr=info.MountPoint(out var value);return(hr,value);},"IFsInfo.MountPoint"))));
+                    ReadGuestBStr(()=>{var hr=info.MountPoint(out var value);return(hr,value);},"IFsInfo.MountPoint"))),
+            removeFileSystemObjects: (s,paths)=>ExecuteGuestFileSystemObjectRemoveArray(s,
+                (session,pathArray)=>{var hr=session.FsObjRemoveArray(pathArray,out var progress);return(hr,progress);},
+                paths,"IGuestSession.FsObjRemoveArray"),
+            moveFileSystemObjects: (s,sources,destination,options)=>ExecuteGuestFileSystemObjectMoveArray(s,
+                (session,sourceArray,destinationValue,flags)=>{var hr=session.FsObjMoveArray(sourceArray,destinationValue,flags,out var progress);return(hr,progress);},
+                sources,destination,options,"IGuestSession.FsObjMoveArray"),
+            copyFileSystemObjects: (s,sources,destination,options)=>ExecuteGuestFileSystemObjectCopyArray(s,
+                (session,sourceArray,destinationValue,flags)=>{var hr=session.FsObjCopyArray(sourceArray,destinationValue,flags,out var progress);return(hr,progress);},
+                sources,destination,options,"IGuestSession.FsObjCopyArray"),
+            setFileSystemObjectAcl: (s,path,follow,acl,mode)=>ExecuteGuestFileSystemObjectSetAcl(s,
+                (session,pathValue,followFlag,aclValue,modeValue)=>session.FsObjSetACL(pathValue,followFlag,aclValue,modeValue),
+                path,follow,acl,mode,"IGuestSession.FsObjSetACL"));
 
     private static VirtualBoxGuestSession CreateGuestSessionCore<TGuest,TGuestSession>(TGuest guest,string user,string password,string domain,string name,
         Func<TGuest,IntPtr,IntPtr,IntPtr,IntPtr,(int Result,IntPtr Pointer)> create,Func<TGuestSession,int> close,
@@ -1309,7 +1357,11 @@ public sealed class VirtualBoxMachineSession : IDisposable
         Action<TGuestSession,string[],string[],string[],string>? copyFromGuest = null,
         Action<TGuestSession,string[],string[],string[],string>? copyToGuest = null,
         Func<TGuestSession,string,uint,string,bool,string>? createTemporaryFile = null,
-        Func<TGuestSession,string,VirtualBoxGuestFileSystemInformation>? getFileSystemInformation = null) where TGuestSession:class
+        Func<TGuestSession,string,VirtualBoxGuestFileSystemInformation>? getFileSystemInformation = null,
+        Action<TGuestSession,string[]>? removeFileSystemObjects = null,
+        Action<TGuestSession,string[],string,VirtualBoxGuestFileSystemObjectMoveOptions>? moveFileSystemObjects = null,
+        Action<TGuestSession,string[],string,VirtualBoxGuestFileCopyOptions>? copyFileSystemObjects = null,
+        Action<TGuestSession,string,bool,string,uint>? setFileSystemObjectAcl = null) where TGuestSession:class
     {
         using var userValue=BStrHandle.Allocate(user);
         using var passwordValue=BStrHandle.Allocate(password);
@@ -1373,7 +1425,11 @@ public sealed class VirtualBoxMachineSession : IDisposable
              copyFromGuest: copyFromGuest is null ? null : (sources,filters,flags,destination)=>copyFromGuest(session.Value,sources,filters,flags,destination),
              copyToGuest: copyToGuest is null ? null : (sources,filters,flags,destination)=>copyToGuest(session.Value,sources,filters,flags,destination),
              createTemporaryFile: createTemporaryFile is null ? null : (templateName,mode,path,secure)=>createTemporaryFile(session.Value,templateName,mode,path,secure),
-             getFileSystemInformation: getFileSystemInformation is null ? null : path=>getFileSystemInformation(session.Value,path));
+             getFileSystemInformation: getFileSystemInformation is null ? null : path=>getFileSystemInformation(session.Value,path),
+             removeFileSystemObjects: removeFileSystemObjects is null ? null : paths=>removeFileSystemObjects(session.Value,paths),
+             moveFileSystemObjects: moveFileSystemObjects is null ? null : (sources,destination,options)=>moveFileSystemObjects(session.Value,sources,destination,options),
+             copyFileSystemObjects: copyFileSystemObjects is null ? null : (sources,destination,options)=>copyFileSystemObjects(session.Value,sources,destination,options),
+             setFileSystemObjectAcl: setFileSystemObjectAcl is null ? null : (path,follow,acl,mode)=>setFileSystemObjectAcl(session.Value,path,follow,acl,mode));
     }
 
     private static VirtualBoxGuestFileInformation ExecuteGuestFileInformation<TGuestSession,TInfo>(TGuestSession session,
@@ -1802,17 +1858,25 @@ public sealed class VirtualBoxMachineSession : IDisposable
         HResult.ThrowIfFailed(resultCode,operation);
     }
 
+    internal static int[] BuildGuestFileSystemObjectMoveFlags(VirtualBoxGuestFileSystemObjectMoveOptions options)
+    {
+        const VirtualBoxGuestFileSystemObjectMoveOptions all = VirtualBoxGuestFileSystemObjectMoveOptions.Replace |
+            VirtualBoxGuestFileSystemObjectMoveOptions.FollowLinks | VirtualBoxGuestFileSystemObjectMoveOptions.AllowDirectoryMoves;
+        if ((options & ~all) != 0) throw new ArgumentOutOfRangeException(nameof(options));
+        var values = new List<int>();
+        if (options.HasFlag(VirtualBoxGuestFileSystemObjectMoveOptions.Replace)) values.Add(1);
+        if (options.HasFlag(VirtualBoxGuestFileSystemObjectMoveOptions.FollowLinks)) values.Add(2);
+        if (options.HasFlag(VirtualBoxGuestFileSystemObjectMoveOptions.AllowDirectoryMoves)) values.Add(4);
+        return values.ToArray();
+    }
+
     private static void ExecuteGuestFileSystemObjectMove<TGuestSession>(TGuestSession session,
         Func<TGuestSession,IntPtr,IntPtr,IntPtr,(int Result,IntPtr Progress)> move,
         string sourcePath,string destinationPath,VirtualBoxGuestFileSystemObjectMoveOptions options)
     {
         using var source=BStrHandle.Allocate(sourcePath);
         using var destination=BStrHandle.Allocate(destinationPath);
-        var optionValues=new List<int>();
-        if(options.HasFlag(VirtualBoxGuestFileSystemObjectMoveOptions.Replace)) optionValues.Add(1);
-        if(options.HasFlag(VirtualBoxGuestFileSystemObjectMoveOptions.FollowLinks)) optionValues.Add(2);
-        if(options.HasFlag(VirtualBoxGuestFileSystemObjectMoveOptions.AllowDirectoryMoves)) optionValues.Add(4);
-        using var flags=ComSafeArrayMarshaller.CreateInt32Array(optionValues.ToArray());
+        using var flags=ComSafeArrayMarshaller.CreateInt32Array(BuildGuestFileSystemObjectMoveFlags(options));
         var result=move(session,source.DangerousGetHandle(),destination.DangerousGetHandle(),flags.DangerousGetHandle());
         using var progress=AdoptGuestInterface<VirtualBox.Interop.V7_2_24.IProgress>(result.Result,result.Progress,"IGuestSession.FsObjMove");
         HResult.ThrowIfFailed(progress.Value.WaitForCompletion(-1),"IProgress.WaitForCompletion");
@@ -1820,6 +1884,54 @@ public sealed class VirtualBoxMachineSession : IDisposable
         if(completed==0)throw new TimeoutException("IGuestSession.FsObjMove did not complete.");
         HResult.ThrowIfFailed(progress.Value.ResultCode(out var resultCode),"IProgress.ResultCode");
         HResult.ThrowIfFailed(resultCode,"IGuestSession.FsObjMove");
+    }
+
+    private static void CompleteGuestProgress(int result, IntPtr progressPointer, string operation)
+    {
+        using var progress=AdoptGuestInterface<VirtualBox.Interop.V7_2_24.IProgress>(result,progressPointer,operation);
+        HResult.ThrowIfFailed(progress.Value.WaitForCompletion(-1),"IProgress.WaitForCompletion");
+        HResult.ThrowIfFailed(progress.Value.Completed(out var completed),"IProgress.Completed");
+        if(completed==0) throw new TimeoutException($"{operation} did not complete.");
+        HResult.ThrowIfFailed(progress.Value.ResultCode(out var resultCode),"IProgress.ResultCode");
+        HResult.ThrowIfFailed(resultCode,operation);
+    }
+
+    private static void ExecuteGuestFileSystemObjectRemoveArray<TGuestSession>(TGuestSession session,
+        Func<TGuestSession,IntPtr,(int Result,IntPtr Progress)> remove,string[] paths,string operation)
+    {
+        using var pathValues=ComSafeArrayMarshaller.CreateBstrArray(paths);
+        var result=remove(session,pathValues.DangerousGetHandle());
+        CompleteGuestProgress(result.Result,result.Progress,operation);
+    }
+
+    private static void ExecuteGuestFileSystemObjectMoveArray<TGuestSession>(TGuestSession session,
+        Func<TGuestSession,IntPtr,IntPtr,IntPtr,(int Result,IntPtr Progress)> move,string[] sources,string destinationPath,
+        VirtualBoxGuestFileSystemObjectMoveOptions options,string operation)
+    {
+        using var sourceValues=ComSafeArrayMarshaller.CreateBstrArray(sources);
+        using var destinationValue=BStrHandle.Allocate(destinationPath);
+        using var flags=ComSafeArrayMarshaller.CreateInt32Array(BuildGuestFileSystemObjectMoveFlags(options));
+        var result=move(session,sourceValues.DangerousGetHandle(),destinationValue.DangerousGetHandle(),flags.DangerousGetHandle());
+        CompleteGuestProgress(result.Result,result.Progress,operation);
+    }
+
+    private static void ExecuteGuestFileSystemObjectCopyArray<TGuestSession>(TGuestSession session,
+        Func<TGuestSession,IntPtr,IntPtr,IntPtr,(int Result,IntPtr Progress)> copy,string[] sources,string destinationPath,
+        VirtualBoxGuestFileCopyOptions options,string operation)
+    {
+        using var sourceValues=ComSafeArrayMarshaller.CreateBstrArray(sources);
+        using var destinationValue=BStrHandle.Allocate(destinationPath);
+        using var flags=ComSafeArrayMarshaller.CreateInt32Array(BuildGuestFileCopyFlags(options));
+        var result=copy(session,sourceValues.DangerousGetHandle(),destinationValue.DangerousGetHandle(),flags.DangerousGetHandle());
+        CompleteGuestProgress(result.Result,result.Progress,operation);
+    }
+
+    private static void ExecuteGuestFileSystemObjectSetAcl<TGuestSession>(TGuestSession session,
+        Func<TGuestSession,IntPtr,int,IntPtr,uint,int> setAcl,string path,bool followSymlinks,string acl,uint mode,string operation)
+    {
+        using var pathValue=BStrHandle.Allocate(path);
+        using var aclValue=BStrHandle.Allocate(acl);
+        HResult.ThrowIfFailed(setAcl(session,pathValue.DangerousGetHandle(),followSymlinks?1:0,aclValue.DangerousGetHandle(),mode),operation);
     }
 
     private static VirtualBoxGuestDirectory CreateGuestDirectory<TGuestSession,TDirectory,TInfo>(

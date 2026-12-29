@@ -48,6 +48,18 @@ Get-VBoxGuestFileSystemInformation -Session $guestSession -Path '/var/log'
 
 The FsQueryInfo method and inherited IFsInfo property signatures are checked against each supported 7.x generated COM contract.
 
+### Bulk filesystem operations and ACL API parity
+
+The managed API and PowerShell module expose FsObjRemoveArray, FsObjMoveArray, FsObjCopyArray and FsObjSetACL. Source paths are marshalled as SAFEARRAY(BSTR); move/copy flags are marshalled as SAFEARRAY(enum); destinations and ACL text are BSTR values. The move and copy flag values are reconciled against all four supported SDK releases.
+
+Important runtime limitation: the upstream VirtualBox XIDL and GuestSessionImpl.cpp source revision ef93649c6efd5db409bb089931c680ee87aab1ea marks these four methods as not implemented and returns E_NOTIMPL. The SDK deliberately forwards the COM call and propagates the HRESULT rather than pretending success or permanently blocking a future VirtualBox implementation. On builds with that server implementation, callers should expect a COMException with E_NOTIMPL.
+
+PowerShell entry points are Remove-VBoxGuestFileSystemObjects, Move-VBoxGuestFileSystemObjects, Copy-VBoxGuestFileSystemObjects and Set-VBoxGuestFileSystemObjectAcl. They support -WhatIf and -Confirm; a successful ShouldProcess decision does not imply server support.
+
+The same upstream source revision marks the following guest-session members as not implemented: CurrentDirectory get/set, FileCopy, DirectoryCopy, FileCreateTemp, FileOpenEx, FsObjMove, SymlinkCreate, SymlinkExists and SymlinkRead. Their managed wrappers preserve the COM error; the presence of a method in the SDK does not imply that the installed VirtualBox Guest Control service implements it. Verify behavior against the exact installed VirtualBox release and Guest Additions.
+
+The Files, Directories and Processes properties on VirtualBoxGuestSession are snapshots of child handles opened through this managed session instance. They are not direct projections of the raw IGuestSession.Files, IGuestSession.Directories and IGuestSession.Processes SAFEARRAY properties; those COM collection properties remain a separate API-coverage item.
+
 ## Guest process execution
 
 `VirtualBoxGuestSession.StartProcess()` launches a guest executable with an argument array (each argument is passed separately, not shell-concatenated) and returns an owned `VirtualBoxGuestProcess` handle. The handle exposes the guest PID, VirtualBox process status, exit code, `WaitForExit(timeoutMilliseconds)`, and `Terminate()`. Keep the guest session open while the process is active, and dispose the process handle when it is no longer needed; disposing the parent guest session also disposes process handles created by that session.

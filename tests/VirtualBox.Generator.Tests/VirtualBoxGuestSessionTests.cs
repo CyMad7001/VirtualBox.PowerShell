@@ -504,6 +504,114 @@ public sealed class VirtualBoxGuestSessionTests
     }
 
     [Fact]
+    public void GuestSessionBulkFilesystemOperationsValidateAndForwardArguments()
+    {
+        string[]? removed = null;
+        string[]? moved = null;
+        string? moveDestination = null;
+        VirtualBoxGuestFileSystemObjectMoveOptions moveOptions = VirtualBoxGuestFileSystemObjectMoveOptions.None;
+        string[]? copied = null;
+        string? copyDestination = null;
+        VirtualBoxGuestFileCopyOptions copyOptions = VirtualBoxGuestFileCopyOptions.None;
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"),
+            removeFileSystemObjects: paths => removed = paths,
+            moveFileSystemObjects: (sources, destination, options) => { moved = sources; moveDestination = destination; moveOptions = options; },
+            copyFileSystemObjects: (sources, destination, options) => { copied = sources; copyDestination = destination; copyOptions = options; });
+
+        session.RemoveFileSystemObjects(new[] { "/tmp/a", "/tmp/b" });
+        Assert.Equal(new[] { "/tmp/a", "/tmp/b" }, removed);
+        session.MoveFileSystemObjects(new[] { "/tmp/a", "/tmp/b" }, "/target",
+            VirtualBoxGuestFileSystemObjectMoveOptions.Replace | VirtualBoxGuestFileSystemObjectMoveOptions.FollowLinks);
+        Assert.Equal(new[] { "/tmp/a", "/tmp/b" }, moved);
+        Assert.Equal("/target", moveDestination);
+        Assert.Equal(VirtualBoxGuestFileSystemObjectMoveOptions.Replace | VirtualBoxGuestFileSystemObjectMoveOptions.FollowLinks, moveOptions);
+        session.CopyFileSystemObjects(new[] { "/tmp/a" }, "/target",
+            VirtualBoxGuestFileCopyOptions.NoReplace | VirtualBoxGuestFileCopyOptions.Update);
+        Assert.Equal(new[] { "/tmp/a" }, copied);
+        Assert.Equal("/target", copyDestination);
+        Assert.Equal(VirtualBoxGuestFileCopyOptions.NoReplace | VirtualBoxGuestFileCopyOptions.Update, copyOptions);
+
+        Assert.Throws<ArgumentException>(() => session.RemoveFileSystemObjects(Array.Empty<string>()));
+        Assert.Throws<ArgumentException>(() => session.RemoveFileSystemObjects(new[] { "/tmp/a", " " }));
+        Assert.Throws<ArgumentException>(() => session.MoveFileSystemObjects(Array.Empty<string>(), "/target"));
+        Assert.Throws<ArgumentException>(() => session.CopyFileSystemObjects(new[] { "/tmp/a" }, " "));
+        Assert.Throws<ArgumentOutOfRangeException>(() => session.MoveFileSystemObjects(new[] { "/tmp/a" }, "/target", (VirtualBoxGuestFileSystemObjectMoveOptions)8));
+        Assert.Throws<ArgumentOutOfRangeException>(() => session.CopyFileSystemObjects(new[] { "/tmp/a" }, "/target", (VirtualBoxGuestFileCopyOptions)8));
+        session.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => session.RemoveFileSystemObjects(new[] { "/tmp/a" }));
+    }
+
+    [Fact]
+    public void GuestSessionFileSystemObjectAclValidatesAndForwardsArguments()
+    {
+        string? capturedPath = null;
+        string? capturedAcl = null;
+        bool capturedFollow = false;
+        uint capturedMode = 0;
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"),
+            setFileSystemObjectAcl: (path, follow, acl, mode) => { capturedPath = path; capturedFollow = follow; capturedAcl = acl; capturedMode = mode; });
+
+        session.SetFileSystemObjectAcl("/tmp/a", true, "user::rwx", 0x1ff);
+        Assert.Equal("/tmp/a", capturedPath);
+        Assert.True(capturedFollow);
+        Assert.Equal("user::rwx", capturedAcl);
+        Assert.Equal(0x1ffu, capturedMode);
+        session.SetFileSystemObjectAcl("/tmp/a", false, string.Empty, 0x1a4);
+        Assert.Equal(string.Empty, capturedAcl);
+        Assert.False(capturedFollow);
+        Assert.Throws<ArgumentException>(() => session.SetFileSystemObjectAcl(" ", false, string.Empty, 0));
+        Assert.Throws<ArgumentNullException>(() => session.SetFileSystemObjectAcl("/tmp/a", false, null!, 0));
+        session.Dispose();
+    }
+
+    [Fact]
+    public void GuestSessionBulkFilesystemOperationsPropagateServerErrors()
+    {
+        var expected = new System.Runtime.InteropServices.COMException("Not implemented.", unchecked((int)0x80004001));
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"),
+            removeFileSystemObjects: _ => throw expected);
+        Assert.Same(expected, Assert.Throws<System.Runtime.InteropServices.COMException>(() => session.RemoveFileSystemObjects(new[] { "/tmp/a" })));
+        session.Dispose();
+    }
+
+    [Fact]
+    public void GuestFileSystemObjectMoveFlagsMapToIndividualComEnumValues()
+    {
+        Assert.Equal(new[] { 1, 2, 4 }, VirtualBoxMachineSession.BuildGuestFileSystemObjectMoveFlags(
+            VirtualBoxGuestFileSystemObjectMoveOptions.Replace |
+            VirtualBoxGuestFileSystemObjectMoveOptions.FollowLinks |
+            VirtualBoxGuestFileSystemObjectMoveOptions.AllowDirectoryMoves));
+        Assert.Empty(VirtualBoxMachineSession.BuildGuestFileSystemObjectMoveFlags(VirtualBoxGuestFileSystemObjectMoveOptions.None));
+        Assert.Throws<ArgumentOutOfRangeException>(() => VirtualBoxMachineSession.BuildGuestFileSystemObjectMoveFlags((VirtualBoxGuestFileSystemObjectMoveOptions)8));
+    }
+
+    [Fact]
+    public void GuestFilesystemArrayAndAclComContractsMatchAllSupportedReleases()
+    {
+        AssertGuestFilesystemArrayContracts(typeof(VirtualBox.Interop.V6_1_4.IGuestSession), typeof(VirtualBox.Interop.V6_1_4.FsObjMoveFlag), typeof(VirtualBox.Interop.V6_1_4.FileCopyFlag));
+        AssertGuestFilesystemArrayContracts(typeof(VirtualBox.Interop.V7_0_6.IGuestSession), typeof(VirtualBox.Interop.V7_0_6.FsObjMoveFlag), typeof(VirtualBox.Interop.V7_0_6.FileCopyFlag));
+        AssertGuestFilesystemArrayContracts(typeof(VirtualBox.Interop.V7_1_8.IGuestSession), typeof(VirtualBox.Interop.V7_1_8.FsObjMoveFlag), typeof(VirtualBox.Interop.V7_1_8.FileCopyFlag));
+        AssertGuestFilesystemArrayContracts(typeof(VirtualBox.Interop.V7_2_24.IGuestSession), typeof(VirtualBox.Interop.V7_2_24.FsObjMoveFlag), typeof(VirtualBox.Interop.V7_2_24.FileCopyFlag));
+    }
+
+    private static void AssertGuestFilesystemArrayContracts(Type session, Type moveFlag, Type copyFlag)
+    {
+        AssertComMethod(session, "FsObjRemoveArray", typeof(IntPtr), typeof(IntPtr).MakeByRefType());
+        AssertComMethod(session, "FsObjMoveArray", typeof(IntPtr), typeof(IntPtr), typeof(IntPtr), typeof(IntPtr).MakeByRefType());
+        AssertComMethod(session, "FsObjCopyArray", typeof(IntPtr), typeof(IntPtr), typeof(IntPtr), typeof(IntPtr).MakeByRefType());
+        AssertComMethod(session, "FsObjSetACL", typeof(IntPtr), typeof(int), typeof(IntPtr), typeof(uint));
+        Assert.Equal(1, Convert.ToInt32(Enum.Parse(moveFlag, "Replace")));
+        Assert.Equal(2, Convert.ToInt32(Enum.Parse(moveFlag, "FollowLinks")));
+        Assert.Equal(4, Convert.ToInt32(Enum.Parse(moveFlag, "AllowDirectoryMoves")));
+        Assert.Equal(1, Convert.ToInt32(Enum.Parse(copyFlag, "NoReplace")));
+        Assert.Equal(2, Convert.ToInt32(Enum.Parse(copyFlag, "FollowLinks")));
+        Assert.Equal(4, Convert.ToInt32(Enum.Parse(copyFlag, "Update")));
+    }
+
+    [Fact]
     public void AllSupportedReleaseContractsExposeGuestDirectoryEnumeration()
     {
         AssertGuestDirectory(typeof(VirtualBox.Interop.V6_1_4.IGuestSession), typeof(VirtualBox.Interop.V6_1_4.IGuestDirectory), typeof(VirtualBox.Interop.V6_1_4.IDirectory), typeof(VirtualBox.Interop.V6_1_4.IFsObjInfo));

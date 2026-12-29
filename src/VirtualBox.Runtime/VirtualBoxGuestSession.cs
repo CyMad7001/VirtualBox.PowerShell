@@ -30,6 +30,10 @@ public sealed class VirtualBoxGuestSession : IDisposable
     private readonly Action<string>? _removeDirectory;
     private readonly Action<string>? _removeDirectoryRecursive;
     private readonly Action<string>? _removeFileSystemObject;
+    private readonly Action<string[]>? _removeFileSystemObjects;
+    private readonly Action<string[], string, VirtualBoxGuestFileSystemObjectMoveOptions>? _moveFileSystemObjects;
+    private readonly Action<string[], string, VirtualBoxGuestFileCopyOptions>? _copyFileSystemObjects;
+    private readonly Action<string, bool, string, uint>? _setFileSystemObjectAcl;
     private readonly Func<string, bool, VirtualBoxGuestFileInformation>? _getFileInformation;
     private readonly Func<string, string, IReadOnlyList<VirtualBoxGuestDirectoryEntry>>? _getDirectoryContents;
     private readonly Action<string, string, VirtualBoxGuestSymbolicLinkType>? _createSymbolicLink;
@@ -115,7 +119,11 @@ public sealed class VirtualBoxGuestSession : IDisposable
          Func<string, string[], string?, uint, VirtualBoxGuestProcessOutputOptions, string[], VirtualBoxGuestProcessCreationOptions, long[], VirtualBoxGuestProcess>? startProcessEx = null,
          Action<string[], string[], string[], string>? copyFromGuest = null,
          Action<string[], string[], string[], string>? copyToGuest = null,
-         Func<string, VirtualBoxGuestFileSystemInformation>? getFileSystemInformation = null)
+         Func<string, VirtualBoxGuestFileSystemInformation>? getFileSystemInformation = null,
+         Action<string[]>? removeFileSystemObjects = null,
+         Action<string[], string, VirtualBoxGuestFileSystemObjectMoveOptions>? moveFileSystemObjects = null,
+         Action<string[], string, VirtualBoxGuestFileCopyOptions>? copyFileSystemObjects = null,
+         Action<string, bool, string, uint>? setFileSystemObjectAcl = null)
     {
         _lease = lease ?? throw new ArgumentNullException(nameof(lease));
         _close = close ?? throw new ArgumentNullException(nameof(close));
@@ -174,6 +182,10 @@ public sealed class VirtualBoxGuestSession : IDisposable
         _openDirectory = openDirectory;
         _createTemporaryFile = createTemporaryFile;
         _getFileSystemInformation = getFileSystemInformation;
+        _removeFileSystemObjects = removeFileSystemObjects;
+        _moveFileSystemObjects = moveFileSystemObjects;
+        _copyFileSystemObjects = copyFileSystemObjects;
+        _setFileSystemObjectAcl = setFileSystemObjectAcl;
     }
 
     /// <summary>Gets the guest session's base environment as raw entries.</summary>
@@ -287,6 +299,74 @@ public sealed class VirtualBoxGuestSession : IDisposable
             ThrowIfDisposed();
             return (_getFileSystemInformation ?? throw new NotSupportedException("Guest filesystem metadata queries require VirtualBox 7.0 or later."))(path);
         }
+    }
+
+    /// <summary>Removes multiple guest filesystem objects using the COM array operation.</summary>
+    /// <remarks>The upstream Guest Control implementation currently reports E_NOTIMPL for this COM member.</remarks>
+    public void RemoveFileSystemObjects(IEnumerable<string> paths)
+    {
+        var values = ValidateFileSystemObjectPaths(paths, nameof(paths));
+        lock (_sync)
+        {
+            ThrowIfDisposed();
+            (_removeFileSystemObjects ?? throw new NotSupportedException("Bulk guest filesystem removal is unavailable for this session."))(values);
+        }
+    }
+
+    /// <summary>Moves multiple guest filesystem objects to a destination path.</summary>
+    /// <remarks>The upstream Guest Control implementation currently reports E_NOTIMPL for this COM member.</remarks>
+    public void MoveFileSystemObjects(IEnumerable<string> sourcePaths, string destinationPath,
+        VirtualBoxGuestFileSystemObjectMoveOptions options = VirtualBoxGuestFileSystemObjectMoveOptions.None)
+    {
+        var sources = ValidateFileSystemObjectPaths(sourcePaths, nameof(sourcePaths));
+        if (string.IsNullOrWhiteSpace(destinationPath)) throw new ArgumentException("A guest destination path is required.", nameof(destinationPath));
+        const VirtualBoxGuestFileSystemObjectMoveOptions all = VirtualBoxGuestFileSystemObjectMoveOptions.Replace |
+            VirtualBoxGuestFileSystemObjectMoveOptions.FollowLinks | VirtualBoxGuestFileSystemObjectMoveOptions.AllowDirectoryMoves;
+        if ((options & ~all) != 0) throw new ArgumentOutOfRangeException(nameof(options));
+        lock (_sync)
+        {
+            ThrowIfDisposed();
+            (_moveFileSystemObjects ?? throw new NotSupportedException("Bulk guest filesystem moves are unavailable for this session."))(sources, destinationPath, options);
+        }
+    }
+
+    /// <summary>Copies multiple guest filesystem objects to a destination path.</summary>
+    /// <remarks>The upstream Guest Control implementation currently reports E_NOTIMPL for this COM member.</remarks>
+    public void CopyFileSystemObjects(IEnumerable<string> sourcePaths, string destinationPath,
+        VirtualBoxGuestFileCopyOptions options = VirtualBoxGuestFileCopyOptions.None)
+    {
+        var sources = ValidateFileSystemObjectPaths(sourcePaths, nameof(sourcePaths));
+        if (string.IsNullOrWhiteSpace(destinationPath)) throw new ArgumentException("A guest destination path is required.", nameof(destinationPath));
+        const VirtualBoxGuestFileCopyOptions all = VirtualBoxGuestFileCopyOptions.NoReplace |
+            VirtualBoxGuestFileCopyOptions.FollowLinks | VirtualBoxGuestFileCopyOptions.Update;
+        if ((options & ~all) != 0) throw new ArgumentOutOfRangeException(nameof(options));
+        lock (_sync)
+        {
+            ThrowIfDisposed();
+            (_copyFileSystemObjects ?? throw new NotSupportedException("Bulk guest filesystem copies are unavailable for this session."))(sources, destinationPath, options);
+        }
+    }
+
+    /// <summary>Sets the ACL for a guest filesystem object.</summary>
+    /// <remarks>The ACL format is currently undefined by VirtualBox; an empty ACL selects the mode mask. The upstream Guest Control implementation currently reports E_NOTIMPL.</remarks>
+    public void SetFileSystemObjectAcl(string path, bool followSymlinks, string acl, uint mode)
+    {
+        if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("A guest filesystem path is required.", nameof(path));
+        if (acl is null) throw new ArgumentNullException(nameof(acl));
+        lock (_sync)
+        {
+            ThrowIfDisposed();
+            (_setFileSystemObjectAcl ?? throw new NotSupportedException("Guest filesystem-object ACL updates are unavailable for this session."))(path, followSymlinks, acl, mode);
+        }
+    }
+
+    private static string[] ValidateFileSystemObjectPaths(IEnumerable<string> paths, string parameterName)
+    {
+        if (paths is null) throw new ArgumentNullException(parameterName);
+        var values = paths.ToArray();
+        if (values.Length == 0) throw new ArgumentException("At least one guest filesystem path is required.", parameterName);
+        if (values.Any(string.IsNullOrWhiteSpace)) throw new ArgumentException("Guest filesystem paths cannot be null, empty or whitespace.", parameterName);
+        return values;
     }
 
     /// <summary>Starts a process in the guest operating system and returns an owned process handle.</summary>

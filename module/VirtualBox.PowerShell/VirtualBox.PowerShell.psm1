@@ -879,6 +879,69 @@ function Get-VBoxGuestFileSystemInformation {
     process { $Session.GetFileSystemInformation($Path) }
 }
 
+function Remove-VBoxGuestFileSystemObjects {
+    [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='High')]
+    param(
+        [Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxGuestSession]$Session,
+        [Parameter(Mandatory=$true)][ValidateNotNullOrEmpty()][string[]]$Path
+    )
+    process {
+        $target = $Path -join ', '
+        if ($PSCmdlet.ShouldProcess($target, 'Remove guest filesystem objects')) {
+            $Session.RemoveFileSystemObjects($Path)
+        }
+    }
+}
+
+function Move-VBoxGuestFileSystemObjects {
+    [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='High')]
+    param(
+        [Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxGuestSession]$Session,
+        [Parameter(Mandatory=$true)][ValidateNotNullOrEmpty()][string[]]$SourcePath,
+        [Parameter(Mandatory=$true)][ValidateNotNullOrEmpty()][string]$DestinationPath,
+        [Parameter()][VirtualBox.Runtime.VirtualBoxGuestFileSystemObjectMoveOptions]$Options = [VirtualBox.Runtime.VirtualBoxGuestFileSystemObjectMoveOptions]::None
+    )
+    process {
+        $target = ($SourcePath -join ', ') + ' -> ' + $DestinationPath
+        if ($PSCmdlet.ShouldProcess($target, 'Move guest filesystem objects')) {
+            $Session.MoveFileSystemObjects($SourcePath, $DestinationPath, $Options)
+        }
+    }
+}
+
+function Copy-VBoxGuestFileSystemObjects {
+    [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='High')]
+    param(
+        [Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxGuestSession]$Session,
+        [Parameter(Mandatory=$true)][ValidateNotNullOrEmpty()][string[]]$SourcePath,
+        [Parameter(Mandatory=$true)][ValidateNotNullOrEmpty()][string]$DestinationPath,
+        [Parameter()][VirtualBox.Runtime.VirtualBoxGuestFileCopyOptions]$Options = [VirtualBox.Runtime.VirtualBoxGuestFileCopyOptions]::None
+    )
+    process {
+        $target = ($SourcePath -join ', ') + ' -> ' + $DestinationPath
+        if ($PSCmdlet.ShouldProcess($target, 'Copy guest filesystem objects')) {
+            $Session.CopyFileSystemObjects($SourcePath, $DestinationPath, $Options)
+        }
+    }
+}
+
+function Set-VBoxGuestFileSystemObjectAcl {
+    [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='High')]
+    param(
+        [Parameter(Mandatory=$true,ValueFromPipeline=$true)][VirtualBox.Runtime.VirtualBoxGuestSession]$Session,
+        [Parameter(Mandatory=$true)][ValidateNotNullOrEmpty()][string]$Path,
+        [Parameter()][AllowEmptyString()][string]$Acl = '',
+        [Parameter()][uint32]$Mode = 0,
+        [Parameter()][switch]$FollowSymlinks
+    )
+    process {
+        if ($PSCmdlet.ShouldProcess($Path, 'Set guest filesystem object ACL')) {
+            $Session.SetFileSystemObjectAcl($Path, $FollowSymlinks.IsPresent, $Acl, $Mode)
+        }
+    }
+}
+
+
 function New-VBoxGuestDirectory {
     [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='Medium')]
     param(
@@ -3613,4 +3676,4 @@ function Move-VBoxMedium {
     }
 }
 
-Export-ModuleMember -Function Close-VBoxGuestDirectory,Reset-VBoxGuestDirectory,Read-VBoxGuestDirectory,Open-VBoxGuestDirectory,Register-VBoxGuestFileEvent,Wait-VBoxGuestFileEvent,Unregister-VBoxGuestFileEvent,Read-VBoxGuestFileHandleAt,Write-VBoxGuestFileHandleAt,Set-VBoxGuestFileAcl,Get-VBoxGuestFileHandleObjectInformation,Get-VBoxGuestFileHandleInformation,Open-VBoxGuestFile,Open-VBoxGuestFileEx,New-VBoxGuestTemporaryFile,Read-VBoxGuestFileHandle,Write-VBoxGuestFileHandle,Seek-VBoxGuestFileHandle,Get-VBoxGuestFileHandleLength,Set-VBoxGuestFileHandleLength,Close-VBoxGuestFileHandle,Connect-VirtualBox,Disconnect-VirtualBox,Get-VBoxVersion,Get-VBoxComInterface,Get-VBoxNetworkAdapter,Get-VBoxNetworkAdapterInterface,Get-VBoxMachine,New-VBoxMachine,Open-VBoxMachine,Register-VBoxMachine,Set-VBoxMachine,Remove-VBoxMachine,Get-VBoxStorageController,Get-VBoxStorageControllerInterface,Add-VBoxStorageController,Remove-VBoxStorageController,Set-VBoxStorageControllerPortCount,Set-VBoxStorageControllerType,Set-VBoxStorageControllerUseHostIOCache,Set-VBoxStorageControllerBootable,Get-VBoxMediumAttachment,Open-VBoxMedium,New-VBoxMedium,Get-VBoxMedium,Get-VBoxRegisteredMedium,ConvertTo-VBoxComInterface,Close-VBoxMedium,Add-VBoxMediumAttachment,Remove-VBoxMediumAttachment,Get-VBoxMachineSummary,Get-VBoxMachineAcpiStatus,Get-VBoxMachineConfiguration,Get-VBoxMachineExtraData,Set-VBoxMachineExtraData,Get-VBoxMachineGroups,Get-VBoxCurrentSnapshot,Get-VBoxSnapshot,Restore-VBoxSnapshot,Get-VBoxHostUsbDevice,Get-VBoxHostNetworkInterface,Get-VBoxDHCPServer,Set-VBoxDHCPServer,New-VBoxDHCPServer,Remove-VBoxDHCPServer,Start-VBoxDHCPServer,Stop-VBoxDHCPServer,Restart-VBoxDHCPServer,New-VBoxCloudProfile,Set-VBoxCloudProfile,Remove-VBoxCloudProfile,Get-VBoxGlobalExtraData,Set-VBoxGlobalExtraData,Get-VBoxCloudProfileProperty,Get-VBoxCloudProfile,Get-VBoxCloudProvider,Get-VBoxCloudNetwork,New-VBoxCloudNetwork,Remove-VBoxCloudNetwork,Set-VBoxCloudNetwork,Get-VBoxHostOnlyNetwork,New-VBoxHostOnlyNetwork,Remove-VBoxHostOnlyNetwork,Set-VBoxHostOnlyNetwork,Get-VBoxExtensionPack,Install-VBoxExtensionPack,Uninstall-VBoxExtensionPack,Get-VBoxNATNetwork,New-VBoxNATNetwork,Remove-VBoxNATNetwork,Set-VBoxNATNetwork,Start-VBoxNATNetwork,Stop-VBoxNATNetwork,Get-VBoxNATPortForwardRule,Add-VBoxNATPortForwardRule,Remove-VBoxNATPortForwardRule,Get-VBoxMachineGuestProperty,Get-VBoxMachineSharedFolder,Add-VBoxMachineSharedFolder,Remove-VBoxMachineSharedFolder,Get-VBoxMachineUsbController,Add-VBoxMachineUsbController,Get-VBoxMachineUsbControllerInterface,Get-VBoxMachineUsbControllerCount,Remove-VBoxMachineUsbController,Get-VBoxMachineUsbDeviceFilter,Add-VBoxMachineUsbDeviceFilter,Set-VBoxMachineUsbDeviceFilter,Remove-VBoxMachineUsbDeviceFilter,Get-VBoxHostUsbDeviceFilter,Add-VBoxHostUsbDeviceFilter,Set-VBoxHostUsbDeviceFilter,Remove-VBoxHostUsbDeviceFilter,Get-VBoxMachineNetworkAdapter,Set-VBoxMachineNetworkAdapter,Get-VBoxMachineNetworkAdapterProperty,Set-VBoxMachineNetworkAdapterProperty,Get-VBoxMachineNetworkAdapterNatEngine,Set-VBoxMachineNetworkAdapterNatEngine,Add-VBoxMachineNetworkAdapterNatRedirect,Remove-VBoxMachineNetworkAdapterNatRedirect,Get-VBoxMachineGuestProperties,Set-VBoxMachineGuestProperty,Remove-VBoxMachineGuestProperty,Get-VBoxHost,Get-VBoxSystemProperties,Get-VBoxHostInfo,Get-VBoxSystemPropertiesInfo,Start-VBoxMachine,Stop-VBoxMachine,Suspend-VBoxMachine,Resume-VBoxMachine,Reset-VBoxMachine,Send-VBoxPowerButton,Send-VBoxSleepButton,Save-VBoxMachineState,New-VBoxSnapshot,Remove-VBoxSnapshot,Wait-VBoxOperation,New-VBoxMediumStorage,New-VBoxDifferencingMediumStorage,Copy-VBoxMedium,Copy-VBoxMediumBase,Resize-VBoxMediumClone,Lock-VBoxMediumRead,Lock-VBoxMediumWrite,Unlock-VBoxMedium,Remove-VBoxMediumStorage,Resize-VBoxMedium,Compact-VBoxMedium,Move-VBoxMedium,Merge-VBoxMedium,Get-VBoxMachinePerformanceConfiguration,Set-VBoxMachinePerformanceConfiguration,Get-VBoxMachineGraphicsConfiguration,Set-VBoxMachineGraphicsConfiguration,Get-VBoxMachineAudioConfiguration,Set-VBoxMachineAudioConfiguration,Get-VBoxMachineSerialPort,Set-VBoxMachineSerialPort,Get-VBoxMachineParallelPort,Set-VBoxMachineParallelPort,Get-VBoxMachineBootOrder,Set-VBoxMachineBootOrder,Get-VBoxMachineFirmwareConfiguration,Set-VBoxMachineFirmwareConfiguration,Open-VBoxMachineSession,Get-VBoxGuestInformation,Close-VBoxMachineSession,New-VBoxGuestSession,Get-VBoxGuestSessionInformation,Get-VBoxGuestSessionPath,Set-VBoxGuestSessionCurrentDirectory,Get-VBoxGuestSessionEnvironment,Set-VBoxGuestSessionEnvironmentChanges,Wait-VBoxGuestSessionAny,Close-VBoxGuestSession,Test-VBoxGuestFile,Test-VBoxGuestDirectory,Get-VBoxGuestFileSize,Set-VBoxGuestFileSize,Read-VBoxGuestFileAt,Write-VBoxGuestFileAt,Get-VBoxGuestFreeSpace,Start-VBoxGuestProcess,Start-VBoxGuestProcessEx,Read-VBoxGuestProcessOutput,Write-VBoxGuestProcessInput,Get-VBoxGuestProcess,Get-VBoxGuestProcessInformation,Wait-VBoxGuestProcessAny,Wait-VBoxGuestProcess,Stop-VBoxGuestProcess,Copy-VBoxGuestFileFromGuest,Copy-VBoxGuestFileToGuest,New-VBoxGuestDirectory,Remove-VBoxGuestDirectory,Remove-VBoxGuestFileSystemObject,Get-VBoxGuestDirectoryEntry,Get-VBoxGuestFileInformation,Get-VBoxGuestFileSystemInformation,Get-VBoxGuestSymbolicLinkTarget,New-VBoxGuestSymbolicLink,New-VBoxGuestTemporaryDirectory,Get-VBoxGuestBaseEnvironmentVariable,Remove-VBoxGuestEnvironmentVariable,Set-VBoxGuestEnvironmentVariable,Test-VBoxGuestBaseEnvironmentVariable,Read-VBoxGuestFile,Rename-VBoxGuestFileSystemObject,Move-VBoxGuestFileSystemObject,Test-VBoxGuestFileSystemObject,Test-VBoxGuestSymbolicLink,Write-VBoxGuestFile,Copy-VBoxGuestFileSystemObjectsFromGuest,Copy-VBoxGuestFileSystemObjectsToGuest,Copy-VBoxGuestFile,Copy-VBoxGuestDirectory,Copy-VBoxGuestDirectoryFromGuest,Copy-VBoxGuestDirectoryToGuest
+Export-ModuleMember -Function Close-VBoxGuestDirectory,Reset-VBoxGuestDirectory,Read-VBoxGuestDirectory,Open-VBoxGuestDirectory,Register-VBoxGuestFileEvent,Wait-VBoxGuestFileEvent,Unregister-VBoxGuestFileEvent,Read-VBoxGuestFileHandleAt,Write-VBoxGuestFileHandleAt,Set-VBoxGuestFileAcl,Get-VBoxGuestFileHandleObjectInformation,Get-VBoxGuestFileHandleInformation,Open-VBoxGuestFile,Open-VBoxGuestFileEx,New-VBoxGuestTemporaryFile,Read-VBoxGuestFileHandle,Write-VBoxGuestFileHandle,Seek-VBoxGuestFileHandle,Get-VBoxGuestFileHandleLength,Set-VBoxGuestFileHandleLength,Close-VBoxGuestFileHandle,Connect-VirtualBox,Disconnect-VirtualBox,Get-VBoxVersion,Get-VBoxComInterface,Get-VBoxNetworkAdapter,Get-VBoxNetworkAdapterInterface,Get-VBoxMachine,New-VBoxMachine,Open-VBoxMachine,Register-VBoxMachine,Set-VBoxMachine,Remove-VBoxMachine,Get-VBoxStorageController,Get-VBoxStorageControllerInterface,Add-VBoxStorageController,Remove-VBoxStorageController,Set-VBoxStorageControllerPortCount,Set-VBoxStorageControllerType,Set-VBoxStorageControllerUseHostIOCache,Set-VBoxStorageControllerBootable,Get-VBoxMediumAttachment,Open-VBoxMedium,New-VBoxMedium,Get-VBoxMedium,Get-VBoxRegisteredMedium,ConvertTo-VBoxComInterface,Close-VBoxMedium,Add-VBoxMediumAttachment,Remove-VBoxMediumAttachment,Get-VBoxMachineSummary,Get-VBoxMachineAcpiStatus,Get-VBoxMachineConfiguration,Get-VBoxMachineExtraData,Set-VBoxMachineExtraData,Get-VBoxMachineGroups,Get-VBoxCurrentSnapshot,Get-VBoxSnapshot,Restore-VBoxSnapshot,Get-VBoxHostUsbDevice,Get-VBoxHostNetworkInterface,Get-VBoxDHCPServer,Set-VBoxDHCPServer,New-VBoxDHCPServer,Remove-VBoxDHCPServer,Start-VBoxDHCPServer,Stop-VBoxDHCPServer,Restart-VBoxDHCPServer,New-VBoxCloudProfile,Set-VBoxCloudProfile,Remove-VBoxCloudProfile,Get-VBoxGlobalExtraData,Set-VBoxGlobalExtraData,Get-VBoxCloudProfileProperty,Get-VBoxCloudProfile,Get-VBoxCloudProvider,Get-VBoxCloudNetwork,New-VBoxCloudNetwork,Remove-VBoxCloudNetwork,Set-VBoxCloudNetwork,Get-VBoxHostOnlyNetwork,New-VBoxHostOnlyNetwork,Remove-VBoxHostOnlyNetwork,Set-VBoxHostOnlyNetwork,Get-VBoxExtensionPack,Install-VBoxExtensionPack,Uninstall-VBoxExtensionPack,Get-VBoxNATNetwork,New-VBoxNATNetwork,Remove-VBoxNATNetwork,Set-VBoxNATNetwork,Start-VBoxNATNetwork,Stop-VBoxNATNetwork,Get-VBoxNATPortForwardRule,Add-VBoxNATPortForwardRule,Remove-VBoxNATPortForwardRule,Get-VBoxMachineGuestProperty,Get-VBoxMachineSharedFolder,Add-VBoxMachineSharedFolder,Remove-VBoxMachineSharedFolder,Get-VBoxMachineUsbController,Add-VBoxMachineUsbController,Get-VBoxMachineUsbControllerInterface,Get-VBoxMachineUsbControllerCount,Remove-VBoxMachineUsbController,Get-VBoxMachineUsbDeviceFilter,Add-VBoxMachineUsbDeviceFilter,Set-VBoxMachineUsbDeviceFilter,Remove-VBoxMachineUsbDeviceFilter,Get-VBoxHostUsbDeviceFilter,Add-VBoxHostUsbDeviceFilter,Set-VBoxHostUsbDeviceFilter,Remove-VBoxHostUsbDeviceFilter,Get-VBoxMachineNetworkAdapter,Set-VBoxMachineNetworkAdapter,Get-VBoxMachineNetworkAdapterProperty,Set-VBoxMachineNetworkAdapterProperty,Get-VBoxMachineNetworkAdapterNatEngine,Set-VBoxMachineNetworkAdapterNatEngine,Add-VBoxMachineNetworkAdapterNatRedirect,Remove-VBoxMachineNetworkAdapterNatRedirect,Get-VBoxMachineGuestProperties,Set-VBoxMachineGuestProperty,Remove-VBoxMachineGuestProperty,Get-VBoxHost,Get-VBoxSystemProperties,Get-VBoxHostInfo,Get-VBoxSystemPropertiesInfo,Start-VBoxMachine,Stop-VBoxMachine,Suspend-VBoxMachine,Resume-VBoxMachine,Reset-VBoxMachine,Send-VBoxPowerButton,Send-VBoxSleepButton,Save-VBoxMachineState,New-VBoxSnapshot,Remove-VBoxSnapshot,Wait-VBoxOperation,New-VBoxMediumStorage,New-VBoxDifferencingMediumStorage,Copy-VBoxMedium,Copy-VBoxMediumBase,Resize-VBoxMediumClone,Lock-VBoxMediumRead,Lock-VBoxMediumWrite,Unlock-VBoxMedium,Remove-VBoxMediumStorage,Resize-VBoxMedium,Compact-VBoxMedium,Move-VBoxMedium,Merge-VBoxMedium,Get-VBoxMachinePerformanceConfiguration,Set-VBoxMachinePerformanceConfiguration,Get-VBoxMachineGraphicsConfiguration,Set-VBoxMachineGraphicsConfiguration,Get-VBoxMachineAudioConfiguration,Set-VBoxMachineAudioConfiguration,Get-VBoxMachineSerialPort,Set-VBoxMachineSerialPort,Get-VBoxMachineParallelPort,Set-VBoxMachineParallelPort,Get-VBoxMachineBootOrder,Set-VBoxMachineBootOrder,Get-VBoxMachineFirmwareConfiguration,Set-VBoxMachineFirmwareConfiguration,Open-VBoxMachineSession,Get-VBoxGuestInformation,Close-VBoxMachineSession,New-VBoxGuestSession,Get-VBoxGuestSessionInformation,Get-VBoxGuestSessionPath,Set-VBoxGuestSessionCurrentDirectory,Get-VBoxGuestSessionEnvironment,Set-VBoxGuestSessionEnvironmentChanges,Wait-VBoxGuestSessionAny,Close-VBoxGuestSession,Test-VBoxGuestFile,Test-VBoxGuestDirectory,Get-VBoxGuestFileSize,Set-VBoxGuestFileSize,Read-VBoxGuestFileAt,Write-VBoxGuestFileAt,Get-VBoxGuestFreeSpace,Start-VBoxGuestProcess,Start-VBoxGuestProcessEx,Read-VBoxGuestProcessOutput,Write-VBoxGuestProcessInput,Get-VBoxGuestProcess,Get-VBoxGuestProcessInformation,Wait-VBoxGuestProcessAny,Wait-VBoxGuestProcess,Stop-VBoxGuestProcess,Copy-VBoxGuestFileFromGuest,Copy-VBoxGuestFileToGuest,New-VBoxGuestDirectory,Remove-VBoxGuestDirectory,Remove-VBoxGuestFileSystemObject,Get-VBoxGuestDirectoryEntry,Get-VBoxGuestFileInformation,Get-VBoxGuestFileSystemInformation,Remove-VBoxGuestFileSystemObjects,Move-VBoxGuestFileSystemObjects,Copy-VBoxGuestFileSystemObjects,Set-VBoxGuestFileSystemObjectAcl,Get-VBoxGuestSymbolicLinkTarget,New-VBoxGuestSymbolicLink,New-VBoxGuestTemporaryDirectory,Get-VBoxGuestBaseEnvironmentVariable,Remove-VBoxGuestEnvironmentVariable,Set-VBoxGuestEnvironmentVariable,Test-VBoxGuestBaseEnvironmentVariable,Read-VBoxGuestFile,Rename-VBoxGuestFileSystemObject,Move-VBoxGuestFileSystemObject,Test-VBoxGuestFileSystemObject,Test-VBoxGuestSymbolicLink,Write-VBoxGuestFile,Copy-VBoxGuestFileSystemObjectsFromGuest,Copy-VBoxGuestFileSystemObjectsToGuest,Copy-VBoxGuestFile,Copy-VBoxGuestDirectory,Copy-VBoxGuestDirectoryFromGuest,Copy-VBoxGuestDirectoryToGuest
