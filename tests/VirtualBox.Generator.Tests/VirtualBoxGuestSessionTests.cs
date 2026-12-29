@@ -888,11 +888,11 @@ public sealed class VirtualBoxGuestSessionTests
         var sources = new[] { "/var/log/app/", "/etc/app.conf" };
         var filters = new[] { "*.log", "*.conf" };
         var flags = new[] { "Recursive", "" };
-        session.CopyFromGuest(sources, filters, flags, "C:\Temp\guest-copy");
-        session.CopyToGuest(new[] { "C:\Payload\", "C:\Payload\app.conf" }, filters, flags, "/tmp/host-copy");
+        session.CopyFromGuest(sources, filters, flags, @"C:\Temp\guest-copy");
+        session.CopyToGuest(new[] { @"C:\Payload\", @"C:\Payload\app.conf" }, filters, flags, "/tmp/host-copy");
         Assert.Equal(sources, fromSources); Assert.Equal(filters, fromFilters); Assert.Equal(flags, fromFlags);
-        Assert.Equal("C:\Temp\guest-copy", fromDestination);
-        Assert.Equal(new[] { "C:\Payload\", "C:\Payload\app.conf" }, toSources);
+        Assert.Equal(@"C:\Temp\guest-copy", fromDestination);
+        Assert.Equal(new[] { @"C:\Payload\", @"C:\Payload\app.conf" }, toSources);
         Assert.Equal(filters, toFilters); Assert.Equal(flags, toFlags); Assert.Equal("/tmp/host-copy", toDestination);
         session.Dispose();
     }
@@ -904,11 +904,11 @@ public sealed class VirtualBoxGuestSessionTests
             () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"));
         Assert.Throws<ArgumentException>(() => session.CopyFromGuest(Array.Empty<string>(), Array.Empty<string>(), Array.Empty<string>(), "/tmp"));
         Assert.Throws<ArgumentException>(() => session.CopyFromGuest(new[] { "/tmp/a" }, Array.Empty<string>(), new[] { "" }, "/tmp"));
-        Assert.Throws<ArgumentException>(() => session.CopyToGuest(new[] { "C:\a" }, new[] { "*" }, Array.Empty<string>(), "/tmp"));
+        Assert.Throws<ArgumentException>(() => session.CopyToGuest(new[] { @"C:\a" }, new[] { "*" }, Array.Empty<string>(), "/tmp"));
         Assert.Throws<ArgumentException>(() => session.CopyFromGuest(new[] { " " }, new[] { "*" }, new[] { "" }, "/tmp"));
-        Assert.Throws<ArgumentException>(() => session.CopyToGuest(new[] { "C:\a" }, new[] { "*" }, new[] { "" }, " "));
-        Assert.Throws<NotSupportedException>(() => session.CopyFromGuest(new[] { "/tmp/a" }, new[] { "*" }, new[] { "" }, "C:\Temp"));
-        Assert.Throws<NotSupportedException>(() => session.CopyToGuest(new[] { "C:\a" }, new[] { "*" }, new[] { "" }, "/tmp"));
+        Assert.Throws<ArgumentException>(() => session.CopyToGuest(new[] { @"C:\a" }, new[] { "*" }, new[] { "" }, " "));
+        Assert.Throws<NotSupportedException>(() => session.CopyFromGuest(new[] { "/tmp/a" }, new[] { "*" }, new[] { "" }, @"C:\Temp"));
+        Assert.Throws<NotSupportedException>(() => session.CopyToGuest(new[] { @"C:\a" }, new[] { "*" }, new[] { "" }, "/tmp"));
         session.Dispose();
     }
 
