@@ -14,7 +14,7 @@ public enum VirtualBoxProcessorFeature
 }
 
 /// <summary>Platform architecture returned by IHost.Architecture in VirtualBox 7.1.8 and later.</summary>
-public enum VirtualBoxPlatformArchitecture
+public enum VirtualBoxHostPlatformArchitecture
 {
     None = 0,
     X86 = 1,

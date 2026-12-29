@@ -67,9 +67,9 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         var hostUtcTime = connection.GetHostUtcTime();
         Assert.InRange(Math.Abs((DateTimeOffset.UtcNow - hostUtcTime).TotalMinutes), 0, 10);
         var hostArchitecture = connection.GetHostArchitecture();
-        Assert.True(Enum.IsDefined(typeof(VirtualBoxPlatformArchitecture), hostArchitecture));
+        Assert.True(Enum.IsDefined(typeof(VirtualBoxHostPlatformArchitecture), hostArchitecture));
         _ = connection.IsHostExecutionEngineSupported(VirtualBoxCpuArchitecture.Any, VirtualBoxVmExecutionEngine.Default);
-        if (hostArchitecture == VirtualBoxPlatformArchitecture.X86)
+        if (hostArchitecture == VirtualBoxHostPlatformArchitecture.X86)
         {
             var cpuid = connection.GetHostProcessorCpuidLeaf(0, 0, 0);
             Assert.True(cpuid.Eax > 0);

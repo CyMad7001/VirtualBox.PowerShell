@@ -652,7 +652,7 @@ public sealed class VirtualBoxConnection : IDisposable
     }
 
     /// <summary>Gets the host platform architecture. Available from VirtualBox 7.1.8.</summary>
-    public VirtualBoxPlatformArchitecture GetHostArchitecture()
+    public VirtualBoxHostPlatformArchitecture GetHostArchitecture()
     {
         switch (_profile.InteropNamespace)
         {
@@ -660,13 +660,13 @@ public sealed class VirtualBoxConnection : IDisposable
                 using (var host = GetHostInterface<VirtualBox.Interop.V7_1_8.IHost>())
                 {
                     HResult.ThrowIfFailed(host.Value.Architecture(out var value), "IHost.Architecture");
-                    return (VirtualBoxPlatformArchitecture)(int)value;
+                    return (VirtualBoxHostPlatformArchitecture)(int)value;
                 }
             case "VirtualBox.Interop.V7_2_24":
                 using (var host = GetHostInterface<VirtualBox.Interop.V7_2_24.IHost>())
                 {
                     HResult.ThrowIfFailed(host.Value.Architecture(out var value), "IHost.Architecture");
-                    return (VirtualBoxPlatformArchitecture)(int)value;
+                    return (VirtualBoxHostPlatformArchitecture)(int)value;
                 }
             default:
                 throw new NotSupportedException("IHost.Architecture is available from VirtualBox 7.1.8.");
@@ -679,7 +679,7 @@ public sealed class VirtualBoxConnection : IDisposable
         if (_profile.InteropNamespace != "VirtualBox.Interop.V7_1_8" && _profile.InteropNamespace != "VirtualBox.Interop.V7_2_24")
             throw new NotSupportedException("Host CPUID queries are available from VirtualBox 7.1.8.");
         var architecture = GetHostArchitecture();
-        if (architecture != VirtualBoxPlatformArchitecture.X86)
+        if (architecture != VirtualBoxHostPlatformArchitecture.X86)
             throw new NotSupportedException($"Host CPUID queries are not available for platform architecture '{architecture}'.");
 
         switch (_profile.InteropNamespace)

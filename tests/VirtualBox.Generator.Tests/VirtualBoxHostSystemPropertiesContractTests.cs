@@ -128,9 +128,9 @@ public sealed class VirtualBoxHostSystemPropertiesContractTests
         AssertEnumValue(platformArchitecture, "None", 0);
         AssertEnumValue(platformArchitecture, "x86", 1);
         AssertEnumValue(platformArchitecture, "ARM", 2);
-        Assert.Equal(0, (int)VirtualBoxPlatformArchitecture.None);
-        Assert.Equal(1, (int)VirtualBoxPlatformArchitecture.X86);
-        Assert.Equal(2, (int)VirtualBoxPlatformArchitecture.ARM);
+        Assert.Equal(0, (int)VirtualBoxHostPlatformArchitecture.None);
+        Assert.Equal(1, (int)VirtualBoxHostPlatformArchitecture.X86);
+        Assert.Equal(2, (int)VirtualBoxHostPlatformArchitecture.ARM);
 
         var cpuArchitecture = host.Assembly.GetType(host.Namespace + ".CPUArchitecture", throwOnError: true)!;
         AssertEnumValue(cpuArchitecture, "Any", 0);
