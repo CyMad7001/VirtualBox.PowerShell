@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace VirtualBox.Runtime;
 
@@ -20,6 +21,8 @@ public sealed class VirtualBoxGuestProcess : IDisposable
     private readonly Func<IReadOnlyList<string>>? _getArguments;
     private readonly Func<IReadOnlyList<string>>? _getEnvironment;
     private readonly Func<IReadOnlyList<VirtualBoxGuestProcessWaitForFlag>, uint, VirtualBoxGuestProcessWaitResult>? _waitForAny;
+    private readonly Func<IReadOnlyCollection<VirtualBoxGuestProcessEventType>, VirtualBoxGuestProcessEventSubscription>? _subscribeEvents;
+    private List<IDisposable>? _children;
 
     internal VirtualBoxGuestProcess(IDisposable lease, Func<uint> getProcessId,
         Func<int> getStatus, Func<int> getExitCode, Func<uint, uint, int> waitFor, Action terminate,
@@ -27,7 +30,8 @@ public sealed class VirtualBoxGuestProcess : IDisposable
         Func<byte[], bool, uint, uint>? writeInput = null,
         Func<string>? getExecutablePath = null, Func<string>? getName = null,
         Func<IReadOnlyList<string>>? getArguments = null, Func<IReadOnlyList<string>>? getEnvironment = null,
-        Func<IReadOnlyList<VirtualBoxGuestProcessWaitForFlag>, uint, VirtualBoxGuestProcessWaitResult>? waitForAny = null)
+        Func<IReadOnlyList<VirtualBoxGuestProcessWaitForFlag>, uint, VirtualBoxGuestProcessWaitResult>? waitForAny = null,
+        Func<IReadOnlyCollection<VirtualBoxGuestProcessEventType>, VirtualBoxGuestProcessEventSubscription>? subscribeEvents = null)
     {
         _lease = lease ?? throw new ArgumentNullException(nameof(lease));
         _getProcessId = getProcessId ?? throw new ArgumentNullException(nameof(getProcessId));
@@ -42,6 +46,7 @@ public sealed class VirtualBoxGuestProcess : IDisposable
         _getArguments = getArguments;
         _getEnvironment = getEnvironment;
         _waitForAny = waitForAny;
+        _subscribeEvents = subscribeEvents;
     }
 
     /// <summary>Gets the process identifier assigned by the guest operating system.</summary>
@@ -95,6 +100,40 @@ public sealed class VirtualBoxGuestProcess : IDisposable
     /// <summary>Gets a read-only snapshot of the process environment entries (NAME=value).</summary>
     public IReadOnlyList<string> Environment
     { get { lock (_sync) { ThrowIfDisposed(); return Snapshot((_getEnvironment ?? throw new NotSupportedException("Guest process environment queries are unavailable."))()); } } }
+
+    /// <summary>Registers a listener for notifications raised by this guest process.</summary>
+    public VirtualBoxGuestProcessEventSubscription SubscribeEvents(IEnumerable<VirtualBoxGuestProcessEventType>? eventTypes = null)
+    {
+        lock (_sync)
+        {
+            ThrowIfDisposed();
+            var selected = new List<VirtualBoxGuestProcessEventType>();
+            if (eventTypes is null)
+            {
+                selected.Add(VirtualBoxGuestProcessEventType.OnGuestProcessRegistered);
+                selected.Add(VirtualBoxGuestProcessEventType.OnGuestProcessStateChanged);
+                selected.Add(VirtualBoxGuestProcessEventType.OnGuestProcessInputNotify);
+                selected.Add(VirtualBoxGuestProcessEventType.OnGuestProcessOutput);
+            }
+            else
+            {
+                foreach (var eventType in eventTypes)
+                {
+                    if (!Enum.IsDefined(typeof(VirtualBoxGuestProcessEventType), eventType))
+                        throw new ArgumentOutOfRangeException(nameof(eventTypes), eventType, "The event type is not a supported guest-process notification.");
+                    if (selected.Contains(eventType))
+                        throw new ArgumentException("Guest-process event types cannot contain duplicates.", nameof(eventTypes));
+                    selected.Add(eventType);
+                }
+                if (selected.Count == 0) throw new ArgumentException("At least one guest-process event type is required.", nameof(eventTypes));
+            }
+
+            var subscribe = _subscribeEvents ?? throw new NotSupportedException("Guest-process event subscriptions are unavailable for this process handle.");
+            var subscription = subscribe(selected.AsReadOnly());
+            (_children ??= new List<IDisposable>()).Add(subscription);
+            return subscription;
+        }
+    }
 
     private static IReadOnlyList<string> Snapshot(IReadOnlyList<string> values)
     {
@@ -151,8 +190,12 @@ public sealed class VirtualBoxGuestProcess : IDisposable
 
     public void Dispose()
     {
-        IDisposable? lease;
-        lock (_sync) { lease = _lease; _lease = null; }
-        lease?.Dispose();
+        IDisposable? lease; IDisposable[] children;
+        lock (_sync) { lease = _lease; _lease = null; children = _children?.ToArray() ?? Array.Empty<IDisposable>(); _children = null; }
+        if (lease is null) return;
+        Exception? failure = null;
+        foreach (var child in children) { try { child.Dispose(); } catch (Exception ex) { failure ??= ex; } }
+        try { lease.Dispose(); } catch (Exception ex) { failure ??= ex; }
+        if (failure is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
     }
 }

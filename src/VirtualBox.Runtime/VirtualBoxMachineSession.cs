@@ -145,7 +145,15 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     p=>{var hr=p.Arguments(out var value);return(hr,value);},
                     p=>{var hr=p.Environment(out var value);return(hr,value);},
                     (p,handle,toRead,timeout)=>{var hr=p.Read(handle,toRead,timeout,out var data);return(hr,data);},
-                    (p,handle,flags,data,timeout)=>{var hr=p.Write(handle,flags,data,timeout,out var written);return(hr,written);});
+                    (p,handle,flags,data,timeout)=>{var hr=p.Write(handle,flags,data,timeout,out var written);return(hr,written);}, subscribeEvents: (process,eventTypes)=>CreateGuestProcessEventSubscription<VirtualBox.Interop.V6_1_4.IProcess,VirtualBox.Interop.V6_1_4.IEventSource,VirtualBox.Interop.V6_1_4.IEventListener,VirtualBox.Interop.V6_1_4.IEvent>(
+                    process, p=>{var hr=p.EventSource(out var pointer);return(hr,pointer);},
+                    source=>{var hr=source.CreateListener(out var pointer);return(hr,pointer);},
+                    (source,listener,interesting,active)=>source.RegisterListener(listener,interesting,active),
+                    (source,listener,timeout)=>{var hr=source.GetEvent(listener,timeout,out var pointer);return(hr,pointer);},
+                    (source,listener,eventPointer)=>source.EventProcessed(listener,eventPointer),
+                    (source,listener)=>source.UnregisterListener(listener),
+                    eventObject=>{var hr=eventObject.Type(out var type);return(hr,(int)type);},
+                    eventTypes));
             },
             startProcessEx: (s,executable,args,workingDirectory,timeout,outputOptions,environment,creationOptions,affinity)=>{
                 if (workingDirectory is not null) throw new NotSupportedException("ProcessCreateEx working-directory selection requires VirtualBox 7.1 or later.");
@@ -161,7 +169,15 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     p=>{var hr=p.Arguments(out var value);return(hr,value);},
                     p=>{var hr=p.Environment(out var value);return(hr,value);},
                     (p,handle,toRead,timeout)=>{var hr=p.Read(handle,toRead,timeout,out var data);return(hr,data);},
-                    (p,handle,flags,data,timeout)=>{var hr=p.Write(handle,flags,data,timeout,out var written);return(hr,written);},operationName:"IGuestSession.ProcessCreateEx");
+                    (p,handle,flags,data,timeout)=>{var hr=p.Write(handle,flags,data,timeout,out var written);return(hr,written);},operationName:"IGuestSession.ProcessCreateEx", subscribeEvents: (process,eventTypes)=>CreateGuestProcessEventSubscription<VirtualBox.Interop.V6_1_4.IProcess,VirtualBox.Interop.V6_1_4.IEventSource,VirtualBox.Interop.V6_1_4.IEventListener,VirtualBox.Interop.V6_1_4.IEvent>(
+                    process, p=>{var hr=p.EventSource(out var pointer);return(hr,pointer);},
+                    source=>{var hr=source.CreateListener(out var pointer);return(hr,pointer);},
+                    (source,listener,interesting,active)=>source.RegisterListener(listener,interesting,active),
+                    (source,listener,timeout)=>{var hr=source.GetEvent(listener,timeout,out var pointer);return(hr,pointer);},
+                    (source,listener,eventPointer)=>source.EventProcessed(listener,eventPointer),
+                    (source,listener)=>source.UnregisterListener(listener),
+                    eventObject=>{var hr=eventObject.Type(out var type);return(hr,(int)type);},
+                    eventTypes));
             },
             copyFileFromGuest: (s,guestPath,hostPath)=>ExecuteGuestFileCopy(s,
                 (session,source,destination,flags)=>{var hr=session.FileCopyFromGuest(source,destination,flags,out var progress);return(hr,progress);},
@@ -334,7 +350,15 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 p=>{var hr=p.Arguments(out var value);return(hr,value);},
                 p=>{var hr=p.Environment(out var value);return(hr,value);},
                 (p,handle,toRead,timeout)=>{var hr=p.Read(handle,toRead,timeout,out var data);return(hr,data);},
-                (p,handle,flags,data,timeout)=>{var hr=p.Write(handle,flags,data,timeout,out var written);return(hr,written);}),
+                (p,handle,flags,data,timeout)=>{var hr=p.Write(handle,flags,data,timeout,out var written);return(hr,written);}, subscribeEvents: (process,eventTypes)=>CreateGuestProcessEventSubscription<VirtualBox.Interop.V6_1_4.IProcess,VirtualBox.Interop.V6_1_4.IEventSource,VirtualBox.Interop.V6_1_4.IEventListener,VirtualBox.Interop.V6_1_4.IEvent>(
+                    process, p=>{var hr=p.EventSource(out var pointer);return(hr,pointer);},
+                    source=>{var hr=source.CreateListener(out var pointer);return(hr,pointer);},
+                    (source,listener,interesting,active)=>source.RegisterListener(listener,interesting,active),
+                    (source,listener,timeout)=>{var hr=source.GetEvent(listener,timeout,out var pointer);return(hr,pointer);},
+                    (source,listener,eventPointer)=>source.EventProcessed(listener,eventPointer),
+                    (source,listener)=>source.UnregisterListener(listener),
+                    eventObject=>{var hr=eventObject.Type(out var type);return(hr,(int)type);},
+                    eventTypes)),
             getEnvironmentBase: s=>{var hr=s.EnvironmentBase(out var value);return(hr,value);},
             getEnvironmentChanges: s=>{var hr=s.EnvironmentChanges(out var value);return(hr,value);},
             setEnvironmentChanges: (s,value)=>s.EnvironmentChanges(value),
@@ -445,7 +469,15 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     p=>{var hr=p.Arguments(out var value);return(hr,value);},
                     p=>{var hr=p.Environment(out var value);return(hr,value);},
                     (p,handle,toRead,timeout)=>{var hr=p.Read(handle,toRead,timeout,out var data);return(hr,data);},
-                    (p,handle,flags,data,timeout)=>{var hr=p.Write(handle,flags,data,timeout,out var written);return(hr,written);});
+                    (p,handle,flags,data,timeout)=>{var hr=p.Write(handle,flags,data,timeout,out var written);return(hr,written);}, subscribeEvents: (process,eventTypes)=>CreateGuestProcessEventSubscription<VirtualBox.Interop.V7_0_6.IProcess,VirtualBox.Interop.V7_0_6.IEventSource,VirtualBox.Interop.V7_0_6.IEventListener,VirtualBox.Interop.V7_0_6.IEvent>(
+                    process, p=>{var hr=p.EventSource(out var pointer);return(hr,pointer);},
+                    source=>{var hr=source.CreateListener(out var pointer);return(hr,pointer);},
+                    (source,listener,interesting,active)=>source.RegisterListener(listener,interesting,active),
+                    (source,listener,timeout)=>{var hr=source.GetEvent(listener,timeout,out var pointer);return(hr,pointer);},
+                    (source,listener,eventPointer)=>source.EventProcessed(listener,eventPointer),
+                    (source,listener)=>source.UnregisterListener(listener),
+                    eventObject=>{var hr=eventObject.Type(out var type);return(hr,(int)type);},
+                    eventTypes));
             },
             startProcessEx: (s,executable,args,workingDirectory,timeout,outputOptions,environment,creationOptions,affinity)=>{
                 if (workingDirectory is not null) throw new NotSupportedException("ProcessCreateEx working-directory selection requires VirtualBox 7.1 or later.");
@@ -461,7 +493,15 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     p=>{var hr=p.Arguments(out var value);return(hr,value);},
                     p=>{var hr=p.Environment(out var value);return(hr,value);},
                     (p,handle,toRead,timeout)=>{var hr=p.Read(handle,toRead,timeout,out var data);return(hr,data);},
-                    (p,handle,flags,data,timeout)=>{var hr=p.Write(handle,flags,data,timeout,out var written);return(hr,written);},operationName:"IGuestSession.ProcessCreateEx");
+                    (p,handle,flags,data,timeout)=>{var hr=p.Write(handle,flags,data,timeout,out var written);return(hr,written);},operationName:"IGuestSession.ProcessCreateEx", subscribeEvents: (process,eventTypes)=>CreateGuestProcessEventSubscription<VirtualBox.Interop.V7_0_6.IProcess,VirtualBox.Interop.V7_0_6.IEventSource,VirtualBox.Interop.V7_0_6.IEventListener,VirtualBox.Interop.V7_0_6.IEvent>(
+                    process, p=>{var hr=p.EventSource(out var pointer);return(hr,pointer);},
+                    source=>{var hr=source.CreateListener(out var pointer);return(hr,pointer);},
+                    (source,listener,interesting,active)=>source.RegisterListener(listener,interesting,active),
+                    (source,listener,timeout)=>{var hr=source.GetEvent(listener,timeout,out var pointer);return(hr,pointer);},
+                    (source,listener,eventPointer)=>source.EventProcessed(listener,eventPointer),
+                    (source,listener)=>source.UnregisterListener(listener),
+                    eventObject=>{var hr=eventObject.Type(out var type);return(hr,(int)type);},
+                    eventTypes));
             },
             copyFileFromGuest: (s,guestPath,hostPath)=>ExecuteGuestFileCopy(s,
                 (session,source,destination,flags)=>{var hr=session.FileCopyFromGuest(source,destination,flags,out var progress);return(hr,progress);},
@@ -634,7 +674,15 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 p=>{var hr=p.Arguments(out var value);return(hr,value);},
                 p=>{var hr=p.Environment(out var value);return(hr,value);},
                 (p,handle,toRead,timeout)=>{var hr=p.Read(handle,toRead,timeout,out var data);return(hr,data);},
-                (p,handle,flags,data,timeout)=>{var hr=p.Write(handle,flags,data,timeout,out var written);return(hr,written);}),
+                (p,handle,flags,data,timeout)=>{var hr=p.Write(handle,flags,data,timeout,out var written);return(hr,written);}, subscribeEvents: (process,eventTypes)=>CreateGuestProcessEventSubscription<VirtualBox.Interop.V7_0_6.IProcess,VirtualBox.Interop.V7_0_6.IEventSource,VirtualBox.Interop.V7_0_6.IEventListener,VirtualBox.Interop.V7_0_6.IEvent>(
+                    process, p=>{var hr=p.EventSource(out var pointer);return(hr,pointer);},
+                    source=>{var hr=source.CreateListener(out var pointer);return(hr,pointer);},
+                    (source,listener,interesting,active)=>source.RegisterListener(listener,interesting,active),
+                    (source,listener,timeout)=>{var hr=source.GetEvent(listener,timeout,out var pointer);return(hr,pointer);},
+                    (source,listener,eventPointer)=>source.EventProcessed(listener,eventPointer),
+                    (source,listener)=>source.UnregisterListener(listener),
+                    eventObject=>{var hr=eventObject.Type(out var type);return(hr,(int)type);},
+                    eventTypes)),
             getEnvironmentBase: s=>{var hr=s.EnvironmentBase(out var value);return(hr,value);},
             getEnvironmentChanges: s=>{var hr=s.EnvironmentChanges(out var value);return(hr,value);},
             setEnvironmentChanges: (s,value)=>s.EnvironmentChanges(value),
@@ -762,7 +810,15 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     p=>{var hr=p.Arguments(out var value);return(hr,value);},
                     p=>{var hr=p.Environment(out var value);return(hr,value);},
                     (p,handle,toRead,timeout)=>{var hr=p.Read(handle,toRead,timeout,out var data);return(hr,data);},
-                    (p,handle,flags,data,timeout)=>{var hr=p.Write(handle,flags,data,timeout,out var written);return(hr,written);});
+                    (p,handle,flags,data,timeout)=>{var hr=p.Write(handle,flags,data,timeout,out var written);return(hr,written);}, subscribeEvents: (process,eventTypes)=>CreateGuestProcessEventSubscription<VirtualBox.Interop.V7_1_8.IProcess,VirtualBox.Interop.V7_1_8.IEventSource,VirtualBox.Interop.V7_1_8.IEventListener,VirtualBox.Interop.V7_1_8.IEvent>(
+                    process, p=>{var hr=p.EventSource(out var pointer);return(hr,pointer);},
+                    source=>{var hr=source.CreateListener(out var pointer);return(hr,pointer);},
+                    (source,listener,interesting,active)=>source.RegisterListener(listener,interesting,active),
+                    (source,listener,timeout)=>{var hr=source.GetEvent(listener,timeout,out var pointer);return(hr,pointer);},
+                    (source,listener,eventPointer)=>source.EventProcessed(listener,eventPointer),
+                    (source,listener)=>source.UnregisterListener(listener),
+                    eventObject=>{var hr=eventObject.Type(out var type);return(hr,(int)type);},
+                    eventTypes));
             },
             startProcessEx: (s,executable,args,workingDirectory,timeout,outputOptions,environment,creationOptions,affinity)=>{
                 
@@ -778,7 +834,15 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     p=>{var hr=p.Arguments(out var value);return(hr,value);},
                     p=>{var hr=p.Environment(out var value);return(hr,value);},
                     (p,handle,toRead,timeout)=>{var hr=p.Read(handle,toRead,timeout,out var data);return(hr,data);},
-                    (p,handle,flags,data,timeout)=>{var hr=p.Write(handle,flags,data,timeout,out var written);return(hr,written);},operationName:"IGuestSession.ProcessCreateEx");
+                    (p,handle,flags,data,timeout)=>{var hr=p.Write(handle,flags,data,timeout,out var written);return(hr,written);},operationName:"IGuestSession.ProcessCreateEx", subscribeEvents: (process,eventTypes)=>CreateGuestProcessEventSubscription<VirtualBox.Interop.V7_1_8.IProcess,VirtualBox.Interop.V7_1_8.IEventSource,VirtualBox.Interop.V7_1_8.IEventListener,VirtualBox.Interop.V7_1_8.IEvent>(
+                    process, p=>{var hr=p.EventSource(out var pointer);return(hr,pointer);},
+                    source=>{var hr=source.CreateListener(out var pointer);return(hr,pointer);},
+                    (source,listener,interesting,active)=>source.RegisterListener(listener,interesting,active),
+                    (source,listener,timeout)=>{var hr=source.GetEvent(listener,timeout,out var pointer);return(hr,pointer);},
+                    (source,listener,eventPointer)=>source.EventProcessed(listener,eventPointer),
+                    (source,listener)=>source.UnregisterListener(listener),
+                    eventObject=>{var hr=eventObject.Type(out var type);return(hr,(int)type);},
+                    eventTypes));
             },
             copyFileFromGuest: (s,guestPath,hostPath)=>ExecuteGuestFileCopy(s,
                 (session,source,destination,flags)=>{var hr=session.FileCopyFromGuest(source,destination,flags,out var progress);return(hr,progress);},
@@ -961,7 +1025,15 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 p=>{var hr=p.Arguments(out var value);return(hr,value);},
                 p=>{var hr=p.Environment(out var value);return(hr,value);},
                 (p,handle,toRead,timeout)=>{var hr=p.Read(handle,toRead,timeout,out var data);return(hr,data);},
-                (p,handle,flags,data,timeout)=>{var hr=p.Write(handle,flags,data,timeout,out var written);return(hr,written);}),
+                (p,handle,flags,data,timeout)=>{var hr=p.Write(handle,flags,data,timeout,out var written);return(hr,written);}, subscribeEvents: (process,eventTypes)=>CreateGuestProcessEventSubscription<VirtualBox.Interop.V7_1_8.IProcess,VirtualBox.Interop.V7_1_8.IEventSource,VirtualBox.Interop.V7_1_8.IEventListener,VirtualBox.Interop.V7_1_8.IEvent>(
+                    process, p=>{var hr=p.EventSource(out var pointer);return(hr,pointer);},
+                    source=>{var hr=source.CreateListener(out var pointer);return(hr,pointer);},
+                    (source,listener,interesting,active)=>source.RegisterListener(listener,interesting,active),
+                    (source,listener,timeout)=>{var hr=source.GetEvent(listener,timeout,out var pointer);return(hr,pointer);},
+                    (source,listener,eventPointer)=>source.EventProcessed(listener,eventPointer),
+                    (source,listener)=>source.UnregisterListener(listener),
+                    eventObject=>{var hr=eventObject.Type(out var type);return(hr,(int)type);},
+                    eventTypes)),
             getEnvironmentBase: s=>{var hr=s.EnvironmentBase(out var value);return(hr,value);},
             getEnvironmentChanges: s=>{var hr=s.EnvironmentChanges(out var value);return(hr,value);},
             setEnvironmentChanges: (s,value)=>s.EnvironmentChanges(value),
@@ -1090,7 +1162,15 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     p=>{var hr=p.Arguments(out var value);return(hr,value);},
                     p=>{var hr=p.Environment(out var value);return(hr,value);},
                     (p,handle,toRead,timeout)=>{var hr=p.Read(handle,toRead,timeout,out var data);return(hr,data);},
-                    (p,handle,flags,data,timeout)=>{var hr=p.Write(handle,flags,data,timeout,out var written);return(hr,written);});
+                    (p,handle,flags,data,timeout)=>{var hr=p.Write(handle,flags,data,timeout,out var written);return(hr,written);}, subscribeEvents: (process,eventTypes)=>CreateGuestProcessEventSubscription<VirtualBox.Interop.V7_2_24.IProcess,VirtualBox.Interop.V7_2_24.IEventSource,VirtualBox.Interop.V7_2_24.IEventListener,VirtualBox.Interop.V7_2_24.IEvent>(
+                    process, p=>{var hr=p.EventSource(out var pointer);return(hr,pointer);},
+                    source=>{var hr=source.CreateListener(out var pointer);return(hr,pointer);},
+                    (source,listener,interesting,active)=>source.RegisterListener(listener,interesting,active),
+                    (source,listener,timeout)=>{var hr=source.GetEvent(listener,timeout,out var pointer);return(hr,pointer);},
+                    (source,listener,eventPointer)=>source.EventProcessed(listener,eventPointer),
+                    (source,listener)=>source.UnregisterListener(listener),
+                    eventObject=>{var hr=eventObject.Type(out var type);return(hr,(int)type);},
+                    eventTypes));
             },
             startProcessEx: (s,executable,args,workingDirectory,timeout,outputOptions,environment,creationOptions,affinity)=>{
                 
@@ -1106,7 +1186,15 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     p=>{var hr=p.Arguments(out var value);return(hr,value);},
                     p=>{var hr=p.Environment(out var value);return(hr,value);},
                     (p,handle,toRead,timeout)=>{var hr=p.Read(handle,toRead,timeout,out var data);return(hr,data);},
-                    (p,handle,flags,data,timeout)=>{var hr=p.Write(handle,flags,data,timeout,out var written);return(hr,written);},operationName:"IGuestSession.ProcessCreateEx");
+                    (p,handle,flags,data,timeout)=>{var hr=p.Write(handle,flags,data,timeout,out var written);return(hr,written);},operationName:"IGuestSession.ProcessCreateEx", subscribeEvents: (process,eventTypes)=>CreateGuestProcessEventSubscription<VirtualBox.Interop.V7_2_24.IProcess,VirtualBox.Interop.V7_2_24.IEventSource,VirtualBox.Interop.V7_2_24.IEventListener,VirtualBox.Interop.V7_2_24.IEvent>(
+                    process, p=>{var hr=p.EventSource(out var pointer);return(hr,pointer);},
+                    source=>{var hr=source.CreateListener(out var pointer);return(hr,pointer);},
+                    (source,listener,interesting,active)=>source.RegisterListener(listener,interesting,active),
+                    (source,listener,timeout)=>{var hr=source.GetEvent(listener,timeout,out var pointer);return(hr,pointer);},
+                    (source,listener,eventPointer)=>source.EventProcessed(listener,eventPointer),
+                    (source,listener)=>source.UnregisterListener(listener),
+                    eventObject=>{var hr=eventObject.Type(out var type);return(hr,(int)type);},
+                    eventTypes));
             },
             copyFileFromGuest: (s,guestPath,hostPath)=>ExecuteGuestFileCopy(s,
                 (session,source,destination,flags)=>{var hr=session.FileCopyFromGuest(source,destination,flags,out var progress);return(hr,progress);},
@@ -1289,7 +1377,15 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 p=>{var hr=p.Arguments(out var value);return(hr,value);},
                 p=>{var hr=p.Environment(out var value);return(hr,value);},
                 (p,handle,toRead,timeout)=>{var hr=p.Read(handle,toRead,timeout,out var data);return(hr,data);},
-                (p,handle,flags,data,timeout)=>{var hr=p.Write(handle,flags,data,timeout,out var written);return(hr,written);}),
+                (p,handle,flags,data,timeout)=>{var hr=p.Write(handle,flags,data,timeout,out var written);return(hr,written);}, subscribeEvents: (process,eventTypes)=>CreateGuestProcessEventSubscription<VirtualBox.Interop.V7_2_24.IProcess,VirtualBox.Interop.V7_2_24.IEventSource,VirtualBox.Interop.V7_2_24.IEventListener,VirtualBox.Interop.V7_2_24.IEvent>(
+                    process, p=>{var hr=p.EventSource(out var pointer);return(hr,pointer);},
+                    source=>{var hr=source.CreateListener(out var pointer);return(hr,pointer);},
+                    (source,listener,interesting,active)=>source.RegisterListener(listener,interesting,active),
+                    (source,listener,timeout)=>{var hr=source.GetEvent(listener,timeout,out var pointer);return(hr,pointer);},
+                    (source,listener,eventPointer)=>source.EventProcessed(listener,eventPointer),
+                    (source,listener)=>source.UnregisterListener(listener),
+                    eventObject=>{var hr=eventObject.Type(out var type);return(hr,(int)type);},
+                    eventTypes)),
             getEnvironmentBase: s=>{var hr=s.EnvironmentBase(out var value);return(hr,value);},
             getEnvironmentChanges: s=>{var hr=s.EnvironmentChanges(out var value);return(hr,value);},
             setEnvironmentChanges: (s,value)=>s.EnvironmentChanges(value),
@@ -2329,7 +2425,8 @@ public sealed class VirtualBoxMachineSession : IDisposable
         Func<TProcess,(int Result,IntPtr Value)> getEnvironment,
         Func<TProcess,uint,uint,uint,(int Result,IntPtr Data)> readOutput,
         Func<TProcess,uint,uint,IntPtr,uint,(int Result,uint Written)> writeInput,
-    string operationName = "IGuestSession.ProcessCreate") where TProcess:class
+    string operationName = "IGuestSession.ProcessCreate",
+        Func<TProcess,IReadOnlyCollection<VirtualBoxGuestProcessEventType>,VirtualBoxGuestProcessEventSubscription>? subscribeEvents = null) where TProcess:class
     {
         using var executable=BStrHandle.Allocate(executablePath);
         using var argumentArray=ComSafeArrayMarshaller.CreateBstrArray(arguments);
@@ -2343,7 +2440,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
         try
         {
             return WrapGuestProcess(lease,lease.Value,
-                getProcessId,getStatus,getExitCode,waitFor,waitForArray,terminate,getExecutablePath,getName,getArguments,getEnvironment,readOutput,writeInput);
+                getProcessId,getStatus,getExitCode,waitFor,waitForArray,terminate,getExecutablePath,getName,getArguments,getEnvironment,readOutput,writeInput,subscribeEvents);
         }
         catch { lease.Dispose(); throw; }
     }
@@ -2356,7 +2453,8 @@ public sealed class VirtualBoxMachineSession : IDisposable
         Func<TProcess,(int Result,IntPtr Value)> getName,Func<TProcess,(int Result,IntPtr Value)> getArguments,
         Func<TProcess,(int Result,IntPtr Value)> getEnvironment,
         Func<TProcess,uint,uint,uint,(int Result,IntPtr Data)> readOutput,
-        Func<TProcess,uint,uint,IntPtr,uint,(int Result,uint Written)> writeInput) where TProcess:class
+        Func<TProcess,uint,uint,IntPtr,uint,(int Result,uint Written)> writeInput,
+        Func<TProcess,IReadOnlyCollection<VirtualBoxGuestProcessEventType>,VirtualBoxGuestProcessEventSubscription>? subscribeEvents = null) where TProcess:class
     {
         return new VirtualBoxGuestProcess(lease,
             ()=>{var value=getProcessId(process);HResult.ThrowIfFailed(value.Result,"IProcess.PID");return value.Value;},
@@ -2370,7 +2468,8 @@ public sealed class VirtualBoxMachineSession : IDisposable
             ()=>ReadGuestBStr(()=>getName(process),"IProcess.Name"),
             ()=>ReadGuestBstrArray(process,getArguments,"IProcess.Arguments"),
             ()=>ReadGuestBstrArray(process,getEnvironment,"IProcess.Environment"),
-            (flags,timeout)=>{var value=waitForArray(process,flags,timeout);HResult.ThrowIfFailed(value.Result,"IProcess.WaitForArray");return (VirtualBoxGuestProcessWaitResult)value.Reason;});
+            (flags,timeout)=>{var value=waitForArray(process,flags,timeout);HResult.ThrowIfFailed(value.Result,"IProcess.WaitForArray");return (VirtualBoxGuestProcessWaitResult)value.Reason;},
+            subscribeEvents: subscribeEvents is null ? null : eventTypes=>subscribeEvents(process,eventTypes));
     }
 
     private static IReadOnlyList<VirtualBoxGuestFileHandleSnapshot> ReadGuestFileHandles<TGuestSession,TFile>(
@@ -2464,13 +2563,62 @@ public sealed class VirtualBoxMachineSession : IDisposable
         Func<TProcess,(int Result,IntPtr Value)> getName,Func<TProcess,(int Result,IntPtr Value)> getArguments,
         Func<TProcess,(int Result,IntPtr Value)> getEnvironment,
         Func<TProcess,uint,uint,uint,(int Result,IntPtr Data)> readOutput,
-        Func<TProcess,uint,uint,IntPtr,uint,(int Result,uint Written)> writeInput) where TProcess:class
+        Func<TProcess,uint,uint,IntPtr,uint,(int Result,uint Written)> writeInput,
+        Func<TProcess,IReadOnlyCollection<VirtualBoxGuestProcessEventType>,VirtualBoxGuestProcessEventSubscription>? subscribeEvents = null) where TProcess:class
     {
         var result=get(session,processId);
         var lease=AdoptGuestInterface<TProcess>(result.Result,result.Pointer,"IGuestSession.ProcessGet");
         try { return WrapGuestProcess(lease,lease.Value,getProcessId,getStatus,getExitCode,waitFor,waitForArray,terminate,
-            getExecutablePath,getName,getArguments,getEnvironment,readOutput,writeInput); }
+            getExecutablePath,getName,getArguments,getEnvironment,readOutput,writeInput,subscribeEvents); }
         catch { lease.Dispose(); throw; }
+    }
+
+    private static VirtualBoxGuestProcessEventSubscription CreateGuestProcessEventSubscription<TProcess,TEventSource,TListener,TEvent>(
+        TProcess process,Func<TProcess,(int Result,IntPtr Pointer)> getEventSource,
+        Func<TEventSource,(int Result,IntPtr Pointer)> createListener,
+        Func<TEventSource,IntPtr,IntPtr,int,int> registerListener,
+        Func<TEventSource,IntPtr,int,(int Result,IntPtr Pointer)> getEvent,
+        Func<TEventSource,IntPtr,IntPtr,int> eventProcessed,
+        Func<TEventSource,IntPtr,int> unregisterListener,
+        Func<TEvent,(int Result,int Type)> getEventType,
+        IReadOnlyCollection<VirtualBoxGuestProcessEventType> eventTypes)
+        where TProcess:class where TEventSource:class where TListener:class where TEvent:class
+    {
+        var sourceResult=getEventSource(process);
+        var source=AdoptGuestInterface<TEventSource>(sourceResult.Result,sourceResult.Pointer,"IProcess.EventSource");
+        ComObjectLease<TListener>? listener=null; ComInterfacePointerHandle? listenerPointer=null; var registered=false;
+        try
+        {
+            var listenerResult=createListener(source.Value);
+            listener=AdoptGuestInterface<TListener>(listenerResult.Result,listenerResult.Pointer,"IEventSource.CreateListener");
+            listenerPointer=ComInterfacePointerHandle.Adopt(Marshal.GetComInterfaceForObject(listener.Value,typeof(TListener)));
+            var values=new List<int>(eventTypes.Count); foreach(var eventType in eventTypes) values.Add((int)eventType);
+            using(var interesting=ComSafeArrayMarshaller.CreateInt32Array(values))
+                HResult.ThrowIfFailed(registerListener(source.Value,listenerPointer.DangerousGetHandle(),interesting.DangerousGetHandle(),1),"IEventSource.RegisterListener");
+            registered=true; var ownedListener=listener; var ownedPointer=listenerPointer;
+            return new VirtualBoxGuestProcessEventSubscription(source,ownedListener,ownedPointer,timeout=>
+            {
+                var result=getEvent(source.Value,ownedPointer.DangerousGetHandle(),timeout);
+                if(result.Pointer==IntPtr.Zero) { HResult.ThrowIfFailed(result.Result,"IEventSource.GetEvent"); return null; }
+                var eventLease=AdoptGuestInterface<TEvent>(result.Result,result.Pointer,"IEventSource.GetEvent");
+                using(eventLease)
+                using(var eventPointer=ComInterfacePointerHandle.Adopt(Marshal.GetComInterfaceForObject(eventLease.Value,typeof(TEvent))))
+                {
+                    Exception? failure=null; int eventType=0;
+                    try { var type=getEventType(eventLease.Value); HResult.ThrowIfFailed(type.Result,"IEvent.Type"); eventType=type.Type; }
+                    catch(Exception ex) { failure=ex; }
+                    try { HResult.ThrowIfFailed(eventProcessed(source.Value,ownedPointer.DangerousGetHandle(),eventPointer.DangerousGetHandle()),"IEventSource.EventProcessed"); }
+                    catch(Exception ex) { failure ??= ex; }
+                    if(failure is not null) throw failure;
+                    return new VirtualBoxGuestProcessEvent((VirtualBoxGuestProcessEventType)eventType);
+                }
+            },()=>HResult.ThrowIfFailed(unregisterListener(source.Value,ownedPointer.DangerousGetHandle()),"IEventSource.UnregisterListener"));
+        }
+        catch
+        {
+            if(registered && listenerPointer is not null) { try { unregisterListener(source.Value,listenerPointer.DangerousGetHandle()); } catch { } }
+            try { listenerPointer?.Dispose(); } catch { } try { listener?.Dispose(); } catch { } try { source.Dispose(); } catch { } throw;
+        }
     }
 
     private static byte[] ReadGuestProcessOutput<TProcess>(TProcess process,

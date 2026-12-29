@@ -367,3 +367,10 @@ These APIs are deliberately distinct from the existing `Files` and `Directories`
 VirtualBox 7.1.8 and 7.2.24 expose `IDirectory.EventSource` for open guest-directory handles. `VirtualBoxGuestDirectory.SubscribeEvents()` subscribes to `OnGuestDirectoryRegistered`, `OnGuestDirectoryStateChanged` and `OnGuestDirectoryRead` by default; callers may select a non-empty subset. `WaitForEvent(timeoutMilliseconds)` returns the event category or `null` on timeout.
 
 The subscription owns its event source and listener references. The directory owns subscriptions created through it and disposes them before closing the directory handle. Earlier SDK releases do not expose this event source and throw `NotSupportedException` when subscription is requested.
+
+
+## Guest-process event notifications
+
+Every supported SDK release exposes `IProcess.EventSource`. `VirtualBoxGuestProcess.SubscribeEvents()` subscribes to process registration, state changes, standard-input notifications and output notifications by default; callers may supply a non-empty subset of the four `VirtualBoxGuestProcessEventType` categories. `WaitForEvent(timeoutMilliseconds)` returns the event category or `null` on timeout.
+
+The process owns subscriptions created through it and disposes them before releasing its COM process reference. Event listeners are unregistered and their COM pointers/references released deterministically.
