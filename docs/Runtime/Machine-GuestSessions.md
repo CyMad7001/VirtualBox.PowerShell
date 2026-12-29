@@ -280,3 +280,10 @@ The COM `ProcessCreate` flags argument is a SAFEARRAY of individual enum values,
 ## Typed guest process status
 
 `VirtualBoxGuestProcess.Status` remains the raw integer for compatibility. `StatusKind` provides the corresponding `VirtualBoxGuestProcessStatus` enum (`Starting`, `Started`, `Paused`, `Terminating`, normal/abnormal termination, timeout states, `Down` and `Error`). The enum values are verified against all four supported SDK releases. Unknown future values are preserved as unnamed enum values and remain available through the raw `Status` property.
+
+
+## Guest-to-guest file and directory copy
+
+`VirtualBoxGuestSession.CopyFile` and `CopyDirectory` copy between paths inside the guest without routing file contents through the host. The PowerShell commands `Copy-VBoxGuestFile` and `Copy-VBoxGuestDirectory` expose these operations and support `-WhatIf`/`-Confirm`.
+
+File-copy options are `NoReplace`, `FollowLinks` and `Update`. Directory-copy options are `CopyIntoExisting`, `Recursive` and `FollowLinks`. VirtualBox 6.1 supports only `CopyIntoExisting` for directory copies; the recursive and follow-link flags are enabled from VirtualBox 7.0 onward and are rejected explicitly on 6.1 rather than silently ignored. Both operations wait for the Guest Control progress object and propagate its final HRESULT.

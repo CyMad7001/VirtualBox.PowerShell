@@ -218,7 +218,9 @@
         'Close-VBoxGuestFileHandle',
         'Test-VBoxGuestFile',
         'Test-VBoxGuestDirectory',
-        'Close-VBoxGuestSession'
+        'Close-VBoxGuestSession',
+        'Copy-VBoxGuestFile',
+        'Copy-VBoxGuestDirectory'
     )
     CmdletsToExport = @()
     VariablesToExport = @()
