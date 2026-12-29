@@ -34,6 +34,9 @@ public sealed class VirtualBoxHostNetworkInterfaceSurfaceTests
         Assert.Equal(typeof(void), method!.ReturnType);
         Assert.Equal(new[] { typeof(string), typeof(string), typeof(string) },
             method.GetParameters().Select(parameter => parameter.ParameterType).ToArray());
+        AssertConnectionMethod(nameof(VirtualBoxConnection.SetHostOnlyNetworkInterfaceIPv6), typeof(string), typeof(string), typeof(uint));
+        AssertConnectionMethod(nameof(VirtualBoxConnection.EnableHostOnlyNetworkInterfaceDHCP), typeof(string));
+        AssertConnectionMethod(nameof(VirtualBoxConnection.RediscoverHostOnlyNetworkInterfaceDHCP), typeof(string));
     }
 
     [Theory]
@@ -61,6 +64,14 @@ public sealed class VirtualBoxHostNetworkInterfaceSurfaceTests
         AssertOutParameter(contract, "InterfaceType", interfaceType);
         Assert.Equal(1, Convert.ToInt32(Enum.Parse(interfaceType, "Bridged")));
         Assert.Equal(2, Convert.ToInt32(Enum.Parse(interfaceType, "HostOnly")));
+    }
+
+    private static void AssertConnectionMethod(string name, params Type[] parameterTypes)
+    {
+        var method = typeof(VirtualBoxConnection).GetMethod(name);
+        Assert.NotNull(method);
+        Assert.Equal(typeof(void), method!.ReturnType);
+        Assert.Equal(parameterTypes, method.GetParameters().Select(parameter => parameter.ParameterType).ToArray());
     }
 
     private static Type GetContract(string release) => release switch
