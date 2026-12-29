@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace VirtualBox.Runtime;
 
@@ -12,9 +13,12 @@ public sealed class VirtualBoxGuestDirectory : IDisposable
     private readonly Action _rewind;
     private readonly Action _close;
     private Action? _onDisposed;
+    private readonly Func<IReadOnlyCollection<VirtualBoxGuestDirectoryEventType>, VirtualBoxGuestDirectoryEventSubscription>? _subscribeEvents;
+    private List<IDisposable>? _children;
 
     internal VirtualBoxGuestDirectory(IDisposable lease, string path, string filter,
-        Func<VirtualBoxGuestDirectoryEntry?> readNext, Action rewind, Action close)
+        Func<VirtualBoxGuestDirectoryEntry?> readNext, Action rewind, Action close,
+        Func<IReadOnlyCollection<VirtualBoxGuestDirectoryEventType>, VirtualBoxGuestDirectoryEventSubscription>? subscribeEvents = null)
     {
         _lease = lease ?? throw new ArgumentNullException(nameof(lease));
         Path = path ?? throw new ArgumentNullException(nameof(path));
@@ -22,10 +26,45 @@ public sealed class VirtualBoxGuestDirectory : IDisposable
         _readNext = readNext ?? throw new ArgumentNullException(nameof(readNext));
         _rewind = rewind ?? throw new ArgumentNullException(nameof(rewind));
         _close = close ?? throw new ArgumentNullException(nameof(close));
+        _subscribeEvents = subscribeEvents;
     }
 
     public string Path { get; }
     public string Filter { get; }
+
+    /// <summary>Registers a listener for notifications raised by this open guest-directory object.</summary>
+    /// <remarks>Directory event sources require VirtualBox 7.1.8 or later.</remarks>
+    public VirtualBoxGuestDirectoryEventSubscription SubscribeEvents(IEnumerable<VirtualBoxGuestDirectoryEventType>? eventTypes = null)
+    {
+        lock (_sync)
+        {
+            ThrowIfDisposed();
+            var selected = new List<VirtualBoxGuestDirectoryEventType>();
+            if (eventTypes is null)
+            {
+                selected.Add(VirtualBoxGuestDirectoryEventType.OnGuestDirectoryRegistered);
+                selected.Add(VirtualBoxGuestDirectoryEventType.OnGuestDirectoryStateChanged);
+                selected.Add(VirtualBoxGuestDirectoryEventType.OnGuestDirectoryRead);
+            }
+            else
+            {
+                foreach (var eventType in eventTypes)
+                {
+                    if (!Enum.IsDefined(typeof(VirtualBoxGuestDirectoryEventType), eventType))
+                        throw new ArgumentOutOfRangeException(nameof(eventTypes), eventType, "The event type is not a supported guest-directory notification.");
+                    if (selected.Contains(eventType))
+                        throw new ArgumentException("Guest-directory event types cannot contain duplicates.", nameof(eventTypes));
+                    selected.Add(eventType);
+                }
+                if (selected.Count == 0) throw new ArgumentException("At least one guest-directory event type is required.", nameof(eventTypes));
+            }
+
+            var subscribe = _subscribeEvents ?? throw new NotSupportedException("Guest-directory event subscriptions require VirtualBox 7.1.8 or later.");
+            var subscription = subscribe(selected.AsReadOnly());
+            (_children ??= new List<IDisposable>()).Add(subscription);
+            return subscription;
+        }
+    }
 
     /// <summary>Reads the next directory entry, or null when enumeration is complete.</summary>
     public VirtualBoxGuestDirectoryEntry? ReadNext()
@@ -58,11 +97,12 @@ public sealed class VirtualBoxGuestDirectory : IDisposable
 
     public void Dispose()
     {
-        IDisposable? lease; Action? callback;
-        lock (_sync) { lease = _lease; _lease = null; callback = _onDisposed; _onDisposed = null; }
+        IDisposable? lease; Action? callback; IDisposable[] children;
+        lock (_sync) { lease = _lease; _lease = null; callback = _onDisposed; _onDisposed = null; children = _children?.ToArray() ?? Array.Empty<IDisposable>(); _children = null; }
         if (lease is null) return;
         Exception? failure = null;
-        try { _close(); } catch (Exception ex) { failure = ex; }
+        foreach (var child in children) { try { child.Dispose(); } catch (Exception ex) { failure ??= ex; } }
+        try { _close(); } catch (Exception ex) { failure ??= ex; }
         try { lease.Dispose(); } catch (Exception ex) { failure ??= ex; }
         try { callback?.Invoke(); } catch (Exception ex) { failure ??= ex; }
         if (failure is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();

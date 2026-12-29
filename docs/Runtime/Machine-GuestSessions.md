@@ -360,3 +360,10 @@ Dispose the subscription when it is no longer needed. The guest session owns sub
 `GetFileHandles()` and `GetDirectoryNames()` return immutable, point-in-time snapshots of the remote `IGuestSession.Files` and `IGuestSession.Directories` COM collections. The file snapshot contains each open file's VirtualBox identifier and guest-side filename. The directory snapshot contains each open directory's guest-side directory name. The runtime releases every COM interface reference acquired while reading these arrays; the returned values are managed snapshots and do not own or close the remote handles.
 
 These APIs are deliberately distinct from the existing `Files` and `Directories` properties on `VirtualBoxGuestSession`, which track managed file and directory handles created and owned by the current PowerShell/.NET client. The remote collection reflects the SDK's actual COM collection at the instant of the query and can change immediately afterward.
+
+
+## Guest-directory event notifications
+
+VirtualBox 7.1.8 and 7.2.24 expose `IDirectory.EventSource` for open guest-directory handles. `VirtualBoxGuestDirectory.SubscribeEvents()` subscribes to `OnGuestDirectoryRegistered`, `OnGuestDirectoryStateChanged` and `OnGuestDirectoryRead` by default; callers may select a non-empty subset. `WaitForEvent(timeoutMilliseconds)` returns the event category or `null` on timeout.
+
+The subscription owns its event source and listener references. The directory owns subscriptions created through it and disposes them before closing the directory handle. Earlier SDK releases do not expose this event source and throw `NotSupportedException` when subscription is requested.
