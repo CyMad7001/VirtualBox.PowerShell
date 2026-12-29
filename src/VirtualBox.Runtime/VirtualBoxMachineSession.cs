@@ -246,7 +246,10 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     eventObject=>{var hr=eventObject.Type(out var type);return(hr,(int)type);},
                     eventTypes),
                 path,access,action,sharing,mode),
-            openDirectory: (s,path,filter)=>CreateGuestDirectory<VirtualBox.Interop.V6_1_4.IGuestSession,VirtualBox.Interop.V6_1_4.IGuestDirectory,VirtualBox.Interop.V6_1_4.IFsObjInfo>(s,
+            createTemporaryFile: (s,templateName,mode,path,secure)=>CreateGuestTemporaryFilePath<VirtualBox.Interop.V6_1_4.IGuestSession,VirtualBox.Interop.V6_1_4.IGuestFile>(s,
+                 (session,templateValue,fileMode,pathValue,secureFlag)=>{var hr=session.FileCreateTemp(templateValue,fileMode,pathValue,secureFlag?1:0,out var file);return(hr,file);},
+                 file=>{var hr=file.Filename(out var value);return(hr,value);},file=>file.Close(),templateName,mode,path,secure),
+             openDirectory: (s,path,filter)=>CreateGuestDirectory<VirtualBox.Interop.V6_1_4.IGuestSession,VirtualBox.Interop.V6_1_4.IGuestDirectory,VirtualBox.Interop.V6_1_4.IFsObjInfo>(s,
                 (session,p,f,flags)=>{var hr=session.DirectoryOpen(p,f,flags,out var directory);return(hr,directory);},
                 directory=>{var hr=directory.Read(out var info);return(hr,info);},
                 directory=>throw new NotSupportedException("IDirectory.Rewind is not available in VirtualBox 6.1.4."),directory=>directory.Close(),path,filter,
@@ -490,7 +493,10 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     eventObject=>{var hr=eventObject.Type(out var type);return(hr,(int)type);},
                     eventTypes),
                 path,access,action,sharing,mode),
-            openDirectory: (s,path,filter)=>CreateGuestDirectory<VirtualBox.Interop.V7_0_6.IGuestSession,VirtualBox.Interop.V7_0_6.IGuestDirectory,VirtualBox.Interop.V7_0_6.IFsObjInfo>(s,
+            createTemporaryFile: (s,templateName,mode,path,secure)=>CreateGuestTemporaryFilePath<VirtualBox.Interop.V7_0_6.IGuestSession,VirtualBox.Interop.V7_0_6.IGuestFile>(s,
+                 (session,templateValue,fileMode,pathValue,secureFlag)=>{var hr=session.FileCreateTemp(templateValue,fileMode,pathValue,secureFlag?1:0,out var file);return(hr,file);},
+                 file=>{var hr=file.Filename(out var value);return(hr,value);},file=>file.Close(),templateName,mode,path,secure),
+             openDirectory: (s,path,filter)=>CreateGuestDirectory<VirtualBox.Interop.V7_0_6.IGuestSession,VirtualBox.Interop.V7_0_6.IGuestDirectory,VirtualBox.Interop.V7_0_6.IFsObjInfo>(s,
                 (session,p,f,flags)=>{var hr=session.DirectoryOpen(p,f,flags,out var directory);return(hr,directory);},
                 directory=>{var hr=directory.Read(out var info);return(hr,info);},
                 directory=>throw new NotSupportedException("IDirectory.Rewind is not available in VirtualBox 7.0.6."),directory=>directory.Close(),path,filter,
@@ -734,7 +740,10 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     eventObject=>{var hr=eventObject.Type(out var type);return(hr,(int)type);},
                     eventTypes),
                 path,access,action,sharing,mode),
-            openDirectory: (s,path,filter)=>CreateGuestDirectory<VirtualBox.Interop.V7_1_8.IGuestSession,VirtualBox.Interop.V7_1_8.IGuestDirectory,VirtualBox.Interop.V7_1_8.IFsObjInfo>(s,
+            createTemporaryFile: (s,templateName,mode,path,secure)=>CreateGuestTemporaryFilePath<VirtualBox.Interop.V7_1_8.IGuestSession,VirtualBox.Interop.V7_1_8.IGuestFile>(s,
+                 (session,templateValue,fileMode,pathValue,secureFlag)=>{var hr=session.FileCreateTemp(templateValue,fileMode,pathValue,secureFlag?1:0,out var file);return(hr,file);},
+                 file=>{var hr=file.Filename(out var value);return(hr,value);},file=>file.Close(),templateName,mode,path,secure),
+             openDirectory: (s,path,filter)=>CreateGuestDirectory<VirtualBox.Interop.V7_1_8.IGuestSession,VirtualBox.Interop.V7_1_8.IGuestDirectory,VirtualBox.Interop.V7_1_8.IFsObjInfo>(s,
                 (session,p,f,flags)=>{var hr=session.DirectoryOpen(p,f,flags,out var directory);return(hr,directory);},
                 directory=>{var hr=directory.Read(out var info);return(hr,info);},
                 directory=>directory.Rewind(),directory=>directory.Close(),path,filter,
@@ -979,7 +988,10 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     eventObject=>{var hr=eventObject.Type(out var type);return(hr,(int)type);},
                     eventTypes),
                 path,access,action,sharing,mode),
-            openDirectory: (s,path,filter)=>CreateGuestDirectory<VirtualBox.Interop.V7_2_24.IGuestSession,VirtualBox.Interop.V7_2_24.IGuestDirectory,VirtualBox.Interop.V7_2_24.IFsObjInfo>(s,
+            createTemporaryFile: (s,templateName,mode,path,secure)=>CreateGuestTemporaryFilePath<VirtualBox.Interop.V7_2_24.IGuestSession,VirtualBox.Interop.V7_2_24.IGuestFile>(s,
+                 (session,templateValue,fileMode,pathValue,secureFlag)=>{var hr=session.FileCreateTemp(templateValue,fileMode,pathValue,secureFlag?1:0,out var file);return(hr,file);},
+                 file=>{var hr=file.Filename(out var value);return(hr,value);},file=>file.Close(),templateName,mode,path,secure),
+             openDirectory: (s,path,filter)=>CreateGuestDirectory<VirtualBox.Interop.V7_2_24.IGuestSession,VirtualBox.Interop.V7_2_24.IGuestDirectory,VirtualBox.Interop.V7_2_24.IFsObjInfo>(s,
                 (session,p,f,flags)=>{var hr=session.DirectoryOpen(p,f,flags,out var directory);return(hr,directory);},
                 directory=>{var hr=directory.Read(out var info);return(hr,info);},
                 directory=>directory.Rewind(),directory=>directory.Close(),path,filter,
@@ -1153,7 +1165,8 @@ public sealed class VirtualBoxMachineSession : IDisposable
         Action<TGuestSession,string,string,VirtualBoxGuestFileCopyOptions>? copyFile = null,
         Action<TGuestSession,string,string,VirtualBoxGuestDirectoryCopyOptions>? copyDirectory = null,
         Action<TGuestSession,string,string,VirtualBoxGuestDirectoryCopyOptions>? copyDirectoryFromGuest = null,
-        Action<TGuestSession,string,string,VirtualBoxGuestDirectoryCopyOptions>? copyDirectoryToGuest = null) where TGuestSession:class
+        Action<TGuestSession,string,string,VirtualBoxGuestDirectoryCopyOptions>? copyDirectoryToGuest = null,
+        Func<TGuestSession,string,uint,string,bool,string>? createTemporaryFile = null) where TGuestSession:class
     {
         using var userValue=BStrHandle.Allocate(user);
         using var passwordValue=BStrHandle.Allocate(password);
@@ -1212,7 +1225,8 @@ public sealed class VirtualBoxMachineSession : IDisposable
             copyFile: copyFile is null ? null : (source,destination,options)=>copyFile(session.Value,source,destination,options),
             copyDirectory: copyDirectory is null ? null : (source,destination,options)=>copyDirectory(session.Value,source,destination,options),
              copyDirectoryFromGuest: copyDirectoryFromGuest is null ? null : (guestPath,hostPath,options)=>copyDirectoryFromGuest(session.Value,guestPath,hostPath,options),
-             copyDirectoryToGuest: copyDirectoryToGuest is null ? null : (hostPath,guestPath,options)=>copyDirectoryToGuest(session.Value,hostPath,guestPath,options));
+             copyDirectoryToGuest: copyDirectoryToGuest is null ? null : (hostPath,guestPath,options)=>copyDirectoryToGuest(session.Value,hostPath,guestPath,options),
+             createTemporaryFile: createTemporaryFile is null ? null : (templateName,mode,path,secure)=>createTemporaryFile(session.Value,templateName,mode,path,secure));
     }
 
     private static VirtualBoxGuestFileInformation ExecuteGuestFileInformation<TGuestSession,TInfo>(TGuestSession session,
@@ -1441,6 +1455,32 @@ public sealed class VirtualBoxMachineSession : IDisposable
         catch { try { close(file.Value); } catch { } throw; }
         HResult.ThrowIfFailed(close(file.Value),"IFile.Close");
         return totalWritten;
+    }
+
+    private static string CreateGuestTemporaryFilePath<TGuestSession,TFile>(TGuestSession session,
+        Func<TGuestSession,IntPtr,uint,IntPtr,int,(int Result,IntPtr Pointer)> create,
+        Func<TFile,(int Result,IntPtr Value)> getFilename,Func<TFile,int> close,
+        string templateName,uint mode,string path,bool secure) where TFile:class
+    {
+        using var templateValue=BStrHandle.Allocate(templateName);
+        using var pathValue=BStrHandle.Allocate(path);
+        var created=create(session,templateValue.DangerousGetHandle(),mode,pathValue.DangerousGetHandle(),secure?1:0);
+        using var file=AdoptGuestInterface<TFile>(created.Result,created.Pointer,"IGuestSession.FileCreateTemp");
+        var closeAttempted=false;
+        try
+        {
+            var filename=ReadGuestBStr(()=>getFilename(file.Value),"IFile.Filename");
+            if(string.IsNullOrWhiteSpace(filename)) throw new InvalidOperationException("The temporary guest file returned an empty filename.");
+            var closeResult=close(file.Value);
+            HResult.ThrowIfFailed(closeResult,"IGuestFile.Close");
+            closeAttempted=true;
+            return filename;
+        }
+        catch
+        {
+            if(!closeAttempted) { try { close(file.Value); } catch { } }
+            throw;
+        }
     }
 
     private static VirtualBoxGuestFile CreateGuestFile<TGuestSession,TFile>(TGuestSession session,

@@ -169,9 +169,13 @@ PowerShell exposes these operations as `Set-VBoxGuestEnvironmentVariable`, `Remo
 
 
 
+## Guest temporary files
+
+`VirtualBoxGuestSession.CreateTemporaryFile(templateName, path, mode, secure)` creates a uniquely named file in an absolute guest directory. The template must contain at least one `X`; the first consecutive group is replaced with random alphanumeric characters. The default mode is decimal `384` (`0600`), and secure creation defaults to `true`. In secure mode the guest API ignores the mode and may reject guest OSes that cannot guarantee the requested security. The SDK reads the created file's guest filename and closes the creation handle before returning the path; call `OpenFile` or `OpenFileEx` if a live handle is needed. `New-VBoxGuestTemporaryFile` exposes the operation with `-WhatIf` and `-Confirm`.
+
 ## Persistent guest-file handles
 
-`VirtualBoxGuestSession.OpenFileEx(path, accessMode, openAction, sharingMode, creationMode)` uses the extended Guest Control open operation and exposes the VirtualBox `FileSharingMode` contract (`Read`, `Write`, `ReadWrite`, `Delete`, `ReadDelete`, `WriteDelete`, and `All`). The existing `OpenFile` method continues to use the original `FileOpen` COM operation. `Open-VBoxGuestFileEx` exposes the extended operation in PowerShell. The `FileOpenExFlag` array currently contains the SDK-defined `None` value for every supported release.
+`VirtualBoxGuestSession.OpenFileEx(path, accessMode, openAction, sharingMode, creationMode)` uses the extended Guest Control open operation and exposes the VirtualBox `FileSharingMode` values (`Read`, `Write`, `ReadWrite`, `Delete`, `ReadDelete`, `WriteDelete`, and `All`). Upstream XIDL currently documents this parameter as ignored by all guest OS implementations and recommends `All`; that is the default. The existing `OpenFile` method continues to use the original `FileOpen` COM operation. `Open-VBoxGuestFileEx` exposes the extended operation in PowerShell. The `FileOpenExFlag` array currently contains the SDK-defined `None` value for every supported release.
 
 `VirtualBoxGuestSession.OpenFile(path, accessMode, openAction, creationMode)` returns an owned `VirtualBoxGuestFile`. The handle supports sequential `Read`, bounded/partial-write-safe `Write`, `Seek` relative to the beginning/current position/end, `GetSize`, and `SetSize`. Dispose the handle (or call `Close`) when finished. The parent guest session also tracks open handles and closes them before closing the guest session, so a handle cannot outlive its owning session. The PowerShell surface is `Open-VBoxGuestFile` and `Open-VBoxGuestFileEx`, `Get-VBoxGuestFileHandleInformation`, `Read-VBoxGuestFileHandle`, `Read-VBoxGuestFileHandleAt`, `Write-VBoxGuestFileHandle`, `Write-VBoxGuestFileHandleAt`, `Seek-VBoxGuestFileHandle`, `Get-VBoxGuestFileHandleLength`, `Set-VBoxGuestFileHandleLength`, and `Close-VBoxGuestFileHandle`.
 

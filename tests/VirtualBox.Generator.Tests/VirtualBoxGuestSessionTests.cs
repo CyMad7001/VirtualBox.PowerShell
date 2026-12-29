@@ -905,6 +905,56 @@ public sealed class VirtualBoxGuestSessionTests
     }
 
     [Fact]
+    public void GuestSessionCreatesTemporaryFileAndReturnsGuestPath()
+    {
+        string? actualTemplate = null, actualPath = null;
+        uint actualMode = 0; bool actualSecure = false;
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"),
+            createTemporaryFile: (template, mode, path, secure) =>
+            {
+                actualTemplate = template; actualMode = mode; actualPath = path; actualSecure = secure;
+                return "/tmp/report-a1b2.tmp";
+            });
+        var created = session.CreateTemporaryFile("report-XXXX.tmp", "/tmp");
+        Assert.Equal("/tmp/report-a1b2.tmp", created);
+        Assert.Equal("report-XXXX.tmp", actualTemplate);
+        Assert.Equal(384u, actualMode);
+        Assert.Equal("/tmp", actualPath);
+        Assert.True(actualSecure);
+        session.Dispose();
+    }
+
+    [Fact]
+    public void GuestSessionTemporaryFileValidatesTemplatePathAndCapability()
+    {
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"));
+        Assert.Throws<ArgumentException>(() => session.CreateTemporaryFile(" ", "/tmp"));
+        Assert.Throws<ArgumentException>(() => session.CreateTemporaryFile("no-template", "/tmp"));
+        Assert.Throws<ArgumentException>(() => session.CreateTemporaryFile("temp-XXXX", " "));
+        Assert.Throws<NotSupportedException>(() => session.CreateTemporaryFile("temp-XXXX", "/tmp"));
+        session.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => session.CreateTemporaryFile("temp-XXXX", "/tmp"));
+    }
+
+    [Fact]
+    public void GuestTemporaryFileAbiMatchesAllSupportedReleases()
+    {
+        AssertGuestTemporaryFileAbi(typeof(VirtualBox.Interop.V6_1_4.IGuestSession), typeof(VirtualBox.Interop.V6_1_4.IFile));
+        AssertGuestTemporaryFileAbi(typeof(VirtualBox.Interop.V7_0_6.IGuestSession), typeof(VirtualBox.Interop.V7_0_6.IFile));
+        AssertGuestTemporaryFileAbi(typeof(VirtualBox.Interop.V7_1_8.IGuestSession), typeof(VirtualBox.Interop.V7_1_8.IFile));
+        AssertGuestTemporaryFileAbi(typeof(VirtualBox.Interop.V7_2_24.IGuestSession), typeof(VirtualBox.Interop.V7_2_24.IFile));
+    }
+
+    private static void AssertGuestTemporaryFileAbi(Type session, Type file)
+    {
+        var method = session.GetMethod("FileCreateTemp", new[] { typeof(IntPtr), typeof(uint), typeof(IntPtr), typeof(int), typeof(IntPtr).MakeByRefType() });
+        Assert.NotNull(method); Assert.Equal(typeof(int), method!.ReturnType);
+        Assert.Equal(typeof(int), file.GetMethod("Filename", new[] { typeof(IntPtr).MakeByRefType() })!.ReturnType);
+    }
+
+    [Fact]
     public void GuestSessionOpenFileExValidatesArgumentsAndRequiresExtendedOpenSupport()
     {
         var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
@@ -915,6 +965,24 @@ public sealed class VirtualBoxGuestSessionTests
         Assert.Throws<NotSupportedException>(() => session.OpenFileEx("/tmp/file"));
         session.Dispose();
         Assert.Throws<ObjectDisposedException>(() => session.OpenFileEx("/tmp/file"));
+    }
+
+    [Fact]
+    public void GuestSessionOpenFileExDefaultsToRecommendedAllSharingMode()
+    {
+        var actualSharing = 0;
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"),
+            openFile: (path, access, action, sharing, mode) =>
+            {
+                actualSharing = sharing;
+                return new VirtualBoxGuestFile(new DisposableProbe(), () => { }, (_, _) => Array.Empty<byte>(),
+                    (_, _) => 0, (_, _) => 0, () => 0, _ => { });
+            });
+        var file = session.OpenFileEx("/tmp/default-sharing");
+        Assert.Equal((int)VirtualBoxGuestFileSharingMode.All, actualSharing);
+        session.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => file.GetSize());
     }
 
     [Fact]

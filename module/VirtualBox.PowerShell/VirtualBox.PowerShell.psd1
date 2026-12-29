@@ -201,6 +201,7 @@
         'Write-VBoxGuestFileAt',
         'Open-VBoxGuestFile',
         'Open-VBoxGuestFileEx',
+        'New-VBoxGuestTemporaryFile',
         'Open-VBoxGuestDirectory',
         'Read-VBoxGuestDirectory',
         'Reset-VBoxGuestDirectory',

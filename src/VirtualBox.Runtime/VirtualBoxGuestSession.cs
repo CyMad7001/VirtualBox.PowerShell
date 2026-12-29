@@ -57,6 +57,7 @@ public sealed class VirtualBoxGuestSession : IDisposable
     private readonly Func<string, long, byte[], uint, long>? _writeFileAt;
     private readonly Func<string, VirtualBoxGuestFileAccessMode, VirtualBoxGuestFileOpenAction, int, uint, VirtualBoxGuestFile>? _openFile;
     private readonly Func<string, string, VirtualBoxGuestDirectory>? _openDirectory;
+    private readonly Func<string, uint, string, bool, string>? _createTemporaryFile;
     private readonly Func<string, bool, bool>? _fileSystemObjectExists;
     private readonly Func<string, uint, string, bool, string>? _createTemporaryDirectory;
     private readonly Action<string, string>? _scheduleEnvironmentVariable;
@@ -105,7 +106,8 @@ public sealed class VirtualBoxGuestSession : IDisposable
         Action<string, string, VirtualBoxGuestFileCopyOptions>? copyFile = null,
         Action<string, string, VirtualBoxGuestDirectoryCopyOptions>? copyDirectory = null,
          Action<string, string, VirtualBoxGuestDirectoryCopyOptions>? copyDirectoryFromGuest = null,
-         Action<string, string, VirtualBoxGuestDirectoryCopyOptions>? copyDirectoryToGuest = null)
+         Action<string, string, VirtualBoxGuestDirectoryCopyOptions>? copyDirectoryToGuest = null,
+         Func<string, uint, string, bool, string>? createTemporaryFile = null)
     {
         _lease = lease ?? throw new ArgumentNullException(nameof(lease));
         _close = close ?? throw new ArgumentNullException(nameof(close));
@@ -159,6 +161,7 @@ public sealed class VirtualBoxGuestSession : IDisposable
         _writeFileAt = writeFileAt;
         _openFile = openFile;
         _openDirectory = openDirectory;
+        _createTemporaryFile = createTemporaryFile;
     }
 
     /// <summary>Gets the guest session's base environment as raw entries.</summary>
@@ -534,7 +537,7 @@ public sealed class VirtualBoxGuestSession : IDisposable
     public VirtualBoxGuestFile OpenFileEx(string path,
         VirtualBoxGuestFileAccessMode accessMode = VirtualBoxGuestFileAccessMode.ReadWrite,
         VirtualBoxGuestFileOpenAction openAction = VirtualBoxGuestFileOpenAction.OpenExisting,
-        VirtualBoxGuestFileSharingMode sharingMode = VirtualBoxGuestFileSharingMode.ReadWrite,
+        VirtualBoxGuestFileSharingMode sharingMode = VirtualBoxGuestFileSharingMode.All,
         uint creationMode = 0)
     {
         if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("A guest file path is required.", nameof(path));
@@ -547,6 +550,22 @@ public sealed class VirtualBoxGuestSession : IDisposable
             var file = (_openFile ?? throw new NotSupportedException("Extended guest-file opening is unavailable for this session."))(path, accessMode, openAction, (int)sharingMode, creationMode);
             try { file.AttachOnDisposed(() => { lock (_sync) _files.Remove(file); }); _files.Add(file); return file; }
             catch { file.Dispose(); throw; }
+        }
+    }
+
+    /// <summary>Creates a uniquely named temporary file in the guest and returns its full guest path.</summary>
+    /// <remarks>The returned file handle is closed after its filename is read. Use <see cref="OpenFile"/> to reopen it. The template must contain at least one X; the first consecutive X group is replaced with random alphanumeric characters.</remarks>
+    public string CreateTemporaryFile(string templateName, string path, uint mode = 384, bool secure = true)
+    {
+        if (string.IsNullOrWhiteSpace(templateName)) throw new ArgumentException("A temporary-file name template is required.", nameof(templateName));
+        if (templateName.IndexOf('X') < 0) throw new ArgumentException("The temporary-file template must contain at least one X character.", nameof(templateName));
+        if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("A guest directory path is required.", nameof(path));
+        lock (_sync)
+        {
+            ThrowIfDisposed();
+            var createdPath = (_createTemporaryFile ?? throw new NotSupportedException("Guest temporary-file creation is unavailable for this session."))(templateName, mode, path, secure);
+            if (string.IsNullOrWhiteSpace(createdPath)) throw new InvalidOperationException("VirtualBox returned an empty temporary-file path.");
+            return createdPath;
         }
     }
 
