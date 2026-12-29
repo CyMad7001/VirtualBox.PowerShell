@@ -290,6 +290,10 @@ The COM `ProcessCreate` flags argument is a SAFEARRAY of individual enum values,
 `VirtualBoxGuestProcess.Status` remains the raw integer for compatibility. `StatusKind` provides the corresponding `VirtualBoxGuestProcessStatus` enum (`Starting`, `Started`, `Paused`, `Terminating`, normal/abnormal termination, timeout states, `Down` and `Error`). The enum values are verified against all four supported SDK releases. Unknown future values are preserved as unnamed enum values and remain available through the raw `Status` property.
 
 
+## Bulk host/guest filesystem transfer
+
+`VirtualBoxGuestSession.CopyFromGuest(sources, filters, flags, destination)` copies multiple guest files/directories to the host; `CopyToGuest` performs the reverse. `sources`, `filters`, and `flags` are parallel arrays with exactly one entry per source. Filters use DOS/NT `*` and `?` wildcards. Each flags entry is passed as a comma-separated string to Guest Additions; the upstream XIDL currently leaves the flag list unspecified, so the SDK deliberately preserves caller-supplied strings instead of inventing an enum. A source ending in a path delimiter copies that directory's contents rather than the directory itself. Both operations wait for the returned progress object to finish and propagate its result. The PowerShell commands `Copy-VBoxGuestFileSystemObjectsFromGuest` and `Copy-VBoxGuestFileSystemObjectsToGuest` support `-WhatIf` and `-Confirm`.
+
 ## Host/guest directory transfer
 
 `VirtualBoxGuestSession.CopyDirectoryFromGuest(guestPath, hostPath, options)` copies a guest directory tree to the host. `CopyDirectoryToGuest(hostPath, guestPath, options)` copies a host directory tree into the guest. Both wait for the Guest Control progress result and propagate operation failures. The `VirtualBoxGuestDirectoryCopyOptions` flags are shared with guest-to-guest directory copy: `CopyIntoExisting`, `Recursive`, and `FollowLinks`. VirtualBox 6.1.4 supports only `CopyIntoExisting`; recursive and follow-link options are available from VirtualBox 7.0 onward. Host paths use the host OS path syntax and guest paths use the guest OS path syntax.

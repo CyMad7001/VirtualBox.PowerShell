@@ -876,6 +876,62 @@ public sealed class VirtualBoxGuestSessionTests
     }
 
     [Fact]
+    public void GuestSessionBulkCopyForwardsParallelArraysAndDestinations()
+    {
+        string[]? fromSources = null, fromFilters = null, fromFlags = null;
+        string? fromDestination = null, toDestination = null;
+        string[]? toSources = null, toFilters = null, toFlags = null;
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"),
+            copyFromGuest: (sources, filters, flags, destination) => { fromSources = sources; fromFilters = filters; fromFlags = flags; fromDestination = destination; },
+            copyToGuest: (sources, filters, flags, destination) => { toSources = sources; toFilters = filters; toFlags = flags; toDestination = destination; });
+        var sources = new[] { "/var/log/app/", "/etc/app.conf" };
+        var filters = new[] { "*.log", "*.conf" };
+        var flags = new[] { "Recursive", "" };
+        session.CopyFromGuest(sources, filters, flags, "C:\Temp\guest-copy");
+        session.CopyToGuest(new[] { "C:\Payload\", "C:\Payload\app.conf" }, filters, flags, "/tmp/host-copy");
+        Assert.Equal(sources, fromSources); Assert.Equal(filters, fromFilters); Assert.Equal(flags, fromFlags);
+        Assert.Equal("C:\Temp\guest-copy", fromDestination);
+        Assert.Equal(new[] { "C:\Payload\", "C:\Payload\app.conf" }, toSources);
+        Assert.Equal(filters, toFilters); Assert.Equal(flags, toFlags); Assert.Equal("/tmp/host-copy", toDestination);
+        session.Dispose();
+    }
+
+    [Fact]
+    public void GuestSessionBulkCopyValidatesParallelArraysAndCapabilities()
+    {
+        var session = new VirtualBoxGuestSession(new DisposableProbe(), () => { },
+            () => new VirtualBoxGuestSessionInformation("u", "d", "n", 1, "Started"));
+        Assert.Throws<ArgumentException>(() => session.CopyFromGuest(Array.Empty<string>(), Array.Empty<string>(), Array.Empty<string>(), "/tmp"));
+        Assert.Throws<ArgumentException>(() => session.CopyFromGuest(new[] { "/tmp/a" }, Array.Empty<string>(), new[] { "" }, "/tmp"));
+        Assert.Throws<ArgumentException>(() => session.CopyToGuest(new[] { "C:\a" }, new[] { "*" }, Array.Empty<string>(), "/tmp"));
+        Assert.Throws<ArgumentException>(() => session.CopyFromGuest(new[] { " " }, new[] { "*" }, new[] { "" }, "/tmp"));
+        Assert.Throws<ArgumentException>(() => session.CopyToGuest(new[] { "C:\a" }, new[] { "*" }, new[] { "" }, " "));
+        Assert.Throws<NotSupportedException>(() => session.CopyFromGuest(new[] { "/tmp/a" }, new[] { "*" }, new[] { "" }, "C:\Temp"));
+        Assert.Throws<NotSupportedException>(() => session.CopyToGuest(new[] { "C:\a" }, new[] { "*" }, new[] { "" }, "/tmp"));
+        session.Dispose();
+    }
+
+    [Fact]
+    public void BulkGuestTransferAbiMatchesAllSupportedReleases()
+    {
+        AssertBulkGuestTransferAbi(typeof(VirtualBox.Interop.V6_1_4.IGuestSession));
+        AssertBulkGuestTransferAbi(typeof(VirtualBox.Interop.V7_0_6.IGuestSession));
+        AssertBulkGuestTransferAbi(typeof(VirtualBox.Interop.V7_1_8.IGuestSession));
+        AssertBulkGuestTransferAbi(typeof(VirtualBox.Interop.V7_2_24.IGuestSession));
+    }
+
+    private static void AssertBulkGuestTransferAbi(Type session)
+    {
+        var parameters = new[] { typeof(IntPtr), typeof(IntPtr), typeof(IntPtr), typeof(IntPtr), typeof(IntPtr).MakeByRefType() };
+        foreach (var name in new[] { "CopyFromGuest", "CopyToGuest" })
+        {
+            var method = session.GetMethod(name, parameters);
+            Assert.NotNull(method); Assert.Equal(typeof(int), method!.ReturnType);
+        }
+    }
+
+    [Fact]
     public void GuestSessionOpenFileExForwardsSharingAndTracksTheReturnedHandle()
     {
         var lease = new DisposableProbe();

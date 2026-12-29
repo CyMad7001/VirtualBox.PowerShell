@@ -21,6 +21,8 @@ public sealed class VirtualBoxGuestSession : IDisposable
     private readonly Func<string, string[], string?, uint, VirtualBoxGuestProcess>? _startProcess;
     private readonly Func<string, string[], string?, uint, VirtualBoxGuestProcessOutputOptions, string[], VirtualBoxGuestProcessCreationOptions, VirtualBoxGuestProcess>? _startProcessWithOptions;
     private readonly Func<string, string[], string?, uint, VirtualBoxGuestProcessOutputOptions, string[], VirtualBoxGuestProcessCreationOptions, long[], VirtualBoxGuestProcess>? _startProcessEx;
+    private readonly Action<string[], string[], string[], string>? _copyFromGuest;
+    private readonly Action<string[], string[], string[], string>? _copyToGuest;
     private readonly Action<string, string>? _copyFileFromGuest;
     private readonly Action<string, string>? _copyFileToGuest;
     private readonly Action<string, uint, bool>? _createDirectory;
@@ -109,7 +111,9 @@ public sealed class VirtualBoxGuestSession : IDisposable
          Action<string, string, VirtualBoxGuestDirectoryCopyOptions>? copyDirectoryFromGuest = null,
          Action<string, string, VirtualBoxGuestDirectoryCopyOptions>? copyDirectoryToGuest = null,
          Func<string, uint, string, bool, string>? createTemporaryFile = null,
-         Func<string, string[], string?, uint, VirtualBoxGuestProcessOutputOptions, string[], VirtualBoxGuestProcessCreationOptions, long[], VirtualBoxGuestProcess>? startProcessEx = null)
+         Func<string, string[], string?, uint, VirtualBoxGuestProcessOutputOptions, string[], VirtualBoxGuestProcessCreationOptions, long[], VirtualBoxGuestProcess>? startProcessEx = null,
+         Action<string[], string[], string[], string>? copyFromGuest = null,
+         Action<string[], string[], string[], string>? copyToGuest = null)
     {
         _lease = lease ?? throw new ArgumentNullException(nameof(lease));
         _close = close ?? throw new ArgumentNullException(nameof(close));
@@ -121,6 +125,8 @@ public sealed class VirtualBoxGuestSession : IDisposable
         _startProcess = startProcess;
         _startProcessWithOptions = startProcessWithOptions;
         _startProcessEx = startProcessEx;
+        _copyFromGuest = copyFromGuest;
+        _copyToGuest = copyToGuest;
         _copyFileFromGuest = copyFileFromGuest;
         _copyFileToGuest = copyFileToGuest;
         _createDirectory = createDirectory;
@@ -517,6 +523,40 @@ public sealed class VirtualBoxGuestSession : IDisposable
             VirtualBoxGuestDirectoryCopyOptions.Recursive | VirtualBoxGuestDirectoryCopyOptions.FollowLinks;
         if ((options & ~all) != 0) throw new ArgumentOutOfRangeException(nameof(options));
         lock (_sync) { ThrowIfDisposed(); (_copyDirectory ?? throw new NotSupportedException("Guest-to-guest directory copy is unavailable for this session."))(sourcePath, destinationPath, options); }
+    }
+
+    /// <summary>Copies multiple guest files and/or directories to a host destination.</summary>
+    /// <remarks>Sources, filters and flags are parallel arrays. Filters use DOS/NT wildcards; flags are passed to Guest Additions as comma-separated per-source strings.</remarks>
+    public void CopyFromGuest(IEnumerable<string> sources, IEnumerable<string> filters, IEnumerable<string> flags, string destination)
+    {
+        var values = ValidateGuestBatchCopyArguments(sources, filters, flags, destination, nameof(sources), nameof(destination));
+        lock (_sync) { ThrowIfDisposed(); (_copyFromGuest ?? throw new NotSupportedException("Bulk guest-to-host copy is unavailable for this session."))(values.Sources, values.Filters, values.Flags, destination); }
+    }
+
+    /// <summary>Copies multiple host files and/or directories to a guest destination.</summary>
+    /// <remarks>Sources, filters and flags are parallel arrays. Filters use DOS/NT wildcards; flags are passed to Guest Additions as comma-separated per-source strings.</remarks>
+    public void CopyToGuest(IEnumerable<string> sources, IEnumerable<string> filters, IEnumerable<string> flags, string destination)
+    {
+        var values = ValidateGuestBatchCopyArguments(sources, filters, flags, destination, nameof(sources), nameof(destination));
+        lock (_sync) { ThrowIfDisposed(); (_copyToGuest ?? throw new NotSupportedException("Bulk host-to-guest copy is unavailable for this session."))(values.Sources, values.Filters, values.Flags, destination); }
+    }
+
+    private static (string[] Sources, string[] Filters, string[] Flags) ValidateGuestBatchCopyArguments(
+        IEnumerable<string> sources, IEnumerable<string> filters, IEnumerable<string> flags, string destination,
+        string sourceParameterName, string destinationParameterName)
+    {
+        if (sources is null) throw new ArgumentNullException(sourceParameterName);
+        if (filters is null) throw new ArgumentNullException(nameof(filters));
+        if (flags is null) throw new ArgumentNullException(nameof(flags));
+        if (string.IsNullOrWhiteSpace(destination)) throw new ArgumentException("A copy destination path is required.", destinationParameterName);
+        var sourceArray = sources.ToArray(); var filterArray = filters.ToArray(); var flagArray = flags.ToArray();
+        if (sourceArray.Length == 0) throw new ArgumentException("At least one copy source is required.", sourceParameterName);
+        if (sourceArray.Length != filterArray.Length || sourceArray.Length != flagArray.Length)
+            throw new ArgumentException("Sources, filters and flags must contain the same number of entries.");
+        if (sourceArray.Any(string.IsNullOrWhiteSpace)) throw new ArgumentException("Copy source paths cannot be empty.", sourceParameterName);
+        if (filterArray.Any(value => value is null) || flagArray.Any(value => value is null))
+            throw new ArgumentException("Filter and flag entries cannot be null; use an empty string when no value is required.");
+        return (sourceArray, filterArray, flagArray);
     }
 
     /// <summary>Reads the complete guest file into a byte array using bounded chunks.</summary>

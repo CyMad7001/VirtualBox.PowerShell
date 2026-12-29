@@ -222,6 +222,8 @@
         'Test-VBoxGuestFile',
         'Test-VBoxGuestDirectory',
         'Close-VBoxGuestSession',
+        'Copy-VBoxGuestFileSystemObjectsFromGuest',
+        'Copy-VBoxGuestFileSystemObjectsToGuest',
         'Copy-VBoxGuestFile',
         'Copy-VBoxGuestDirectory',
     'Copy-VBoxGuestDirectoryFromGuest',
