@@ -196,6 +196,8 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         Assert.True(systemPropertiesInfo.MaxGuestCPUCount >= systemPropertiesInfo.MinGuestCPUCount);
         Assert.False(string.IsNullOrWhiteSpace(systemPropertiesInfo.DefaultMachineFolder));
         Assert.False(string.IsNullOrWhiteSpace(systemPropertiesInfo.DefaultHardDiskFormat));
+        if (apiVersion!.StartsWith("7.1", StringComparison.Ordinal) || apiVersion.StartsWith("7.2", StringComparison.Ordinal))
+            Assert.NotNull(systemPropertiesInfo.SupportedPlatformArchitectures);
 
         var machines = connection.GetMachines();
         try

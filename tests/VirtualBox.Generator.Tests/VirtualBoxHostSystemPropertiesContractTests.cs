@@ -112,6 +112,34 @@ public sealed class VirtualBoxHostSystemPropertiesContractTests
         }
     }
 
+    [Theory]
+    [InlineData("6.1.4")]
+    [InlineData("7.0.6")]
+    [InlineData("7.1.8")]
+    [InlineData("7.2.24")]
+    public void SystemPropertiesContract_ExposesSupportedPlatformArchitecturesOnlyFrom71(string release)
+    {
+        var (_, properties) = GetContracts(release);
+        if (release == "6.1.4" || release == "7.0.6")
+        {
+            Assert.Null(properties.GetMethod("SupportedPlatformArchitectures"));
+            return;
+        }
+
+        AssertOutParameter(properties, "SupportedPlatformArchitectures", typeof(IntPtr));
+        var architecture = properties.Assembly.GetType(properties.Namespace + ".PlatformArchitecture", throwOnError: true)!;
+        AssertEnumValue(architecture, "None", 0);
+        AssertEnumValue(architecture, "x86", 1);
+        AssertEnumValue(architecture, "ARM", 2);
+    }
+
+    [Fact]
+    public void SystemPropertiesSnapshotExposesOptionalPlatformArchitectureList()
+    {
+        Assert.Equal(typeof(IReadOnlyList<string>), typeof(VirtualBoxSystemProperties)
+            .GetProperty("SupportedPlatformArchitectures")!.PropertyType);
+    }
+
     [Fact]
     public void UnsupportedDiskThresholdsAreRepresentedAsNullableValues()
     {

@@ -1314,7 +1314,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
                  defaultCryptoExtPack: null, languageId: null,
                  (VirtualBox.Interop.V6_1_4.ISystemProperties value, out IntPtr result) => value.SupportedClipboardModes(out result),
                  (VirtualBox.Interop.V6_1_4.ISystemProperties value, out IntPtr result) => value.SupportedDnDModes(out result),
-                 typeof(VirtualBox.Interop.V6_1_4.ClipboardMode), typeof(VirtualBox.Interop.V6_1_4.DnDMode)),
+                 typeof(VirtualBox.Interop.V6_1_4.ClipboardMode), typeof(VirtualBox.Interop.V6_1_4.DnDMode), null, null),
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IHost>(pointer)),
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.ISystemProperties>(pointer)),
             CreateMachineV61,
@@ -1467,7 +1467,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
                  (VirtualBox.Interop.V7_0_6.ISystemProperties value, out IntPtr result) => value.LanguageId(out result),
                  (VirtualBox.Interop.V7_0_6.ISystemProperties value, out IntPtr result) => value.SupportedClipboardModes(out result),
                  (VirtualBox.Interop.V7_0_6.ISystemProperties value, out IntPtr result) => value.SupportedDnDModes(out result),
-                 typeof(VirtualBox.Interop.V7_0_6.ClipboardMode), typeof(VirtualBox.Interop.V7_0_6.DnDMode)),
+                 typeof(VirtualBox.Interop.V7_0_6.ClipboardMode), typeof(VirtualBox.Interop.V7_0_6.DnDMode), null, null),
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IHost>(pointer)),
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.ISystemProperties>(pointer)),
             CreateMachineV70,
@@ -1620,7 +1620,9 @@ internal static class VirtualBoxRuntimeAdapterFactory
                  (VirtualBox.Interop.V7_1_8.ISystemProperties value, out IntPtr result) => value.LanguageId(out result),
                  (VirtualBox.Interop.V7_1_8.ISystemProperties value, out IntPtr result) => value.SupportedClipboardModes(out result),
                  (VirtualBox.Interop.V7_1_8.ISystemProperties value, out IntPtr result) => value.SupportedDnDModes(out result),
-                 typeof(VirtualBox.Interop.V7_1_8.ClipboardMode), typeof(VirtualBox.Interop.V7_1_8.DnDMode)),
+                 typeof(VirtualBox.Interop.V7_1_8.ClipboardMode), typeof(VirtualBox.Interop.V7_1_8.DnDMode),
+                  (VirtualBox.Interop.V7_1_8.ISystemProperties value, out IntPtr result) => value.SupportedPlatformArchitectures(out result),
+                  typeof(VirtualBox.Interop.V7_1_8.PlatformArchitecture)),
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IHost>(pointer)),
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.ISystemProperties>(pointer)),
             CreateMachineV71,
@@ -1773,7 +1775,9 @@ internal static class VirtualBoxRuntimeAdapterFactory
                  (VirtualBox.Interop.V7_2_24.ISystemProperties value, out IntPtr result) => value.LanguageId(out result),
                  (VirtualBox.Interop.V7_2_24.ISystemProperties value, out IntPtr result) => value.SupportedClipboardModes(out result),
                  (VirtualBox.Interop.V7_2_24.ISystemProperties value, out IntPtr result) => value.SupportedDnDModes(out result),
-                 typeof(VirtualBox.Interop.V7_2_24.ClipboardMode), typeof(VirtualBox.Interop.V7_2_24.DnDMode)),
+                 typeof(VirtualBox.Interop.V7_2_24.ClipboardMode), typeof(VirtualBox.Interop.V7_2_24.DnDMode),
+                  (VirtualBox.Interop.V7_2_24.ISystemProperties value, out IntPtr result) => value.SupportedPlatformArchitectures(out result),
+                  typeof(VirtualBox.Interop.V7_2_24.PlatformArchitecture)),
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IHost>(pointer)),
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.ISystemProperties>(pointer)),
             CreateMachineV72,
@@ -4352,7 +4356,9 @@ internal static class VirtualBoxRuntimeAdapterFactory
         SafeArrayGetter<TProperties> supportedClipboardModes,
         SafeArrayGetter<TProperties> supportedDnDModes,
         Type clipboardModeType,
-        Type dndModeType) where TProperties : class
+        Type dndModeType,
+        SafeArrayGetter<TProperties>? supportedPlatformArchitectures,
+        Type? platformArchitectureType) where TProperties : class
     {
         HResult.ThrowIfFailed(getter(out var pointer), "IVirtualBox.SystemProperties");
         var properties = create(pointer);
@@ -4387,7 +4393,9 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 defaultCryptoExtPack is null ? null : ReadBstr(properties, defaultCryptoExtPack, "ISystemProperties.DefaultCryptoExtPack"),
                 languageId is null ? null : ReadBstr(properties, languageId, "ISystemProperties.LanguageId"),
                 ReadEnumArray(properties, supportedClipboardModes, clipboardModeType, "ISystemProperties.SupportedClipboardModes"),
-                ReadEnumArray(properties, supportedDnDModes, dndModeType, "ISystemProperties.SupportedDnDModes"));
+                ReadEnumArray(properties, supportedDnDModes, dndModeType, "ISystemProperties.SupportedDnDModes"),
+                supportedPlatformArchitectures is null || platformArchitectureType is null ? null :
+                    ReadEnumArray(properties, supportedPlatformArchitectures, platformArchitectureType, "ISystemProperties.SupportedPlatformArchitectures"));
         }
         finally { ComObjectMarshaller.Release(properties); }
     }
