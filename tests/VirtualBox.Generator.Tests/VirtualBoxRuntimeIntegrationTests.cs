@@ -225,6 +225,12 @@ public sealed class VirtualBoxRuntimeIntegrationTests
             Assert.NotNull(platform.SupportedChipsetTypes);
             Assert.NotNull(platform.SupportedIommuTypes);
             Assert.NotNull(platform.SupportedTpmTypes);
+            Assert.NotEmpty(platform.SupportedGuestOSTypes);
+            Assert.All(platform.SupportedGuestOSTypes, guestOsType => Assert.False(string.IsNullOrWhiteSpace(guestOsType.Id)));
+            if (apiVersion.StartsWith("7.1", StringComparison.Ordinal))
+                Assert.NotNull(platform.SupportedGuestOSTypes[0].Recommended2DVideoAcceleration);
+            else
+                Assert.Null(platform.SupportedGuestOSTypes[0].Recommended2DVideoAcceleration);
         }
         else
         {

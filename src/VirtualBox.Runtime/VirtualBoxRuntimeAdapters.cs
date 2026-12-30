@@ -1725,7 +1725,11 @@ internal static class VirtualBoxRuntimeAdapterFactory
                       (VirtualBox.Interop.V7_1_8.IPlatformProperties item, out IntPtr result) => item.SupportedIommuTypes(out result),
                       typeof(VirtualBox.Interop.V7_1_8.IommuType),
                       (VirtualBox.Interop.V7_1_8.IPlatformProperties item, out IntPtr result) => item.SupportedTpmTypes(out result),
-                      typeof(VirtualBox.Interop.V7_1_8.TpmType))),
+                      typeof(VirtualBox.Interop.V7_1_8.TpmType),
+                      platform => ReadGuestOsTypes<VirtualBox.Interop.V7_1_8.IPlatformProperties, VirtualBox.Interop.V7_1_8.IGuestOSType>(
+                          platform,
+                          (VirtualBox.Interop.V7_1_8.IPlatformProperties item, out IntPtr result) => item.SupportedGuestOSTypes(out result),
+                          guest => ReadGuestOsType(guest)))),
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IHost>(pointer)),
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.ISystemProperties>(pointer)),
             CreateMachineV71,
@@ -1937,7 +1941,11 @@ internal static class VirtualBoxRuntimeAdapterFactory
                       (VirtualBox.Interop.V7_2_24.IPlatformProperties item, out IntPtr result) => item.SupportedIommuTypes(out result),
                       typeof(VirtualBox.Interop.V7_2_24.IommuType),
                       (VirtualBox.Interop.V7_2_24.IPlatformProperties item, out IntPtr result) => item.SupportedTpmTypes(out result),
-                      typeof(VirtualBox.Interop.V7_2_24.TpmType))),
+                      typeof(VirtualBox.Interop.V7_2_24.TpmType),
+                      platform => ReadGuestOsTypes<VirtualBox.Interop.V7_2_24.IPlatformProperties, VirtualBox.Interop.V7_2_24.IGuestOSType>(
+                          platform,
+                          (VirtualBox.Interop.V7_2_24.IPlatformProperties item, out IntPtr result) => item.SupportedGuestOSTypes(out result),
+                          guest => ReadGuestOsType(guest)))),
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IHost>(pointer)),
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.ISystemProperties>(pointer)),
             CreateMachineV72,
@@ -4483,6 +4491,119 @@ internal static class VirtualBoxRuntimeAdapterFactory
         return ComSafeArrayMarshaller.ReadBstrArray(array);
     }
 
+    private static IReadOnlyList<VirtualBoxGuestOSType> ReadGuestOsTypes<TPlatform, TGuestOs>(
+        TPlatform platform,
+        SafeArrayGetter<TPlatform> getGuestOsTypes,
+        Func<TGuestOs, VirtualBoxGuestOSType> readGuestOsType)
+        where TPlatform : class
+        where TGuestOs : class
+    {
+        var resultCode = getGuestOsTypes(platform, out var pointer);
+        using var array = ComSafeArrayHandle.FromOwned(pointer);
+        HResult.ThrowIfFailed(resultCode, "IPlatformProperties.SupportedGuestOSTypes");
+        var guestOsTypes = ComSafeArrayMarshaller.ReadInterfaceArray<TGuestOs>(array);
+        try
+        {
+            var snapshots = new List<VirtualBoxGuestOSType>(guestOsTypes.Count);
+            foreach (var guestOsType in guestOsTypes)
+                snapshots.Add(readGuestOsType(guestOsType));
+            return snapshots.AsReadOnly();
+        }
+        finally
+        {
+            foreach (var guestOsType in guestOsTypes)
+                ComObjectMarshaller.Release(guestOsType);
+        }
+    }
+
+    private static VirtualBoxGuestOSType ReadGuestOsType(VirtualBox.Interop.V7_1_8.IGuestOSType guestOsType) =>
+        new VirtualBoxGuestOSType(
+            ReadBstr(guestOsType, (VirtualBox.Interop.V7_1_8.IGuestOSType item, out IntPtr result) => item.FamilyId(out result), "IGuestOSType.FamilyId"),
+            ReadBstr(guestOsType, (VirtualBox.Interop.V7_1_8.IGuestOSType item, out IntPtr result) => item.FamilyDescription(out result), "IGuestOSType.FamilyDescription"),
+            ReadBstr(guestOsType, (VirtualBox.Interop.V7_1_8.IGuestOSType item, out IntPtr result) => item.Id(out result), "IGuestOSType.Id"),
+            ReadBstr(guestOsType, (VirtualBox.Interop.V7_1_8.IGuestOSType item, out IntPtr result) => item.Subtype(out result), "IGuestOSType.Subtype"),
+            ReadBstr(guestOsType, (VirtualBox.Interop.V7_1_8.IGuestOSType item, out IntPtr result) => item.Description(out result), "IGuestOSType.Description"),
+            ReadBoolean(guestOsType, (VirtualBox.Interop.V7_1_8.IGuestOSType item, out int result) => item.Is64Bit(out result), "IGuestOSType.Is64Bit"),
+            ReadEnum(guestOsType, (VirtualBox.Interop.V7_1_8.IGuestOSType item, out VirtualBox.Interop.V7_1_8.PlatformArchitecture result) => item.PlatformArchitecture(out result), "IGuestOSType.PlatformArchitecture").ToString()!,
+            ReadBoolean(guestOsType, (VirtualBox.Interop.V7_1_8.IGuestOSType item, out int result) => item.RecommendedIOAPIC(out result), "IGuestOSType.RecommendedIOAPIC"),
+            ReadBoolean(guestOsType, (VirtualBox.Interop.V7_1_8.IGuestOSType item, out int result) => item.RecommendedVirtEx(out result), "IGuestOSType.RecommendedVirtEx"),
+            ReadUInt(guestOsType, (VirtualBox.Interop.V7_1_8.IGuestOSType item, out uint result) => item.RecommendedRAM(out result), "IGuestOSType.RecommendedRAM"),
+            ReadEnum(guestOsType, (VirtualBox.Interop.V7_1_8.IGuestOSType item, out VirtualBox.Interop.V7_1_8.GraphicsControllerType result) => item.RecommendedGraphicsController(out result), "IGuestOSType.RecommendedGraphicsController").ToString()!,
+            ReadUInt(guestOsType, (VirtualBox.Interop.V7_1_8.IGuestOSType item, out uint result) => item.RecommendedVRAM(out result), "IGuestOSType.RecommendedVRAM"),
+            ReadBoolean(guestOsType, (VirtualBox.Interop.V7_1_8.IGuestOSType item, out int result) => item.Recommended2DVideoAcceleration(out result), "IGuestOSType.Recommended2DVideoAcceleration"),
+            ReadBoolean(guestOsType, (VirtualBox.Interop.V7_1_8.IGuestOSType item, out int result) => item.Recommended3DAcceleration(out result), "IGuestOSType.Recommended3DAcceleration"),
+            ReadLong(guestOsType, (VirtualBox.Interop.V7_1_8.IGuestOSType item, out long result) => item.RecommendedHDD(out result), "IGuestOSType.RecommendedHDD"),
+            ReadEnum(guestOsType, (VirtualBox.Interop.V7_1_8.IGuestOSType item, out VirtualBox.Interop.V7_1_8.NetworkAdapterType result) => item.AdapterType(out result), "IGuestOSType.AdapterType").ToString()!,
+            ReadBoolean(guestOsType, (VirtualBox.Interop.V7_1_8.IGuestOSType item, out int result) => item.RecommendedPAE(out result), "IGuestOSType.RecommendedPAE"),
+            ReadEnum(guestOsType, (VirtualBox.Interop.V7_1_8.IGuestOSType item, out VirtualBox.Interop.V7_1_8.StorageControllerType result) => item.RecommendedDVDStorageController(out result), "IGuestOSType.RecommendedDVDStorageController").ToString()!,
+            ReadEnum(guestOsType, (VirtualBox.Interop.V7_1_8.IGuestOSType item, out VirtualBox.Interop.V7_1_8.StorageBus result) => item.RecommendedDVDStorageBus(out result), "IGuestOSType.RecommendedDVDStorageBus").ToString()!,
+            ReadEnum(guestOsType, (VirtualBox.Interop.V7_1_8.IGuestOSType item, out VirtualBox.Interop.V7_1_8.StorageControllerType result) => item.RecommendedHDStorageController(out result), "IGuestOSType.RecommendedHDStorageController").ToString()!,
+            ReadEnum(guestOsType, (VirtualBox.Interop.V7_1_8.IGuestOSType item, out VirtualBox.Interop.V7_1_8.StorageBus result) => item.RecommendedHDStorageBus(out result), "IGuestOSType.RecommendedHDStorageBus").ToString()!,
+            ReadEnum(guestOsType, (VirtualBox.Interop.V7_1_8.IGuestOSType item, out VirtualBox.Interop.V7_1_8.FirmwareType result) => item.RecommendedFirmware(out result), "IGuestOSType.RecommendedFirmware").ToString()!,
+            ReadBoolean(guestOsType, (VirtualBox.Interop.V7_1_8.IGuestOSType item, out int result) => item.RecommendedUSBHID(out result), "IGuestOSType.RecommendedUSBHID"),
+            ReadBoolean(guestOsType, (VirtualBox.Interop.V7_1_8.IGuestOSType item, out int result) => item.RecommendedHPET(out result), "IGuestOSType.RecommendedHPET"),
+            ReadBoolean(guestOsType, (VirtualBox.Interop.V7_1_8.IGuestOSType item, out int result) => item.RecommendedUSBTablet(out result), "IGuestOSType.RecommendedUSBTablet"),
+            ReadBoolean(guestOsType, (VirtualBox.Interop.V7_1_8.IGuestOSType item, out int result) => item.RecommendedRTCUseUTC(out result), "IGuestOSType.RecommendedRTCUseUTC"),
+            ReadEnum(guestOsType, (VirtualBox.Interop.V7_1_8.IGuestOSType item, out VirtualBox.Interop.V7_1_8.ChipsetType result) => item.RecommendedChipset(out result), "IGuestOSType.RecommendedChipset").ToString()!,
+            ReadEnum(guestOsType, (VirtualBox.Interop.V7_1_8.IGuestOSType item, out VirtualBox.Interop.V7_1_8.IommuType result) => item.RecommendedIommuType(out result), "IGuestOSType.RecommendedIommuType").ToString()!,
+            ReadEnum(guestOsType, (VirtualBox.Interop.V7_1_8.IGuestOSType item, out VirtualBox.Interop.V7_1_8.AudioControllerType result) => item.RecommendedAudioController(out result), "IGuestOSType.RecommendedAudioController").ToString()!,
+            ReadEnum(guestOsType, (VirtualBox.Interop.V7_1_8.IGuestOSType item, out VirtualBox.Interop.V7_1_8.AudioCodecType result) => item.RecommendedAudioCodec(out result), "IGuestOSType.RecommendedAudioCodec").ToString()!,
+            ReadBoolean(guestOsType, (VirtualBox.Interop.V7_1_8.IGuestOSType item, out int result) => item.RecommendedFloppy(out result), "IGuestOSType.RecommendedFloppy"),
+            ReadBoolean(guestOsType, (VirtualBox.Interop.V7_1_8.IGuestOSType item, out int result) => item.RecommendedUSB(out result), "IGuestOSType.RecommendedUSB"),
+            ReadBoolean(guestOsType, (VirtualBox.Interop.V7_1_8.IGuestOSType item, out int result) => item.RecommendedUSB3(out result), "IGuestOSType.RecommendedUSB3"),
+            ReadBoolean(guestOsType, (VirtualBox.Interop.V7_1_8.IGuestOSType item, out int result) => item.RecommendedTFReset(out result), "IGuestOSType.RecommendedTFReset"),
+            ReadBoolean(guestOsType, (VirtualBox.Interop.V7_1_8.IGuestOSType item, out int result) => item.RecommendedX2APIC(out result), "IGuestOSType.RecommendedX2APIC"),
+            ReadUInt(guestOsType, (VirtualBox.Interop.V7_1_8.IGuestOSType item, out uint result) => item.RecommendedCPUCount(out result), "IGuestOSType.RecommendedCPUCount"),
+            ReadEnum(guestOsType, (VirtualBox.Interop.V7_1_8.IGuestOSType item, out VirtualBox.Interop.V7_1_8.TpmType result) => item.RecommendedTpmType(out result), "IGuestOSType.RecommendedTpmType").ToString()!,
+            ReadBoolean(guestOsType, (VirtualBox.Interop.V7_1_8.IGuestOSType item, out int result) => item.RecommendedSecureBoot(out result), "IGuestOSType.RecommendedSecureBoot"),
+            ReadBoolean(guestOsType, (VirtualBox.Interop.V7_1_8.IGuestOSType item, out int result) => item.RecommendedWDDMGraphics(out result), "IGuestOSType.RecommendedWDDMGraphics"),
+            ReadBstr(guestOsType, (VirtualBox.Interop.V7_1_8.IGuestOSType item, out IntPtr result) => item.GuestAdditionsInstallPackageName(out result), "IGuestOSType.GuestAdditionsInstallPackageName")
+        );
+
+    private static VirtualBoxGuestOSType ReadGuestOsType(VirtualBox.Interop.V7_2_24.IGuestOSType guestOsType) =>
+        new VirtualBoxGuestOSType(
+            ReadBstr(guestOsType, (VirtualBox.Interop.V7_2_24.IGuestOSType item, out IntPtr result) => item.FamilyId(out result), "IGuestOSType.FamilyId"),
+            ReadBstr(guestOsType, (VirtualBox.Interop.V7_2_24.IGuestOSType item, out IntPtr result) => item.FamilyDescription(out result), "IGuestOSType.FamilyDescription"),
+            ReadBstr(guestOsType, (VirtualBox.Interop.V7_2_24.IGuestOSType item, out IntPtr result) => item.Id(out result), "IGuestOSType.Id"),
+            ReadBstr(guestOsType, (VirtualBox.Interop.V7_2_24.IGuestOSType item, out IntPtr result) => item.Subtype(out result), "IGuestOSType.Subtype"),
+            ReadBstr(guestOsType, (VirtualBox.Interop.V7_2_24.IGuestOSType item, out IntPtr result) => item.Description(out result), "IGuestOSType.Description"),
+            ReadBoolean(guestOsType, (VirtualBox.Interop.V7_2_24.IGuestOSType item, out int result) => item.Is64Bit(out result), "IGuestOSType.Is64Bit"),
+            ReadEnum(guestOsType, (VirtualBox.Interop.V7_2_24.IGuestOSType item, out VirtualBox.Interop.V7_2_24.PlatformArchitecture result) => item.PlatformArchitecture(out result), "IGuestOSType.PlatformArchitecture").ToString()!,
+            ReadBoolean(guestOsType, (VirtualBox.Interop.V7_2_24.IGuestOSType item, out int result) => item.RecommendedIOAPIC(out result), "IGuestOSType.RecommendedIOAPIC"),
+            ReadBoolean(guestOsType, (VirtualBox.Interop.V7_2_24.IGuestOSType item, out int result) => item.RecommendedVirtEx(out result), "IGuestOSType.RecommendedVirtEx"),
+            ReadUInt(guestOsType, (VirtualBox.Interop.V7_2_24.IGuestOSType item, out uint result) => item.RecommendedRAM(out result), "IGuestOSType.RecommendedRAM"),
+            ReadEnum(guestOsType, (VirtualBox.Interop.V7_2_24.IGuestOSType item, out VirtualBox.Interop.V7_2_24.GraphicsControllerType result) => item.RecommendedGraphicsController(out result), "IGuestOSType.RecommendedGraphicsController").ToString()!,
+            ReadUInt(guestOsType, (VirtualBox.Interop.V7_2_24.IGuestOSType item, out uint result) => item.RecommendedVRAM(out result), "IGuestOSType.RecommendedVRAM"),
+            null,
+            ReadBoolean(guestOsType, (VirtualBox.Interop.V7_2_24.IGuestOSType item, out int result) => item.Recommended3DAcceleration(out result), "IGuestOSType.Recommended3DAcceleration"),
+            ReadLong(guestOsType, (VirtualBox.Interop.V7_2_24.IGuestOSType item, out long result) => item.RecommendedHDD(out result), "IGuestOSType.RecommendedHDD"),
+            ReadEnum(guestOsType, (VirtualBox.Interop.V7_2_24.IGuestOSType item, out VirtualBox.Interop.V7_2_24.NetworkAdapterType result) => item.AdapterType(out result), "IGuestOSType.AdapterType").ToString()!,
+            ReadBoolean(guestOsType, (VirtualBox.Interop.V7_2_24.IGuestOSType item, out int result) => item.RecommendedPAE(out result), "IGuestOSType.RecommendedPAE"),
+            ReadEnum(guestOsType, (VirtualBox.Interop.V7_2_24.IGuestOSType item, out VirtualBox.Interop.V7_2_24.StorageControllerType result) => item.RecommendedDVDStorageController(out result), "IGuestOSType.RecommendedDVDStorageController").ToString()!,
+            ReadEnum(guestOsType, (VirtualBox.Interop.V7_2_24.IGuestOSType item, out VirtualBox.Interop.V7_2_24.StorageBus result) => item.RecommendedDVDStorageBus(out result), "IGuestOSType.RecommendedDVDStorageBus").ToString()!,
+            ReadEnum(guestOsType, (VirtualBox.Interop.V7_2_24.IGuestOSType item, out VirtualBox.Interop.V7_2_24.StorageControllerType result) => item.RecommendedHDStorageController(out result), "IGuestOSType.RecommendedHDStorageController").ToString()!,
+            ReadEnum(guestOsType, (VirtualBox.Interop.V7_2_24.IGuestOSType item, out VirtualBox.Interop.V7_2_24.StorageBus result) => item.RecommendedHDStorageBus(out result), "IGuestOSType.RecommendedHDStorageBus").ToString()!,
+            ReadEnum(guestOsType, (VirtualBox.Interop.V7_2_24.IGuestOSType item, out VirtualBox.Interop.V7_2_24.FirmwareType result) => item.RecommendedFirmware(out result), "IGuestOSType.RecommendedFirmware").ToString()!,
+            ReadBoolean(guestOsType, (VirtualBox.Interop.V7_2_24.IGuestOSType item, out int result) => item.RecommendedUSBHID(out result), "IGuestOSType.RecommendedUSBHID"),
+            ReadBoolean(guestOsType, (VirtualBox.Interop.V7_2_24.IGuestOSType item, out int result) => item.RecommendedHPET(out result), "IGuestOSType.RecommendedHPET"),
+            ReadBoolean(guestOsType, (VirtualBox.Interop.V7_2_24.IGuestOSType item, out int result) => item.RecommendedUSBTablet(out result), "IGuestOSType.RecommendedUSBTablet"),
+            ReadBoolean(guestOsType, (VirtualBox.Interop.V7_2_24.IGuestOSType item, out int result) => item.RecommendedRTCUseUTC(out result), "IGuestOSType.RecommendedRTCUseUTC"),
+            ReadEnum(guestOsType, (VirtualBox.Interop.V7_2_24.IGuestOSType item, out VirtualBox.Interop.V7_2_24.ChipsetType result) => item.RecommendedChipset(out result), "IGuestOSType.RecommendedChipset").ToString()!,
+            ReadEnum(guestOsType, (VirtualBox.Interop.V7_2_24.IGuestOSType item, out VirtualBox.Interop.V7_2_24.IommuType result) => item.RecommendedIommuType(out result), "IGuestOSType.RecommendedIommuType").ToString()!,
+            ReadEnum(guestOsType, (VirtualBox.Interop.V7_2_24.IGuestOSType item, out VirtualBox.Interop.V7_2_24.AudioControllerType result) => item.RecommendedAudioController(out result), "IGuestOSType.RecommendedAudioController").ToString()!,
+            ReadEnum(guestOsType, (VirtualBox.Interop.V7_2_24.IGuestOSType item, out VirtualBox.Interop.V7_2_24.AudioCodecType result) => item.RecommendedAudioCodec(out result), "IGuestOSType.RecommendedAudioCodec").ToString()!,
+            ReadBoolean(guestOsType, (VirtualBox.Interop.V7_2_24.IGuestOSType item, out int result) => item.RecommendedFloppy(out result), "IGuestOSType.RecommendedFloppy"),
+            ReadBoolean(guestOsType, (VirtualBox.Interop.V7_2_24.IGuestOSType item, out int result) => item.RecommendedUSB(out result), "IGuestOSType.RecommendedUSB"),
+            ReadBoolean(guestOsType, (VirtualBox.Interop.V7_2_24.IGuestOSType item, out int result) => item.RecommendedUSB3(out result), "IGuestOSType.RecommendedUSB3"),
+            ReadBoolean(guestOsType, (VirtualBox.Interop.V7_2_24.IGuestOSType item, out int result) => item.RecommendedTFReset(out result), "IGuestOSType.RecommendedTFReset"),
+            ReadBoolean(guestOsType, (VirtualBox.Interop.V7_2_24.IGuestOSType item, out int result) => item.RecommendedX2APIC(out result), "IGuestOSType.RecommendedX2APIC"),
+            ReadUInt(guestOsType, (VirtualBox.Interop.V7_2_24.IGuestOSType item, out uint result) => item.RecommendedCPUCount(out result), "IGuestOSType.RecommendedCPUCount"),
+            ReadEnum(guestOsType, (VirtualBox.Interop.V7_2_24.IGuestOSType item, out VirtualBox.Interop.V7_2_24.TpmType result) => item.RecommendedTpmType(out result), "IGuestOSType.RecommendedTpmType").ToString()!,
+            ReadBoolean(guestOsType, (VirtualBox.Interop.V7_2_24.IGuestOSType item, out int result) => item.RecommendedSecureBoot(out result), "IGuestOSType.RecommendedSecureBoot"),
+            ReadBoolean(guestOsType, (VirtualBox.Interop.V7_2_24.IGuestOSType item, out int result) => item.RecommendedWDDMGraphics(out result), "IGuestOSType.RecommendedWDDMGraphics"),
+            ReadBstr(guestOsType, (VirtualBox.Interop.V7_2_24.IGuestOSType item, out IntPtr result) => item.GuestAdditionsInstallPackageName(out result), "IGuestOSType.GuestAdditionsInstallPackageName")
+        );
+
     private static VirtualBoxPlatformProperties ReadPlatformProperties<TSystem, TPlatform>(
         TSystem system,
         InterfaceGetter<TSystem> platformGetter,
@@ -4519,7 +4640,8 @@ internal static class VirtualBoxRuntimeAdapterFactory
         SafeArrayGetter<TPlatform> supportedIommuTypes,
         Type supportedIommuTypesType,
         SafeArrayGetter<TPlatform> supportedTpmTypes,
-        Type supportedTpmTypesType
+        Type supportedTpmTypesType,
+        Func<TPlatform, IReadOnlyList<VirtualBoxGuestOSType>> guestOsTypesReader
     ) where TSystem : class where TPlatform : class
     {
         var resultCode = platformGetter(system, out var pointer);
@@ -4550,7 +4672,8 @@ internal static class VirtualBoxRuntimeAdapterFactory
                     ReadEnumArray(platform, supportedStorageControllerTypes, supportedStorageControllerTypesType, "IPlatformProperties.SupportedStorageControllerTypes"),
                     ReadEnumArray(platform, supportedChipsetTypes, supportedChipsetTypesType, "IPlatformProperties.SupportedChipsetTypes"),
                     ReadEnumArray(platform, supportedIommuTypes, supportedIommuTypesType, "IPlatformProperties.SupportedIommuTypes"),
-                    ReadEnumArray(platform, supportedTpmTypes, supportedTpmTypesType, "IPlatformProperties.SupportedTpmTypes")
+                    ReadEnumArray(platform, supportedTpmTypes, supportedTpmTypesType, "IPlatformProperties.SupportedTpmTypes"),
+                    guestOsTypesReader(platform)
                 );
             }
             finally

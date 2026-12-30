@@ -783,6 +783,40 @@ public sealed class VirtualBoxHostSystemPropertiesContractTests
             "SupportedIommuTypes", "SupportedTpmTypes"
         })
             AssertOutParameter(platform, member, typeof(IntPtr));
+        AssertOutParameter(platform, "SupportedGuestOSTypes", typeof(IntPtr));
+        var guestOsType = platform.Assembly.GetType(platform.Namespace + ".IGuestOSType", throwOnError: true)!;
+        Assert.True(guestOsType.IsInterface);
+        Assert.NotEqual(Guid.Empty, guestOsType.GUID);
+        foreach (var (member, outputType) in new (string, Type)[]
+        {
+            ("FamilyId", typeof(IntPtr)), ("FamilyDescription", typeof(IntPtr)), ("Id", typeof(IntPtr)),
+            ("Subtype", typeof(IntPtr)), ("Description", typeof(IntPtr)), ("Is64Bit", typeof(int)),
+            ("PlatformArchitecture", platform.Assembly.GetType(platform.Namespace + ".PlatformArchitecture", true)!),
+            ("RecommendedIOAPIC", typeof(int)), ("RecommendedVirtEx", typeof(int)), ("RecommendedRAM", typeof(uint)),
+            ("RecommendedGraphicsController", platform.Assembly.GetType(platform.Namespace + ".GraphicsControllerType", true)!),
+            ("RecommendedVRAM", typeof(uint)), ("Recommended3DAcceleration", typeof(int)), ("RecommendedHDD", typeof(long)),
+            ("AdapterType", platform.Assembly.GetType(platform.Namespace + ".NetworkAdapterType", true)!),
+            ("RecommendedPAE", typeof(int)), ("RecommendedDVDStorageController", platform.Assembly.GetType(platform.Namespace + ".StorageControllerType", true)!),
+            ("RecommendedDVDStorageBus", platform.Assembly.GetType(platform.Namespace + ".StorageBus", true)!),
+            ("RecommendedHDStorageController", platform.Assembly.GetType(platform.Namespace + ".StorageControllerType", true)!),
+            ("RecommendedHDStorageBus", platform.Assembly.GetType(platform.Namespace + ".StorageBus", true)!),
+            ("RecommendedFirmware", platform.Assembly.GetType(platform.Namespace + ".FirmwareType", true)!),
+            ("RecommendedUSBHID", typeof(int)), ("RecommendedHPET", typeof(int)), ("RecommendedUSBTablet", typeof(int)),
+            ("RecommendedRTCUseUTC", typeof(int)), ("RecommendedChipset", platform.Assembly.GetType(platform.Namespace + ".ChipsetType", true)!),
+            ("RecommendedIommuType", platform.Assembly.GetType(platform.Namespace + ".IommuType", true)!),
+            ("RecommendedAudioController", platform.Assembly.GetType(platform.Namespace + ".AudioControllerType", true)!),
+            ("RecommendedAudioCodec", platform.Assembly.GetType(platform.Namespace + ".AudioCodecType", true)!),
+            ("RecommendedFloppy", typeof(int)), ("RecommendedUSB", typeof(int)), ("RecommendedUSB3", typeof(int)),
+            ("RecommendedTFReset", typeof(int)), ("RecommendedX2APIC", typeof(int)), ("RecommendedCPUCount", typeof(uint)),
+            ("RecommendedTpmType", platform.Assembly.GetType(platform.Namespace + ".TpmType", true)!),
+            ("RecommendedSecureBoot", typeof(int)), ("RecommendedWDDMGraphics", typeof(int)),
+            ("GuestAdditionsInstallPackageName", typeof(IntPtr))
+        })
+            AssertOutParameter(guestOsType, member, outputType);
+        if (release == "7.1.8")
+            AssertOutParameter(guestOsType, "Recommended2DVideoAcceleration", typeof(int));
+        else
+            Assert.Null(guestOsType.GetMethod("Recommended2DVideoAcceleration"));
 
         AssertEnum(platform, "ParavirtProvider", ("None", 0), ("KVM", 5));
         AssertEnum(platform, "FirmwareType", ("BIOS", 1), ("EFIDUAL", 5));
@@ -831,6 +865,14 @@ public sealed class VirtualBoxHostSystemPropertiesContractTests
         Assert.Equal(typeof(uint), type.GetProperty("SerialPortCount")!.PropertyType);
         Assert.Equal(typeof(uint), type.GetProperty("ParallelPortCount")!.PropertyType);
         Assert.Equal(typeof(uint), type.GetProperty("MaxBootPosition")!.PropertyType);
+        Assert.Equal(typeof(IReadOnlyList<VirtualBoxGuestOSType>), type.GetProperty("SupportedGuestOSTypes")!.PropertyType);
+        var guestOsType = typeof(VirtualBoxGuestOSType);
+        Assert.Equal(40, guestOsType.GetProperties().Length);
+        Assert.Equal(typeof(bool?), guestOsType.GetProperty("Recommended2DVideoAcceleration")!.PropertyType);
+        Assert.Equal(typeof(string), guestOsType.GetProperty("Id")!.PropertyType);
+        Assert.Equal(typeof(uint), guestOsType.GetProperty("RecommendedRAM")!.PropertyType);
+        Assert.Equal(typeof(long), guestOsType.GetProperty("RecommendedHDD")!.PropertyType);
+        Assert.Equal(typeof(string), guestOsType.GetProperty("GuestAdditionsInstallPackageName")!.PropertyType);
     }
 
     private static void AssertEnum(Type contract, string enumName, params (string Name, int Value)[] values)

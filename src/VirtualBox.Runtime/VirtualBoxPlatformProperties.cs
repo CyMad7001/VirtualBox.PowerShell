@@ -25,7 +25,7 @@ public sealed class VirtualBoxPlatformProperties
         IReadOnlyList<string> supportedStorageControllerTypes,
         IReadOnlyList<string> supportedChipsetTypes,
         IReadOnlyList<string> supportedIommuTypes,
-        IReadOnlyList<string> supportedTpmTypes)
+        IReadOnlyList<string> supportedTpmTypes, IReadOnlyList<VirtualBoxGuestOSType> supportedGuestOSTypes)
     {
         RawModeSupported = rawModeSupported;
         ExclusiveHwVirt = exclusiveHwVirt;
@@ -46,6 +46,7 @@ public sealed class VirtualBoxPlatformProperties
         SupportedChipsetTypes = supportedChipsetTypes ?? throw new ArgumentNullException(nameof(supportedChipsetTypes));
         SupportedIommuTypes = supportedIommuTypes ?? throw new ArgumentNullException(nameof(supportedIommuTypes));
         SupportedTpmTypes = supportedTpmTypes ?? throw new ArgumentNullException(nameof(supportedTpmTypes));
+        SupportedGuestOSTypes = supportedGuestOSTypes ?? throw new ArgumentNullException(nameof(supportedGuestOSTypes));
     }
 
     /// <summary>Whether the platform supports raw-mode execution.</summary>
@@ -86,4 +87,6 @@ public sealed class VirtualBoxPlatformProperties
     public IReadOnlyList<string> SupportedIommuTypes { get; }
     /// <summary>Supported TPM types.</summary>
     public IReadOnlyList<string> SupportedTpmTypes { get; }
+    /// <summary>Guest operating-system profiles supported by the VirtualBox installation.</summary>
+    public IReadOnlyList<VirtualBoxGuestOSType> SupportedGuestOSTypes { get; }
 }
