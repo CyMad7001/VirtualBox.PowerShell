@@ -175,3 +175,11 @@ Both properties are nullable immutable read-only string lists. A null value mean
 `SupportedParavirtProviders` and `SupportedNetworkAdapterTypes` are properties of `ISystemProperties` only in 6.1.4 and 7.0.6. In 7.1.8 and 7.2.24, VirtualBox moved those members to `IPlatformProperties`; consequently the corresponding properties on `VirtualBoxSystemProperties` are `null` for those releases rather than calling methods that do not exist on `ISystemProperties`. The separate `IPlatformProperties` snapshot remains a follow-up coverage item.
 
 On the legacy `ISystemProperties` contracts, paravirtualization provider values are stable (`None=0`, `Default=1`, `Legacy=2`, `Minimal=3`, `HyperV=4`, `KVM=5`). Network adapter enums differ: 6.1.4 includes `Virtio_1_0=8`; 7.0.6 exposes NE/WD/ELNK adapter types at 8–13. Unknown future numeric values are preserved as strings.
+
+## Platform properties (VirtualBox 7.1+)
+
+`VirtualBoxSystemProperties.Platform` exposes an immutable `VirtualBoxPlatformProperties` snapshot when the release implements `ISystemProperties.Platform` (7.1.8 and 7.2.24); it is `null` on 6.1.4 and 7.0.6. The adapter consumes the owned `IPlatformProperties` interface reference exactly once and releases the managed COM object deterministically after copying values.
+
+The snapshot currently covers the platform scalars `RawModeSupported`, `ExclusiveHwVirt`, `SerialPortCount`, `ParallelPortCount` and `MaxBootPosition`, plus enum lists for paravirtualization providers, firmware, graphics controllers, network promiscuous-mode policies, network adapters, UART, USB controllers, audio controllers, boot devices, storage buses, storage controllers, chipsets, IOMMUs and TPMs. Each list uses the generated 7.1/7.2 enum type and preserves unknown future numeric values as strings.
+
+`SupportedGuestOSTypes` is an array of COM interface references rather than enum values and is not yet included in this snapshot; it remains an explicit platform-coverage follow-up. The legacy `VirtualBoxSystemProperties.SupportedParavirtProviders` and `SupportedNetworkAdapterTypes` values remain available on 6.1.4/7.0.6; on 7.1.8/7.2.24 those members are read from `Platform` because VirtualBox moved them to `IPlatformProperties`.

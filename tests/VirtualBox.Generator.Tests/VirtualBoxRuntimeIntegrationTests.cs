@@ -208,6 +208,28 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         Assert.Null(systemPropertiesInfo.SupportedParavirtProviders);
         Assert.Null(systemPropertiesInfo.SupportedNetworkAdapterTypes);
         Assert.NotNull(systemPropertiesInfo.SupportedNetworkAttachmentTypes);
+        if (apiVersion!.StartsWith("7.1", StringComparison.Ordinal) || apiVersion.StartsWith("7.2", StringComparison.Ordinal))
+        {
+            var platform = Assert.IsType<VirtualBoxPlatformProperties>(systemPropertiesInfo.Platform);
+            Assert.NotNull(platform.SupportedParavirtProviders);
+            Assert.NotNull(platform.SupportedFirmwareTypes);
+            Assert.NotNull(platform.SupportedGfxControllerTypes);
+            Assert.NotNull(platform.SupportedNetAdpPromiscModePols);
+            Assert.NotNull(platform.SupportedNetworkAdapterTypes);
+            Assert.NotNull(platform.SupportedUartTypes);
+            Assert.NotNull(platform.SupportedUSBControllerTypes);
+            Assert.NotNull(platform.SupportedAudioControllerTypes);
+            Assert.NotNull(platform.SupportedBootDevices);
+            Assert.NotNull(platform.SupportedStorageBuses);
+            Assert.NotNull(platform.SupportedStorageControllerTypes);
+            Assert.NotNull(platform.SupportedChipsetTypes);
+            Assert.NotNull(platform.SupportedIommuTypes);
+            Assert.NotNull(platform.SupportedTpmTypes);
+        }
+        else
+        {
+            Assert.Null(systemPropertiesInfo.Platform);
+        }
         if (apiVersion!.StartsWith("7.0", StringComparison.Ordinal) || apiVersion.StartsWith("7.1", StringComparison.Ordinal) || apiVersion.StartsWith("7.2", StringComparison.Ordinal))
             Assert.NotNull(systemPropertiesInfo.SupportedRecordingFeatures);
         if (apiVersion.StartsWith("7.1", StringComparison.Ordinal) || apiVersion.StartsWith("7.2", StringComparison.Ordinal))

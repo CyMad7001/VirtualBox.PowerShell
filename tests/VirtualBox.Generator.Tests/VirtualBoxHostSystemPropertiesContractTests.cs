@@ -749,6 +749,97 @@ public sealed class VirtualBoxHostSystemPropertiesContractTests
         Assert.Equal(expected, Convert.ToInt32(Enum.Parse(enumType, name)));
     }
 
+    [Theory]
+    [InlineData("6.1.4")]
+    [InlineData("7.0.6")]
+    [InlineData("7.1.8")]
+    [InlineData("7.2.24")]
+    public void PlatformPropertiesInterfaceIsExposedOnlyFromVirtualBox71(string release)
+    {
+        var (_, systemProperties) = GetContracts(release);
+        if (release == "6.1.4" || release == "7.0.6")
+        {
+            Assert.Null(systemProperties.GetMethod("Platform"));
+            return;
+        }
+
+        AssertOutParameter(systemProperties, "Platform", typeof(IntPtr));
+        var platform = systemProperties.Assembly.GetType(systemProperties.Namespace + ".IPlatformProperties", throwOnError: true)!;
+        Assert.True(platform.IsInterface);
+        Assert.NotEqual(Guid.Empty, platform.GUID);
+        Assert.NotNull(platform.GetCustomAttribute<ComImportAttribute>());
+
+        AssertOutParameter(platform, "RawModeSupported", typeof(int));
+        AssertOutParameter(platform, "ExclusiveHwVirt", typeof(int));
+        AssertOutParameter(platform, "SerialPortCount", typeof(uint));
+        AssertOutParameter(platform, "ParallelPortCount", typeof(uint));
+        AssertOutParameter(platform, "MaxBootPosition", typeof(uint));
+        foreach (var member in new[]
+        {
+            "SupportedParavirtProviders", "SupportedFirmwareTypes", "SupportedGfxControllerTypes",
+            "SupportedNetAdpPromiscModePols", "SupportedNetworkAdapterTypes", "SupportedUartTypes",
+            "SupportedUSBControllerTypes", "SupportedAudioControllerTypes", "SupportedBootDevices",
+            "SupportedStorageBuses", "SupportedStorageControllerTypes", "SupportedChipsetTypes",
+            "SupportedIommuTypes", "SupportedTpmTypes"
+        })
+            AssertOutParameter(platform, member, typeof(IntPtr));
+
+        AssertEnum(platform, "ParavirtProvider", ("None", 0), ("KVM", 5));
+        AssertEnum(platform, "FirmwareType", ("BIOS", 1), ("EFIDUAL", 5));
+        AssertEnum(platform, "GraphicsControllerType", ("Null", 0), ("QemuRamFB", 4));
+        AssertEnum(platform, "NetworkAdapterPromiscModePolicy", ("Deny", 1), ("AllowAll", 3));
+        AssertEnum(platform, "UartType", ("U16450", 0), ("U16750", 2));
+        AssertEnum(platform, "USBControllerType", ("OHCI", 1), ("XHCI", 3), ("Last", 4));
+        AssertEnum(platform, "AudioControllerType", ("AC97", 0), ("VirtioSound", 3));
+        AssertEnum(platform, "DeviceType", ("Floppy", 1), ("Graphics3D", 7), ("End", 8));
+        AssertEnum(platform, "StorageBus", ("IDE", 1), ("PCIe", 7), ("VirtioSCSI", 8));
+        AssertEnum(platform, "StorageControllerType", ("LsiLogic", 1), ("NVMe", 10), ("VirtioSCSI", 11));
+        AssertEnum(platform, "ChipsetType", ("PIIX3", 1), ("ARMv8Virtual", 3));
+        AssertEnum(platform, "IommuType", ("None", 0), ("Automatic", 1), ("Intel", 3));
+        AssertEnum(platform, "TpmType", ("None", 0), ("Host", 3), ("Swtpm", 4));
+        var networkAdapter = platform.Assembly.GetType(platform.Namespace + ".NetworkAdapterType", throwOnError: true)!;
+        AssertEnumValue(networkAdapter, "NE2000", 8);
+        AssertEnumValue(networkAdapter, "ELNK1", 13);
+        if (release == "7.2.24")
+        {
+            AssertEnumValue(networkAdapter, "UsbNet", 14);
+            AssertEnumValue(networkAdapter, "I82583V", 15);
+        }
+        else
+        {
+            Assert.DoesNotContain("UsbNet", Enum.GetNames(networkAdapter));
+            Assert.DoesNotContain("I82583V", Enum.GetNames(networkAdapter));
+        }
+    }
+
+    [Fact]
+    public void PlatformPropertiesSnapshotExposesTheVersionedCapabilityModel()
+    {
+        Assert.Equal(typeof(VirtualBoxPlatformProperties), typeof(VirtualBoxSystemProperties).GetProperty("Platform")!.PropertyType);
+        var type = typeof(VirtualBoxPlatformProperties);
+        foreach (var member in new[]
+        {
+            "SupportedParavirtProviders", "SupportedFirmwareTypes", "SupportedGfxControllerTypes",
+            "SupportedNetAdpPromiscModePols", "SupportedNetworkAdapterTypes", "SupportedUartTypes",
+            "SupportedUSBControllerTypes", "SupportedAudioControllerTypes", "SupportedBootDevices",
+            "SupportedStorageBuses", "SupportedStorageControllerTypes", "SupportedChipsetTypes",
+            "SupportedIommuTypes", "SupportedTpmTypes"
+        })
+            Assert.Equal(typeof(IReadOnlyList<string>), type.GetProperty(member)!.PropertyType);
+        Assert.Equal(typeof(bool), type.GetProperty("RawModeSupported")!.PropertyType);
+        Assert.Equal(typeof(bool), type.GetProperty("ExclusiveHwVirt")!.PropertyType);
+        Assert.Equal(typeof(uint), type.GetProperty("SerialPortCount")!.PropertyType);
+        Assert.Equal(typeof(uint), type.GetProperty("ParallelPortCount")!.PropertyType);
+        Assert.Equal(typeof(uint), type.GetProperty("MaxBootPosition")!.PropertyType);
+    }
+
+    private static void AssertEnum(Type contract, string enumName, params (string Name, int Value)[] values)
+    {
+        var enumType = contract.Assembly.GetType(contract.Namespace + "." + enumName, throwOnError: true)!;
+        foreach (var value in values)
+            AssertEnumValue(enumType, value.Name, value.Value);
+    }
+
     private static (Type Host, Type SystemProperties) GetContracts(string release) => release switch
     {
         "6.1.4" => (typeof(VirtualBox.Interop.V6_1_4.IHost), typeof(VirtualBox.Interop.V6_1_4.ISystemProperties)),
