@@ -1,0 +1,9 @@
+# Host update-agent metadata
+
+VirtualBox 7.0, 7.1 and 7.2 expose three host update agents through `IHost.UpdateHost`, `IHost.UpdateExtPack` and `IHost.UpdateGuestAdditions`. VirtualBox 6.1 does not expose these members.
+
+The managed `VirtualBoxConnection.GetHostUpdateAgentInfo(kind)` extension returns an immutable `VirtualBoxUpdateAgentInfo` snapshot for the selected agent. It reads the update-agent name, order/dependency, version and URLs, release notes, enabled/hidden flags, state, check frequency, channel, repository URL, last-check date, check count and check-needed flag. It copies BSTR values and releases the returned update-agent COM interface before returning; callers do not own or retain COM references.
+
+The managed state and channel enums preserve the generated VirtualBox 7.x numeric values. The adapter dispatches using the negotiated connection version and matching generated COM namespace. A 6.1 connection, unknown version, invalid agent kind or unsupported release is rejected explicitly.
+
+This is the metadata-read slice only. `SupportedChannels`, event-source subscriptions, mutable settings (`Enabled`, `CheckFrequency`, `Channel`, `RepositoryURL`) and update operations (`CheckFor`, `Download`, `Install`, `Rollback`) remain separate coverage work. In particular, no update is started by reading metadata.
