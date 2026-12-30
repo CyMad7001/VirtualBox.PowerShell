@@ -7,6 +7,7 @@ public sealed class VirtualBoxHost
 {
     internal VirtualBoxHost(uint processorCount, uint processorOnlineCount, uint processorCoreCount, uint processorOnlineCoreCount,
         uint memorySize, uint memoryAvailable, string operatingSystem, string osVersion, long utcTime,
+        IReadOnlyList<VirtualBoxHostVideoInputDevice> videoInputDevices,
         IReadOnlyList<VirtualBoxHostDrive> dvdDrives, IReadOnlyList<VirtualBoxHostDrive> floppyDrives,
         IReadOnlyList<string> nameServers, string domainName, IReadOnlyList<string> searchStrings)
     {
@@ -19,6 +20,7 @@ public sealed class VirtualBoxHost
         OperatingSystem = operatingSystem;
         OSVersion = osVersion;
         UTCTime = utcTime;
+        VideoInputDevices = new List<VirtualBoxHostVideoInputDevice>(videoInputDevices).AsReadOnly();
         DVDDrives = new List<VirtualBoxHostDrive>(dvdDrives).AsReadOnly();
         FloppyDrives = new List<VirtualBoxHostDrive>(floppyDrives).AsReadOnly();
         NameServers = new List<string>(nameServers).AsReadOnly();
@@ -38,6 +40,8 @@ public sealed class VirtualBoxHost
     public string OSVersion { get; }
     /// <summary>Host UTC time in the VirtualBox API's 64-bit timestamp representation.</summary>
     public long UTCTime { get; }
+    /// <summary>Immutable snapshots of host video-input devices.</summary>
+    public IReadOnlyList<VirtualBoxHostVideoInputDevice> VideoInputDevices { get; }
     /// <summary>Immutable snapshots of host DVD drives.</summary>
     public IReadOnlyList<VirtualBoxHostDrive> DVDDrives { get; }
     /// <summary>Immutable snapshots of host floppy drives.</summary>

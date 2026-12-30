@@ -64,6 +64,13 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         Assert.NotNull(hostInfo.SearchStrings);
         Assert.NotNull(hostInfo.DVDDrives);
         Assert.NotNull(hostInfo.FloppyDrives);
+        Assert.NotNull(hostInfo.VideoInputDevices);
+        foreach (var device in hostInfo.VideoInputDevices)
+        {
+            Assert.NotNull(device.Name);
+            Assert.NotNull(device.Path);
+            Assert.NotNull(device.Alias);
+        }
 
         _ = connection.GetHostProcessorSpeed(0);
         Assert.False(string.IsNullOrWhiteSpace(connection.GetHostProcessorDescription(0)));

@@ -52,3 +52,7 @@ Each release uses its own generated `IHost` interface because the interface IIDs
 `VirtualBoxHost.DVDDrives` and `VirtualBoxHost.FloppyDrives` expose immutable `IReadOnlyList<VirtualBoxHostDrive>` snapshots from the matching release-specific `IHost` SAFEARRAY(IMedium) properties. Each `VirtualBoxHostDrive` copies the medium ID, location, name, format, device type, medium type/state, size, logical size and read-only flag. The snapshot retains no COM pointers and does not expose a disposable medium handle.
 
 The adapter reads each interface-array element as an independently owned COM reference, wraps it in a borrowed `VirtualBoxMedium` (`closeOnDispose: false`), copies the metadata, then releases the reference. It deliberately does not call `IMedium.Close`; enumerating host devices must never close a host DVD or floppy drive. Empty collections are valid and mean that VirtualBox reported no devices.
+
+## Host video-input device inventory
+
+`VirtualBoxHost.VideoInputDevices` exposes an immutable `IReadOnlyList<VirtualBoxHostVideoInputDevice>` snapshot in all four supported release profiles. Each entry copies the read-only `Name`, `Path` and `Alias` BSTR attributes from `IHostVideoInputDevice` (IID `e8c25d4d-ac97-4c16-b3e2-81bd8a57cc27`). The adapter reads the SAFEARRAY interface elements using the matching release-specific interface, copies the three strings, and releases each COM reference. The snapshot retains no COM pointers and is not disposable. An empty list is valid when the host reports no video-input devices.

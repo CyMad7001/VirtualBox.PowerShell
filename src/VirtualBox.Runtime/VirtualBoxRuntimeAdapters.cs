@@ -1194,6 +1194,8 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V6_1_4.IHost value, out IntPtr result) => value.OperatingSystem(out result),
                 (VirtualBox.Interop.V6_1_4.IHost value, out IntPtr result) => value.OSVersion(out result),
                 (VirtualBox.Interop.V6_1_4.IHost value, out long result) => value.UTCTime(out result),
+                videoInputDevices: (VirtualBox.Interop.V6_1_4.IHost value, out IntPtr result) => value.VideoInputDevices(out result),
+                videoInputDeviceSnapshot: rawDevice => ReadHostVideoInputDevice((VirtualBox.Interop.V6_1_4.IHostVideoInputDevice)rawDevice),
                 dvdDrives: (VirtualBox.Interop.V6_1_4.IHost value, out IntPtr result) => value.DVDDrives(out result),
                 floppyDrives: (VirtualBox.Interop.V6_1_4.IHost value, out IntPtr result) => value.FloppyDrives(out result),
                 nameServers: (VirtualBox.Interop.V6_1_4.IHost value, out IntPtr result) => value.NameServers(out result),
@@ -1337,6 +1339,8 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_0_6.IHost value, out IntPtr result) => value.OperatingSystem(out result),
                 (VirtualBox.Interop.V7_0_6.IHost value, out IntPtr result) => value.OSVersion(out result),
                 (VirtualBox.Interop.V7_0_6.IHost value, out long result) => value.UTCTime(out result),
+                videoInputDevices: (VirtualBox.Interop.V7_0_6.IHost value, out IntPtr result) => value.VideoInputDevices(out result),
+                videoInputDeviceSnapshot: rawDevice => ReadHostVideoInputDevice((VirtualBox.Interop.V7_0_6.IHostVideoInputDevice)rawDevice),
                 dvdDrives: (VirtualBox.Interop.V7_0_6.IHost value, out IntPtr result) => value.DVDDrives(out result),
                 floppyDrives: (VirtualBox.Interop.V7_0_6.IHost value, out IntPtr result) => value.FloppyDrives(out result),
                 nameServers: (VirtualBox.Interop.V7_0_6.IHost value, out IntPtr result) => value.NameServers(out result),
@@ -1477,6 +1481,8 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_1_8.IHost value, out IntPtr result) => value.OperatingSystem(out result),
                 (VirtualBox.Interop.V7_1_8.IHost value, out IntPtr result) => value.OSVersion(out result),
                 (VirtualBox.Interop.V7_1_8.IHost value, out long result) => value.UTCTime(out result),
+                videoInputDevices: (VirtualBox.Interop.V7_1_8.IHost value, out IntPtr result) => value.VideoInputDevices(out result),
+                videoInputDeviceSnapshot: rawDevice => ReadHostVideoInputDevice((VirtualBox.Interop.V7_1_8.IHostVideoInputDevice)rawDevice),
                 dvdDrives: (VirtualBox.Interop.V7_1_8.IHost value, out IntPtr result) => value.DVDDrives(out result),
                 floppyDrives: (VirtualBox.Interop.V7_1_8.IHost value, out IntPtr result) => value.FloppyDrives(out result),
                 nameServers: (VirtualBox.Interop.V7_1_8.IHost value, out IntPtr result) => value.NameServers(out result),
@@ -1617,6 +1623,8 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_2_24.IHost value, out IntPtr result) => value.OperatingSystem(out result),
                 (VirtualBox.Interop.V7_2_24.IHost value, out IntPtr result) => value.OSVersion(out result),
                 (VirtualBox.Interop.V7_2_24.IHost value, out long result) => value.UTCTime(out result),
+                videoInputDevices: (VirtualBox.Interop.V7_2_24.IHost value, out IntPtr result) => value.VideoInputDevices(out result),
+                videoInputDeviceSnapshot: rawDevice => ReadHostVideoInputDevice((VirtualBox.Interop.V7_2_24.IHostVideoInputDevice)rawDevice),
                 dvdDrives: (VirtualBox.Interop.V7_2_24.IHost value, out IntPtr result) => value.DVDDrives(out result),
                 floppyDrives: (VirtualBox.Interop.V7_2_24.IHost value, out IntPtr result) => value.FloppyDrives(out result),
                 nameServers: (VirtualBox.Interop.V7_2_24.IHost value, out IntPtr result) => value.NameServers(out result),
@@ -3813,6 +3821,8 @@ internal static class VirtualBoxRuntimeAdapterFactory
         BstrGetter<THost> operatingSystem,
         BstrGetter<THost> osVersion,
         LongGetter<THost> utcTime,
+        SafeArrayGetter<THost> videoInputDevices,
+        Func<object, VirtualBoxHostVideoInputDevice> videoInputDeviceSnapshot,
         SafeArrayGetter<THost> dvdDrives,
         SafeArrayGetter<THost> floppyDrives,
         SafeArrayGetter<THost> nameServers,
@@ -3833,6 +3843,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 ReadBstr(host, operatingSystem, "IHost.OperatingSystem"),
                 ReadBstr(host, osVersion, "IHost.OSVersion"),
                 ReadLong(host, utcTime, "IHost.UTCTime"),
+                ReadHostVideoInputDeviceArray(host, videoInputDevices, videoInputDeviceSnapshot, "IHost.VideoInputDevices"),
                 ReadHostDriveArray(host, dvdDrives, "IHost.DVDDrives", typeof(THost).Namespace!),
                 ReadHostDriveArray(host, floppyDrives, "IHost.FloppyDrives", typeof(THost).Namespace!),
                 ReadHostBstrArray(host, nameServers, "IHost.NameServers"),
@@ -3840,6 +3851,44 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 ReadHostBstrArray(host, searchStrings, "IHost.SearchStrings"));
         }
         finally { ComObjectMarshaller.Release(host); }
+    }
+
+    private static IReadOnlyList<VirtualBoxHostVideoInputDevice> ReadHostVideoInputDeviceArray<THost>(THost host,
+        SafeArrayGetter<THost> getter, Func<object, VirtualBoxHostVideoInputDevice> snapshotFactory, string operation)
+    {
+        var result = getter(host, out var pointer);
+        using var array = ComSafeArrayHandle.FromOwned(pointer);
+        HResult.ThrowIfFailed(result, operation);
+        var rawDevices = ComSafeArrayMarshaller.ReadInterfaceArray<object>(array);
+        var pending = new List<object?>(rawDevices.Count);
+        for (var index = 0; index < rawDevices.Count; index++)
+            pending.Add(rawDevices[index]);
+
+        var snapshots = new List<VirtualBoxHostVideoInputDevice>(pending.Count);
+        try
+        {
+            for (var index = 0; index < pending.Count; index++)
+            {
+                var rawDevice = pending[index];
+                if (rawDevice is null)
+                    continue;
+
+                var snapshot = snapshotFactory(rawDevice);
+                ComObjectMarshaller.Release(rawDevice);
+                pending[index] = null;
+                snapshots.Add(snapshot);
+            }
+
+            return snapshots.AsReadOnly();
+        }
+        finally
+        {
+            foreach (var rawDevice in pending)
+            {
+                if (rawDevice is not null)
+                    ComObjectMarshaller.Release(rawDevice);
+            }
+        }
     }
 
     private static IReadOnlyList<VirtualBoxHostDrive> ReadHostDriveArray<THost>(THost host, SafeArrayGetter<THost> getter, string operation, string interopNamespace)
@@ -3890,6 +3939,30 @@ internal static class VirtualBoxRuntimeAdapterFactory
             }
         }
     }
+
+    private static VirtualBoxHostVideoInputDevice ReadHostVideoInputDevice(VirtualBox.Interop.V6_1_4.IHostVideoInputDevice device) =>
+        new VirtualBoxHostVideoInputDevice(
+            ReadBstr(device, (VirtualBox.Interop.V6_1_4.IHostVideoInputDevice value, out IntPtr result) => value.Name(out result), "IHostVideoInputDevice.Name"),
+            ReadBstr(device, (VirtualBox.Interop.V6_1_4.IHostVideoInputDevice value, out IntPtr result) => value.Path(out result), "IHostVideoInputDevice.Path"),
+            ReadBstr(device, (VirtualBox.Interop.V6_1_4.IHostVideoInputDevice value, out IntPtr result) => value.Alias(out result), "IHostVideoInputDevice.Alias"));
+
+    private static VirtualBoxHostVideoInputDevice ReadHostVideoInputDevice(VirtualBox.Interop.V7_0_6.IHostVideoInputDevice device) =>
+        new VirtualBoxHostVideoInputDevice(
+            ReadBstr(device, (VirtualBox.Interop.V7_0_6.IHostVideoInputDevice value, out IntPtr result) => value.Name(out result), "IHostVideoInputDevice.Name"),
+            ReadBstr(device, (VirtualBox.Interop.V7_0_6.IHostVideoInputDevice value, out IntPtr result) => value.Path(out result), "IHostVideoInputDevice.Path"),
+            ReadBstr(device, (VirtualBox.Interop.V7_0_6.IHostVideoInputDevice value, out IntPtr result) => value.Alias(out result), "IHostVideoInputDevice.Alias"));
+
+    private static VirtualBoxHostVideoInputDevice ReadHostVideoInputDevice(VirtualBox.Interop.V7_1_8.IHostVideoInputDevice device) =>
+        new VirtualBoxHostVideoInputDevice(
+            ReadBstr(device, (VirtualBox.Interop.V7_1_8.IHostVideoInputDevice value, out IntPtr result) => value.Name(out result), "IHostVideoInputDevice.Name"),
+            ReadBstr(device, (VirtualBox.Interop.V7_1_8.IHostVideoInputDevice value, out IntPtr result) => value.Path(out result), "IHostVideoInputDevice.Path"),
+            ReadBstr(device, (VirtualBox.Interop.V7_1_8.IHostVideoInputDevice value, out IntPtr result) => value.Alias(out result), "IHostVideoInputDevice.Alias"));
+
+    private static VirtualBoxHostVideoInputDevice ReadHostVideoInputDevice(VirtualBox.Interop.V7_2_24.IHostVideoInputDevice device) =>
+        new VirtualBoxHostVideoInputDevice(
+            ReadBstr(device, (VirtualBox.Interop.V7_2_24.IHostVideoInputDevice value, out IntPtr result) => value.Name(out result), "IHostVideoInputDevice.Name"),
+            ReadBstr(device, (VirtualBox.Interop.V7_2_24.IHostVideoInputDevice value, out IntPtr result) => value.Path(out result), "IHostVideoInputDevice.Path"),
+            ReadBstr(device, (VirtualBox.Interop.V7_2_24.IHostVideoInputDevice value, out IntPtr result) => value.Alias(out result), "IHostVideoInputDevice.Alias"));
 
     private static IReadOnlyList<string> ReadHostBstrArray<THost>(THost host, SafeArrayGetter<THost> getter, string operation)
     {

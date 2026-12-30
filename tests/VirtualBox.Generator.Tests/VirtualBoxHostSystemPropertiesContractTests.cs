@@ -97,26 +97,51 @@ public sealed class VirtualBoxHostSystemPropertiesContractTests
     }
 
     [Fact]
+    public void HostVideoInputDeviceInterfaceMatchesAllSupportedReleaseContracts()
+    {
+        var expectedIid = new Guid("e8c25d4d-ac97-4c16-b3e2-81bd8a57cc27");
+        var releases = new[]
+        {
+            typeof(VirtualBox.Interop.V6_1_4.IHostVideoInputDevice),
+            typeof(VirtualBox.Interop.V7_0_6.IHostVideoInputDevice),
+            typeof(VirtualBox.Interop.V7_1_8.IHostVideoInputDevice),
+            typeof(VirtualBox.Interop.V7_2_24.IHostVideoInputDevice)
+        };
+
+        foreach (var release in releases)
+        {
+            Assert.Equal(expectedIid, release.GUID);
+            AssertOutParameter(release, "Name", typeof(IntPtr));
+            AssertOutParameter(release, "Path", typeof(IntPtr));
+            AssertOutParameter(release, "Alias", typeof(IntPtr));
+        }
+    }
+
+    [Fact]
     public void HostDriveAndDnsMembersMatchAllSupportedReleaseContracts()
     {
+        AssertOutParameter(typeof(VirtualBox.Interop.V6_1_4.IHost), "VideoInputDevices", typeof(IntPtr));
         AssertOutParameter(typeof(VirtualBox.Interop.V6_1_4.IHost), "DVDDrives", typeof(IntPtr));
         AssertOutParameter(typeof(VirtualBox.Interop.V6_1_4.IHost), "FloppyDrives", typeof(IntPtr));
         AssertOutParameter(typeof(VirtualBox.Interop.V6_1_4.IHost), "NameServers", typeof(IntPtr));
         AssertOutParameter(typeof(VirtualBox.Interop.V6_1_4.IHost), "DomainName", typeof(IntPtr));
         AssertOutParameter(typeof(VirtualBox.Interop.V6_1_4.IHost), "SearchStrings", typeof(IntPtr));
 
+        AssertOutParameter(typeof(VirtualBox.Interop.V7_0_6.IHost), "VideoInputDevices", typeof(IntPtr));
         AssertOutParameter(typeof(VirtualBox.Interop.V7_0_6.IHost), "DVDDrives", typeof(IntPtr));
         AssertOutParameter(typeof(VirtualBox.Interop.V7_0_6.IHost), "FloppyDrives", typeof(IntPtr));
         AssertOutParameter(typeof(VirtualBox.Interop.V7_0_6.IHost), "NameServers", typeof(IntPtr));
         AssertOutParameter(typeof(VirtualBox.Interop.V7_0_6.IHost), "DomainName", typeof(IntPtr));
         AssertOutParameter(typeof(VirtualBox.Interop.V7_0_6.IHost), "SearchStrings", typeof(IntPtr));
 
+        AssertOutParameter(typeof(VirtualBox.Interop.V7_1_8.IHost), "VideoInputDevices", typeof(IntPtr));
         AssertOutParameter(typeof(VirtualBox.Interop.V7_1_8.IHost), "DVDDrives", typeof(IntPtr));
         AssertOutParameter(typeof(VirtualBox.Interop.V7_1_8.IHost), "FloppyDrives", typeof(IntPtr));
         AssertOutParameter(typeof(VirtualBox.Interop.V7_1_8.IHost), "NameServers", typeof(IntPtr));
         AssertOutParameter(typeof(VirtualBox.Interop.V7_1_8.IHost), "DomainName", typeof(IntPtr));
         AssertOutParameter(typeof(VirtualBox.Interop.V7_1_8.IHost), "SearchStrings", typeof(IntPtr));
 
+        AssertOutParameter(typeof(VirtualBox.Interop.V7_2_24.IHost), "VideoInputDevices", typeof(IntPtr));
         AssertOutParameter(typeof(VirtualBox.Interop.V7_2_24.IHost), "DVDDrives", typeof(IntPtr));
         AssertOutParameter(typeof(VirtualBox.Interop.V7_2_24.IHost), "FloppyDrives", typeof(IntPtr));
         AssertOutParameter(typeof(VirtualBox.Interop.V7_2_24.IHost), "NameServers", typeof(IntPtr));
