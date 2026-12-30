@@ -15,3 +15,23 @@ Get-VBoxHostUpdateAgentInfo -Kind GuestAdditions
 ```
 
 This is the metadata-read slice only. Event-source subscriptions, mutable settings (`Enabled`, `CheckFrequency`, `Channel`, `RepositoryURL`) and update operations (`CheckFor`, `Download`, `Install`, `Rollback`) remain separate coverage work. In particular, no update is started by reading metadata. The PowerShell `Get-VBoxHostUpdateAgentInfo -Kind Host|ExtensionPack|GuestAdditions` command exposes the same read-only snapshot.
+
+
+## Starting update-agent operations
+
+`Invoke-VBoxHostUpdateAgentOperation` exposes `CheckFor`, `Download`, `Install` and `Rollback`. It supports `-WhatIf` and `-Confirm` through PowerShell `ShouldProcess`.
+
+```powershell
+$progress = Invoke-VBoxHostUpdateAgentOperation -Kind Host -Operation CheckFor
+$progress.WaitForCompletion()
+
+$progress = Invoke-VBoxHostUpdateAgentOperation -Kind Host -Operation Download
+$progress.WaitForCompletion()
+
+$progress = Invoke-VBoxHostUpdateAgentOperation -Kind Host -Operation Install
+$progress.WaitForCompletion()
+
+Invoke-VBoxHostUpdateAgentOperation -Kind Host -Operation Rollback
+```
+
+`CheckFor`, `Download` and `Install` return an owned `VirtualBoxProgress` wrapper. Callers can inspect `Percent`, `Description` and `IsCompleted`, wait with `WaitForCompletion()`, or call `Cancel()`; dispose the progress wrapper when finished. `Rollback` is synchronous and returns no progress object. The cmdlet does not automatically execute any operation during module import or metadata queries.

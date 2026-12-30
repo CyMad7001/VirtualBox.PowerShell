@@ -326,6 +326,22 @@ public sealed class VirtualBoxPowerShellExportContractTests
         Assert.Contains("[VirtualBox.Runtime.VirtualBoxHostUpdateAgentExtensions]::GetHostUpdateAgentInfo($Connection, $Kind)", body);
     }
 
+    [Fact]
+    public void HostUpdateAgentOperationCommandIsUniqueAndUsesShouldProcess()
+    {
+        var module = File.ReadAllText(Path.Combine(FindModuleRoot(), "VirtualBox.PowerShell.psm1"));
+        const string commandName = "Invoke-VBoxHostUpdateAgentOperation";
+        var declarations = Regex.Matches(module, "(?im)^function\\s+" + Regex.Escape(commandName) + "\\s*\\{");
+        Assert.Single(declarations);
+        var start = declarations[0].Index;
+        var next = Regex.Match(module.Substring(start + 1), "(?im)^function\\s+[A-Za-z][A-Za-z0-9-]*\\s*\\{");
+        var end = next.Success ? start + 1 + next.Index : module.IndexOf("Export-ModuleMember", start, StringComparison.OrdinalIgnoreCase);
+        var body = module.Substring(start, end - start);
+        Assert.Contains("SupportsShouldProcess=$true", body);
+        Assert.Contains("ValidateSet('CheckFor','Download','Install','Rollback')", body);
+        Assert.Contains("[VirtualBox.Runtime.VirtualBoxHostUpdateAgentExtensions]::InstallHostUpdates($Connection, $Kind)", body);
+    }
+
     private static string FindModuleRoot()
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory);

@@ -43,6 +43,32 @@ public sealed class VirtualBoxHostUpdateAgentSurfaceTests
         Assert.Equal(new[] { 0, 1, 2, 3, 4 }, managedChannels);
     }
 
+    [Fact]
+    public void ProgressInterfaceGuidAndMembersAreStableAcrossVirtualBoxSeven()
+    {
+        var expectedGuid = typeof(VirtualBox.Interop.V7_0_6.IProgress).GUID;
+        var expectedMembers = typeof(VirtualBox.Interop.V7_0_6.IProgress).GetMethods().Select(method => method.Name);
+        Assert.Equal(expectedGuid, typeof(VirtualBox.Interop.V7_1_8.IProgress).GUID);
+        Assert.Equal(expectedGuid, typeof(VirtualBox.Interop.V7_2_24.IProgress).GUID);
+        Assert.Equal(expectedMembers, typeof(VirtualBox.Interop.V7_1_8.IProgress).GetMethods().Select(method => method.Name));
+        Assert.Equal(expectedMembers, typeof(VirtualBox.Interop.V7_2_24.IProgress).GetMethods().Select(method => method.Name));
+    }
+
+    [Fact]
+    public void UpdateAgentProgressOperationsReturnOwnedProgressWrappers()
+    {
+        var methods = typeof(VirtualBoxHostUpdateAgentExtensions).GetMethods();
+        foreach (var name in new[] { "CheckForHostUpdates", "DownloadHostUpdates", "InstallHostUpdates" })
+        {
+            var method = methods.Single(candidate => candidate.Name == name);
+            Assert.Equal(typeof(VirtualBoxProgress), method.ReturnType);
+            Assert.Equal(typeof(VirtualBoxConnection), method.GetParameters()[0].ParameterType);
+            Assert.Equal(typeof(VirtualBoxHostUpdateAgentKind), method.GetParameters()[1].ParameterType);
+        }
+        var rollback = methods.Single(candidate => candidate.Name == "RollbackHostUpdates");
+        Assert.Equal(typeof(void), rollback.ReturnType);
+    }
+
     private static int[] GetEnumValues(Type enumType) => Enum.GetValues(enumType).Cast<object>().Select(value => Convert.ToInt32(value)).ToArray();
 
     [Fact]

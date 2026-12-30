@@ -36,7 +36,7 @@ public sealed class VirtualBoxUpdateAgentInfo
 }
 
 /// <summary>Queries host update-agent metadata without retaining COM references.</summary>
-public static class VirtualBoxHostUpdateAgentExtensions
+public static partial class VirtualBoxHostUpdateAgentExtensions
 {
     private const int E_NOTIMPL = unchecked((int)0x80004001);
 
@@ -88,17 +88,7 @@ public static class VirtualBoxHostUpdateAgentExtensions
     }
 
     private static VirtualBoxUpdateAgentInfo ReadAgent<TAgent>(VirtualBoxHostUpdateAgentKind kind, (int Result, IntPtr Pointer) response, Func<TAgent, VirtualBoxUpdateAgentInfo> snapshot) where TAgent : class
-    {
-        if (response.Result == E_NOTIMPL)
-        {
-            if (response.Pointer != IntPtr.Zero) Marshal.Release(response.Pointer);
-            throw new NotSupportedException($"The {kind} update agent is not implemented by this VirtualBox runtime.");
-        }
-        if (response.Result < 0) { if (response.Pointer != IntPtr.Zero) Marshal.Release(response.Pointer); HResult.ThrowIfFailed(response.Result, "IHost.UpdateAgent"); }
-        if (response.Pointer == IntPtr.Zero) throw new InvalidOperationException("IHost returned a null update-agent interface.");
-        var agent = ComObjectMarshaller.FromOwnedIUnknown<TAgent>(response.Pointer);
-        try { return snapshot(agent); } finally { ComObjectMarshaller.Release(agent); }
-    }
+        => InvokeAgent(kind, response, snapshot);
 
     private static string ReadBstr<TAgent>(TAgent agent, ValueReader<TAgent, IntPtr> reader, string operation)
     {

@@ -124,6 +124,7 @@
         'Get-VBoxSystemProperties',
         'Get-VBoxHostInfo',
         'Get-VBoxHostUpdateAgentInfo',
+        'Invoke-VBoxHostUpdateAgentOperation',
         'Find-VBoxHostUsbDeviceById',
         'Find-VBoxHostUsbDeviceByAddress',
         'Find-VBoxHostNetworkInterfaceByName',
