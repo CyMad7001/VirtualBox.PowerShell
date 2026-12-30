@@ -35,3 +35,20 @@ Invoke-VBoxHostUpdateAgentOperation -Kind Host -Operation Rollback
 ```
 
 `CheckFor`, `Download` and `Install` return an owned `VirtualBoxProgress` wrapper. Callers can inspect `Percent`, `Description` and `IsCompleted`, wait with `WaitForCompletion()`, or call `Cancel()`; dispose the progress wrapper when finished. `Rollback` is synchronous and returns no progress object. The cmdlet does not automatically execute any operation during module import or metadata queries.
+
+
+## Updating update-agent settings
+
+`Set-VBoxHostUpdateAgent` changes one setting per invocation and supports `-WhatIf` and `-Confirm`.
+
+```powershell
+Set-VBoxHostUpdateAgent -Kind Host -Enabled $true
+Set-VBoxHostUpdateAgent -Kind Host -CheckFrequency 7
+Set-VBoxHostUpdateAgent -Kind Host -Channel Stable
+Set-VBoxHostUpdateAgent -Kind Host -RepositoryUrl 'https://download.virtualbox.org/virtualbox'
+
+# Preview a setting change without calling COM:
+Set-VBoxHostUpdateAgent -Kind Host -Enabled $false -WhatIf
+```
+
+`CheckFrequency` is expressed in days. `Channel` accepts the managed `VirtualBoxUpdateChannel` values (`Invalid`, `Stable`, `All`, `WithBetas` and `WithTesting`). The cmdlet sets only the selected property; it does not start a check, download or install operation.

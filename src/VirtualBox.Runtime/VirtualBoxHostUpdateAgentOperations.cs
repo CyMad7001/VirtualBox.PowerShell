@@ -85,6 +85,45 @@ public static partial class VirtualBoxHostUpdateAgentExtensions
             agent => { var result = agent.Install(out var pointer); return WrapUpdateProgress(result, pointer, "IUpdateAgent.Install"); },
             agent => { var result = agent.Install(out var pointer); return WrapUpdateProgress(result, pointer, "IUpdateAgent.Install"); });
 
+    /// <summary>Sets whether the selected update agent is enabled.</summary>
+    public static void SetHostUpdateAgentEnabled(this VirtualBoxConnection connection, VirtualBoxHostUpdateAgentKind kind, bool enabled)
+        => _ = WithHostAgent(connection, kind,
+            agent => { HResult.ThrowIfFailed(agent.Enabled(enabled ? 1 : 0), "IUpdateAgent.Enabled"); return true; },
+            agent => { HResult.ThrowIfFailed(agent.Enabled(enabled ? 1 : 0), "IUpdateAgent.Enabled"); return true; },
+            agent => { HResult.ThrowIfFailed(agent.Enabled(enabled ? 1 : 0), "IUpdateAgent.Enabled"); return true; });
+
+    /// <summary>Sets the selected update agent's check frequency in days.</summary>
+    public static void SetHostUpdateAgentCheckFrequency(this VirtualBoxConnection connection, VirtualBoxHostUpdateAgentKind kind, uint checkFrequency)
+        => _ = WithHostAgent(connection, kind,
+            agent => { HResult.ThrowIfFailed(agent.CheckFrequency(checkFrequency), "IUpdateAgent.CheckFrequency"); return true; },
+            agent => { HResult.ThrowIfFailed(agent.CheckFrequency(checkFrequency), "IUpdateAgent.CheckFrequency"); return true; },
+            agent => { HResult.ThrowIfFailed(agent.CheckFrequency(checkFrequency), "IUpdateAgent.CheckFrequency"); return true; });
+
+    /// <summary>Sets the update channel for the selected update agent.</summary>
+    public static void SetHostUpdateAgentChannel(this VirtualBoxConnection connection, VirtualBoxHostUpdateAgentKind kind, VirtualBoxUpdateChannel channel)
+    {
+        if (!Enum.IsDefined(typeof(VirtualBoxUpdateChannel), channel)) throw new ArgumentOutOfRangeException(nameof(channel));
+        _ = WithHostAgent(connection, kind,
+            agent => { HResult.ThrowIfFailed(agent.Channel((VirtualBox.Interop.V7_0_6.UpdateChannel)channel), "IUpdateAgent.Channel"); return true; },
+            agent => { HResult.ThrowIfFailed(agent.Channel((VirtualBox.Interop.V7_1_8.UpdateChannel)channel), "IUpdateAgent.Channel"); return true; },
+            agent => { HResult.ThrowIfFailed(agent.Channel((VirtualBox.Interop.V7_2_24.UpdateChannel)channel), "IUpdateAgent.Channel"); return true; });
+    }
+
+    /// <summary>Sets the repository URL for the selected update agent.</summary>
+    public static void SetHostUpdateAgentRepositoryUrl(this VirtualBoxConnection connection, VirtualBoxHostUpdateAgentKind kind, string repositoryUrl)
+    {
+        if (repositoryUrl is null) throw new ArgumentNullException(nameof(repositoryUrl));
+        var pointer = Marshal.StringToBSTR(repositoryUrl);
+        try
+        {
+            _ = WithHostAgent(connection, kind,
+                agent => { HResult.ThrowIfFailed(agent.RepositoryURL(pointer), "IUpdateAgent.RepositoryURL"); return true; },
+                agent => { HResult.ThrowIfFailed(agent.RepositoryURL(pointer), "IUpdateAgent.RepositoryURL"); return true; },
+                agent => { HResult.ThrowIfFailed(agent.RepositoryURL(pointer), "IUpdateAgent.RepositoryURL"); return true; });
+        }
+        finally { Marshal.FreeBSTR(pointer); }
+    }
+
     /// <summary>Rolls back the selected update agent synchronously.</summary>
     public static void RollbackHostUpdates(this VirtualBoxConnection connection, VirtualBoxHostUpdateAgentKind kind)
     {

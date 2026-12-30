@@ -69,6 +69,38 @@ public sealed class VirtualBoxHostUpdateAgentSurfaceTests
         Assert.Equal(typeof(void), rollback.ReturnType);
     }
 
+    [Fact]
+    public void UpdateAgentSettingSetterAbiMatchesEveryGeneratedSevenRelease()
+    {
+        AssertUpdateAgentSetters(typeof(VirtualBox.Interop.V7_0_6.IUpdateAgent), typeof(VirtualBox.Interop.V7_0_6.UpdateChannel));
+        AssertUpdateAgentSetters(typeof(VirtualBox.Interop.V7_1_8.IUpdateAgent), typeof(VirtualBox.Interop.V7_1_8.UpdateChannel));
+        AssertUpdateAgentSetters(typeof(VirtualBox.Interop.V7_2_24.IUpdateAgent), typeof(VirtualBox.Interop.V7_2_24.UpdateChannel));
+    }
+
+    [Fact]
+    public void ManagedUpdateAgentSettingsSettersValidateBeforeComAccess()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => VirtualBoxHostUpdateAgentExtensions.SetHostUpdateAgentChannel(null!, VirtualBoxHostUpdateAgentKind.Host, (VirtualBoxUpdateChannel)999));
+        Assert.Throws<ArgumentNullException>(() => VirtualBoxHostUpdateAgentExtensions.SetHostUpdateAgentRepositoryUrl(null!, VirtualBoxHostUpdateAgentKind.Host, null!));
+        foreach (var name in new[] { "SetHostUpdateAgentEnabled", "SetHostUpdateAgentCheckFrequency", "SetHostUpdateAgentChannel", "SetHostUpdateAgentRepositoryUrl" })
+        {
+            var method = typeof(VirtualBoxHostUpdateAgentExtensions).GetMethods().Single(candidate => candidate.Name == name);
+            Assert.Equal(typeof(void), method.ReturnType);
+            Assert.Equal(typeof(VirtualBoxConnection), method.GetParameters()[0].ParameterType);
+            Assert.Equal(typeof(VirtualBoxHostUpdateAgentKind), method.GetParameters()[1].ParameterType);
+        }
+    }
+
+    private static void AssertUpdateAgentSetters(Type agentType, Type channelType)
+    {
+        var methods = agentType.GetMethods();
+        Type SetterType(string name) => methods.Single(method => method.Name == name && method.GetParameters().Length == 1 && !method.GetParameters()[0].ParameterType.IsByRef).GetParameters()[0].ParameterType;
+        Assert.Equal(typeof(int), SetterType("Enabled"));
+        Assert.Equal(typeof(uint), SetterType("CheckFrequency"));
+        Assert.Equal(channelType, SetterType("Channel"));
+        Assert.Equal(typeof(IntPtr), SetterType("RepositoryURL"));
+    }
+
     private static int[] GetEnumValues(Type enumType) => Enum.GetValues(enumType).Cast<object>().Select(value => Convert.ToInt32(value)).ToArray();
 
     [Fact]
