@@ -6,7 +6,7 @@ public sealed class VirtualBoxGuestProcessEvent
     private readonly byte[]? _data;
 
     internal VirtualBoxGuestProcessEvent(VirtualBoxGuestProcessEventType type, uint? processId = null,
-        bool? registered = null, int? status = null, string? error = null, int? inputStatus = null,
+        bool? registered = null, int? status = null, VirtualBoxErrorInfo? error = null, int? inputStatus = null,
         uint? handle = null, uint? processed = null, byte[]? data = null)
     {
         Type = type;
@@ -32,8 +32,11 @@ public sealed class VirtualBoxGuestProcessEvent
     /// <summary>The raw VirtualBox ProcessStatus value for OnGuestProcessStateChanged.</summary>
     public int? Status { get; }
 
-    /// <summary>The state-change error string, when supplied by VirtualBox.</summary>
-    public string? Error { get; }
+    /// <summary>The structured state-change error information, when supplied by VirtualBox.</summary>
+    public VirtualBoxErrorInfo? Error { get; }
+
+    /// <summary>The human-readable state-change error text, when supplied by VirtualBox.</summary>
+    public string? ErrorMessage => Error?.Text;
 
     /// <summary>The raw VirtualBox ProcessInputStatus value for OnGuestProcessInputNotify.</summary>
     public int? InputStatus { get; }

@@ -73,10 +73,13 @@ public sealed class VirtualBoxGuestProcessEventTests
         Assert.Equal((uint?)0, input.Handle);
         Assert.Equal((uint?)4, input.Processed);
 
+        var errorInfo = new VirtualBoxErrorInfo(unchecked((int)0x80004005), 17,
+            "{c365fb7b-4430-499f-92c8-8bed814a567a}", "VBoxGuest", "guest process failed", null);
         var state = new VirtualBoxGuestProcessEvent(VirtualBoxGuestProcessEventType.OnGuestProcessStateChanged,
-            processId: 7, status: 511, error: "guest process failed");
+            processId: 7, status: 511, error: errorInfo);
         Assert.Equal((int?)511, state.Status);
-        Assert.Equal("guest process failed", state.Error);
+        Assert.Same(errorInfo, state.Error);
+        Assert.Equal("guest process failed", state.ErrorMessage);
         Assert.Null(state.InputStatus);
         Assert.Null(state.Data);
     }

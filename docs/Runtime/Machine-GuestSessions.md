@@ -364,7 +364,15 @@ These APIs are deliberately distinct from the existing `Files` and `Directories`
 
 ## Guest-directory event notifications
 
-VirtualBox 7.1.8 and 7.2.24 expose `IDirectory.EventSource` for open guest-directory handles. `VirtualBoxGuestDirectory.SubscribeEvents()` subscribes to `OnGuestDirectoryRegistered`, `OnGuestDirectoryStateChanged` and `OnGuestDirectoryRead` by default; callers may select a non-empty subset. `WaitForEvent(timeoutMilliseconds)` returns the event category or `null` on timeout.
+VirtualBox 7.1.8 and 7.2.24 expose `IDirectory.EventSource` for open guest-directory handles. `VirtualBoxGuestDirectory.SubscribeEvents()` subscribes to `OnGuestDirectoryRegistered`, `OnGuestDirectoryStateChanged` and `OnGuestDirectoryRead` by default; callers may select a non-empty subset. `WaitForEvent(timeoutMilliseconds)` returns an immutable `VirtualBoxGuestDirectoryEvent` or `null` on timeout.
+
+The event includes `Type`; category-specific payloads are populated as follows:
+
+- `OnGuestDirectoryRegistered`: `Registered`.
+- `OnGuestDirectoryStateChanged`: raw numeric `Status` and structured `Error` (`VirtualBoxErrorInfo`), with `ErrorMessage` as a convenience text projection.
+- `OnGuestDirectoryRead`: `Path`, immutable `ObjectInformation` (`VirtualBoxGuestFileInformation`), `Owner` and the raw `Groups` string.
+
+The raw directory status is preserved so newer enum values are not lost. `Error` is copied from the native `IVirtualBoxErrorInfo` COM interface into a managed `VirtualBoxErrorInfo` snapshot, including its optional `Next` chain. Filesystem metadata is copied from the event's `IFsObjInfo` interface. The current upstream XIDL declares `Groups` as a single `wstring` (not a SAFEARRAY); its source notes that array support is a future TODO, so this property preserves the raw string and does not claim to enumerate every group. BSTR and interface values are converted before the native event is acknowledged. No directory or metadata COM interface pointer is retained in the returned event.
 
 The subscription owns its event source and listener references. The directory owns subscriptions created through it and disposes them before closing the directory handle. Earlier SDK releases do not expose this event source and throw `NotSupportedException` when subscription is requested.
 
@@ -376,10 +384,10 @@ Every supported SDK release exposes `IProcess.EventSource`. `VirtualBoxGuestProc
 Every event includes `Type` and the guest `ProcessId`. Event-specific fields are populated only for their matching category:
 
 - `OnGuestProcessRegistered`: `Registered`.
-- `OnGuestProcessStateChanged`: raw numeric `Status` and `Error` text.
-- `OnGuestProcessInputNotify`: raw numeric `InputStatus`, I/O `Handle` and byte count `Processed`.
+- `OnGuestProcessStateChanged`: raw numeric `Status` and structured `Error` (`VirtualBoxErrorInfo`), with `ErrorMessage` as a convenience text projection.
+- `OnGuestProcessInputNotify`: raw numeric `InputStatus`, I/O `Handle` and byte count `Processed`. The upstream XIDL currently marks this event as not implemented, so callers should not expect VirtualBox to emit it.
 - `OnGuestProcessOutput`: I/O `Handle`, byte count `Processed` and `Data`.
 
-The raw status values are retained so newer VirtualBox enum values are not lost by an older managed SDK. `Data` returns a defensive byte-array copy; modifying it does not change the event snapshot. The process COM interface pointer carried by the native event is not exposed or retained—the stable process identifier is returned instead. Unknown future event categories retain their category and process identifier without inventing category-specific fields.
+The raw status values are retained so newer VirtualBox enum values are not lost by an older managed SDK. `Error` is copied from the native `IVirtualBoxErrorInfo` COM interface into a managed `VirtualBoxErrorInfo` snapshot with result code/detail, interface identifier, component, text and the optional `Next` error chain; no COM error-info pointer is retained. `Data` returns a defensive byte-array copy; modifying it does not change the event snapshot. The process COM interface pointer carried by the native event is not exposed or retained—the stable process identifier is returned instead. Unknown future event categories retain their category and process identifier without inventing category-specific fields.
 
 The process owns subscriptions created through it and disposes them before releasing its COM process reference. Event listeners are unregistered and their COM pointers/references released deterministically. Payload fields are read before `IEventSource.EventProcessed` acknowledges the native event, and the event's owned COM reference is released after conversion.

@@ -38,6 +38,10 @@ public sealed class VirtualBoxGuestDirectoryEventTests
 
     private static void AssertDirectoryEventInterfaces(Type directoryEvent, Type registeredEvent, Type stateEvent, Type directoryStatus, Type readEvent)
     {
+        Assert.Equal(new Guid("02b69798-7cc2-4005-ac57-1ad7ff7a0997"), directoryEvent.GUID);
+        Assert.Equal(new Guid("926baa39-cfc9-462e-a1a1-c439e28f7f89"), registeredEvent.GUID);
+        Assert.Equal(new Guid("c32bce60-d69d-4eb7-a02a-411ecbab6a18"), stateEvent.GUID);
+        Assert.Equal(new Guid("4e774bbe-5285-4517-8d34-21260633c513"), readEvent.GUID);
         AssertMethod(directoryEvent, "Directory", typeof(IntPtr).MakeByRefType());
         AssertMethod(registeredEvent, "Registered", typeof(int).MakeByRefType());
         AssertMethod(stateEvent, "Status", directoryStatus.MakeByRefType());
@@ -50,6 +54,32 @@ public sealed class VirtualBoxGuestDirectoryEventTests
     {
         var method = type.GetMethod(name, parameters);
         Assert.NotNull(method); Assert.Equal(typeof(int), method!.ReturnType);
+    }
+
+    [Fact]
+    public void DirectoryEventPayloadIsImmutableAndPreservesEventSpecificFields()
+    {
+        var metadata = new VirtualBoxGuestFileInformation("report.txt", VirtualBoxGuestFileSystemObjectType.File,
+            "rw-r--r--", 64, 4096, 1, 2, 3, 4, 1000, "root", 1000, "root", 99, 1, 1, 0, 2, 0);
+        var groups = "primary-group";
+        var read = new VirtualBoxGuestDirectoryEvent(VirtualBoxGuestDirectoryEventType.OnGuestDirectoryRead,
+            path: "/tmp/report.txt", objectInformation: metadata, owner: "root", groups: groups);
+        Assert.Equal("/tmp/report.txt", read.Path);
+        Assert.Same(metadata, read.ObjectInformation);
+        Assert.Equal("root", read.Owner);
+        Assert.Equal("primary-group", read.Groups);
+
+        var registered = new VirtualBoxGuestDirectoryEvent(VirtualBoxGuestDirectoryEventType.OnGuestDirectoryRegistered,
+            registered: true);
+        Assert.Equal((bool?)true, registered.Registered);
+        var errorInfo = new VirtualBoxErrorInfo(unchecked((int)0x80004005), 23,
+            "{c32bce60-d69d-4eb7-a02a-411ecbab6a18}", "VBoxGuest", "guest directory failed", null);
+        var state = new VirtualBoxGuestDirectoryEvent(VirtualBoxGuestDirectoryEventType.OnGuestDirectoryStateChanged,
+            status: 800, error: errorInfo);
+        Assert.Equal((int?)800, state.Status);
+        Assert.Same(errorInfo, state.Error);
+        Assert.Equal("guest directory failed", state.ErrorMessage);
+        Assert.Null(state.Path);
     }
 
     [Fact]

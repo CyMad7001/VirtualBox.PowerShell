@@ -997,6 +997,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     (source,listener,eventPointer)=>source.EventProcessed(listener,eventPointer),
                     (source,listener)=>source.UnregisterListener(listener),
                     eventObject=>{var hr=eventObject.Type(out var type);return(hr,(int)type);},
+                     ReadGuestDirectoryEventPayloadV7_1_8,
                     eventTypes)),
 
             scheduleEnvironmentVariable: (s,name,value)=>ExecuteGuestEnvironmentSet(s,(session,n,v)=>session.EnvironmentScheduleSet(n,v),name,value),
@@ -1352,6 +1353,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     (source,listener,eventPointer)=>source.EventProcessed(listener,eventPointer),
                     (source,listener)=>source.UnregisterListener(listener),
                     eventObject=>{var hr=eventObject.Type(out var type);return(hr,(int)type);},
+                     ReadGuestDirectoryEventPayloadV7_2_24,
                     eventTypes)),
 
             scheduleEnvironmentVariable: (s,name,value)=>ExecuteGuestEnvironmentSet(s,(session,n,v)=>session.EnvironmentScheduleSet(n,v),name,value),
@@ -1823,6 +1825,114 @@ public sealed class VirtualBoxMachineSession : IDisposable
         }
     }
 
+    private static VirtualBoxGuestDirectoryEvent ReadGuestDirectoryEventPayload<TEvent,TRegisteredEvent,TStateChangedEvent,TReadEvent,TInfo>(
+        ComObjectLease<TEvent> eventLease,int eventType,
+        Func<ComObjectLease<TEvent>,ComObjectLease<TRegisteredEvent>> queryRegisteredEvent,
+        Func<TRegisteredEvent,(int Result,int Value)> getRegistered,
+        Func<ComObjectLease<TEvent>,ComObjectLease<TStateChangedEvent>> queryStateChangedEvent,
+        Func<TStateChangedEvent,(int Result,int Value)> getStatus,
+        Func<TStateChangedEvent,(int Result,IntPtr Value)> getError,
+        Func<(int Result,IntPtr Value),VirtualBoxErrorInfo?> readErrorInfo,
+        Func<ComObjectLease<TEvent>,ComObjectLease<TReadEvent>> queryReadEvent,
+        Func<TReadEvent,(int Result,IntPtr Value)> getPath,
+        Func<TReadEvent,(int Result,IntPtr Value)> getObjectInformation,
+        Func<TReadEvent,(int Result,IntPtr Value)> getOwner,
+        Func<TReadEvent,(int Result,IntPtr Value)> getGroups,
+        Func<TInfo,VirtualBoxGuestFileInformation> createObjectInformation)
+        where TEvent:class where TRegisteredEvent:class where TStateChangedEvent:class
+        where TReadEvent:class where TInfo:class
+    {
+        var type=(VirtualBoxGuestDirectoryEventType)eventType;
+        switch(type)
+        {
+            case VirtualBoxGuestDirectoryEventType.OnGuestDirectoryRegistered:
+                using(var registeredEvent=queryRegisteredEvent(eventLease))
+                {
+                    var registered=ReadGuestValue(()=>getRegistered(registeredEvent.Value),"IGuestDirectoryRegisteredEvent.Registered");
+                    return new VirtualBoxGuestDirectoryEvent(type,registered:registered!=0);
+                }
+            case VirtualBoxGuestDirectoryEventType.OnGuestDirectoryStateChanged:
+                using(var stateEvent=queryStateChangedEvent(eventLease))
+                {
+                    var status=ReadGuestValue(()=>getStatus(stateEvent.Value),"IGuestDirectoryStateChangedEvent.Status");
+                    var errorResult=getError(stateEvent.Value);
+                    var error=readErrorInfo(errorResult);
+                    return new VirtualBoxGuestDirectoryEvent(type,status:status,error:error);
+                }
+            case VirtualBoxGuestDirectoryEventType.OnGuestDirectoryRead:
+                using(var readEvent=queryReadEvent(eventLease))
+                {
+                    var path=ReadGuestBStr(()=>getPath(readEvent.Value),"IGuestDirectoryReadEvent.Path");
+                    var information=ExecuteGuestFileQueryInfo<TInfo>(()=>getObjectInformation(readEvent.Value),createObjectInformation,"IGuestDirectoryReadEvent.ObjInfo");
+                    var owner=ReadGuestBStr(()=>getOwner(readEvent.Value),"IGuestDirectoryReadEvent.Owner");
+                    var groups=ReadGuestBStr(()=>getGroups(readEvent.Value),"IGuestDirectoryReadEvent.Groups");
+                    return new VirtualBoxGuestDirectoryEvent(type,path:path,objectInformation:information,owner:owner,groups:groups);
+                }
+            default:
+                return new VirtualBoxGuestDirectoryEvent(type);
+        }
+    }
+
+    private static VirtualBoxGuestFileInformation ReadGuestFileInformationV7_1_8(VirtualBox.Interop.V7_1_8.IFsObjInfo info) =>
+        new VirtualBoxGuestFileInformation(
+            ReadGuestBStr(()=>{var hr=info.Name(out var value);return(hr,value);},"IFsObjInfo.Name"),
+            (VirtualBoxGuestFileSystemObjectType)ReadGuestValue(()=>{var hr=info.Type(out var value);return(hr,(int)value);},"IFsObjInfo.Type"),
+            ReadGuestBStr(()=>{var hr=info.FileAttributes(out var value);return(hr,value);},"IFsObjInfo.FileAttributes"),
+            ReadGuestValue(()=>{var hr=info.ObjectSize(out var value);return(hr,value);},"IFsObjInfo.ObjectSize"),
+            ReadGuestValue(()=>{var hr=info.AllocatedSize(out var value);return(hr,value);},"IFsObjInfo.AllocatedSize"),
+            ReadGuestValue(()=>{var hr=info.AccessTime(out var value);return(hr,value);},"IFsObjInfo.AccessTime"),
+            ReadGuestValue(()=>{var hr=info.BirthTime(out var value);return(hr,value);},"IFsObjInfo.BirthTime"),
+            ReadGuestValue(()=>{var hr=info.ChangeTime(out var value);return(hr,value);},"IFsObjInfo.ChangeTime"),
+            ReadGuestValue(()=>{var hr=info.ModificationTime(out var value);return(hr,value);},"IFsObjInfo.ModificationTime"),
+            ReadGuestValue(()=>{var hr=info.UID(out var value);return(hr,value);},"IFsObjInfo.UID"),
+            ReadGuestBStr(()=>{var hr=info.UserName(out var value);return(hr,value);},"IFsObjInfo.UserName"),
+            ReadGuestValue(()=>{var hr=info.GID(out var value);return(hr,value);},"IFsObjInfo.GID"),
+            ReadGuestBStr(()=>{var hr=info.GroupName(out var value);return(hr,value);},"IFsObjInfo.GroupName"),
+            ReadGuestValue(()=>{var hr=info.NodeId(out var value);return(hr,value);},"IFsObjInfo.NodeId"),
+            ReadGuestValue(()=>{var hr=info.NodeIdDevice(out var value);return(hr,value);},"IFsObjInfo.NodeIdDevice"),
+            ReadGuestValue(()=>{var hr=info.HardLinks(out var value);return(hr,value);},"IFsObjInfo.HardLinks"),
+            ReadGuestValue(()=>{var hr=info.DeviceNumber(out var value);return(hr,value);},"IFsObjInfo.DeviceNumber"),
+            ReadGuestValue(()=>{var hr=info.GenerationId(out var value);return(hr,value);},"IFsObjInfo.GenerationId"),
+            ReadGuestValue(()=>{var hr=info.UserFlags(out var value);return(hr,value);},"IFsObjInfo.UserFlags"));
+
+    private static VirtualBoxGuestFileInformation ReadGuestFileInformationV7_2_24(VirtualBox.Interop.V7_2_24.IFsObjInfo info) =>
+        new VirtualBoxGuestFileInformation(
+            ReadGuestBStr(()=>{var hr=info.Name(out var value);return(hr,value);},"IFsObjInfo.Name"),
+            (VirtualBoxGuestFileSystemObjectType)ReadGuestValue(()=>{var hr=info.Type(out var value);return(hr,(int)value);},"IFsObjInfo.Type"),
+            ReadGuestBStr(()=>{var hr=info.FileAttributes(out var value);return(hr,value);},"IFsObjInfo.FileAttributes"),
+            ReadGuestValue(()=>{var hr=info.ObjectSize(out var value);return(hr,value);},"IFsObjInfo.ObjectSize"),
+            ReadGuestValue(()=>{var hr=info.AllocatedSize(out var value);return(hr,value);},"IFsObjInfo.AllocatedSize"),
+            ReadGuestValue(()=>{var hr=info.AccessTime(out var value);return(hr,value);},"IFsObjInfo.AccessTime"),
+            ReadGuestValue(()=>{var hr=info.BirthTime(out var value);return(hr,value);},"IFsObjInfo.BirthTime"),
+            ReadGuestValue(()=>{var hr=info.ChangeTime(out var value);return(hr,value);},"IFsObjInfo.ChangeTime"),
+            ReadGuestValue(()=>{var hr=info.ModificationTime(out var value);return(hr,value);},"IFsObjInfo.ModificationTime"),
+            ReadGuestValue(()=>{var hr=info.UID(out var value);return(hr,value);},"IFsObjInfo.UID"),
+            ReadGuestBStr(()=>{var hr=info.UserName(out var value);return(hr,value);},"IFsObjInfo.UserName"),
+            ReadGuestValue(()=>{var hr=info.GID(out var value);return(hr,value);},"IFsObjInfo.GID"),
+            ReadGuestBStr(()=>{var hr=info.GroupName(out var value);return(hr,value);},"IFsObjInfo.GroupName"),
+            ReadGuestValue(()=>{var hr=info.NodeId(out var value);return(hr,value);},"IFsObjInfo.NodeId"),
+            ReadGuestValue(()=>{var hr=info.NodeIdDevice(out var value);return(hr,value);},"IFsObjInfo.NodeIdDevice"),
+            ReadGuestValue(()=>{var hr=info.HardLinks(out var value);return(hr,value);},"IFsObjInfo.HardLinks"),
+            ReadGuestValue(()=>{var hr=info.DeviceNumber(out var value);return(hr,value);},"IFsObjInfo.DeviceNumber"),
+            ReadGuestValue(()=>{var hr=info.GenerationId(out var value);return(hr,value);},"IFsObjInfo.GenerationId"),
+            ReadGuestValue(()=>{var hr=info.UserFlags(out var value);return(hr,value);},"IFsObjInfo.UserFlags"));
+
+    private static VirtualBoxGuestDirectoryEvent ReadGuestDirectoryEventPayloadV7_1_8(ComObjectLease<VirtualBox.Interop.V7_1_8.IEvent> eventLease,int eventType) =>
+        ReadGuestDirectoryEventPayload<VirtualBox.Interop.V7_1_8.IEvent,VirtualBox.Interop.V7_1_8.IGuestDirectoryRegisteredEvent,VirtualBox.Interop.V7_1_8.IGuestDirectoryStateChangedEvent,VirtualBox.Interop.V7_1_8.IGuestDirectoryReadEvent,VirtualBox.Interop.V7_1_8.IFsObjInfo>(
+            eventLease,eventType,
+            lease=>lease.QueryInterface<VirtualBox.Interop.V7_1_8.IGuestDirectoryRegisteredEvent>(),e=>{var hr=e.Registered(out var v);return(hr,v);},
+            lease=>lease.QueryInterface<VirtualBox.Interop.V7_1_8.IGuestDirectoryStateChangedEvent>(),e=>{var hr=e.Status(out var v);return(hr,(int)v);},e=>{var hr=e.Error(out var v);return(hr,v);},ReadGuestErrorInfoV7_1_8,
+            lease=>lease.QueryInterface<VirtualBox.Interop.V7_1_8.IGuestDirectoryReadEvent>(),e=>{var hr=e.Path(out var v);return(hr,v);},e=>{var hr=e.ObjInfo(out var v);return(hr,v);},e=>{var hr=e.Owner(out var v);return(hr,v);},e=>{var hr=e.Groups(out var v);return(hr,v);},
+            ReadGuestFileInformationV7_1_8);
+
+    private static VirtualBoxGuestDirectoryEvent ReadGuestDirectoryEventPayloadV7_2_24(ComObjectLease<VirtualBox.Interop.V7_2_24.IEvent> eventLease,int eventType) =>
+        ReadGuestDirectoryEventPayload<VirtualBox.Interop.V7_2_24.IEvent,VirtualBox.Interop.V7_2_24.IGuestDirectoryRegisteredEvent,VirtualBox.Interop.V7_2_24.IGuestDirectoryStateChangedEvent,VirtualBox.Interop.V7_2_24.IGuestDirectoryReadEvent,VirtualBox.Interop.V7_2_24.IFsObjInfo>(
+            eventLease,eventType,
+            lease=>lease.QueryInterface<VirtualBox.Interop.V7_2_24.IGuestDirectoryRegisteredEvent>(),e=>{var hr=e.Registered(out var v);return(hr,v);},
+            lease=>lease.QueryInterface<VirtualBox.Interop.V7_2_24.IGuestDirectoryStateChangedEvent>(),e=>{var hr=e.Status(out var v);return(hr,(int)v);},e=>{var hr=e.Error(out var v);return(hr,v);},ReadGuestErrorInfoV7_2_24,
+            lease=>lease.QueryInterface<VirtualBox.Interop.V7_2_24.IGuestDirectoryReadEvent>(),e=>{var hr=e.Path(out var v);return(hr,v);},e=>{var hr=e.ObjInfo(out var v);return(hr,v);},e=>{var hr=e.Owner(out var v);return(hr,v);},e=>{var hr=e.Groups(out var v);return(hr,v);},
+            ReadGuestFileInformationV7_2_24);
+
     private static VirtualBoxGuestDirectoryEventSubscription CreateGuestDirectoryEventSubscription<TDirectory,TEventSource,TListener,TEvent>(
         TDirectory directory,Func<TDirectory,(int Result,IntPtr Pointer)> getEventSource,
         Func<TEventSource,(int Result,IntPtr Pointer)> createListener,
@@ -1831,6 +1941,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
         Func<TEventSource,IntPtr,IntPtr,int> eventProcessed,
         Func<TEventSource,IntPtr,int> unregisterListener,
         Func<TEvent,(int Result,int Type)> getEventType,
+        Func<ComObjectLease<TEvent>,int,VirtualBoxGuestDirectoryEvent> getEventPayload,
         IReadOnlyCollection<VirtualBoxGuestDirectoryEventType> eventTypes)
         where TDirectory:class where TEventSource:class where TListener:class where TEvent:class
     {
@@ -1862,13 +1973,17 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 using(eventLease)
                 using(var eventPointer=ComInterfacePointerHandle.Adopt(Marshal.GetComInterfaceForObject(eventLease.Value,typeof(TEvent))))
                 {
-                    Exception? failure=null; int eventType=0;
-                    try { var typeResult=getEventType(eventLease.Value); HResult.ThrowIfFailed(typeResult.Result,"IEvent.Type"); eventType=typeResult.Type; }
+                    Exception? failure=null; int eventType=0; VirtualBoxGuestDirectoryEvent? guestEvent=null;
+                    try
+                    {
+                        var typeResult=getEventType(eventLease.Value); HResult.ThrowIfFailed(typeResult.Result,"IEvent.Type"); eventType=typeResult.Type;
+                        guestEvent=getEventPayload(eventLease,eventType);
+                    }
                     catch(Exception ex) { failure=ex; }
                     try { HResult.ThrowIfFailed(eventProcessed(source.Value,ownedPointer.DangerousGetHandle(),eventPointer.DangerousGetHandle()),"IEventSource.EventProcessed"); }
                     catch(Exception ex) { failure ??= ex; }
                     if(failure is not null) throw failure;
-                    return new VirtualBoxGuestDirectoryEvent((VirtualBoxGuestDirectoryEventType)eventType);
+                    return guestEvent ?? throw new InvalidOperationException("The guest-directory event payload reader returned null.");
                 }
             },()=>HResult.ThrowIfFailed(unregisterListener(source.Value,ownedPointer.DangerousGetHandle()),"IEventSource.UnregisterListener"));
         }
@@ -2638,6 +2753,63 @@ public sealed class VirtualBoxMachineSession : IDisposable
         }
     }
 
+    private static VirtualBoxErrorInfo? ReadGuestErrorInfo<TInfo>(
+        Func<(int Result,IntPtr Pointer)> getErrorInfo,
+        Func<TInfo,(int Result,int Value)> getResultCode,
+        Func<TInfo,(int Result,int Value)> getResultDetail,
+        Func<TInfo,(int Result,IntPtr Value)> getInterfaceId,
+        Func<TInfo,(int Result,IntPtr Value)> getComponent,
+        Func<TInfo,(int Result,IntPtr Value)> getText,
+        Func<TInfo,(int Result,IntPtr Value)> getNext,
+        int depth=0)
+        where TInfo:class
+    {
+        var errorResult=getErrorInfo();
+        if(errorResult.Pointer==IntPtr.Zero)
+        {
+            HResult.ThrowIfFailed(errorResult.Result,"IVirtualBoxErrorInfo");
+            return null;
+        }
+        if(depth>=32)
+        {
+            using var abandoned=AdoptGuestInterface<TInfo>(errorResult.Result,errorResult.Pointer,"IVirtualBoxErrorInfo.Next");
+            throw new InvalidOperationException("The VirtualBox extended error chain exceeded the supported maximum depth of 32.");
+        }
+        using var errorInfo=AdoptGuestInterface<TInfo>(errorResult.Result,errorResult.Pointer,"IVirtualBoxErrorInfo");
+        var resultCode=ReadGuestValue(()=>getResultCode(errorInfo.Value),"IVirtualBoxErrorInfo.ResultCode");
+        var resultDetail=ReadGuestValue(()=>getResultDetail(errorInfo.Value),"IVirtualBoxErrorInfo.ResultDetail");
+        var interfaceId=ReadGuestBStr(()=>getInterfaceId(errorInfo.Value),"IVirtualBoxErrorInfo.InterfaceID");
+        var component=ReadGuestBStr(()=>getComponent(errorInfo.Value),"IVirtualBoxErrorInfo.Component");
+        var text=ReadGuestBStr(()=>getText(errorInfo.Value),"IVirtualBoxErrorInfo.Text");
+        var nextResult=getNext(errorInfo.Value);
+        var next=ReadGuestErrorInfo<TInfo>(()=>nextResult,getResultCode,getResultDetail,getInterfaceId,getComponent,getText,getNext,depth+1);
+        return new VirtualBoxErrorInfo(resultCode,resultDetail,interfaceId,component,text,next);
+    }
+
+    private static VirtualBoxErrorInfo? ReadGuestErrorInfoV6_1_4((int Result,IntPtr Value) result) =>
+        ReadGuestErrorInfo<VirtualBox.Interop.V6_1_4.IVirtualBoxErrorInfo>(()=>result,
+            e=>{var hr=e.ResultCode(out var v);return(hr,v);},e=>{var hr=e.ResultDetail(out var v);return(hr,v);},
+            e=>{var hr=e.InterfaceID(out var v);return(hr,v);},e=>{var hr=e.Component(out var v);return(hr,v);},
+            e=>{var hr=e.Text(out var v);return(hr,v);},e=>{var hr=e.Next(out var v);return(hr,v);});
+
+    private static VirtualBoxErrorInfo? ReadGuestErrorInfoV7_0_6((int Result,IntPtr Value) result) =>
+        ReadGuestErrorInfo<VirtualBox.Interop.V7_0_6.IVirtualBoxErrorInfo>(()=>result,
+            e=>{var hr=e.ResultCode(out var v);return(hr,v);},e=>{var hr=e.ResultDetail(out var v);return(hr,v);},
+            e=>{var hr=e.InterfaceID(out var v);return(hr,v);},e=>{var hr=e.Component(out var v);return(hr,v);},
+            e=>{var hr=e.Text(out var v);return(hr,v);},e=>{var hr=e.Next(out var v);return(hr,v);});
+
+    private static VirtualBoxErrorInfo? ReadGuestErrorInfoV7_1_8((int Result,IntPtr Value) result) =>
+        ReadGuestErrorInfo<VirtualBox.Interop.V7_1_8.IVirtualBoxErrorInfo>(()=>result,
+            e=>{var hr=e.ResultCode(out var v);return(hr,v);},e=>{var hr=e.ResultDetail(out var v);return(hr,v);},
+            e=>{var hr=e.InterfaceID(out var v);return(hr,v);},e=>{var hr=e.Component(out var v);return(hr,v);},
+            e=>{var hr=e.Text(out var v);return(hr,v);},e=>{var hr=e.Next(out var v);return(hr,v);});
+
+    private static VirtualBoxErrorInfo? ReadGuestErrorInfoV7_2_24((int Result,IntPtr Value) result) =>
+        ReadGuestErrorInfo<VirtualBox.Interop.V7_2_24.IVirtualBoxErrorInfo>(()=>result,
+            e=>{var hr=e.ResultCode(out var v);return(hr,v);},e=>{var hr=e.ResultDetail(out var v);return(hr,v);},
+            e=>{var hr=e.InterfaceID(out var v);return(hr,v);},e=>{var hr=e.Component(out var v);return(hr,v);},
+            e=>{var hr=e.Text(out var v);return(hr,v);},e=>{var hr=e.Next(out var v);return(hr,v);});
+
     private static VirtualBoxGuestProcessEvent ReadGuestProcessEventPayload<TEvent,TProcessEvent,TRegisteredEvent,TStateChangedEvent,TInputNotifyEvent,TOutputEvent>(
         ComObjectLease<TEvent> eventLease,int eventType,
         Func<ComObjectLease<TEvent>,ComObjectLease<TProcessEvent>> queryProcessEvent,
@@ -2647,6 +2819,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
         Func<ComObjectLease<TEvent>,ComObjectLease<TStateChangedEvent>> queryStateChangedEvent,
         Func<TStateChangedEvent,(int Result,int Value)> getState,
         Func<TStateChangedEvent,(int Result,IntPtr Value)> getError,
+        Func<(int Result,IntPtr Value),VirtualBoxErrorInfo?> readErrorInfo,
         Func<ComObjectLease<TEvent>,ComObjectLease<TInputNotifyEvent>> queryInputNotifyEvent,
         Func<TInputNotifyEvent,(int Result,int Value)> getInputStatus,
         Func<TInputNotifyEvent,(int Result,uint Value)> getInputHandle,
@@ -2673,7 +2846,8 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 using(var stateEvent=queryStateChangedEvent(eventLease))
                 {
                     var status=ReadGuestValue(()=>getState(stateEvent.Value),"IGuestProcessStateChangedEvent.Status");
-                    var error=ReadGuestBStr(()=>getError(stateEvent.Value),"IGuestProcessStateChangedEvent.Error");
+                    var errorResult=getError(stateEvent.Value);
+                    var error=readErrorInfo(errorResult);
                     return new VirtualBoxGuestProcessEvent(type,processId:processId,status:status,error:error);
                 }
             case VirtualBoxGuestProcessEventType.OnGuestProcessInputNotify:
@@ -2703,7 +2877,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
         ReadGuestProcessEventPayload<VirtualBox.Interop.V6_1_4.IEvent,VirtualBox.Interop.V6_1_4.IGuestProcessEvent,VirtualBox.Interop.V6_1_4.IGuestProcessRegisteredEvent,VirtualBox.Interop.V6_1_4.IGuestProcessStateChangedEvent,VirtualBox.Interop.V6_1_4.IGuestProcessInputNotifyEvent,VirtualBox.Interop.V6_1_4.IGuestProcessOutputEvent>(eventLease,eventType,
             lease=>lease.QueryInterface<VirtualBox.Interop.V6_1_4.IGuestProcessEvent>(),e=>{var hr=e.PID(out var v);return(hr,v);},
             lease=>lease.QueryInterface<VirtualBox.Interop.V6_1_4.IGuestProcessRegisteredEvent>(),e=>{var hr=e.Registered(out var v);return(hr,v);},
-            lease=>lease.QueryInterface<VirtualBox.Interop.V6_1_4.IGuestProcessStateChangedEvent>(),e=>{var hr=e.Status(out var v);return(hr,(int)v);},e=>{var hr=e.Error(out var v);return(hr,v);},
+            lease=>lease.QueryInterface<VirtualBox.Interop.V6_1_4.IGuestProcessStateChangedEvent>(),e=>{var hr=e.Status(out var v);return(hr,(int)v);},e=>{var hr=e.Error(out var v);return(hr,v);},ReadGuestErrorInfoV6_1_4,
             lease=>lease.QueryInterface<VirtualBox.Interop.V6_1_4.IGuestProcessInputNotifyEvent>(),e=>{var hr=e.Status(out var v);return(hr,(int)v);},e=>{var hr=e.Handle(out var v);return(hr,v);},e=>{var hr=e.Processed(out var v);return(hr,v);},
             lease=>lease.QueryInterface<VirtualBox.Interop.V6_1_4.IGuestProcessOutputEvent>(),e=>{var hr=e.Handle(out var v);return(hr,v);},e=>{var hr=e.Processed(out var v);return(hr,v);},e=>{var hr=e.Data(out var v);return(hr,v);});
 
@@ -2711,7 +2885,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
         ReadGuestProcessEventPayload<VirtualBox.Interop.V7_0_6.IEvent,VirtualBox.Interop.V7_0_6.IGuestProcessEvent,VirtualBox.Interop.V7_0_6.IGuestProcessRegisteredEvent,VirtualBox.Interop.V7_0_6.IGuestProcessStateChangedEvent,VirtualBox.Interop.V7_0_6.IGuestProcessInputNotifyEvent,VirtualBox.Interop.V7_0_6.IGuestProcessOutputEvent>(eventLease,eventType,
             lease=>lease.QueryInterface<VirtualBox.Interop.V7_0_6.IGuestProcessEvent>(),e=>{var hr=e.PID(out var v);return(hr,v);},
             lease=>lease.QueryInterface<VirtualBox.Interop.V7_0_6.IGuestProcessRegisteredEvent>(),e=>{var hr=e.Registered(out var v);return(hr,v);},
-            lease=>lease.QueryInterface<VirtualBox.Interop.V7_0_6.IGuestProcessStateChangedEvent>(),e=>{var hr=e.Status(out var v);return(hr,(int)v);},e=>{var hr=e.Error(out var v);return(hr,v);},
+            lease=>lease.QueryInterface<VirtualBox.Interop.V7_0_6.IGuestProcessStateChangedEvent>(),e=>{var hr=e.Status(out var v);return(hr,(int)v);},e=>{var hr=e.Error(out var v);return(hr,v);},ReadGuestErrorInfoV7_0_6,
             lease=>lease.QueryInterface<VirtualBox.Interop.V7_0_6.IGuestProcessInputNotifyEvent>(),e=>{var hr=e.Status(out var v);return(hr,(int)v);},e=>{var hr=e.Handle(out var v);return(hr,v);},e=>{var hr=e.Processed(out var v);return(hr,v);},
             lease=>lease.QueryInterface<VirtualBox.Interop.V7_0_6.IGuestProcessOutputEvent>(),e=>{var hr=e.Handle(out var v);return(hr,v);},e=>{var hr=e.Processed(out var v);return(hr,v);},e=>{var hr=e.Data(out var v);return(hr,v);});
 
@@ -2719,7 +2893,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
         ReadGuestProcessEventPayload<VirtualBox.Interop.V7_1_8.IEvent,VirtualBox.Interop.V7_1_8.IGuestProcessEvent,VirtualBox.Interop.V7_1_8.IGuestProcessRegisteredEvent,VirtualBox.Interop.V7_1_8.IGuestProcessStateChangedEvent,VirtualBox.Interop.V7_1_8.IGuestProcessInputNotifyEvent,VirtualBox.Interop.V7_1_8.IGuestProcessOutputEvent>(eventLease,eventType,
             lease=>lease.QueryInterface<VirtualBox.Interop.V7_1_8.IGuestProcessEvent>(),e=>{var hr=e.PID(out var v);return(hr,v);},
             lease=>lease.QueryInterface<VirtualBox.Interop.V7_1_8.IGuestProcessRegisteredEvent>(),e=>{var hr=e.Registered(out var v);return(hr,v);},
-            lease=>lease.QueryInterface<VirtualBox.Interop.V7_1_8.IGuestProcessStateChangedEvent>(),e=>{var hr=e.Status(out var v);return(hr,(int)v);},e=>{var hr=e.Error(out var v);return(hr,v);},
+            lease=>lease.QueryInterface<VirtualBox.Interop.V7_1_8.IGuestProcessStateChangedEvent>(),e=>{var hr=e.Status(out var v);return(hr,(int)v);},e=>{var hr=e.Error(out var v);return(hr,v);},ReadGuestErrorInfoV7_1_8,
             lease=>lease.QueryInterface<VirtualBox.Interop.V7_1_8.IGuestProcessInputNotifyEvent>(),e=>{var hr=e.Status(out var v);return(hr,(int)v);},e=>{var hr=e.Handle(out var v);return(hr,v);},e=>{var hr=e.Processed(out var v);return(hr,v);},
             lease=>lease.QueryInterface<VirtualBox.Interop.V7_1_8.IGuestProcessOutputEvent>(),e=>{var hr=e.Handle(out var v);return(hr,v);},e=>{var hr=e.Processed(out var v);return(hr,v);},e=>{var hr=e.Data(out var v);return(hr,v);});
 
@@ -2727,7 +2901,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
         ReadGuestProcessEventPayload<VirtualBox.Interop.V7_2_24.IEvent,VirtualBox.Interop.V7_2_24.IGuestProcessEvent,VirtualBox.Interop.V7_2_24.IGuestProcessRegisteredEvent,VirtualBox.Interop.V7_2_24.IGuestProcessStateChangedEvent,VirtualBox.Interop.V7_2_24.IGuestProcessInputNotifyEvent,VirtualBox.Interop.V7_2_24.IGuestProcessOutputEvent>(eventLease,eventType,
             lease=>lease.QueryInterface<VirtualBox.Interop.V7_2_24.IGuestProcessEvent>(),e=>{var hr=e.PID(out var v);return(hr,v);},
             lease=>lease.QueryInterface<VirtualBox.Interop.V7_2_24.IGuestProcessRegisteredEvent>(),e=>{var hr=e.Registered(out var v);return(hr,v);},
-            lease=>lease.QueryInterface<VirtualBox.Interop.V7_2_24.IGuestProcessStateChangedEvent>(),e=>{var hr=e.Status(out var v);return(hr,(int)v);},e=>{var hr=e.Error(out var v);return(hr,v);},
+            lease=>lease.QueryInterface<VirtualBox.Interop.V7_2_24.IGuestProcessStateChangedEvent>(),e=>{var hr=e.Status(out var v);return(hr,(int)v);},e=>{var hr=e.Error(out var v);return(hr,v);},ReadGuestErrorInfoV7_2_24,
             lease=>lease.QueryInterface<VirtualBox.Interop.V7_2_24.IGuestProcessInputNotifyEvent>(),e=>{var hr=e.Status(out var v);return(hr,(int)v);},e=>{var hr=e.Handle(out var v);return(hr,v);},e=>{var hr=e.Processed(out var v);return(hr,v);},
             lease=>lease.QueryInterface<VirtualBox.Interop.V7_2_24.IGuestProcessOutputEvent>(),e=>{var hr=e.Handle(out var v);return(hr,v);},e=>{var hr=e.Processed(out var v);return(hr,v);},e=>{var hr=e.Data(out var v);return(hr,v);});
 
