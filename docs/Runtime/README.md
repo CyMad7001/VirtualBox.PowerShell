@@ -20,6 +20,7 @@ This directory documents the version-neutral managed runtime and its PowerShell 
 
 - [Global and machine extra data](ExtraData.md)
 - [Host system and processor capabilities](Host-SystemProperties.md)
+- [Host update-agent events](Host-Update-Agent-Events.md) (VirtualBox 7.0+)
 
 ## Other runtime areas
 

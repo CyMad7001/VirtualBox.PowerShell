@@ -268,7 +268,10 @@
         'Copy-VBoxGuestFile',
         'Copy-VBoxGuestDirectory',
     'Copy-VBoxGuestDirectoryFromGuest',
-    'Copy-VBoxGuestDirectoryToGuest'
+    'Copy-VBoxGuestDirectoryToGuest',
+    'Register-VBoxHostUpdateAgentEvent',
+    'Wait-VBoxHostUpdateAgentEvent',
+    'Unregister-VBoxHostUpdateAgentEvent'
     )
     CmdletsToExport = @()
     VariablesToExport = @()
