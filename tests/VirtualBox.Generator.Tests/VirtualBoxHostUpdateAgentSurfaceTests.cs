@@ -82,6 +82,8 @@ public sealed class VirtualBoxHostUpdateAgentSurfaceTests
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => VirtualBoxHostUpdateAgentExtensions.SetHostUpdateAgentChannel(null!, VirtualBoxHostUpdateAgentKind.Host, (VirtualBoxUpdateChannel)999));
         Assert.Throws<ArgumentNullException>(() => VirtualBoxHostUpdateAgentExtensions.SetHostUpdateAgentRepositoryUrl(null!, VirtualBoxHostUpdateAgentKind.Host, null!));
+        Assert.Throws<ArgumentException>(() => VirtualBoxHostUpdateAgentExtensions.SetHostUpdateAgentRepositoryUrl(null!, VirtualBoxHostUpdateAgentKind.Host, "http://example.test/repository"));
+        Assert.Throws<ArgumentException>(() => VirtualBoxHostUpdateAgentExtensions.SetHostUpdateAgentRepositoryUrl(null!, VirtualBoxHostUpdateAgentKind.Host, "not-a-url"));
         foreach (var name in new[] { "SetHostUpdateAgentEnabled", "SetHostUpdateAgentCheckFrequency", "SetHostUpdateAgentChannel", "SetHostUpdateAgentRepositoryUrl" })
         {
             var method = typeof(VirtualBoxHostUpdateAgentExtensions).GetMethods().Single(candidate => candidate.Name == name);

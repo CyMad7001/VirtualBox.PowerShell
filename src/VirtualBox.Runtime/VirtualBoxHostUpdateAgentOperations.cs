@@ -92,7 +92,7 @@ public static partial class VirtualBoxHostUpdateAgentExtensions
             agent => { HResult.ThrowIfFailed(agent.Enabled(enabled ? 1 : 0), "IUpdateAgent.Enabled"); return true; },
             agent => { HResult.ThrowIfFailed(agent.Enabled(enabled ? 1 : 0), "IUpdateAgent.Enabled"); return true; });
 
-    /// <summary>Sets the selected update agent's check frequency in days.</summary>
+    /// <summary>Sets the selected update agent's check frequency in seconds.</summary>
     public static void SetHostUpdateAgentCheckFrequency(this VirtualBoxConnection connection, VirtualBoxHostUpdateAgentKind kind, uint checkFrequency)
         => _ = WithHostAgent(connection, kind,
             agent => { HResult.ThrowIfFailed(agent.CheckFrequency(checkFrequency), "IUpdateAgent.CheckFrequency"); return true; },
@@ -113,6 +113,8 @@ public static partial class VirtualBoxHostUpdateAgentExtensions
     public static void SetHostUpdateAgentRepositoryUrl(this VirtualBoxConnection connection, VirtualBoxHostUpdateAgentKind kind, string repositoryUrl)
     {
         if (repositoryUrl is null) throw new ArgumentNullException(nameof(repositoryUrl));
+        if (!Uri.TryCreate(repositoryUrl, UriKind.Absolute, out var parsedRepositoryUrl) || !string.Equals(parsedRepositoryUrl.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("The update repository URL must be an absolute HTTPS URL.", nameof(repositoryUrl));
         var pointer = Marshal.StringToBSTR(repositoryUrl);
         try
         {

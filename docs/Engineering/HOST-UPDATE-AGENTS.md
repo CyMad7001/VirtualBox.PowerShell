@@ -43,7 +43,7 @@ Invoke-VBoxHostUpdateAgentOperation -Kind Host -Operation Rollback
 
 ```powershell
 Set-VBoxHostUpdateAgent -Kind Host -Enabled $true
-Set-VBoxHostUpdateAgent -Kind Host -CheckFrequency 7
+Set-VBoxHostUpdateAgent -Kind Host -CheckFrequency 604800
 Set-VBoxHostUpdateAgent -Kind Host -Channel Stable
 Set-VBoxHostUpdateAgent -Kind Host -RepositoryUrl 'https://download.virtualbox.org/virtualbox'
 
@@ -51,4 +51,4 @@ Set-VBoxHostUpdateAgent -Kind Host -RepositoryUrl 'https://download.virtualbox.o
 Set-VBoxHostUpdateAgent -Kind Host -Enabled $false -WhatIf
 ```
 
-`CheckFrequency` is expressed in days. `Channel` accepts the managed `VirtualBoxUpdateChannel` values (`Invalid`, `Stable`, `All`, `WithBetas` and `WithTesting`). The cmdlet sets only the selected property; it does not start a check, download or install operation.
+`CheckFrequency` is expressed in seconds (for example, `604800` is seven days). Repository URLs must be absolute HTTPS URLs. `Channel` accepts the managed `VirtualBoxUpdateChannel` values (`Invalid`, `Stable`, `All`, `WithBetas` and `WithTesting`). The cmdlet sets only the selected property; it does not start a check, download or install operation.
