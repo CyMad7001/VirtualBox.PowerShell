@@ -123,6 +123,7 @@
         'Get-VBoxHost',
         'Get-VBoxSystemProperties',
         'Get-VBoxHostInfo',
+        'Get-VBoxHostAudioDeviceProperty',
         'Get-VBoxHostProcessorSpeed',
         'Get-VBoxHostProcessorDescription',
         'Test-VBoxHostProcessorFeature',

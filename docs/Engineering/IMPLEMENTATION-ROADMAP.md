@@ -13,12 +13,12 @@ This is the durable, rolling checkpoint for implementation work on `feature/v0.1
 - Preserve .NET Standard 2.0/.NET 8 and Windows PowerShell 5.1/PowerShell 7+ compatibility.
 - **PowerShell export invariant:** manifest `FunctionsToExport`, root-module `Export-ModuleMember -Function`, command implementations and export-contract tests must be consistent and unique. Audit exact set equality and duplicate names before every module commit. Never weaken export-contract tests to resolve a mismatch.
 
-## Current checkpoint (verified 2026-12-29 UTC)
+## Current checkpoint (verified 2026-12-30 UTC)
 
 - Branch: `feature/v0.1`.
-- HEAD before the next IHost device/USB source commit: `c3faa7c6e72ff947cf15f0a5762691b6fba496c7` (`feat(runtime): snapshot host DVD and floppy drives`).
-- Latest CI: [run 52652495854](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/52652495854), attempt 1, completed successfully for `c3faa7c6e72ff947cf15f0a5762691b6fba496c7`. Ubuntu and Windows build/test jobs, Windows PowerShell 5.1 smoke testing, upstream XIDL validation, official multi-version COM TLB reconciliation and the separate live VirtualBox runtime integration job all passed.
-- Latest recorded PowerShell export audit: 247 unique manifest exports and 247 unique root-module exports, exact set equality. Repeat the audit after any command-surface change.
+- Verified branch HEAD at resume: `5ffc3d292b4334b6a233f59a70ee4a0aef1aa605` (`feat(runtime): add USB device source management`).
+- Latest CI: [run 52710023552](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/52710023552), attempt 1, completed successfully for exact HEAD `5ffc3d292b4334b6a233f59a70ee4a0aef1aa605`. Ubuntu build/test, Windows build/test (including PowerShell 5.1 smoke and multi-release TLB reconciliation) and live VirtualBox runtime integration all passed. The Linux-only skipped Windows steps are expected platform conditions; the Windows and dedicated live jobs completed successfully.
+- The 249-export audit recorded before `5ffc3d2` is now superseded by the new audio-property cmdlet slice; rerun exact uniqueness and set-equality checks before committing that slice.
 - Recent completed vertical slices: guest-process event subscriptions and PowerShell cmdlets; guest-directory event subscriptions and cmdlets; guest process enumeration and guest session file/directory collection snapshots; guest file/directory handles, process streams/status/creation flags/environment; guest-to-guest copy/move; host-only network lifecycle/configuration. See `docs/Engineering/COVERAGE-LEDGER.md` and Git history for evidence.
 - Completed slice: typed guest-process event payloads are committed in `5a0aa7e` and compiler-fixed in `d98685e`. All four release bridges expose immutable PID/registration/state/input/output payloads; the corrected CI run passed all three jobs, including live runtime integration. Active correction/slice: official XIDL tags v6.1.4, v7.0.6, v7.1.8 and v7.2.24 confirm process/directory state-change `Error` is an `IVirtualBoxErrorInfo` interface, not BSTR. The 7.1.8/7.2.24 `IGuestDirectoryReadEvent.Groups` member is a single `wstring`, not a SAFEARRAY (upstream XIDL has a TODO for future array support); `IGuestProcessInputNotifyEvent` is declared but marked not implemented. Process, directory and guest-session event payloads are committed and CI-verified through `0ce6163`; the next workstream is the remaining Main API coverage audit, starting with the explicit gaps below.
 - No dedicated rolling execution checkpoint existed before this file. Existing `COMPLETION-CHECKLIST.md`, `COVERAGE-LEDGER.md` and `PLAYBOOK.md` remain in place.
@@ -57,16 +57,21 @@ This is the durable, rolling checkpoint for implementation work on `feature/v0.1
 2. Commit `e0fc5fa` adds immutable `VirtualBoxHostVideoInputDevice` snapshots and release-specific SAFEARRAY readers. Each interface element is read through its matching release interface, its BSTR values are copied, and its RCW is released; no COM pointers are retained.
 3. ABI/IID, immutable model and live COM tests passed [CI run 52653874334](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/52653874334): Ubuntu build/test, Windows build/test (including PowerShell 5.1 smoke and multi-version TLB reconciliation), and live VirtualBox runtime integration all succeeded.
 
-### 6. Next active slice: host audio device inventory
+### 6. Host audio and physical drive inventories; USB source management (verified)
 
-1. Official upstream XIDL v6.1.4 does not define `IHost.AudioDevices` or `IHostAudioDevice`; v7.0.6, v7.1.8 and v7.2.24 expose `IHost.AudioDevices` as SAFEARRAY(IHostAudioDevice). The device IID is `cfde1265-3140-4048-a81f-a1e280dfbd75` in all three releases.
-2. The common device ABI contains BSTR UUID/name, `AudioDeviceType`, `AudioDirection`, three BOOL properties (`DefaultIn`, `DefaultOut`, `IsHotPlug`) and `AudioDeviceState`. All enum numeric values are identical across 7.x. The managed snapshot preserves the official `BuiltLin` spelling and raw values.
-3. The implementation adds immutable `VirtualBoxHostAudioDevice` snapshots. `VirtualBoxHost.AudioDevices` is null on 6.1 (member absent) and a non-null immutable list on 7.x (possibly empty); each SAFEARRAY element is read with the exact release-specific interface and deterministically released. The per-device `getProperty` method remains a separate live-query gap.
-4. ABI/IID/enum, model immutability/version-gating and live integration tests are prepared. The live 7.2.24 server returns `E_NOTIMPL` for `AudioDevices`; the first guard was mistakenly applied only to `HostDrives`, and the live test exposed it. The audio reader now has the same narrow E_NOTIMPL-to-null handling; all other COM failures still propagate. Verification is pending in the next CI run.
-5. `IHost.HostDrives`/`IHostDrive`/`IHostDrivePartition` snapshots are implemented for 7.x only: all drive/partition members and all 152 `PartitionType` values are mapped to immutable snapshots. CI run 52709009306 passed both platform build/test jobs and multi-version TLB reconciliation, but its live integration exposed the missing audio guard; rerun with the corrected guard is pending.
-6. The next API slice is USB source operations: `IHost.addUSBDeviceSource`/`removeUSBDeviceSource` are present in all four releases, with no `IHostUSBDeviceSource` interface. Connection methods, BSTR/SAFEARRAY marshalling, PowerShell `ShouldProcess` commands, ABI/export tests and docs are prepared locally; commit and CI verification are pending. Continue remaining `IHost`/`ISystemProperties` members and the wider Main API coverage matrix.
+1. `IHost.AudioDevices` is absent from 6.1.4 and exposed in 7.0.6/7.1.8/7.2.24 as SAFEARRAY(IHostAudioDevice), IID `cfde1265-3140-4048-a81f-a1e280dfbd75`. Immutable snapshots preserve all common audio fields and the official `BuiltLin` enum spelling. `E_NOTIMPL` from a server is mapped to unavailable (`null`) only for that optional inventory; other HRESULTs propagate.
+2. `IHost.HostDrives` and `IHostDrive`/`IHostDrivePartition` snapshots are implemented for 7.x only, including all drive/partition fields and 152 `PartitionType` values. Interface references and nested SAFEARRAY values are deterministically released.
+3. USB source add/remove uses `IHost.addUSBDeviceSource`/`removeUSBDeviceSource` in all four supported releases. The property-name/value SAFEARRAY(BSTR) arguments are marshalled and disposed, and PowerShell commands use `ShouldProcess`. The XIDL has no `IHostUSBDeviceSource` interface or source enumeration property.
+4. [CI run 52710023552](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/52710023552) passed all three jobs on `5ffc3d292b4334b6a233f59a70ee4a0aef1aa605`, including Windows multi-version TLB reconciliation and live VirtualBox runtime integration.
 
-### 6. Systematically close remaining Main API coverage gaps
+### 7. Next active slice: host audio device backend property query
+
+1. The generated 7.0.6, 7.1.8 and 7.2.24 `IHostAudioDevice` interfaces share IID `cfde1265-3140-4048-a81f-a1e280dfbd75` and expose `GetProperty(BSTR key, BSTR* value)`; 6.1.4 has no `IHostAudioDevice` interface.
+2. The current slice adds `VirtualBoxConnection.GetHostAudioDeviceProperty(deviceId, key)`, resolves the live device by UUID, passes backend-specific keys unchanged, copies the returned BSTR and releases every COM interface, BSTR and SAFEARRAY deterministically. Missing IDs and invalid inputs have explicit behavior; 6.1 fails explicitly as unsupported.
+3. `Get-VBoxHostAudioDeviceProperty` exposes the read-only operation. ABI, managed-signature, validation and PowerShell export-contract tests and runtime documentation are added. Commit and CI verification are pending.
+4. After this slice, continue the remaining IHost/ISystemProperties member audit, including release differences and evidence-backed dispositions; do not treat generated reserved slots as callable API members.
+
+### 8. Systematically close remaining Main API coverage gaps
 
 - Use the pinned XIDL and generated COM inventories as the member-level denominator, not the catalog alone.
 - For each interface/member, record release applicability, ABI evidence, managed exposure, PowerShell exposure (where appropriate), tests and disposition.
@@ -74,13 +79,13 @@ This is the durable, rolling checkpoint for implementation work on `feature/v0.1
 - For each vertical slice: contract -> release adapters -> ABI tests -> runtime/COM tests -> PowerShell surface -> docs -> ledger.
 - Explicitly mark intentionally unsupported, upstream-unimplemented, release-absent and evidence-blocked members.
 
-### 4. Harden generated interop and runtime ownership
+### 9. Harden generated interop and runtime ownership
 
 - Continue adversarial review of vtable layouts, HRESULT signatures, BSTR/SAFEARRAY/VARIANT/native memory, borrowed versus owned interfaces, lock tokens, progress objects and failure cleanup.
 - Keep generated declarations reproducible; change generator/evidence inputs rather than hand-editing generated output.
 - Verify every release profile and avoid ambiguous RCW type matching.
 
-### 5. Complete PowerShell, packaging and release acceptance
+### 10. Complete PowerShell, packaging and release acceptance
 
 - Keep public cmdlets aligned with managed capabilities and PowerShell 5.1/7 behavior. Mutations use `ShouldProcess`; parameter binding, validation, output types, help and examples are tested.
 - Before each module commit, audit duplicate command declarations, manifest exports, module exports and test expectations for exact unique set equality.

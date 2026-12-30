@@ -249,6 +249,15 @@ public sealed class VirtualBoxHostSystemPropertiesContractTests
             AssertOutParameter(release, "DefaultOut", typeof(int));
             AssertOutParameter(release, "IsHotPlug", typeof(int));
             AssertOutParameter(release, "State", release.Assembly.GetType(release.Namespace + ".AudioDeviceState", throwOnError: true)!);
+            var propertyMethod = release.GetMethod("GetProperty");
+            Assert.NotNull(propertyMethod);
+            Assert.Equal(typeof(int), propertyMethod!.ReturnType);
+            var propertyParameters = propertyMethod.GetParameters();
+            Assert.Equal(2, propertyParameters.Length);
+            Assert.Equal(typeof(IntPtr), propertyParameters[0].ParameterType);
+            Assert.True((propertyParameters[0].Attributes & ParameterAttributes.In) != 0);
+            Assert.Equal(typeof(IntPtr).MakeByRefType(), propertyParameters[1].ParameterType);
+            Assert.True(propertyParameters[1].IsOut);
 
             var deviceType = release.Assembly.GetType(release.Namespace + ".AudioDeviceType", throwOnError: true)!;
             var direction = release.Assembly.GetType(release.Namespace + ".AudioDirection", throwOnError: true)!;

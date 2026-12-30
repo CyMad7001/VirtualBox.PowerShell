@@ -68,3 +68,15 @@ VirtualBox 6.1.4 does not define `IHost.AudioDevices` or `IHostAudioDevice`. `Au
 `VirtualBoxHost.HostDrives` exposes immutable snapshots of physical host drives and their partitions when the connected VirtualBox server implements `IHost.HostDrives`. The member is absent in 6.1.4 and is present in the 7.x type libraries. A server-side `E_NOTIMPL` is also represented as `null`; other COM failures still propagate. An empty non-null list means the server supports the member but reports no drives.
 
 Each `VirtualBoxHostPhysicalDrive` snapshot copies `DrivePath`, `PartitioningType` (MBR/GPT), `Uuid`, `SectorSize`, `Size`, `Model` and a read-only partition list. Each `VirtualBoxHostDrivePartition` copies all fifteen fields from `IHostDrivePartition`, including offsets/sizes, active flag, raw MBR type, CHS coordinates, type UUID, UUID and name. The 152 `PartitionType` constants are generated from the pinned upstream XIDL and their names/numeric values are identical in 7.0.6, 7.1.8 and 7.2.24. Both outer drive and nested partition SAFEARRAY RCWs are released deterministically; snapshots retain no COM references.
+
+## Host audio device backend properties
+
+On VirtualBox 7.0 and later, `VirtualBoxConnection.GetHostAudioDeviceProperty(deviceId, key)` calls `IHost.AudioDevices` and then `IHostAudioDevice.GetProperty` for the matching device UUID. The key is backend-specific: this API deliberately does not invent or normalize property names. The returned value is copied from its owned BSTR, and all device interface references and temporary BSTR/SAFEARRAY resources are released before returning. A missing device raises `KeyNotFoundException`; invalid IDs and keys are rejected before COM access. VirtualBox 6.1 does not expose `IHost.AudioDevices` or `IHostAudioDevice`, so the method throws `NotSupportedException` on that release.
+
+PowerShell exposes the query as a read-only command:
+
+```powershell
+Get-VBoxHostAudioDeviceProperty -DeviceId $device.Id -Key 'backend-specific-key'
+```
+
+The property key must be supported by the active host audio backend. The SDK passes it through unchanged and preserves the COM HRESULT if the backend rejects it.

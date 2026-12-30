@@ -570,6 +570,79 @@ public sealed class VirtualBoxConnection : IDisposable
         HResult.ThrowIfFailed(remove(idBstr.DangerousGetHandle()), "IHost.RemoveUSBDeviceSource");
     }
 
+    /// <summary>Gets a backend-specific property value for a host audio device.</summary>
+    /// <param name="deviceId">The UUID of the host audio device.</param>
+    /// <param name="key">The backend-specific property key.</param>
+    /// <returns>The property value returned by the host audio backend.</returns>
+    /// <exception cref="NotSupportedException">The connected VirtualBox release does not expose host audio devices.</exception>
+    /// <exception cref="KeyNotFoundException">No host audio device with the supplied ID exists.</exception>
+    public string GetHostAudioDeviceProperty(string deviceId, string key)
+    {
+        if (string.IsNullOrWhiteSpace(deviceId)) throw new ArgumentException("A host audio device ID is required.", nameof(deviceId));
+        if (string.IsNullOrWhiteSpace(key)) throw new ArgumentException("A host audio device property key is required.", nameof(key));
+
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V7_0_6":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_0_6.IHost>())
+                    return ReadHostAudioDeviceProperty(host.Value,
+                        (VirtualBox.Interop.V7_0_6.IHost value, out IntPtr result) => value.AudioDevices(out result),
+                        (VirtualBox.Interop.V7_0_6.IHostAudioDevice value, out IntPtr result) => value.Id(out result),
+                        (VirtualBox.Interop.V7_0_6.IHostAudioDevice value, IntPtr propertyKey, out IntPtr result) => value.GetProperty(propertyKey, out result),
+                        deviceId, key);
+            case "VirtualBox.Interop.V7_1_8":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_1_8.IHost>())
+                    return ReadHostAudioDeviceProperty(host.Value,
+                        (VirtualBox.Interop.V7_1_8.IHost value, out IntPtr result) => value.AudioDevices(out result),
+                        (VirtualBox.Interop.V7_1_8.IHostAudioDevice value, out IntPtr result) => value.Id(out result),
+                        (VirtualBox.Interop.V7_1_8.IHostAudioDevice value, IntPtr propertyKey, out IntPtr result) => value.GetProperty(propertyKey, out result),
+                        deviceId, key);
+            case "VirtualBox.Interop.V7_2_24":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_2_24.IHost>())
+                    return ReadHostAudioDeviceProperty(host.Value,
+                        (VirtualBox.Interop.V7_2_24.IHost value, out IntPtr result) => value.AudioDevices(out result),
+                        (VirtualBox.Interop.V7_2_24.IHostAudioDevice value, out IntPtr result) => value.Id(out result),
+                        (VirtualBox.Interop.V7_2_24.IHostAudioDevice value, IntPtr propertyKey, out IntPtr result) => value.GetProperty(propertyKey, out result),
+                        deviceId, key);
+            default:
+                throw new NotSupportedException("Host audio device properties are not supported by VirtualBox 6.1; IHost.AudioDevices and IHostAudioDevice.GetProperty were introduced in 7.0.");
+        }
+    }
+
+    private delegate int HostAudioDeviceArrayGetter<THost>(THost host, out IntPtr result);
+    private delegate int HostAudioDeviceIdGetter<TDevice>(TDevice device, out IntPtr result);
+    private delegate int HostAudioDevicePropertyGetter<TDevice>(TDevice device, IntPtr key, out IntPtr result);
+
+    private static string ReadHostAudioDeviceProperty<THost, TDevice>(THost host,
+        HostAudioDeviceArrayGetter<THost> getDevices, HostAudioDeviceIdGetter<TDevice> getId,
+        HostAudioDevicePropertyGetter<TDevice> getProperty, string deviceId, string key)
+    {
+        var arrayResult = getDevices(host, out var arrayPointer);
+        using var array = ComSafeArrayHandle.FromOwned(arrayPointer);
+        HResult.ThrowIfFailed(arrayResult, "IHost.AudioDevices");
+        using var propertyKey = BStrHandle.Allocate(key);
+        var devices = ComSafeArrayMarshaller.ReadInterfaceArray<TDevice>(array);
+        try
+        {
+            foreach (var device in devices)
+            {
+                var idResult = getId(device, out var idPointer);
+                var id = ReadOwnedHostBstr(idResult, idPointer, "IHostAudioDevice.Id");
+                if (!string.Equals(id, deviceId, StringComparison.Ordinal)) continue;
+
+                var propertyResult = getProperty(device, propertyKey.DangerousGetHandle(), out var valuePointer);
+                return ReadOwnedHostBstr(propertyResult, valuePointer, "IHostAudioDevice.GetProperty");
+            }
+
+            throw new KeyNotFoundException($"Host audio device '{deviceId}' was not found.");
+        }
+        finally
+        {
+            foreach (var device in devices)
+                ComObjectMarshaller.Release(device);
+        }
+    }
+
     /// <summary>Gets a release-neutral snapshot of host hardware and operating-system information.</summary>
     public VirtualBoxHost GetHostInfo() => Adapter.GetHost();
 

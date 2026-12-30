@@ -216,6 +216,22 @@ public sealed class VirtualBoxConnectionTests
     }
 
     [Fact]
+    public void HostAudioDevicePropertyQueryExposesAReleaseNeutralManagedSignature()
+    {
+        AssertTypedMethod(nameof(VirtualBoxConnection.GetHostAudioDeviceProperty), typeof(string), typeof(string), typeof(string));
+    }
+
+    [Fact]
+    public void HostAudioDevicePropertyQueryRejectsMissingArgumentsBeforeComAccess()
+    {
+        var connection = (VirtualBoxConnection)RuntimeHelpers.GetUninitializedObject(typeof(VirtualBoxConnection));
+        Assert.Throws<ArgumentException>(() => connection.GetHostAudioDeviceProperty(null!, "backend-key"));
+        Assert.Throws<ArgumentException>(() => connection.GetHostAudioDeviceProperty("audio-device-id", null!));
+        Assert.Throws<ArgumentException>(() => connection.GetHostAudioDeviceProperty(" ", "backend-key"));
+        Assert.Throws<ArgumentException>(() => connection.GetHostAudioDeviceProperty("audio-device-id", " "));
+    }
+
+    [Fact]
     public void HostProcessorFeatureQueryRejectsUnknownValuesBeforeComAccess()
     {
         var connection = (VirtualBoxConnection)RuntimeHelpers.GetUninitializedObject(typeof(VirtualBoxConnection));
