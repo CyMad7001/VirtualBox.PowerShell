@@ -1071,8 +1071,8 @@ public sealed class VirtualBoxConnection : IDisposable
     /// <summary>Finds all host network interfaces of the specified medium type.</summary>
     public IReadOnlyList<VirtualBoxHostNetworkInterface> FindHostNetworkInterfacesOfType(VirtualBoxHostNetworkInterfaceType interfaceType)
     {
-        if (!Enum.IsDefined(typeof(VirtualBoxHostNetworkInterfaceType), interfaceType))
-            throw new ArgumentOutOfRangeException(nameof(interfaceType), interfaceType, "The host network interface type is not defined.");
+        if (interfaceType != VirtualBoxHostNetworkInterfaceType.Bridged && interfaceType != VirtualBoxHostNetworkInterfaceType.HostOnly)
+            throw new ArgumentOutOfRangeException(nameof(interfaceType), interfaceType, "Only the cross-release Bridged and HostOnly interface types are supported.");
         switch (_profile.InteropNamespace)
         {
             case "VirtualBox.Interop.V6_1_4":

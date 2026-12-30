@@ -248,6 +248,7 @@ public sealed class VirtualBoxConnectionTests
         Assert.Throws<ArgumentException>(() => connection.FindHostNetworkInterfaceByName(" "));
         Assert.Throws<ArgumentException>(() => connection.FindHostNetworkInterfaceById(null!));
         Assert.Throws<ArgumentException>(() => connection.FindHostNetworkInterfaceById(" "));
+        Assert.Throws<ArgumentOutOfRangeException>(() => connection.FindHostNetworkInterfacesOfType(VirtualBoxHostNetworkInterfaceType.Invalid));
         Assert.Throws<ArgumentOutOfRangeException>(() => connection.FindHostNetworkInterfacesOfType((VirtualBoxHostNetworkInterfaceType)99));
     }
 

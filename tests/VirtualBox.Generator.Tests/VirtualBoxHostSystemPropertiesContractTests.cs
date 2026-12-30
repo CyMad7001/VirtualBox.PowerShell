@@ -358,7 +358,7 @@ public sealed class VirtualBoxHostSystemPropertiesContractTests
             Assert.Equal(typeof(IntPtr).MakeByRefType(), typedParameters[1].ParameterType);
             Assert.True(typedParameters[1].IsOut);
             var comEnum = release.Assembly.GetType(release.Namespace + ".HostNetworkInterfaceType", throwOnError: true)!;
-            foreach (var value in new[] { VirtualBoxHostNetworkInterfaceType.Invalid, VirtualBoxHostNetworkInterfaceType.Bridged, VirtualBoxHostNetworkInterfaceType.HostOnly })
+            foreach (var value in new[] { VirtualBoxHostNetworkInterfaceType.Bridged, VirtualBoxHostNetworkInterfaceType.HostOnly })
                 Assert.Equal((int)value, Convert.ToInt32(Enum.Parse(comEnum, value.ToString())));
         }
     }

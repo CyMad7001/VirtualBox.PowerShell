@@ -105,7 +105,7 @@ A host may report no DVD or floppy drives. Check the corresponding snapshot coll
 
 `VirtualBoxConnection.FindHostNetworkInterfaceByName(name)`, `FindHostNetworkInterfaceById(id)` and `FindHostNetworkInterfacesOfType(type)` call the corresponding `IHost` finder methods in all four supported releases. The single-item methods read the returned interface ID and map it to the existing immutable host network-interface snapshot. The type finder reads IDs from its returned SAFEARRAY and maps them to the same snapshot collection. All temporary COM interface references, SAFEARRAYs and input/output BSTRs are released deterministically; no live COM interface is retained by the returned model.
 
-The single-item methods return `null` if the interface is removed between the COM lookup and snapshot read. COM failures are otherwise propagated. The type finder returns an immutable empty list when there are no matching interfaces. `VirtualBoxHostNetworkInterfaceType` accepts only defined enum values.
+The single-item methods return `null` if the interface is removed between the COM lookup and snapshot read. COM failures are otherwise propagated. The type finder returns an immutable empty list when there are no matching interfaces. `VirtualBoxHostNetworkInterfaceType` accepts only `Bridged` and `HostOnly`, the values common to all supported releases; the managed `Invalid` sentinel and unknown values are rejected before COM access.
 
 ```powershell
 Find-VBoxHostNetworkInterfaceByName -Name 'vboxnet0'
