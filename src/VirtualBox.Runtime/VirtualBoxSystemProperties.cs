@@ -13,7 +13,7 @@ public sealed class VirtualBoxSystemProperties
         string vrdeAuthLibrary, string webServiceAuthLibrary, string defaultVrdeExtPack,
         string autostartDatabasePath, string defaultAdditionsIso, string defaultFrontend, string proxyUrl,
         string defaultAudioDriver, string proxyMode, string? defaultCryptoExtPack, string? languageId,
-        IReadOnlyList<string> supportedClipboardModes, IReadOnlyList<string> supportedDnDModes, IReadOnlyList<string>? supportedPlatformArchitectures, IReadOnlyList<string> supportedPointingHIDTypes, IReadOnlyList<string> supportedKeyboardHIDTypes, IReadOnlyList<string> supportedVFSTypes, IReadOnlyList<string> supportedImportOptions, IReadOnlyList<string> supportedExportOptions, IReadOnlyList<string> supportedRecordingAudioCodecs, IReadOnlyList<string> supportedRecordingVideoCodecs, IReadOnlyList<string>? supportedRecordingFeatures, IReadOnlyList<string>? supportedGraphicsFeatures, IReadOnlyList<string> supportedParavirtProviders, IReadOnlyList<string> supportedNetworkAdapterTypes, IReadOnlyList<string> supportedNetworkAttachmentTypes)
+        IReadOnlyList<string> supportedClipboardModes, IReadOnlyList<string> supportedDnDModes, IReadOnlyList<string>? supportedPlatformArchitectures, IReadOnlyList<string> supportedPointingHIDTypes, IReadOnlyList<string> supportedKeyboardHIDTypes, IReadOnlyList<string> supportedVFSTypes, IReadOnlyList<string> supportedImportOptions, IReadOnlyList<string> supportedExportOptions, IReadOnlyList<string> supportedRecordingAudioCodecs, IReadOnlyList<string> supportedRecordingVideoCodecs, IReadOnlyList<string>? supportedRecordingFeatures, IReadOnlyList<string>? supportedGraphicsFeatures, IReadOnlyList<string>? supportedParavirtProviders, IReadOnlyList<string>? supportedNetworkAdapterTypes, IReadOnlyList<string> supportedNetworkAttachmentTypes)
     {
         MinGuestRAM = minGuestRam;
         MaxGuestRAM = maxGuestRam;
@@ -54,8 +54,8 @@ public sealed class VirtualBoxSystemProperties
         SupportedRecordingVideoCodecs = supportedRecordingVideoCodecs ?? throw new ArgumentNullException(nameof(supportedRecordingVideoCodecs));
         SupportedRecordingFeatures = supportedRecordingFeatures;
         SupportedGraphicsFeatures = supportedGraphicsFeatures;
-        SupportedParavirtProviders = supportedParavirtProviders ?? throw new ArgumentNullException(nameof(supportedParavirtProviders));
-        SupportedNetworkAdapterTypes = supportedNetworkAdapterTypes ?? throw new ArgumentNullException(nameof(supportedNetworkAdapterTypes));
+        SupportedParavirtProviders = supportedParavirtProviders;
+        SupportedNetworkAdapterTypes = supportedNetworkAdapterTypes;
         SupportedNetworkAttachmentTypes = supportedNetworkAttachmentTypes ?? throw new ArgumentNullException(nameof(supportedNetworkAttachmentTypes));
     }
 
@@ -124,9 +124,9 @@ public sealed class VirtualBoxSystemProperties
     /// <summary>Graphics features supported from VirtualBox 7.1+, or null when the release does not expose this property.</summary>
     public IReadOnlyList<string>? SupportedGraphicsFeatures { get; }
     /// <summary>Supported paravirtualization providers, using raw release enum names.</summary>
-    public IReadOnlyList<string> SupportedParavirtProviders { get; }
+    public IReadOnlyList<string>? SupportedParavirtProviders { get; }
     /// <summary>Supported virtual network adapter types, using raw release enum names.</summary>
-    public IReadOnlyList<string> SupportedNetworkAdapterTypes { get; }
+    public IReadOnlyList<string>? SupportedNetworkAdapterTypes { get; }
     /// <summary>Supported network attachment types, using raw release enum names.</summary>
     public IReadOnlyList<string> SupportedNetworkAttachmentTypes { get; }
 }

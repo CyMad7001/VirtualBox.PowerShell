@@ -97,26 +97,8 @@ public sealed class VirtualBoxHostSystemPropertiesContractTests
         AssertOutParameter(properties, "SupportedExportOptions", typeof(IntPtr));
         AssertOutParameter(properties, "SupportedRecordingAudioCodecs", typeof(IntPtr));
         AssertOutParameter(properties, "SupportedRecordingVideoCodecs", typeof(IntPtr));
-        AssertOutParameter(properties, "SupportedParavirtProviders", typeof(IntPtr));
-        AssertOutParameter(properties, "SupportedNetworkAdapterTypes", typeof(IntPtr));
         AssertOutParameter(properties, "SupportedNetworkAttachmentTypes", typeof(IntPtr));
-        var paravirt = properties.Assembly.GetType(properties.Namespace + ".ParavirtProvider", throwOnError: true)!;
-        var networkAdapter = properties.Assembly.GetType(properties.Namespace + ".NetworkAdapterType", throwOnError: true)!;
         var networkAttachment = properties.Assembly.GetType(properties.Namespace + ".NetworkAttachmentType", throwOnError: true)!;
-        AssertEnumValue(paravirt, "None", 0);
-        AssertEnumValue(paravirt, "Default", 1);
-        AssertEnumValue(paravirt, "Legacy", 2);
-        AssertEnumValue(paravirt, "Minimal", 3);
-        AssertEnumValue(paravirt, "HyperV", 4);
-        AssertEnumValue(paravirt, "KVM", 5);
-        AssertEnumValue(networkAdapter, "Null", 0);
-        AssertEnumValue(networkAdapter, "Am79C970A", 1);
-        AssertEnumValue(networkAdapter, "Am79C973", 2);
-        AssertEnumValue(networkAdapter, "I82540EM", 3);
-        AssertEnumValue(networkAdapter, "I82543GC", 4);
-        AssertEnumValue(networkAdapter, "I82545EM", 5);
-        AssertEnumValue(networkAdapter, "Virtio", 6);
-        AssertEnumValue(networkAdapter, "Am79C960", 7);
         AssertEnumValue(networkAttachment, "Null", 0);
         AssertEnumValue(networkAttachment, "NAT", 1);
         AssertEnumValue(networkAttachment, "Bridged", 2);
@@ -126,32 +108,50 @@ public sealed class VirtualBoxHostSystemPropertiesContractTests
         AssertEnumValue(networkAttachment, "NATNetwork", 6);
         AssertEnumValue(networkAttachment, "Cloud", 7);
         if (release == "6.1.4")
-        {
-            AssertEnumValue(networkAdapter, "Virtio_1_0", 8);
-            Assert.DoesNotContain("NE2000", Enum.GetNames(networkAdapter));
-            Assert.DoesNotContain("UsbNet", Enum.GetNames(networkAdapter));
             Assert.DoesNotContain("HostOnlyNetwork", Enum.GetNames(networkAttachment));
-        }
         else
-        {
-            AssertEnumValue(networkAdapter, "NE2000", 8);
-            AssertEnumValue(networkAdapter, "NE1000", 9);
-            AssertEnumValue(networkAdapter, "WD8013", 10);
-            AssertEnumValue(networkAdapter, "WD8003", 11);
-            AssertEnumValue(networkAdapter, "ELNK2", 12);
-            AssertEnumValue(networkAdapter, "ELNK1", 13);
-            Assert.DoesNotContain("Virtio_1_0", Enum.GetNames(networkAdapter));
             AssertEnumValue(networkAttachment, "HostOnlyNetwork", 8);
-            if (release == "7.2.24")
+
+        if (release == "6.1.4" || release == "7.0.6")
+        {
+            AssertOutParameter(properties, "SupportedParavirtProviders", typeof(IntPtr));
+            AssertOutParameter(properties, "SupportedNetworkAdapterTypes", typeof(IntPtr));
+            var paravirt = properties.Assembly.GetType(properties.Namespace + ".ParavirtProvider", throwOnError: true)!;
+            var networkAdapter = properties.Assembly.GetType(properties.Namespace + ".NetworkAdapterType", throwOnError: true)!;
+            AssertEnumValue(paravirt, "None", 0);
+            AssertEnumValue(paravirt, "Default", 1);
+            AssertEnumValue(paravirt, "Legacy", 2);
+            AssertEnumValue(paravirt, "Minimal", 3);
+            AssertEnumValue(paravirt, "HyperV", 4);
+            AssertEnumValue(paravirt, "KVM", 5);
+            AssertEnumValue(networkAdapter, "Null", 0);
+            AssertEnumValue(networkAdapter, "Am79C970A", 1);
+            AssertEnumValue(networkAdapter, "Am79C973", 2);
+            AssertEnumValue(networkAdapter, "I82540EM", 3);
+            AssertEnumValue(networkAdapter, "I82543GC", 4);
+            AssertEnumValue(networkAdapter, "I82545EM", 5);
+            AssertEnumValue(networkAdapter, "Virtio", 6);
+            AssertEnumValue(networkAdapter, "Am79C960", 7);
+            if (release == "6.1.4")
             {
-                AssertEnumValue(networkAdapter, "UsbNet", 14);
-                AssertEnumValue(networkAdapter, "I82583V", 15);
+                AssertEnumValue(networkAdapter, "Virtio_1_0", 8);
+                Assert.DoesNotContain("NE2000", Enum.GetNames(networkAdapter));
             }
             else
             {
-                Assert.DoesNotContain("UsbNet", Enum.GetNames(networkAdapter));
-                Assert.DoesNotContain("I82583V", Enum.GetNames(networkAdapter));
+                AssertEnumValue(networkAdapter, "NE2000", 8);
+                AssertEnumValue(networkAdapter, "NE1000", 9);
+                AssertEnumValue(networkAdapter, "WD8013", 10);
+                AssertEnumValue(networkAdapter, "WD8003", 11);
+                AssertEnumValue(networkAdapter, "ELNK2", 12);
+                AssertEnumValue(networkAdapter, "ELNK1", 13);
             }
+        }
+        else
+        {
+            // These properties moved from ISystemProperties to IPlatformProperties in 7.1.
+            Assert.Null(properties.GetMethod("SupportedParavirtProviders"));
+            Assert.Null(properties.GetMethod("SupportedNetworkAdapterTypes"));
         }
         if (release == "6.1.4")
         {

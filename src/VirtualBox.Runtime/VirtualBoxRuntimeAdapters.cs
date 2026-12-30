@@ -1685,10 +1685,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
                   typeof(VirtualBox.Interop.V7_1_8.RecordingFeature),
                   (VirtualBox.Interop.V7_1_8.ISystemProperties value, out IntPtr result) => value.SupportedGraphicsFeatures(out result),
                   typeof(VirtualBox.Interop.V7_1_8.GraphicsFeature),
-                  (VirtualBox.Interop.V7_1_8.ISystemProperties value, out IntPtr result) => value.SupportedParavirtProviders(out result),
-                  typeof(VirtualBox.Interop.V7_1_8.ParavirtProvider),
-                  (VirtualBox.Interop.V7_1_8.ISystemProperties value, out IntPtr result) => value.SupportedNetworkAdapterTypes(out result),
-                  typeof(VirtualBox.Interop.V7_1_8.NetworkAdapterType),
+                  null, null, null, null,
                   (VirtualBox.Interop.V7_1_8.ISystemProperties value, out IntPtr result) => value.SupportedNetworkAttachmentTypes(out result),
                   typeof(VirtualBox.Interop.V7_1_8.NetworkAttachmentType)),
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IHost>(pointer)),
@@ -1864,10 +1861,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
                   typeof(VirtualBox.Interop.V7_2_24.RecordingFeature),
                   (VirtualBox.Interop.V7_2_24.ISystemProperties value, out IntPtr result) => value.SupportedGraphicsFeatures(out result),
                   typeof(VirtualBox.Interop.V7_2_24.GraphicsFeature),
-                  (VirtualBox.Interop.V7_2_24.ISystemProperties value, out IntPtr result) => value.SupportedParavirtProviders(out result),
-                  typeof(VirtualBox.Interop.V7_2_24.ParavirtProvider),
-                  (VirtualBox.Interop.V7_2_24.ISystemProperties value, out IntPtr result) => value.SupportedNetworkAdapterTypes(out result),
-                  typeof(VirtualBox.Interop.V7_2_24.NetworkAdapterType),
+                  null, null, null, null,
                   (VirtualBox.Interop.V7_2_24.ISystemProperties value, out IntPtr result) => value.SupportedNetworkAttachmentTypes(out result),
                   typeof(VirtualBox.Interop.V7_2_24.NetworkAttachmentType)),
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IHost>(pointer)),
@@ -4469,10 +4463,10 @@ internal static class VirtualBoxRuntimeAdapterFactory
         Type? recordingFeatureType,
         SafeArrayGetter<TProperties>? supportedGraphicsFeatures,
         Type? graphicsFeatureType,
-        SafeArrayGetter<TProperties> supportedParavirtProviders,
-        Type paravirtProviderType,
-        SafeArrayGetter<TProperties> supportedNetworkAdapterTypes,
-        Type networkAdapterType,
+        SafeArrayGetter<TProperties>? supportedParavirtProviders,
+        Type? paravirtProviderType,
+        SafeArrayGetter<TProperties>? supportedNetworkAdapterTypes,
+        Type? networkAdapterType,
         SafeArrayGetter<TProperties> supportedNetworkAttachmentTypes,
         Type networkAttachmentType) where TProperties : class
     {
@@ -4523,8 +4517,10 @@ internal static class VirtualBoxRuntimeAdapterFactory
                     ReadEnumArray(properties, supportedRecordingFeatures, recordingFeatureType, "ISystemProperties.SupportedRecordingFeatures"),
                 supportedGraphicsFeatures is null || graphicsFeatureType is null ? null :
                     ReadEnumArray(properties, supportedGraphicsFeatures, graphicsFeatureType, "ISystemProperties.SupportedGraphicsFeatures"),
-                ReadEnumArray(properties, supportedParavirtProviders, paravirtProviderType, "ISystemProperties.SupportedParavirtProviders"),
-                ReadEnumArray(properties, supportedNetworkAdapterTypes, networkAdapterType, "ISystemProperties.SupportedNetworkAdapterTypes"),
+                supportedParavirtProviders is null || paravirtProviderType is null ? null :
+                    ReadEnumArray(properties, supportedParavirtProviders, paravirtProviderType, "ISystemProperties.SupportedParavirtProviders"),
+                supportedNetworkAdapterTypes is null || networkAdapterType is null ? null :
+                    ReadEnumArray(properties, supportedNetworkAdapterTypes, networkAdapterType, "ISystemProperties.SupportedNetworkAdapterTypes"),
                 ReadEnumArray(properties, supportedNetworkAttachmentTypes, networkAttachmentType, "ISystemProperties.SupportedNetworkAttachmentTypes"));
         }
         finally { ComObjectMarshaller.Release(properties); }
