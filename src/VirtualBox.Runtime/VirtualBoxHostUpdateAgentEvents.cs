@@ -124,7 +124,7 @@ public static partial class VirtualBoxHostUpdateAgentExtensions
                     x => { var hr=x.Version(out var p); return (hr,p); }, x => { var hr=x.Channel(out var v); return (hr,(int)v); }, x => { var hr=x.Severity(out var v); return (hr,(int)v); },
                     x => { var hr=x.DownloadURL(out var p); return (hr,p); }, x => { var hr=x.WebURL(out var p); return (hr,p); }, x => { var hr=x.ReleaseNotes(out var p); return (hr,p); },
                     evt => evt.QueryInterface<VirtualBox.Interop.V7_0_6.IUpdateAgentStateChangedEvent>(),
-                    x => { var hr=x.State(out var v); return (hr,(int)v); } ), values));
+                    x => { var hr=x.State(out var v); return (hr,(int)v); } ), values),
             agent => CreateSubscription<VirtualBox.Interop.V7_1_8.IUpdateAgent, VirtualBox.Interop.V7_1_8.IEventSource, VirtualBox.Interop.V7_1_8.IEventListener, VirtualBox.Interop.V7_1_8.IEvent>(
                 agent, a => { var hr = a.EventSource(out var p); return (hr, p); },
                 s => { var hr = s.CreateListener(out var p); return (hr, p); },
@@ -137,7 +137,7 @@ public static partial class VirtualBoxHostUpdateAgentExtensions
                     evt => evt.QueryInterface<VirtualBox.Interop.V7_1_8.IUpdateAgentErrorEvent>(), x => { var hr=x.Msg(out var p); return (hr,p); }, x => { var hr=x.RcError(out var v); return (hr,v); },
                     evt => evt.QueryInterface<VirtualBox.Interop.V7_1_8.IUpdateAgentAvailableEvent>(), x => { var hr=x.Version(out var p); return (hr,p); }, x => { var hr=x.Channel(out var v); return (hr,(int)v); }, x => { var hr=x.Severity(out var v); return (hr,(int)v); },
                     x => { var hr=x.DownloadURL(out var p); return (hr,p); }, x => { var hr=x.WebURL(out var p); return (hr,p); }, x => { var hr=x.ReleaseNotes(out var p); return (hr,p); },
-                    evt => evt.QueryInterface<VirtualBox.Interop.V7_1_8.IUpdateAgentStateChangedEvent>(), x => { var hr=x.State(out var v); return (hr,(int)v); }), values));
+                    evt => evt.QueryInterface<VirtualBox.Interop.V7_1_8.IUpdateAgentStateChangedEvent>(), x => { var hr=x.State(out var v); return (hr,(int)v); }), values),
             agent => CreateSubscription<VirtualBox.Interop.V7_2_24.IUpdateAgent, VirtualBox.Interop.V7_2_24.IEventSource, VirtualBox.Interop.V7_2_24.IEventListener, VirtualBox.Interop.V7_2_24.IEvent>(
                 agent, a => { var hr = a.EventSource(out var p); return (hr, p); },
                 s => { var hr = s.CreateListener(out var p); return (hr, p); },
