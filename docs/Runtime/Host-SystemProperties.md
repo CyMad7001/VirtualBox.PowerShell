@@ -40,3 +40,9 @@ The following cmdlets accept an optional VirtualBoxConnection parameter and othe
 - Test-VBoxHostExecutionEngineSupport -Architecture AMD64 -Engine Default
 
 Methods unavailable in the connected release throw NotSupportedException rather than silently substituting another API.
+
+## Host DNS and search configuration (VirtualBox 7.2.4+)
+
+The release-neutral `VirtualBoxHost` snapshot exposes `NameServers`, `DomainName` and `SearchStrings` when the connected VirtualBox API is 7.2.4 or later. `NameServers` and `SearchStrings` are copied from the native `SAFEARRAY(BSTR)` values into immutable `IReadOnlyList<string>` snapshots; `DomainName` is copied from its BSTR value. No COM array or host-interface pointer is retained.
+
+These members are absent from the 6.1.4, 7.0.6 and 7.1.8 `IHost` contracts. Consequently, the corresponding managed properties are `null` on those releases. On 7.2.4+, an empty list means the API supports the property but VirtualBox reports no entries; `null` means the connected release does not expose that API member. The 7.2.4 compatibility XIDL and 7.2.24 XIDL have the same `IHost` IID and ordered member list, so the 7.2.24 interop adapter is ABI-compatible with the 7.2.4 baseline.

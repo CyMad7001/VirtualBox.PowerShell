@@ -96,6 +96,25 @@ public sealed class VirtualBoxHostSystemPropertiesContractTests
         Assert.Equal(typeof(uint?), typeof(VirtualBox.Runtime.VirtualBoxSystemProperties).GetProperty("FreeDiskSpacePercentError")!.PropertyType);
     }
 
+    [Fact]
+    public void HostDnsSearchMembersAreVersionGatedToThe72Contract()
+    {
+        Assert.Null(typeof(VirtualBox.Interop.V6_1_4.IHost).GetMethod("NameServers"));
+        Assert.Null(typeof(VirtualBox.Interop.V6_1_4.IHost).GetMethod("DomainName"));
+        Assert.Null(typeof(VirtualBox.Interop.V6_1_4.IHost).GetMethod("SearchStrings"));
+        Assert.Null(typeof(VirtualBox.Interop.V7_0_6.IHost).GetMethod("NameServers"));
+        Assert.Null(typeof(VirtualBox.Interop.V7_0_6.IHost).GetMethod("DomainName"));
+        Assert.Null(typeof(VirtualBox.Interop.V7_0_6.IHost).GetMethod("SearchStrings"));
+        Assert.Null(typeof(VirtualBox.Interop.V7_1_8.IHost).GetMethod("NameServers"));
+        Assert.Null(typeof(VirtualBox.Interop.V7_1_8.IHost).GetMethod("DomainName"));
+        Assert.Null(typeof(VirtualBox.Interop.V7_1_8.IHost).GetMethod("SearchStrings"));
+
+        var host = typeof(VirtualBox.Interop.V7_2_24.IHost);
+        AssertOutParameter(host, "NameServers", typeof(IntPtr));
+        AssertOutParameter(host, "DomainName", typeof(IntPtr));
+        AssertOutParameter(host, "SearchStrings", typeof(IntPtr));
+    }
+
     [Theory]
     [InlineData("6.1.4")]
     [InlineData("7.0.6")]

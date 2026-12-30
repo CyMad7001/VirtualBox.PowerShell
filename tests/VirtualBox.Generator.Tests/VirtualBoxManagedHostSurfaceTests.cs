@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using System.Linq;
 using VirtualBox.Runtime;
@@ -8,9 +9,43 @@ namespace VirtualBox.Generator.Tests;
 public sealed class VirtualBoxManagedHostSurfaceTests
 {
     [Fact]
+    public void HostDnsConfigurationIsCopiedAndNullWhenUnavailable()
+    {
+        var nameServers = new List<string> { "1.1.1.1", "8.8.8.8" };
+        var searchStrings = new List<string> { "corp.example", "example.test" };
+        var host = new VirtualBoxHost(8, 8, 4, 4, 16384, 8192, "Linux", "6.8", 0,
+            nameServers, "example.test", searchStrings);
+
+        nameServers.Add("9.9.9.9");
+        searchStrings.Clear();
+
+        Assert.NotNull(host.NameServers);
+        Assert.NotNull(host.SearchStrings);
+        Assert.Equal(new[] { "1.1.1.1", "8.8.8.8" }, host.NameServers!);
+        Assert.Equal("example.test", host.DomainName);
+        Assert.Equal(new[] { "corp.example", "example.test" }, host.SearchStrings!);
+
+        var serverList = Assert.IsAssignableFrom<IList<string>>(host.NameServers!);
+        var searchList = Assert.IsAssignableFrom<IList<string>>(host.SearchStrings!);
+        Assert.True(serverList.IsReadOnly);
+        Assert.True(searchList.IsReadOnly);
+        Assert.Throws<NotSupportedException>(() => serverList.Add("9.9.9.9"));
+        Assert.Throws<NotSupportedException>(() => searchList.Clear());
+
+        var legacyHost = new VirtualBoxHost(2, 2, 1, 1, 4096, 2048, "Windows", "10", 0);
+        Assert.Null(legacyHost.NameServers);
+        Assert.Null(legacyHost.DomainName);
+        Assert.Null(legacyHost.SearchStrings);
+    }
+
+    [Fact]
     public void MachineExposesHostAndMachineInventorySurfaces()
     {
         var properties = typeof(VirtualBoxMachine).GetProperties().Select(property => property.Name).ToArray();
+        var hostProperties = typeof(VirtualBoxHost).GetProperties().Select(property => property.Name).ToArray();
+        Assert.Contains("NameServers", hostProperties);
+        Assert.Contains("DomainName", hostProperties);
+        Assert.Contains("SearchStrings", hostProperties);
         Assert.Contains("SettingsFilePath", properties);
         Assert.Contains("SnapshotFolder", properties);
         Assert.Contains("CPUExecutionCap", properties);

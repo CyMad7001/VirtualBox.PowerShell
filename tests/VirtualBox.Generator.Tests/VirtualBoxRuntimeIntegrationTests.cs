@@ -59,6 +59,18 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         Assert.True(hostInfo.ProcessorOnlineCoreCount <= hostInfo.ProcessorCoreCount);
         Assert.True(hostInfo.MemorySize > 0);
         Assert.False(string.IsNullOrWhiteSpace(hostInfo.OperatingSystem));
+        if (connection.Version.StartsWith("7.2.", StringComparison.Ordinal))
+        {
+            Assert.NotNull(hostInfo.NameServers);
+            Assert.NotNull(hostInfo.DomainName);
+            Assert.NotNull(hostInfo.SearchStrings);
+        }
+        else
+        {
+            Assert.Null(hostInfo.NameServers);
+            Assert.Null(hostInfo.DomainName);
+            Assert.Null(hostInfo.SearchStrings);
+        }
 
         _ = connection.GetHostProcessorSpeed(0);
         Assert.False(string.IsNullOrWhiteSpace(connection.GetHostProcessorDescription(0)));

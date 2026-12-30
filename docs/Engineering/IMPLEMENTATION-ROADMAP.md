@@ -16,11 +16,11 @@ This is the durable, rolling checkpoint for implementation work on `feature/v0.1
 ## Current checkpoint (verified 2026-12-29 UTC)
 
 - Branch: `feature/v0.1`.
-- HEAD before the next session-event payload commit: `734f7f4cda156014de3a53e1c34350829bce8dec` (`feat(runtime): decode typed guest directory event payloads`).
-- Latest CI: [run 52646060010](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/52646060010), attempt 1, completed successfully for `734f7f4cda156014de3a53e1c34350829bce8dec`. Ubuntu and Windows build/test jobs passed; Windows PowerShell 5.1 smoke testing, upstream XIDL release-corpus validation, official multi-version COM TLB reconciliation and live VirtualBox runtime integration all passed. All three jobs succeeded without skips in the live runtime job.
+- HEAD before the next Main API coverage commit: `0ce6163e2c5260590e25f8d2e484e64f1a259fd6` (`fix(runtime): correct and decode guest session events`).
+- Latest CI: [run 52647048331](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/52647048331), attempt 1, completed successfully for `0ce6163e2c5260590e25f8d2e484e64f1a259fd6`. Ubuntu and Windows build/test jobs passed; Windows PowerShell 5.1 smoke testing, upstream XIDL release-corpus validation, official multi-version COM TLB reconciliation and the separate live VirtualBox runtime integration job all passed. All three jobs succeeded.
 - Latest recorded PowerShell export audit: 247 unique manifest exports and 247 unique root-module exports, exact set equality. Repeat the audit after any command-surface change.
 - Recent completed vertical slices: guest-process event subscriptions and PowerShell cmdlets; guest-directory event subscriptions and cmdlets; guest process enumeration and guest session file/directory collection snapshots; guest file/directory handles, process streams/status/creation flags/environment; guest-to-guest copy/move; host-only network lifecycle/configuration. See `docs/Engineering/COVERAGE-LEDGER.md` and Git history for evidence.
-- Completed slice: typed guest-process event payloads are committed in `5a0aa7e` and compiler-fixed in `d98685e`. All four release bridges expose immutable PID/registration/state/input/output payloads; the corrected CI run passed all three jobs, including live runtime integration. Active correction/slice: official XIDL tags v6.1.4, v7.0.6, v7.1.8 and v7.2.24 confirm process/directory state-change `Error` is an `IVirtualBoxErrorInfo` interface, not BSTR. The 7.1.8/7.2.24 `IGuestDirectoryReadEvent.Groups` member is a single `wstring`, not a SAFEARRAY (upstream XIDL has a TODO for future array support); `IGuestProcessInputNotifyEvent` is declared but marked not implemented. The process/directory event payload slice is committed and CI-verified. The next local patch corrects the guest-session event enum to categories 80/81 and adds registered/state payload readers across all four releases; it is not committed and is pending CI verification.
+- Completed slice: typed guest-process event payloads are committed in `5a0aa7e` and compiler-fixed in `d98685e`. All four release bridges expose immutable PID/registration/state/input/output payloads; the corrected CI run passed all three jobs, including live runtime integration. Active correction/slice: official XIDL tags v6.1.4, v7.0.6, v7.1.8 and v7.2.24 confirm process/directory state-change `Error` is an `IVirtualBoxErrorInfo` interface, not BSTR. The 7.1.8/7.2.24 `IGuestDirectoryReadEvent.Groups` member is a single `wstring`, not a SAFEARRAY (upstream XIDL has a TODO for future array support); `IGuestProcessInputNotifyEvent` is declared but marked not implemented. Process, directory and guest-session event payloads are committed and CI-verified through `0ce6163`; the next workstream is the remaining Main API coverage audit, starting with the explicit gaps below.
 - No dedicated rolling execution checkpoint existed before this file. Existing `COMPLETION-CHECKLIST.md`, `COVERAGE-LEDGER.md` and `PLAYBOOK.md` remain in place.
 
 ## Ordered implementation roadmap
@@ -32,14 +32,21 @@ This is the durable, rolling checkpoint for implementation work on `feature/v0.1
 3. Both payload implementations read event data before `IEventSource.EventProcessed`, attempt acknowledgement even if conversion fails, and release all owned event/error/filesystem COM references deterministically. Error-info chains are capped at 32 nodes.
 4. ABI/model tests and runtime documentation cover the release-specific contracts. [CI run 52646060010](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/52646060010) passed all three jobs, including live VirtualBox runtime integration.
 
-### 2. Finish guest-session event and collection coverage
+### 2. Complete guest-session event payloads (verified)
 
-1. The official 6.1.4/7.0.6/7.1.8/7.2.24 contracts expose `IGuestSession.EventSource` with exactly `OnGuestSessionStateChanged = 80` and `OnGuestSessionRegistered = 81`. The prior managed enum incorrectly mixed `IProcess.EventSource` categories into the session enum and omitted the registered event; the local correction removes process categories and restores the registered event.
-2. Typed session event payload readers are prepared across all four releases: registered events read the session ID through the owned `IGuestSessionEvent.Session` interface and capture `Registered`; state changes capture the event ID, raw status and structured `IVirtualBoxErrorInfo`. No COM pointer is retained, and payload conversion precedes event acknowledgement.
-3. ABI tests now assert all three event interface IIDs, method signatures, status enum shape and the exact 80/81 event values for every release. Model tests cover registered/state payloads. The typed reader, enum correction, ABI tests, model tests and runtime documentation are prepared locally; commit and CI verification are pending.
-4. After the session event slice passes, continue auditing other guest-session collection and lifecycle surfaces, then revisit the remaining Main API areas below.
+1. The official 6.1.4/7.0.6/7.1.8/7.2.24 contracts expose `IGuestSession.EventSource` with exactly `OnGuestSessionStateChanged = 80` and `OnGuestSessionRegistered = 81`. The managed enum now contains only those two categories; process notifications remain on `IProcess.EventSource`.
+2. Typed session event payload readers are implemented across all four releases: registered events read the session ID through the owned `IGuestSessionEvent.Session` interface and capture `Registered`; state changes capture the event ID, raw status and structured `IVirtualBoxErrorInfo`. No COM pointer is retained, and payload conversion precedes event acknowledgement.
+3. ABI tests assert all three event interface IIDs, method signatures, status enum shape and the exact 80/81 event values for every release. Model tests cover registered/state payloads. [CI run 52647048331](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/52647048331) passed all three jobs, including live VirtualBox runtime integration.
+4. Next, audit remaining guest-session collection/lifecycle gaps and the wider Main API coverage matrix.
 
-### 3. Systematically close Main API coverage gaps
+### 3. Next active slice: host DNS/search configuration (7.2.4+)
+
+1. `IHost.NameServers` and `IHost.SearchStrings` are `SAFEARRAY(BSTR)` attributes; `IHost.DomainName` is a BSTR attribute. Official XIDL confirms these members are absent in 6.1.4/7.0.6/7.1.8 and present in 7.2.4/7.2.24.
+2. The 7.2.4 and 7.2.24 `IHost` IIDs and ordered attribute/method lists are identical. The release profile maps 7.2.4 to the 7.2.24 interop namespace; a dedicated profile test now covers 7.2.4.
+3. Local implementation adds nullable host snapshot properties (null on releases before 7.2.4), immutable copied string lists, SAFEARRAY(BSTR) readers in the 7.2.24 adapter, contract/model tests, and a live COM assertion. Changes are prepared locally and pending commit/CI verification.
+4. Next after this slice: audit `IHost` device inventories and USB source operations, then remaining `IHost`/`ISystemProperties` members and the broader Main API coverage matrix.
+
+### 4. Systematically close remaining Main API coverage gaps
 
 - Use the pinned XIDL and generated COM inventories as the member-level denominator, not the catalog alone.
 - For each interface/member, record release applicability, ABI evidence, managed exposure, PowerShell exposure (where appropriate), tests and disposition.
