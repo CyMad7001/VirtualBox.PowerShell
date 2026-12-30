@@ -46,3 +46,9 @@ Methods unavailable in the connected release throw NotSupportedException rather 
 The release-neutral `VirtualBoxHost` snapshot exposes `NameServers`, `DomainName` and `SearchStrings` in all four supported release profiles (6.1.4, 7.0.6, 7.1.8 and 7.2.24). `NameServers` and `SearchStrings` are copied from the native `SAFEARRAY(BSTR)` values into immutable, non-null `IReadOnlyList<string>` snapshots; `DomainName` is copied from its BSTR value. No COM array or host-interface pointer is retained. An empty list means VirtualBox reports no entries; an empty domain string means no domain name was reported.
 
 Each release uses its own generated `IHost` interface because the interface IIDs differ between release families. The official XIDL contracts confirm the same three attributes are read-only in all four supported releases. The 7.2.4 compatibility XIDL and 7.2.24 XIDL also have the same `IHost` IID and ordered member list.
+
+## Host DVD and floppy drive inventories
+
+`VirtualBoxHost.DVDDrives` and `VirtualBoxHost.FloppyDrives` expose immutable `IReadOnlyList<VirtualBoxHostDrive>` snapshots from the matching release-specific `IHost` SAFEARRAY(IMedium) properties. Each `VirtualBoxHostDrive` copies the medium ID, location, name, format, device type, medium type/state, size, logical size and read-only flag. The snapshot retains no COM pointers and does not expose a disposable medium handle.
+
+The adapter reads each interface-array element as an independently owned COM reference, wraps it in a borrowed `VirtualBoxMedium` (`closeOnDispose: false`), copies the metadata, then releases the reference. It deliberately does not call `IMedium.Close`; enumerating host devices must never close a host DVD or floppy drive. Empty collections are valid and mean that VirtualBox reported no devices.

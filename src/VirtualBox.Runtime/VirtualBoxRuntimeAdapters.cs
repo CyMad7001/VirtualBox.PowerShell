@@ -1194,6 +1194,8 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V6_1_4.IHost value, out IntPtr result) => value.OperatingSystem(out result),
                 (VirtualBox.Interop.V6_1_4.IHost value, out IntPtr result) => value.OSVersion(out result),
                 (VirtualBox.Interop.V6_1_4.IHost value, out long result) => value.UTCTime(out result),
+                dvdDrives: (VirtualBox.Interop.V6_1_4.IHost value, out IntPtr result) => value.DVDDrives(out result),
+                floppyDrives: (VirtualBox.Interop.V6_1_4.IHost value, out IntPtr result) => value.FloppyDrives(out result),
                 nameServers: (VirtualBox.Interop.V6_1_4.IHost value, out IntPtr result) => value.NameServers(out result),
                 domainName: (VirtualBox.Interop.V6_1_4.IHost value, out IntPtr result) => value.DomainName(out result),
                 searchStrings: (VirtualBox.Interop.V6_1_4.IHost value, out IntPtr result) => value.SearchStrings(out result)),
@@ -1335,6 +1337,8 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_0_6.IHost value, out IntPtr result) => value.OperatingSystem(out result),
                 (VirtualBox.Interop.V7_0_6.IHost value, out IntPtr result) => value.OSVersion(out result),
                 (VirtualBox.Interop.V7_0_6.IHost value, out long result) => value.UTCTime(out result),
+                dvdDrives: (VirtualBox.Interop.V7_0_6.IHost value, out IntPtr result) => value.DVDDrives(out result),
+                floppyDrives: (VirtualBox.Interop.V7_0_6.IHost value, out IntPtr result) => value.FloppyDrives(out result),
                 nameServers: (VirtualBox.Interop.V7_0_6.IHost value, out IntPtr result) => value.NameServers(out result),
                 domainName: (VirtualBox.Interop.V7_0_6.IHost value, out IntPtr result) => value.DomainName(out result),
                 searchStrings: (VirtualBox.Interop.V7_0_6.IHost value, out IntPtr result) => value.SearchStrings(out result)),
@@ -1473,6 +1477,8 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_1_8.IHost value, out IntPtr result) => value.OperatingSystem(out result),
                 (VirtualBox.Interop.V7_1_8.IHost value, out IntPtr result) => value.OSVersion(out result),
                 (VirtualBox.Interop.V7_1_8.IHost value, out long result) => value.UTCTime(out result),
+                dvdDrives: (VirtualBox.Interop.V7_1_8.IHost value, out IntPtr result) => value.DVDDrives(out result),
+                floppyDrives: (VirtualBox.Interop.V7_1_8.IHost value, out IntPtr result) => value.FloppyDrives(out result),
                 nameServers: (VirtualBox.Interop.V7_1_8.IHost value, out IntPtr result) => value.NameServers(out result),
                 domainName: (VirtualBox.Interop.V7_1_8.IHost value, out IntPtr result) => value.DomainName(out result),
                 searchStrings: (VirtualBox.Interop.V7_1_8.IHost value, out IntPtr result) => value.SearchStrings(out result)),
@@ -1611,6 +1617,8 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_2_24.IHost value, out IntPtr result) => value.OperatingSystem(out result),
                 (VirtualBox.Interop.V7_2_24.IHost value, out IntPtr result) => value.OSVersion(out result),
                 (VirtualBox.Interop.V7_2_24.IHost value, out long result) => value.UTCTime(out result),
+                dvdDrives: (VirtualBox.Interop.V7_2_24.IHost value, out IntPtr result) => value.DVDDrives(out result),
+                floppyDrives: (VirtualBox.Interop.V7_2_24.IHost value, out IntPtr result) => value.FloppyDrives(out result),
                 nameServers: (VirtualBox.Interop.V7_2_24.IHost value, out IntPtr result) => value.NameServers(out result),
                 domainName: (VirtualBox.Interop.V7_2_24.IHost value, out IntPtr result) => value.DomainName(out result),
                 searchStrings: (VirtualBox.Interop.V7_2_24.IHost value, out IntPtr result) => value.SearchStrings(out result)),
@@ -3805,6 +3813,8 @@ internal static class VirtualBoxRuntimeAdapterFactory
         BstrGetter<THost> operatingSystem,
         BstrGetter<THost> osVersion,
         LongGetter<THost> utcTime,
+        SafeArrayGetter<THost> dvdDrives,
+        SafeArrayGetter<THost> floppyDrives,
         SafeArrayGetter<THost> nameServers,
         BstrGetter<THost> domainName,
         SafeArrayGetter<THost> searchStrings) where THost : class
@@ -3823,11 +3833,62 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 ReadBstr(host, operatingSystem, "IHost.OperatingSystem"),
                 ReadBstr(host, osVersion, "IHost.OSVersion"),
                 ReadLong(host, utcTime, "IHost.UTCTime"),
+                ReadHostDriveArray(host, dvdDrives, "IHost.DVDDrives", typeof(THost).Namespace!),
+                ReadHostDriveArray(host, floppyDrives, "IHost.FloppyDrives", typeof(THost).Namespace!),
                 ReadHostBstrArray(host, nameServers, "IHost.NameServers"),
                 ReadBstr(host, domainName, "IHost.DomainName"),
                 ReadHostBstrArray(host, searchStrings, "IHost.SearchStrings"));
         }
         finally { ComObjectMarshaller.Release(host); }
+    }
+
+    private static IReadOnlyList<VirtualBoxHostDrive> ReadHostDriveArray<THost>(THost host, SafeArrayGetter<THost> getter, string operation, string interopNamespace)
+    {
+        var result = getter(host, out var pointer);
+        using var array = ComSafeArrayHandle.FromOwned(pointer);
+        HResult.ThrowIfFailed(result, operation);
+        var rawMedia = ComSafeArrayMarshaller.ReadInterfaceArray<object>(array);
+        var pending = new List<object?>(rawMedia.Count);
+        for (var index = 0; index < rawMedia.Count; index++)
+            pending.Add(rawMedia[index]);
+
+        var snapshots = new List<VirtualBoxHostDrive>(pending.Count);
+        try
+        {
+            for (var index = 0; index < pending.Count; index++)
+            {
+                var rawMedium = pending[index];
+                if (rawMedium is null)
+                    continue;
+
+                var medium = new VirtualBoxMedium(rawMedium, interopNamespace, closeOnDispose: false);
+                pending[index] = null;
+                using (medium)
+                {
+                    snapshots.Add(new VirtualBoxHostDrive(
+                        medium.Id,
+                        medium.Location,
+                        medium.Name,
+                        medium.Format,
+                        medium.DeviceType,
+                        medium.Type,
+                        medium.State,
+                        medium.Size,
+                        medium.LogicalSize,
+                        medium.IsReadOnly));
+                }
+            }
+
+            return snapshots.AsReadOnly();
+        }
+        finally
+        {
+            foreach (var rawMedium in pending)
+            {
+                if (rawMedium is not null)
+                    ComObjectMarshaller.Release(rawMedium);
+            }
+        }
     }
 
     private static IReadOnlyList<string> ReadHostBstrArray<THost>(THost host, SafeArrayGetter<THost> getter, string operation)

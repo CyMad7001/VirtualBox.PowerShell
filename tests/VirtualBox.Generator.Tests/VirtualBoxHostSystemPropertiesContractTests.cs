@@ -97,20 +97,28 @@ public sealed class VirtualBoxHostSystemPropertiesContractTests
     }
 
     [Fact]
-    public void HostDnsSearchMembersMatchAllSupportedReleaseContracts()
+    public void HostDriveAndDnsMembersMatchAllSupportedReleaseContracts()
     {
+        AssertOutParameter(typeof(VirtualBox.Interop.V6_1_4.IHost), "DVDDrives", typeof(IntPtr));
+        AssertOutParameter(typeof(VirtualBox.Interop.V6_1_4.IHost), "FloppyDrives", typeof(IntPtr));
         AssertOutParameter(typeof(VirtualBox.Interop.V6_1_4.IHost), "NameServers", typeof(IntPtr));
         AssertOutParameter(typeof(VirtualBox.Interop.V6_1_4.IHost), "DomainName", typeof(IntPtr));
         AssertOutParameter(typeof(VirtualBox.Interop.V6_1_4.IHost), "SearchStrings", typeof(IntPtr));
 
+        AssertOutParameter(typeof(VirtualBox.Interop.V7_0_6.IHost), "DVDDrives", typeof(IntPtr));
+        AssertOutParameter(typeof(VirtualBox.Interop.V7_0_6.IHost), "FloppyDrives", typeof(IntPtr));
         AssertOutParameter(typeof(VirtualBox.Interop.V7_0_6.IHost), "NameServers", typeof(IntPtr));
         AssertOutParameter(typeof(VirtualBox.Interop.V7_0_6.IHost), "DomainName", typeof(IntPtr));
         AssertOutParameter(typeof(VirtualBox.Interop.V7_0_6.IHost), "SearchStrings", typeof(IntPtr));
 
+        AssertOutParameter(typeof(VirtualBox.Interop.V7_1_8.IHost), "DVDDrives", typeof(IntPtr));
+        AssertOutParameter(typeof(VirtualBox.Interop.V7_1_8.IHost), "FloppyDrives", typeof(IntPtr));
         AssertOutParameter(typeof(VirtualBox.Interop.V7_1_8.IHost), "NameServers", typeof(IntPtr));
         AssertOutParameter(typeof(VirtualBox.Interop.V7_1_8.IHost), "DomainName", typeof(IntPtr));
         AssertOutParameter(typeof(VirtualBox.Interop.V7_1_8.IHost), "SearchStrings", typeof(IntPtr));
 
+        AssertOutParameter(typeof(VirtualBox.Interop.V7_2_24.IHost), "DVDDrives", typeof(IntPtr));
+        AssertOutParameter(typeof(VirtualBox.Interop.V7_2_24.IHost), "FloppyDrives", typeof(IntPtr));
         AssertOutParameter(typeof(VirtualBox.Interop.V7_2_24.IHost), "NameServers", typeof(IntPtr));
         AssertOutParameter(typeof(VirtualBox.Interop.V7_2_24.IHost), "DomainName", typeof(IntPtr));
         AssertOutParameter(typeof(VirtualBox.Interop.V7_2_24.IHost), "SearchStrings", typeof(IntPtr));

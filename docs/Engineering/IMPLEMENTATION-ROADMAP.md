@@ -16,8 +16,8 @@ This is the durable, rolling checkpoint for implementation work on `feature/v0.1
 ## Current checkpoint (verified 2026-12-29 UTC)
 
 - Branch: `feature/v0.1`.
-- HEAD before the host DNS all-release correction commit: `8803050a70c344dda1256dbf126ba49963781a69` (`feat(runtime): expose host DNS configuration`).
-- Latest CI: [run 52649414617](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/52649414617), attempt 1, for `8803050a70c344dda1256dbf126ba49963781a69`. Ubuntu/Windows builds, PowerShell smoke tests and XIDL corpus checks passed; both test jobs failed because the new contract test incorrectly assumed `IHost.NameServers` was absent in 6.1.4. The actual generated interfaces and freshly fetched upstream XIDL confirm `NameServers`, `DomainName` and `SearchStrings` are present in all four supported releases. The implementation and tests are being corrected to read/assert all four; live integration was not reached.
+- HEAD before the next host inventory/USB source commit: `e78f614c9725dfefc1c5b38c13e2a27d24d5ab64` (`fix(runtime): read host DNS across all supported releases`).
+- Latest CI: [run 52650417595](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/52650417595), attempt 1, completed successfully for `e78f614c9725dfefc1c5b38c13e2a27d24d5ab64`. Ubuntu and Windows build/test jobs, Windows PowerShell 5.1 smoke testing, upstream XIDL validation, official multi-version COM TLB reconciliation and the separate live VirtualBox runtime integration job all passed.
 - Latest recorded PowerShell export audit: 247 unique manifest exports and 247 unique root-module exports, exact set equality. Repeat the audit after any command-surface change.
 - Recent completed vertical slices: guest-process event subscriptions and PowerShell cmdlets; guest-directory event subscriptions and cmdlets; guest process enumeration and guest session file/directory collection snapshots; guest file/directory handles, process streams/status/creation flags/environment; guest-to-guest copy/move; host-only network lifecycle/configuration. See `docs/Engineering/COVERAGE-LEDGER.md` and Git history for evidence.
 - Completed slice: typed guest-process event payloads are committed in `5a0aa7e` and compiler-fixed in `d98685e`. All four release bridges expose immutable PID/registration/state/input/output payloads; the corrected CI run passed all three jobs, including live runtime integration. Active correction/slice: official XIDL tags v6.1.4, v7.0.6, v7.1.8 and v7.2.24 confirm process/directory state-change `Error` is an `IVirtualBoxErrorInfo` interface, not BSTR. The 7.1.8/7.2.24 `IGuestDirectoryReadEvent.Groups` member is a single `wstring`, not a SAFEARRAY (upstream XIDL has a TODO for future array support); `IGuestProcessInputNotifyEvent` is declared but marked not implemented. Process, directory and guest-session event payloads are committed and CI-verified through `0ce6163`; the next workstream is the remaining Main API coverage audit, starting with the explicit gaps below.
@@ -39,14 +39,20 @@ This is the durable, rolling checkpoint for implementation work on `feature/v0.1
 3. ABI tests assert all three event interface IIDs, method signatures, status enum shape and the exact 80/81 event values for every release. Model tests cover registered/state payloads. [CI run 52647048331](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/52647048331) passed all three jobs, including live VirtualBox runtime integration.
 4. Next, audit remaining guest-session collection/lifecycle gaps and the wider Main API coverage matrix.
 
-### 3. Next active slice: host DNS/search configuration across all supported releases
+### 3. Host DNS/search configuration across all supported releases (verified)
 
 1. `IHost.NameServers` and `IHost.SearchStrings` are `SAFEARRAY(BSTR)` attributes; `IHost.DomainName` is a BSTR attribute. Official upstream XIDL confirms all three read-only attributes are present in 6.1.4, 7.0.6, 7.1.8 and 7.2.24.
-2. `IHost` IIDs differ between release families, so each adapter must call the matching generated interface. The 7.2.4 and 7.2.24 `IHost` IIDs and ordered member lists are identical; the release profile maps 7.2.4 to the 7.2.24 interop namespace and a dedicated profile test covers it.
-3. The correction now adds non-null host snapshot properties, immutable copied string lists, and release-specific SAFEARRAY(BSTR)/BSTR readers in all four adapters. Contract/model tests and a live COM assertion are prepared locally; commit and CI verification are pending.
-4. Next after this slice: audit `IHost` device inventories and USB source operations, then remaining `IHost`/`ISystemProperties` members and the broader Main API coverage matrix.
+2. `IHost` IIDs differ between release families, so each adapter calls the matching generated interface. The 7.2.4 and 7.2.24 `IHost` IIDs and ordered member lists are identical; the release profile maps 7.2.4 to the 7.2.24 interop namespace and a dedicated profile test covers it.
+3. Commit `e78f614` adds non-null host snapshot properties, immutable copied string lists, and release-specific SAFEARRAY(BSTR)/BSTR readers in all four adapters. Contract/model tests and the live COM assertion passed in [CI run 52650417595](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/52650417595), including all three jobs.
 
-### 4. Systematically close remaining Main API coverage gaps
+### 4. Next active slice: host DVD/floppy drive inventories
+
+1. `IHost.DVDDrives` and `IHost.FloppyDrives` are SAFEARRAY(IMedium) attributes in all four supported releases. The local implementation adds immutable `VirtualBoxHostDrive` snapshots to `VirtualBoxHost` and uses `ComSafeArrayMarshaller.ReadInterfaceArray<object>` to acquire each COM element.
+2. Each element is wrapped in `VirtualBoxMedium` with `closeOnDispose: false`; metadata is copied and the borrowed COM reference is released. Never call `IMedium.Close` while enumerating host devices. Empty arrays are valid.
+3. Contract/model tests, live COM assertions and docs are prepared locally; commit and CI verification are pending.
+4. After this slice, audit `IHost.AudioDevices`, `VideoInputDevices`, `HostDrives` and USB source operations (`addUSBDeviceSource`/`removeUSBDeviceSource`), then continue remaining `IHost`/`ISystemProperties` members and the wider Main API coverage matrix.
+
+### 5. Systematically close remaining Main API coverage gaps
 
 - Use the pinned XIDL and generated COM inventories as the member-level denominator, not the catalog alone.
 - For each interface/member, record release applicability, ABI evidence, managed exposure, PowerShell exposure (where appropriate), tests and disposition.

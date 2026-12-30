@@ -62,6 +62,8 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         Assert.NotNull(hostInfo.NameServers);
         Assert.NotNull(hostInfo.DomainName);
         Assert.NotNull(hostInfo.SearchStrings);
+        Assert.NotNull(hostInfo.DVDDrives);
+        Assert.NotNull(hostInfo.FloppyDrives);
 
         _ = connection.GetHostProcessorSpeed(0);
         Assert.False(string.IsNullOrWhiteSpace(connection.GetHostProcessorDescription(0)));

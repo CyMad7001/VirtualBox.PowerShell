@@ -14,6 +14,7 @@ public sealed class VirtualBoxManagedHostSurfaceTests
         var nameServers = new List<string> { "1.1.1.1", "8.8.8.8" };
         var searchStrings = new List<string> { "corp.example", "example.test" };
         var host = new VirtualBoxHost(8, 8, 4, 4, 16384, 8192, "Linux", "6.8", 0,
+            Array.Empty<VirtualBoxHostDrive>(), Array.Empty<VirtualBoxHostDrive>(),
             nameServers, "example.test", searchStrings);
 
         nameServers.Add("9.9.9.9");
@@ -33,10 +34,46 @@ public sealed class VirtualBoxManagedHostSurfaceTests
         Assert.Throws<NotSupportedException>(() => searchList.Clear());
 
         var emptyHost = new VirtualBoxHost(2, 2, 1, 1, 4096, 2048, "Windows", "10", 0,
+            Array.Empty<VirtualBoxHostDrive>(), Array.Empty<VirtualBoxHostDrive>(),
             Array.Empty<string>(), string.Empty, Array.Empty<string>());
         Assert.Empty(emptyHost.NameServers);
         Assert.Equal(string.Empty, emptyHost.DomainName);
         Assert.Empty(emptyHost.SearchStrings);
+    }
+
+    [Fact]
+    public void HostDriveSnapshotsAreCopiedAndImmutable()
+    {
+        var dvdDrive = new VirtualBoxHostDrive("dvd-id", "D:\\", "DVD drive", "RAW",
+            default, default, default, 0, 0, true);
+        var floppyDrive = new VirtualBoxHostDrive("floppy-id", "A:\\", "Floppy drive", "RAW",
+            default, default, default, 0, 0, true);
+        var dvdDrives = new List<VirtualBoxHostDrive> { dvdDrive };
+        var floppyDrives = new List<VirtualBoxHostDrive> { floppyDrive };
+        var host = new VirtualBoxHost(8, 8, 4, 4, 16384, 8192, "Linux", "6.8", 0,
+            dvdDrives, floppyDrives, Array.Empty<string>(), string.Empty, Array.Empty<string>());
+
+        dvdDrives.Clear();
+        floppyDrives.Clear();
+
+        Assert.Single(host.DVDDrives);
+        Assert.Same(dvdDrive, host.DVDDrives[0]);
+        Assert.Equal("dvd-id", host.DVDDrives[0].Id);
+        Assert.Equal("D:\\", host.DVDDrives[0].Location);
+        Assert.Equal("DVD drive", host.DVDDrives[0].Name);
+        Assert.Equal("RAW", host.DVDDrives[0].Format);
+        Assert.True(host.DVDDrives[0].IsReadOnly);
+        Assert.Single(host.FloppyDrives);
+        Assert.Same(floppyDrive, host.FloppyDrives[0]);
+        Assert.Equal("floppy-id", host.FloppyDrives[0].Id);
+        Assert.Equal("A:\\", host.FloppyDrives[0].Location);
+
+        var dvdList = Assert.IsAssignableFrom<IList<VirtualBoxHostDrive>>(host.DVDDrives);
+        var floppyList = Assert.IsAssignableFrom<IList<VirtualBoxHostDrive>>(host.FloppyDrives);
+        Assert.True(dvdList.IsReadOnly);
+        Assert.True(floppyList.IsReadOnly);
+        Assert.Throws<NotSupportedException>(() => dvdList.Add(floppyDrive));
+        Assert.Throws<NotSupportedException>(() => floppyList.Clear());
     }
 
     [Fact]
@@ -47,6 +84,8 @@ public sealed class VirtualBoxManagedHostSurfaceTests
         Assert.Contains("NameServers", hostProperties);
         Assert.Contains("DomainName", hostProperties);
         Assert.Contains("SearchStrings", hostProperties);
+        Assert.Contains("DVDDrives", hostProperties);
+        Assert.Contains("FloppyDrives", hostProperties);
         Assert.Contains("SettingsFilePath", properties);
         Assert.Contains("SnapshotFolder", properties);
         Assert.Contains("CPUExecutionCap", properties);
