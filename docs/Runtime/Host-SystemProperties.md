@@ -155,3 +155,9 @@ The pinned XIDL contracts agree on `File=1`, `Cloud=2`, `S3=3` and `WebDav=4`. T
 `VirtualBoxSystemProperties.SupportedImportOptions` and `SupportedExportOptions` expose the installation's supported import/export option enum arrays as immutable read-only string lists across all four release profiles. The release adapters call the matching generated `ISystemProperties` SAFEARRAY getters, use the exact release enum types, and deterministically release each owned SAFEARRAY. Unknown future numeric values remain visible as numeric strings.
 
 The pinned contracts share the import values `KeepAllMACs=1`, `KeepNATMACs=2` and `ImportToVDI=3`; VirtualBox 7.2.24 adds `KeepExtraData=4`. Export values are stable: `CreateManifest=1`, `ExportDVDImages=2`, `StripAllMACs=3` and `StripAllNonNATMACs=4`. Both properties are non-null on all supported releases; an empty list means the server reports no supported options.
+
+## Supported recording codecs
+
+`VirtualBoxSystemProperties.SupportedRecordingAudioCodecs` and `SupportedRecordingVideoCodecs` expose immutable snapshots of the supported recording codec enum arrays in all four release profiles. The 6.1.4 codec contracts differ materially from 7.x: 6.1.4 audio exposes `None`, `WavPCM`, `Opus`, while 7.x adds `MP3`, `OggVorbis` and `Other`; 6.1.4 video exposes `None`, `VP8`, `VP9`, `AV1`, while 7.x exposes `MJPEG`, `H262`, `H264`, `H265`, `H266`, `VP8`, `VP9`, `AV1` and `Other`. The adapters use the exact release-generated enum types and never assume numeric parity across release families.
+
+Both properties are non-null read-only string lists. Owned SAFEARRAYs are copied and released deterministically; unknown future numeric values remain visible as numeric strings.

@@ -13,7 +13,7 @@ public sealed class VirtualBoxSystemProperties
         string vrdeAuthLibrary, string webServiceAuthLibrary, string defaultVrdeExtPack,
         string autostartDatabasePath, string defaultAdditionsIso, string defaultFrontend, string proxyUrl,
         string defaultAudioDriver, string proxyMode, string? defaultCryptoExtPack, string? languageId,
-        IReadOnlyList<string> supportedClipboardModes, IReadOnlyList<string> supportedDnDModes, IReadOnlyList<string>? supportedPlatformArchitectures, IReadOnlyList<string> supportedPointingHIDTypes, IReadOnlyList<string> supportedKeyboardHIDTypes, IReadOnlyList<string> supportedVFSTypes, IReadOnlyList<string> supportedImportOptions, IReadOnlyList<string> supportedExportOptions)
+        IReadOnlyList<string> supportedClipboardModes, IReadOnlyList<string> supportedDnDModes, IReadOnlyList<string>? supportedPlatformArchitectures, IReadOnlyList<string> supportedPointingHIDTypes, IReadOnlyList<string> supportedKeyboardHIDTypes, IReadOnlyList<string> supportedVFSTypes, IReadOnlyList<string> supportedImportOptions, IReadOnlyList<string> supportedExportOptions, IReadOnlyList<string> supportedRecordingAudioCodecs, IReadOnlyList<string> supportedRecordingVideoCodecs)
     {
         MinGuestRAM = minGuestRam;
         MaxGuestRAM = maxGuestRam;
@@ -50,6 +50,8 @@ public sealed class VirtualBoxSystemProperties
         SupportedVFSTypes = supportedVFSTypes ?? throw new ArgumentNullException(nameof(supportedVFSTypes));
         SupportedImportOptions = supportedImportOptions ?? throw new ArgumentNullException(nameof(supportedImportOptions));
         SupportedExportOptions = supportedExportOptions ?? throw new ArgumentNullException(nameof(supportedExportOptions));
+        SupportedRecordingAudioCodecs = supportedRecordingAudioCodecs ?? throw new ArgumentNullException(nameof(supportedRecordingAudioCodecs));
+        SupportedRecordingVideoCodecs = supportedRecordingVideoCodecs ?? throw new ArgumentNullException(nameof(supportedRecordingVideoCodecs));
     }
 
     /// <summary>Minimum guest memory in megabytes.</summary>
@@ -108,4 +110,8 @@ public sealed class VirtualBoxSystemProperties
     public IReadOnlyList<string> SupportedImportOptions { get; }
     /// <summary>Export options supported by the installation, using raw release enum names.</summary>
     public IReadOnlyList<string> SupportedExportOptions { get; }
+    /// <summary>Recording audio codecs supported by the installation, using raw release enum names.</summary>
+    public IReadOnlyList<string> SupportedRecordingAudioCodecs { get; }
+    /// <summary>Recording video codecs supported by the installation, using raw release enum names.</summary>
+    public IReadOnlyList<string> SupportedRecordingVideoCodecs { get; }
 }

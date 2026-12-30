@@ -95,6 +95,38 @@ public sealed class VirtualBoxHostSystemPropertiesContractTests
         AssertOutParameter(properties, "SupportedVFSTypes", typeof(IntPtr));
         AssertOutParameter(properties, "SupportedImportOptions", typeof(IntPtr));
         AssertOutParameter(properties, "SupportedExportOptions", typeof(IntPtr));
+        AssertOutParameter(properties, "SupportedRecordingAudioCodecs", typeof(IntPtr));
+        AssertOutParameter(properties, "SupportedRecordingVideoCodecs", typeof(IntPtr));
+        var recordingAudio = properties.Assembly.GetType(properties.Namespace + ".RecordingAudioCodec", throwOnError: true)!;
+        var recordingVideo = properties.Assembly.GetType(properties.Namespace + ".RecordingVideoCodec", throwOnError: true)!;
+        AssertEnumValue(recordingAudio, "None", 0);
+        AssertEnumValue(recordingAudio, "WavPCM", 1);
+        AssertEnumValue(recordingVideo, "None", 0);
+        if (release == "6.1.4")
+        {
+            AssertEnumValue(recordingAudio, "Opus", 2);
+            Assert.DoesNotContain("MP3", Enum.GetNames(recordingAudio));
+            AssertEnumValue(recordingVideo, "VP8", 1);
+            AssertEnumValue(recordingVideo, "VP9", 2);
+            AssertEnumValue(recordingVideo, "AV1", 3);
+            Assert.DoesNotContain("MJPEG", Enum.GetNames(recordingVideo));
+        }
+        else
+        {
+            AssertEnumValue(recordingAudio, "MP3", 2);
+            AssertEnumValue(recordingAudio, "OggVorbis", 3);
+            AssertEnumValue(recordingAudio, "Opus", 4);
+            AssertEnumValue(recordingAudio, "Other", 5);
+            AssertEnumValue(recordingVideo, "MJPEG", 1);
+            AssertEnumValue(recordingVideo, "H262", 2);
+            AssertEnumValue(recordingVideo, "H264", 3);
+            AssertEnumValue(recordingVideo, "H265", 4);
+            AssertEnumValue(recordingVideo, "H266", 5);
+            AssertEnumValue(recordingVideo, "VP8", 6);
+            AssertEnumValue(recordingVideo, "VP9", 7);
+            AssertEnumValue(recordingVideo, "AV1", 8);
+            AssertEnumValue(recordingVideo, "Other", 9);
+        }
         var importOptions = properties.Assembly.GetType(properties.Namespace + ".ImportOptions", throwOnError: true)!;
         var exportOptions = properties.Assembly.GetType(properties.Namespace + ".ExportOptions", throwOnError: true)!;
         AssertEnumValue(importOptions, "KeepAllMACs", 1);
@@ -203,6 +235,8 @@ public sealed class VirtualBoxHostSystemPropertiesContractTests
         Assert.Equal(typeof(IReadOnlyList<string>), type.GetProperty("SupportedVFSTypes")!.PropertyType);
         Assert.Equal(typeof(IReadOnlyList<string>), type.GetProperty("SupportedImportOptions")!.PropertyType);
         Assert.Equal(typeof(IReadOnlyList<string>), type.GetProperty("SupportedExportOptions")!.PropertyType);
+        Assert.Equal(typeof(IReadOnlyList<string>), type.GetProperty("SupportedRecordingAudioCodecs")!.PropertyType);
+        Assert.Equal(typeof(IReadOnlyList<string>), type.GetProperty("SupportedRecordingVideoCodecs")!.PropertyType);
     }
 
     [Fact]

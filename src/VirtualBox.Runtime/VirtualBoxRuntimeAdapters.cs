@@ -1324,7 +1324,11 @@ internal static class VirtualBoxRuntimeAdapterFactory
                   (VirtualBox.Interop.V6_1_4.ISystemProperties value, out IntPtr result) => value.SupportedImportOptions(out result),
                   typeof(VirtualBox.Interop.V6_1_4.ImportOptions),
                   (VirtualBox.Interop.V6_1_4.ISystemProperties value, out IntPtr result) => value.SupportedExportOptions(out result),
-                  typeof(VirtualBox.Interop.V6_1_4.ExportOptions)),
+                  typeof(VirtualBox.Interop.V6_1_4.ExportOptions),
+                  (VirtualBox.Interop.V6_1_4.ISystemProperties value, out IntPtr result) => value.SupportedRecordingAudioCodecs(out result),
+                  typeof(VirtualBox.Interop.V6_1_4.RecordingAudioCodec),
+                  (VirtualBox.Interop.V6_1_4.ISystemProperties value, out IntPtr result) => value.SupportedRecordingVideoCodecs(out result),
+                  typeof(VirtualBox.Interop.V6_1_4.RecordingVideoCodec)),
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IHost>(pointer)),
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.ISystemProperties>(pointer)),
             CreateMachineV61,
@@ -1487,7 +1491,11 @@ internal static class VirtualBoxRuntimeAdapterFactory
                   (VirtualBox.Interop.V7_0_6.ISystemProperties value, out IntPtr result) => value.SupportedImportOptions(out result),
                   typeof(VirtualBox.Interop.V7_0_6.ImportOptions),
                   (VirtualBox.Interop.V7_0_6.ISystemProperties value, out IntPtr result) => value.SupportedExportOptions(out result),
-                  typeof(VirtualBox.Interop.V7_0_6.ExportOptions)),
+                  typeof(VirtualBox.Interop.V7_0_6.ExportOptions),
+                  (VirtualBox.Interop.V7_0_6.ISystemProperties value, out IntPtr result) => value.SupportedRecordingAudioCodecs(out result),
+                  typeof(VirtualBox.Interop.V7_0_6.RecordingAudioCodec),
+                  (VirtualBox.Interop.V7_0_6.ISystemProperties value, out IntPtr result) => value.SupportedRecordingVideoCodecs(out result),
+                  typeof(VirtualBox.Interop.V7_0_6.RecordingVideoCodec)),
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IHost>(pointer)),
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.ISystemProperties>(pointer)),
             CreateMachineV70,
@@ -1652,7 +1660,11 @@ internal static class VirtualBoxRuntimeAdapterFactory
                   (VirtualBox.Interop.V7_1_8.ISystemProperties value, out IntPtr result) => value.SupportedImportOptions(out result),
                   typeof(VirtualBox.Interop.V7_1_8.ImportOptions),
                   (VirtualBox.Interop.V7_1_8.ISystemProperties value, out IntPtr result) => value.SupportedExportOptions(out result),
-                  typeof(VirtualBox.Interop.V7_1_8.ExportOptions)),
+                  typeof(VirtualBox.Interop.V7_1_8.ExportOptions),
+                  (VirtualBox.Interop.V7_1_8.ISystemProperties value, out IntPtr result) => value.SupportedRecordingAudioCodecs(out result),
+                  typeof(VirtualBox.Interop.V7_1_8.RecordingAudioCodec),
+                  (VirtualBox.Interop.V7_1_8.ISystemProperties value, out IntPtr result) => value.SupportedRecordingVideoCodecs(out result),
+                  typeof(VirtualBox.Interop.V7_1_8.RecordingVideoCodec)),
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IHost>(pointer)),
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.ISystemProperties>(pointer)),
             CreateMachineV71,
@@ -1817,7 +1829,11 @@ internal static class VirtualBoxRuntimeAdapterFactory
                   (VirtualBox.Interop.V7_2_24.ISystemProperties value, out IntPtr result) => value.SupportedImportOptions(out result),
                   typeof(VirtualBox.Interop.V7_2_24.ImportOptions),
                   (VirtualBox.Interop.V7_2_24.ISystemProperties value, out IntPtr result) => value.SupportedExportOptions(out result),
-                  typeof(VirtualBox.Interop.V7_2_24.ExportOptions)),
+                  typeof(VirtualBox.Interop.V7_2_24.ExportOptions),
+                  (VirtualBox.Interop.V7_2_24.ISystemProperties value, out IntPtr result) => value.SupportedRecordingAudioCodecs(out result),
+                  typeof(VirtualBox.Interop.V7_2_24.RecordingAudioCodec),
+                  (VirtualBox.Interop.V7_2_24.ISystemProperties value, out IntPtr result) => value.SupportedRecordingVideoCodecs(out result),
+                  typeof(VirtualBox.Interop.V7_2_24.RecordingVideoCodec)),
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IHost>(pointer)),
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.ISystemProperties>(pointer)),
             CreateMachineV72,
@@ -4408,7 +4424,11 @@ internal static class VirtualBoxRuntimeAdapterFactory
         SafeArrayGetter<TProperties> supportedImportOptions,
         Type importOptionsType,
         SafeArrayGetter<TProperties> supportedExportOptions,
-        Type exportOptionsType) where TProperties : class
+        Type exportOptionsType,
+        SafeArrayGetter<TProperties> supportedRecordingAudioCodecs,
+        Type recordingAudioCodecType,
+        SafeArrayGetter<TProperties> supportedRecordingVideoCodecs,
+        Type recordingVideoCodecType) where TProperties : class
     {
         HResult.ThrowIfFailed(getter(out var pointer), "IVirtualBox.SystemProperties");
         var properties = create(pointer);
@@ -4450,7 +4470,9 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 ReadEnumArray(properties, supportedKeyboardHidTypes, keyboardHidType, "ISystemProperties.SupportedKeyboardHIDTypes"),
                 ReadEnumArray(properties, supportedVfsTypes, vfsType, "ISystemProperties.SupportedVFSTypes"),
                 ReadEnumArray(properties, supportedImportOptions, importOptionsType, "ISystemProperties.SupportedImportOptions"),
-                ReadEnumArray(properties, supportedExportOptions, exportOptionsType, "ISystemProperties.SupportedExportOptions"));
+                ReadEnumArray(properties, supportedExportOptions, exportOptionsType, "ISystemProperties.SupportedExportOptions"),
+                ReadEnumArray(properties, supportedRecordingAudioCodecs, recordingAudioCodecType, "ISystemProperties.SupportedRecordingAudioCodecs"),
+                ReadEnumArray(properties, supportedRecordingVideoCodecs, recordingVideoCodecType, "ISystemProperties.SupportedRecordingVideoCodecs"));
         }
         finally { ComObjectMarshaller.Release(properties); }
     }

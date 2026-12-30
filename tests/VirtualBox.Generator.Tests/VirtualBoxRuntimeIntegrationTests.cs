@@ -203,6 +203,8 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         Assert.NotNull(systemPropertiesInfo.SupportedVFSTypes);
         Assert.NotNull(systemPropertiesInfo.SupportedImportOptions);
         Assert.NotNull(systemPropertiesInfo.SupportedExportOptions);
+        Assert.NotNull(systemPropertiesInfo.SupportedRecordingAudioCodecs);
+        Assert.NotNull(systemPropertiesInfo.SupportedRecordingVideoCodecs);
 
         var machines = connection.GetMachines();
         try
