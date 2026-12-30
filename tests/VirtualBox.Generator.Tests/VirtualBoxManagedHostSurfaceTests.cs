@@ -9,7 +9,7 @@ namespace VirtualBox.Generator.Tests;
 public sealed class VirtualBoxManagedHostSurfaceTests
 {
     [Fact]
-    public void HostDnsConfigurationIsCopiedAndNullWhenUnavailable()
+    public void HostDnsConfigurationIsCopiedIntoImmutableSnapshots()
     {
         var nameServers = new List<string> { "1.1.1.1", "8.8.8.8" };
         var searchStrings = new List<string> { "corp.example", "example.test" };
@@ -32,10 +32,11 @@ public sealed class VirtualBoxManagedHostSurfaceTests
         Assert.Throws<NotSupportedException>(() => serverList.Add("9.9.9.9"));
         Assert.Throws<NotSupportedException>(() => searchList.Clear());
 
-        var legacyHost = new VirtualBoxHost(2, 2, 1, 1, 4096, 2048, "Windows", "10", 0);
-        Assert.Null(legacyHost.NameServers);
-        Assert.Null(legacyHost.DomainName);
-        Assert.Null(legacyHost.SearchStrings);
+        var emptyHost = new VirtualBoxHost(2, 2, 1, 1, 4096, 2048, "Windows", "10", 0,
+            Array.Empty<string>(), string.Empty, Array.Empty<string>());
+        Assert.Empty(emptyHost.NameServers);
+        Assert.Equal(string.Empty, emptyHost.DomainName);
+        Assert.Empty(emptyHost.SearchStrings);
     }
 
     [Fact]

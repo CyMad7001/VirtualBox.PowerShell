@@ -7,7 +7,7 @@ public sealed class VirtualBoxHost
 {
     internal VirtualBoxHost(uint processorCount, uint processorOnlineCount, uint processorCoreCount, uint processorOnlineCoreCount,
         uint memorySize, uint memoryAvailable, string operatingSystem, string osVersion, long utcTime,
-        IReadOnlyList<string>? nameServers = null, string? domainName = null, IReadOnlyList<string>? searchStrings = null)
+        IReadOnlyList<string> nameServers, string domainName, IReadOnlyList<string> searchStrings)
     {
         ProcessorCount = processorCount;
         ProcessorOnlineCount = processorOnlineCount;
@@ -18,9 +18,9 @@ public sealed class VirtualBoxHost
         OperatingSystem = operatingSystem;
         OSVersion = osVersion;
         UTCTime = utcTime;
-        NameServers = nameServers is null ? null : new List<string>(nameServers).AsReadOnly();
+        NameServers = new List<string>(nameServers).AsReadOnly();
         DomainName = domainName;
-        SearchStrings = searchStrings is null ? null : new List<string>(searchStrings).AsReadOnly();
+        SearchStrings = new List<string>(searchStrings).AsReadOnly();
     }
 
     public uint ProcessorCount { get; }
@@ -35,10 +35,10 @@ public sealed class VirtualBoxHost
     public string OSVersion { get; }
     /// <summary>Host UTC time in the VirtualBox API's 64-bit timestamp representation.</summary>
     public long UTCTime { get; }
-    /// <summary>Configured host DNS servers; null when the connected VirtualBox release does not expose this member.</summary>
-    public IReadOnlyList<string>? NameServers { get; }
-    /// <summary>Host DNS domain name; null when the connected VirtualBox release does not expose this member.</summary>
-    public string? DomainName { get; }
-    /// <summary>Configured host DNS search suffixes; null when the connected VirtualBox release does not expose this member.</summary>
-    public IReadOnlyList<string>? SearchStrings { get; }
+    /// <summary>Immutable snapshot of the host DNS servers configured in VirtualBox.</summary>
+    public IReadOnlyList<string> NameServers { get; }
+    /// <summary>Host DNS domain name reported by VirtualBox.</summary>
+    public string DomainName { get; }
+    /// <summary>Immutable snapshot of the host DNS search suffixes configured in VirtualBox.</summary>
+    public IReadOnlyList<string> SearchStrings { get; }
 }

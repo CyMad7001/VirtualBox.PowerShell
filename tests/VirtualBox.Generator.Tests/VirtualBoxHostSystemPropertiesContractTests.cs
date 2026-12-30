@@ -97,22 +97,23 @@ public sealed class VirtualBoxHostSystemPropertiesContractTests
     }
 
     [Fact]
-    public void HostDnsSearchMembersAreVersionGatedToThe72Contract()
+    public void HostDnsSearchMembersMatchAllSupportedReleaseContracts()
     {
-        Assert.Null(typeof(VirtualBox.Interop.V6_1_4.IHost).GetMethod("NameServers"));
-        Assert.Null(typeof(VirtualBox.Interop.V6_1_4.IHost).GetMethod("DomainName"));
-        Assert.Null(typeof(VirtualBox.Interop.V6_1_4.IHost).GetMethod("SearchStrings"));
-        Assert.Null(typeof(VirtualBox.Interop.V7_0_6.IHost).GetMethod("NameServers"));
-        Assert.Null(typeof(VirtualBox.Interop.V7_0_6.IHost).GetMethod("DomainName"));
-        Assert.Null(typeof(VirtualBox.Interop.V7_0_6.IHost).GetMethod("SearchStrings"));
-        Assert.Null(typeof(VirtualBox.Interop.V7_1_8.IHost).GetMethod("NameServers"));
-        Assert.Null(typeof(VirtualBox.Interop.V7_1_8.IHost).GetMethod("DomainName"));
-        Assert.Null(typeof(VirtualBox.Interop.V7_1_8.IHost).GetMethod("SearchStrings"));
+        AssertOutParameter(typeof(VirtualBox.Interop.V6_1_4.IHost), "NameServers", typeof(IntPtr));
+        AssertOutParameter(typeof(VirtualBox.Interop.V6_1_4.IHost), "DomainName", typeof(IntPtr));
+        AssertOutParameter(typeof(VirtualBox.Interop.V6_1_4.IHost), "SearchStrings", typeof(IntPtr));
 
-        var host = typeof(VirtualBox.Interop.V7_2_24.IHost);
-        AssertOutParameter(host, "NameServers", typeof(IntPtr));
-        AssertOutParameter(host, "DomainName", typeof(IntPtr));
-        AssertOutParameter(host, "SearchStrings", typeof(IntPtr));
+        AssertOutParameter(typeof(VirtualBox.Interop.V7_0_6.IHost), "NameServers", typeof(IntPtr));
+        AssertOutParameter(typeof(VirtualBox.Interop.V7_0_6.IHost), "DomainName", typeof(IntPtr));
+        AssertOutParameter(typeof(VirtualBox.Interop.V7_0_6.IHost), "SearchStrings", typeof(IntPtr));
+
+        AssertOutParameter(typeof(VirtualBox.Interop.V7_1_8.IHost), "NameServers", typeof(IntPtr));
+        AssertOutParameter(typeof(VirtualBox.Interop.V7_1_8.IHost), "DomainName", typeof(IntPtr));
+        AssertOutParameter(typeof(VirtualBox.Interop.V7_1_8.IHost), "SearchStrings", typeof(IntPtr));
+
+        AssertOutParameter(typeof(VirtualBox.Interop.V7_2_24.IHost), "NameServers", typeof(IntPtr));
+        AssertOutParameter(typeof(VirtualBox.Interop.V7_2_24.IHost), "DomainName", typeof(IntPtr));
+        AssertOutParameter(typeof(VirtualBox.Interop.V7_2_24.IHost), "SearchStrings", typeof(IntPtr));
     }
 
     [Theory]

@@ -1193,7 +1193,10 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V6_1_4.IHost value, out uint result) => value.MemoryAvailable(out result),
                 (VirtualBox.Interop.V6_1_4.IHost value, out IntPtr result) => value.OperatingSystem(out result),
                 (VirtualBox.Interop.V6_1_4.IHost value, out IntPtr result) => value.OSVersion(out result),
-                (VirtualBox.Interop.V6_1_4.IHost value, out long result) => value.UTCTime(out result)),
+                (VirtualBox.Interop.V6_1_4.IHost value, out long result) => value.UTCTime(out result),
+                nameServers: (VirtualBox.Interop.V6_1_4.IHost value, out IntPtr result) => value.NameServers(out result),
+                domainName: (VirtualBox.Interop.V6_1_4.IHost value, out IntPtr result) => value.DomainName(out result),
+                searchStrings: (VirtualBox.Interop.V6_1_4.IHost value, out IntPtr result) => value.SearchStrings(out result)),
             virtualBox => ReadHostNetworkInterfaces(
                 virtualBox,
                 item => { var resultCode = item.Host(out var pointer); return (resultCode, pointer); },
@@ -1331,7 +1334,10 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_0_6.IHost value, out uint result) => value.MemoryAvailable(out result),
                 (VirtualBox.Interop.V7_0_6.IHost value, out IntPtr result) => value.OperatingSystem(out result),
                 (VirtualBox.Interop.V7_0_6.IHost value, out IntPtr result) => value.OSVersion(out result),
-                (VirtualBox.Interop.V7_0_6.IHost value, out long result) => value.UTCTime(out result)),
+                (VirtualBox.Interop.V7_0_6.IHost value, out long result) => value.UTCTime(out result),
+                nameServers: (VirtualBox.Interop.V7_0_6.IHost value, out IntPtr result) => value.NameServers(out result),
+                domainName: (VirtualBox.Interop.V7_0_6.IHost value, out IntPtr result) => value.DomainName(out result),
+                searchStrings: (VirtualBox.Interop.V7_0_6.IHost value, out IntPtr result) => value.SearchStrings(out result)),
             virtualBox => ReadHostNetworkInterfaces(
                 virtualBox,
                 item => { var resultCode = item.Host(out var pointer); return (resultCode, pointer); },
@@ -1466,7 +1472,10 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_1_8.IHost value, out uint result) => value.MemoryAvailable(out result),
                 (VirtualBox.Interop.V7_1_8.IHost value, out IntPtr result) => value.OperatingSystem(out result),
                 (VirtualBox.Interop.V7_1_8.IHost value, out IntPtr result) => value.OSVersion(out result),
-                (VirtualBox.Interop.V7_1_8.IHost value, out long result) => value.UTCTime(out result)),
+                (VirtualBox.Interop.V7_1_8.IHost value, out long result) => value.UTCTime(out result),
+                nameServers: (VirtualBox.Interop.V7_1_8.IHost value, out IntPtr result) => value.NameServers(out result),
+                domainName: (VirtualBox.Interop.V7_1_8.IHost value, out IntPtr result) => value.DomainName(out result),
+                searchStrings: (VirtualBox.Interop.V7_1_8.IHost value, out IntPtr result) => value.SearchStrings(out result)),
             virtualBox => ReadHostNetworkInterfaces(
                 virtualBox,
                 item => { var resultCode = item.Host(out var pointer); return (resultCode, pointer); },
@@ -3796,9 +3805,9 @@ internal static class VirtualBoxRuntimeAdapterFactory
         BstrGetter<THost> operatingSystem,
         BstrGetter<THost> osVersion,
         LongGetter<THost> utcTime,
-        SafeArrayGetter<THost>? nameServers = null,
-        BstrGetter<THost>? domainName = null,
-        SafeArrayGetter<THost>? searchStrings = null) where THost : class
+        SafeArrayGetter<THost> nameServers,
+        BstrGetter<THost> domainName,
+        SafeArrayGetter<THost> searchStrings) where THost : class
     {
         HResult.ThrowIfFailed(getter(out var pointer), "IVirtualBox.Host");
         var host = create(pointer);
@@ -3814,9 +3823,9 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 ReadBstr(host, operatingSystem, "IHost.OperatingSystem"),
                 ReadBstr(host, osVersion, "IHost.OSVersion"),
                 ReadLong(host, utcTime, "IHost.UTCTime"),
-                nameServers is null ? null : ReadHostBstrArray(host, nameServers, "IHost.NameServers"),
-                domainName is null ? null : ReadBstr(host, domainName, "IHost.DomainName"),
-                searchStrings is null ? null : ReadHostBstrArray(host, searchStrings, "IHost.SearchStrings"));
+                ReadHostBstrArray(host, nameServers, "IHost.NameServers"),
+                ReadBstr(host, domainName, "IHost.DomainName"),
+                ReadHostBstrArray(host, searchStrings, "IHost.SearchStrings"));
         }
         finally { ComObjectMarshaller.Release(host); }
     }
