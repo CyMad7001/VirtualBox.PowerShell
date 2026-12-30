@@ -616,6 +616,7 @@ public sealed class VirtualBoxConnection : IDisposable
     private static string ReadHostAudioDeviceProperty<THost, TDevice>(THost host,
         HostAudioDeviceArrayGetter<THost> getDevices, HostAudioDeviceIdGetter<TDevice> getId,
         HostAudioDevicePropertyGetter<TDevice> getProperty, string deviceId, string key)
+        where TDevice : class
     {
         var arrayResult = getDevices(host, out var arrayPointer);
         using var array = ComSafeArrayHandle.FromOwned(arrayPointer);
