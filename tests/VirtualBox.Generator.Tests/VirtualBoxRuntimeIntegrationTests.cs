@@ -68,15 +68,25 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         }
         else
         {
+            var supportedAgentKinds = new System.Collections.Generic.List<VirtualBoxHostUpdateAgentKind>();
             foreach (VirtualBoxHostUpdateAgentKind kind in Enum.GetValues(typeof(VirtualBoxHostUpdateAgentKind)))
             {
-                var updateAgent = connection.GetHostUpdateAgentInfo(kind);
-                Assert.False(string.IsNullOrWhiteSpace(updateAgent.Name));
-                Assert.NotNull(updateAgent.DependsOn);
-                Assert.NotNull(updateAgent.SupportedChannels);
-                Assert.True(Enum.IsDefined(typeof(VirtualBoxUpdateState), updateAgent.State));
-                Assert.True(Enum.IsDefined(typeof(VirtualBoxUpdateChannel), updateAgent.Channel));
+                try
+                {
+                    var updateAgent = connection.GetHostUpdateAgentInfo(kind);
+                    supportedAgentKinds.Add(kind);
+                    Assert.False(string.IsNullOrWhiteSpace(updateAgent.Name));
+                    Assert.NotNull(updateAgent.DependsOn);
+                    Assert.NotNull(updateAgent.SupportedChannels);
+                    Assert.True(Enum.IsDefined(typeof(VirtualBoxUpdateState), updateAgent.State));
+                    Assert.True(Enum.IsDefined(typeof(VirtualBoxUpdateChannel), updateAgent.Channel));
+                }
+                catch (NotSupportedException ex) when (ex.Message.Contains("is not implemented by this VirtualBox runtime.", StringComparison.Ordinal))
+                {
+                    // Some VirtualBox builds expose the 7.x interface member but return E_NOTIMPL for an individual agent.
+                }
             }
+            Assert.Contains(VirtualBoxHostUpdateAgentKind.Host, supportedAgentKinds);
         }
         Assert.NotNull(hostInfo.DVDDrives);
         Assert.NotNull(hostInfo.FloppyDrives);

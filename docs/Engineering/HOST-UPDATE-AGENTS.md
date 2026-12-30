@@ -4,7 +4,7 @@ VirtualBox 7.0, 7.1 and 7.2 expose three host update agents through `IHost.Updat
 
 The managed `VirtualBoxConnection.GetHostUpdateAgentInfo(kind)` extension returns an immutable `VirtualBoxUpdateAgentInfo` snapshot for the selected agent. It reads the update-agent name, order/dependency, version and URLs, release notes, enabled/hidden flags, state, check frequency, channel, repository URL, last-check date, check count, check-needed flag and supported channels. Dependency names and supported channels are read from their COM SAFEARRAYs and copied into immutable managed collections. It copies BSTR values and releases the returned update-agent COM interface before returning; callers do not own or retain COM references.
 
-The managed state and channel enums preserve the generated VirtualBox 7.x numeric values. The adapter dispatches using the negotiated connection version and matching generated COM namespace. A 6.1 connection, unknown version, invalid agent kind or unsupported release is rejected explicitly.
+The managed state and channel enums preserve the generated VirtualBox 7.x numeric values. The adapter dispatches using the negotiated connection version and matching generated COM namespace. A 6.1 connection, unknown version, invalid agent kind or unsupported release is rejected explicitly. Some 7.x builds may expose an agent getter but return `E_NOTIMPL` for that individual agent; this is surfaced as `NotSupportedException` for that kind, without disabling the other agents.
 
 Example:
 

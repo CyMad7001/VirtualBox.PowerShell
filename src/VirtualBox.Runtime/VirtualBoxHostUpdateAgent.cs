@@ -38,6 +38,8 @@ public sealed class VirtualBoxUpdateAgentInfo
 /// <summary>Queries host update-agent metadata without retaining COM references.</summary>
 public static class VirtualBoxHostUpdateAgentExtensions
 {
+    private const int E_NOTIMPL = unchecked((int)0x80004001);
+
     private delegate int HostAgentGetter<THost>(THost host, VirtualBoxHostUpdateAgentKind kind, out IntPtr pointer);
     private delegate int ValueReader<TAgent, TValue>(TAgent agent, out TValue value);
 
@@ -54,13 +56,13 @@ public static class VirtualBoxHostUpdateAgentExtensions
         {
             case 0:
                 using (var host = connection.GetHostInterface<VirtualBox.Interop.V7_0_6.IHost>())
-                    return ReadAgent<VirtualBox.Interop.V7_0_6.IUpdateAgent>(GetPointer(host.Value, kind, (VirtualBox.Interop.V7_0_6.IHost h, VirtualBoxHostUpdateAgentKind k, out IntPtr p) => GetAgent(h, k, out p)), Snapshot);
+                    return ReadAgent<VirtualBox.Interop.V7_0_6.IUpdateAgent>(kind, GetPointer(host.Value, kind, (VirtualBox.Interop.V7_0_6.IHost h, VirtualBoxHostUpdateAgentKind k, out IntPtr p) => GetAgent(h, k, out p)), Snapshot);
             case 1:
                 using (var host = connection.GetHostInterface<VirtualBox.Interop.V7_1_8.IHost>())
-                    return ReadAgent<VirtualBox.Interop.V7_1_8.IUpdateAgent>(GetPointer(host.Value, kind, (VirtualBox.Interop.V7_1_8.IHost h, VirtualBoxHostUpdateAgentKind k, out IntPtr p) => GetAgent(h, k, out p)), Snapshot);
+                    return ReadAgent<VirtualBox.Interop.V7_1_8.IUpdateAgent>(kind, GetPointer(host.Value, kind, (VirtualBox.Interop.V7_1_8.IHost h, VirtualBoxHostUpdateAgentKind k, out IntPtr p) => GetAgent(h, k, out p)), Snapshot);
             case 2:
                 using (var host = connection.GetHostInterface<VirtualBox.Interop.V7_2_24.IHost>())
-                    return ReadAgent<VirtualBox.Interop.V7_2_24.IUpdateAgent>(GetPointer(host.Value, kind, (VirtualBox.Interop.V7_2_24.IHost h, VirtualBoxHostUpdateAgentKind k, out IntPtr p) => GetAgent(h, k, out p)), Snapshot);
+                    return ReadAgent<VirtualBox.Interop.V7_2_24.IUpdateAgent>(kind, GetPointer(host.Value, kind, (VirtualBox.Interop.V7_2_24.IHost h, VirtualBoxHostUpdateAgentKind k, out IntPtr p) => GetAgent(h, k, out p)), Snapshot);
             default:
                 throw new NotSupportedException($"Host update agents are not supported by VirtualBox version '{connection.Version}'.");
         }
@@ -85,8 +87,13 @@ public static class VirtualBoxHostUpdateAgentExtensions
         switch (kind) { case VirtualBoxHostUpdateAgentKind.Host: return host.UpdateHost(out pointer); case VirtualBoxHostUpdateAgentKind.ExtensionPack: return host.UpdateExtPack(out pointer); default: return host.UpdateGuestAdditions(out pointer); }
     }
 
-    private static VirtualBoxUpdateAgentInfo ReadAgent<TAgent>((int Result, IntPtr Pointer) response, Func<TAgent, VirtualBoxUpdateAgentInfo> snapshot) where TAgent : class
+    private static VirtualBoxUpdateAgentInfo ReadAgent<TAgent>(VirtualBoxHostUpdateAgentKind kind, (int Result, IntPtr Pointer) response, Func<TAgent, VirtualBoxUpdateAgentInfo> snapshot) where TAgent : class
     {
+        if (response.Result == E_NOTIMPL)
+        {
+            if (response.Pointer != IntPtr.Zero) Marshal.Release(response.Pointer);
+            throw new NotSupportedException($"The {kind} update agent is not implemented by this VirtualBox runtime.");
+        }
         if (response.Result < 0) { if (response.Pointer != IntPtr.Zero) Marshal.Release(response.Pointer); HResult.ThrowIfFailed(response.Result, "IHost.UpdateAgent"); }
         if (response.Pointer == IntPtr.Zero) throw new InvalidOperationException("IHost returned a null update-agent interface.");
         var agent = ComObjectMarshaller.FromOwnedIUnknown<TAgent>(response.Pointer);
