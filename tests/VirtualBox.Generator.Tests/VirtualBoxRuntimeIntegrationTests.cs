@@ -487,19 +487,21 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         // The hosted Windows/Hyper-V VirtualBox 7.2.24 runner can crash VBoxHeadless
         // (0xc0000005) when an online snapshot is immediately followed by PowerDown.
         // Exercise snapshot creation/deletion offline after the owning session releases.
-        string snapshotId;
+        string offlineSnapshotId;
         using (var snapshot = machine.TakeSnapshot(
             "Runtime integration snapshot",
             "Created after the disposable integration VM is powered off.",
             pause: false))
         {
             snapshot.Progress.WaitForCompletion(120_000);
-            snapshotId = snapshot.SnapshotId;
+            offlineSnapshotId = snapshot.SnapshotId;
         }
-        Assert.Equal(1, machine.Snapshots.Count);
+        Assert.False(string.IsNullOrWhiteSpace(offlineSnapshotId));
+        Assert.Equal(offlineSnapshotId, machine.FindSnapshotInfo(offlineSnapshotId).Id);
         Assert.Equal("PoweredOff", machine.State.ToString());
-        using (var deleteSnapshotProgress = machine.DeleteSnapshot(snapshotId))
+        using (var deleteSnapshotProgress = machine.DeleteSnapshot(offlineSnapshotId))
             deleteSnapshotProgress.WaitForCompletion(120_000);
+        Assert.Throws<VirtualBoxComException>(() => machine.FindSnapshotInfo(offlineSnapshotId));
     }
 
 
