@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace VirtualBox.Runtime;
 
 /// <summary>Identifies the partition-table format of a physical host drive.</summary>
