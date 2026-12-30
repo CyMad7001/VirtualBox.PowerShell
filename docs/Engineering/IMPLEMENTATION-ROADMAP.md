@@ -16,8 +16,8 @@ This is the durable, rolling checkpoint for implementation work on `feature/v0.1
 ## Current checkpoint (verified 2026-12-30 UTC)
 
 - Branch: `feature/v0.1`.
-- Verified branch HEAD: `263d1ab067269fdb72ea6182c2cce0b36ea42ff5` (`feat(host): expose supported platform architectures`).
-- Latest CI: [run 52851253597](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/52851253597) completed successfully for exact HEAD `263d1ab067269fdb72ea6182c2cce0b36ea42ff5`. Ubuntu/Windows builds and tests, module packaging, Windows PowerShell 5.1 smoke, XIDL release-corpus validation, official multi-version SDK/TLB reconciliation and live VirtualBox runtime integration passed. The separate real COM type-library integration step was skipped; official SDK/TLB reconciliation passed.
+- Verified branch HEAD: `af735f6e856438fda3f53721a4ad19a49fee991e` (`feat(host): expose supported HID device types`).
+- Latest CI: [run 52852370661](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/52852370661) completed successfully for exact HEAD `af735f6e856438fda3f53721a4ad19a49fee991e`. Ubuntu/Windows builds and tests, module packaging, Windows PowerShell 5.1 smoke, XIDL release-corpus validation, official multi-version SDK/TLB reconciliation and live VirtualBox runtime integration passed. The separate real COM type-library integration step was skipped; official SDK/TLB reconciliation passed.
 - Latest PowerShell export audit: 263 unique manifest exports and 263 unique root-module exports, exact set equality. The update-agent event lifecycle commands are each declared, implemented and exported exactly once; no export contract was weakened.
 - The host audio property slice remains verified by CI run 52714515457 on `91617de`; its initial generic-constraint compile failure was corrected before verification.
 - `ISystemProperties.SupportedPlatformArchitectures` is now exposed as a nullable immutable string list for 7.1.8/7.2.24 only; 6.1.4/7.0.6 explicitly report null. Official XIDL and generated interop confirm a SAFEARRAY enum getter and stable `PlatformArchitecture` values (None=0, x86=1, ARM=2). ABI/model tests, a live 7.2 runtime assertion and docs passed CI run 52851253597 on exact HEAD `263d1ab067269fdb72ea6182c2cce0b36ea42ff5`.
@@ -27,7 +27,7 @@ This is the durable, rolling checkpoint for implementation work on `feature/v0.1
 - Host update-agent events are CI-verified: commit `ecfae58` introduced typed event payloads and deterministic subscriptions; `dddb2b1` fixed adapter closure syntax and generated member casing. [CI run 52842051734](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/52842051734) passed the full build/test/package/PS 5.1/XIDL/TLB/live runtime matrix. The separate COM TLB integration job was skipped, while the official multi-version SDK/TLB reconciliation job passed.
 - `VirtualBoxSystemProperties` now exposes `DefaultAudioDriver` and `ProxyMode` for all four release families, plus `DefaultCryptoExtPack` and `LanguageId` for 7.x only. Official XIDL/generated interop declarations and ABI/model tests are verified; [CI run 52845778781](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/52845778781) passed on exact HEAD `0a058afa1b3370ecce1aa2a7af835d33de84270d`, including live runtime integration.
 - Verified latest slice: `SupportedClipboardModes` and `SupportedDnDModes` are projected as read-only release-specific enum-name lists from owned SAFEARRAYs across 6.1.4, 7.0.6, 7.1.8 and 7.2.24. Four-release XIDL/interop signatures and stable enum values are checked; ABI/model tests and docs are updated. CI run 52847190198 passed on exact HEAD `84d86e2aaf8e3c58bf56e4bdbcfd88908192a979`, including Windows PowerShell 5.1 smoke, multi-version SDK/TLB reconciliation and live VirtualBox runtime integration.
-- Current staged implementation: `SupportedPointingHIDTypes` and `SupportedKeyboardHIDTypes` are being added as immutable enum-name lists across all four releases, with per-release enum parity tests, a live runtime assertion and docs. CI validation is pending for the next feature commit.
+- Current staged implementation: `SupportedVFSTypes` is being added as an immutable enum-name list across all four releases, with per-release ABI/enum tests, a live runtime assertion and docs. CI validation is pending for the next feature commit.
 - The global `COMPLETION-CHECKLIST.md` remains open: Main API member inventory, all-release disposition, package/release readiness and independent review are not yet complete. Do not mark the SDK complete based on these vertical slices.
 
 ## Ordered implementation roadmap
@@ -126,11 +126,17 @@ This is the durable, rolling checkpoint for implementation work on `feature/v0.1
 - `VirtualBoxSystemProperties.SupportedPlatformArchitectures` is nullable for release absence and otherwise an immutable read-only string list. The release adapters use the matching generated enum type, own/release the SAFEARRAY deterministically and preserve unknown future numeric values.
 - ABI tests assert the member's exact release availability and enum values; the live runtime test reads the property on 7.2.24. [CI run 52851253597](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/52851253597) passed all build/test, PowerShell 5.1, XIDL, official SDK/TLB reconciliation and live runtime jobs on exact HEAD `263d1ab067269fdb72ea6182c2cce0b36ea42ff5`. The separate COM type-library integration job was skipped.
 
-### 10e. Supported pointing and keyboard HID types (implemented; CI pending)
+### 10e. Supported pointing and keyboard HID types (verified)
 
 - Official XIDL and generated COM declarations expose `SupportedPointingHIDTypes` and `SupportedKeyboardHIDTypes` as SAFEARRAY enum getters in all four release families. `USBMultiTouchScreenPlusPad=7` is available from 7.0.6; the earlier 6.1.4 enum ends at `USBMultiTouch=6`. Keyboard HID values are stable across all four releases.
 - The immutable system-properties snapshot exposes both as read-only string lists. Each release adapter uses its own generated enum type; the shared SAFEARRAY reader preserves unknown future numeric values and deterministic ownership.
-- Four-release ABI/enum parity tests, a live runtime assertion and `docs/Runtime/Host-SystemProperties.md` are included. CI validation is pending.
+- Four-release ABI/enum parity tests, a live runtime assertion and `docs/Runtime/Host-SystemProperties.md` are included. [CI run 52852370661](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/52852370661) passed on exact HEAD `af735f6e856438fda3f53721a4ad19a49fee991e`, including Windows PowerShell 5.1 smoke, XIDL validation, official multi-version SDK/TLB reconciliation and live VirtualBox runtime integration. The separate COM type-library integration job was skipped.
+
+### 10f. Supported virtual filesystem types (implemented; CI pending)
+
+- `ISystemProperties.SupportedVFSTypes` is present in all four pinned XIDL and generated interop release contracts as a `SAFEARRAY(VFSType)` getter. The stable enum values are `File=1`, `Cloud=2`, `S3=3` and `WebDav=4`.
+- The immutable system-properties snapshot exposes a non-null read-only string list, using each release's generated enum type and deterministic SAFEARRAY ownership. Unknown future numeric values remain visible as numeric strings.
+- Four-release ABI/enum assertions, a live VirtualBox runtime assertion and runtime documentation are included. CI validation is pending.
 
 ### 11. Systematically close remaining Main API coverage gaps
 

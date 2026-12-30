@@ -1318,7 +1318,9 @@ internal static class VirtualBoxRuntimeAdapterFactory
                   (VirtualBox.Interop.V6_1_4.ISystemProperties value, out IntPtr result) => value.SupportedPointingHIDTypes(out result),
                   typeof(VirtualBox.Interop.V6_1_4.PointingHIDType),
                   (VirtualBox.Interop.V6_1_4.ISystemProperties value, out IntPtr result) => value.SupportedKeyboardHIDTypes(out result),
-                  typeof(VirtualBox.Interop.V6_1_4.KeyboardHIDType)),
+                  typeof(VirtualBox.Interop.V6_1_4.KeyboardHIDType),
+                  (VirtualBox.Interop.V6_1_4.ISystemProperties value, out IntPtr result) => value.SupportedVFSTypes(out result),
+                  typeof(VirtualBox.Interop.V6_1_4.VFSType)),
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IHost>(pointer)),
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.ISystemProperties>(pointer)),
             CreateMachineV61,
@@ -1475,7 +1477,9 @@ internal static class VirtualBoxRuntimeAdapterFactory
                   (VirtualBox.Interop.V7_0_6.ISystemProperties value, out IntPtr result) => value.SupportedPointingHIDTypes(out result),
                   typeof(VirtualBox.Interop.V7_0_6.PointingHIDType),
                   (VirtualBox.Interop.V7_0_6.ISystemProperties value, out IntPtr result) => value.SupportedKeyboardHIDTypes(out result),
-                  typeof(VirtualBox.Interop.V7_0_6.KeyboardHIDType)),
+                  typeof(VirtualBox.Interop.V7_0_6.KeyboardHIDType),
+                  (VirtualBox.Interop.V7_0_6.ISystemProperties value, out IntPtr result) => value.SupportedVFSTypes(out result),
+                  typeof(VirtualBox.Interop.V7_0_6.VFSType)),
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IHost>(pointer)),
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.ISystemProperties>(pointer)),
             CreateMachineV70,
@@ -1634,7 +1638,9 @@ internal static class VirtualBoxRuntimeAdapterFactory
                   (VirtualBox.Interop.V7_1_8.ISystemProperties value, out IntPtr result) => value.SupportedPointingHIDTypes(out result),
                   typeof(VirtualBox.Interop.V7_1_8.PointingHIDType),
                   (VirtualBox.Interop.V7_1_8.ISystemProperties value, out IntPtr result) => value.SupportedKeyboardHIDTypes(out result),
-                  typeof(VirtualBox.Interop.V7_1_8.KeyboardHIDType)),
+                  typeof(VirtualBox.Interop.V7_1_8.KeyboardHIDType),
+                  (VirtualBox.Interop.V7_1_8.ISystemProperties value, out IntPtr result) => value.SupportedVFSTypes(out result),
+                  typeof(VirtualBox.Interop.V7_1_8.VFSType)),
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IHost>(pointer)),
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.ISystemProperties>(pointer)),
             CreateMachineV71,
@@ -1793,7 +1799,9 @@ internal static class VirtualBoxRuntimeAdapterFactory
                   (VirtualBox.Interop.V7_2_24.ISystemProperties value, out IntPtr result) => value.SupportedPointingHIDTypes(out result),
                   typeof(VirtualBox.Interop.V7_2_24.PointingHIDType),
                   (VirtualBox.Interop.V7_2_24.ISystemProperties value, out IntPtr result) => value.SupportedKeyboardHIDTypes(out result),
-                  typeof(VirtualBox.Interop.V7_2_24.KeyboardHIDType)),
+                  typeof(VirtualBox.Interop.V7_2_24.KeyboardHIDType),
+                  (VirtualBox.Interop.V7_2_24.ISystemProperties value, out IntPtr result) => value.SupportedVFSTypes(out result),
+                  typeof(VirtualBox.Interop.V7_2_24.VFSType)),
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IHost>(pointer)),
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.ISystemProperties>(pointer)),
             CreateMachineV72,
@@ -4378,7 +4386,9 @@ internal static class VirtualBoxRuntimeAdapterFactory
         SafeArrayGetter<TProperties> supportedPointingHidTypes,
         Type pointingHidType,
         SafeArrayGetter<TProperties> supportedKeyboardHidTypes,
-        Type keyboardHidType) where TProperties : class
+        Type keyboardHidType,
+        SafeArrayGetter<TProperties> supportedVfsTypes,
+        Type vfsType) where TProperties : class
     {
         HResult.ThrowIfFailed(getter(out var pointer), "IVirtualBox.SystemProperties");
         var properties = create(pointer);
@@ -4417,7 +4427,8 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 supportedPlatformArchitectures is null || platformArchitectureType is null ? null :
                     ReadEnumArray(properties, supportedPlatformArchitectures, platformArchitectureType, "ISystemProperties.SupportedPlatformArchitectures"),
                 ReadEnumArray(properties, supportedPointingHidTypes, pointingHidType, "ISystemProperties.SupportedPointingHIDTypes"),
-                ReadEnumArray(properties, supportedKeyboardHidTypes, keyboardHidType, "ISystemProperties.SupportedKeyboardHIDTypes"));
+                ReadEnumArray(properties, supportedKeyboardHidTypes, keyboardHidType, "ISystemProperties.SupportedKeyboardHIDTypes"),
+                ReadEnumArray(properties, supportedVfsTypes, vfsType, "ISystemProperties.SupportedVFSTypes"));
         }
         finally { ComObjectMarshaller.Release(properties); }
     }

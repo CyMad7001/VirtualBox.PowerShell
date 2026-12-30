@@ -143,3 +143,9 @@ VirtualBox 6.1.4 and 7.0.6 do not define this member, so the snapshot property i
 `VirtualBoxSystemProperties.SupportedPointingHIDTypes` and `SupportedKeyboardHIDTypes` expose immutable snapshots of the supported pointing-device and keyboard HID enum arrays in all four release profiles (6.1.4, 7.0.6, 7.1.8 and 7.2.24). The adapters use each release's generated enum type and copy the owned SAFEARRAY values into read-only string lists. Unknown future numeric values remain visible as numeric strings rather than being discarded.
 
 The pinned contracts share the core pointing values (`None`, `PS2Mouse`, `USBMouse`, `USBTablet`, `ComboMouse` and `USBMultiTouch`) and keyboard values (`None`, `PS2Keyboard`, `USBKeyboard` and `ComboKeyboard`). `USBMultiTouchScreenPlusPad` (7) is present from 7.0.6 and absent in 6.1.4. Both lists are non-null; an empty list means the API is present and the server reports no supported types.
+
+## Supported virtual filesystem types
+
+`VirtualBoxSystemProperties.SupportedVFSTypes` exposes the installation's supported virtual filesystem enum values as an immutable read-only string list across VirtualBox 6.1.4, 7.0.6, 7.1.8 and 7.2.24. The matching release-specific `ISystemProperties.SupportedVFSTypes` getter returns an owned SAFEARRAY; the adapter copies its integer values using the release's generated `VFSType` enum and deterministically releases the array. Unknown future numeric values remain visible as numeric strings.
+
+The pinned XIDL contracts agree on `File=1`, `Cloud=2`, `S3=3` and `WebDav=4`. The property is non-null for every supported release; an empty list means the API is present and the server reports no supported filesystem types.

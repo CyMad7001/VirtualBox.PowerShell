@@ -200,6 +200,7 @@ public sealed class VirtualBoxRuntimeIntegrationTests
             Assert.NotNull(systemPropertiesInfo.SupportedPlatformArchitectures);
         Assert.NotNull(systemPropertiesInfo.SupportedPointingHIDTypes);
         Assert.NotNull(systemPropertiesInfo.SupportedKeyboardHIDTypes);
+        Assert.NotNull(systemPropertiesInfo.SupportedVFSTypes);
 
         var machines = connection.GetMachines();
         try

@@ -13,7 +13,7 @@ public sealed class VirtualBoxSystemProperties
         string vrdeAuthLibrary, string webServiceAuthLibrary, string defaultVrdeExtPack,
         string autostartDatabasePath, string defaultAdditionsIso, string defaultFrontend, string proxyUrl,
         string defaultAudioDriver, string proxyMode, string? defaultCryptoExtPack, string? languageId,
-        IReadOnlyList<string> supportedClipboardModes, IReadOnlyList<string> supportedDnDModes, IReadOnlyList<string>? supportedPlatformArchitectures, IReadOnlyList<string> supportedPointingHIDTypes, IReadOnlyList<string> supportedKeyboardHIDTypes)
+        IReadOnlyList<string> supportedClipboardModes, IReadOnlyList<string> supportedDnDModes, IReadOnlyList<string>? supportedPlatformArchitectures, IReadOnlyList<string> supportedPointingHIDTypes, IReadOnlyList<string> supportedKeyboardHIDTypes, IReadOnlyList<string> supportedVFSTypes)
     {
         MinGuestRAM = minGuestRam;
         MaxGuestRAM = maxGuestRam;
@@ -47,6 +47,7 @@ public sealed class VirtualBoxSystemProperties
         SupportedPlatformArchitectures = supportedPlatformArchitectures;
         SupportedPointingHIDTypes = supportedPointingHIDTypes ?? throw new ArgumentNullException(nameof(supportedPointingHIDTypes));
         SupportedKeyboardHIDTypes = supportedKeyboardHIDTypes ?? throw new ArgumentNullException(nameof(supportedKeyboardHIDTypes));
+        SupportedVFSTypes = supportedVFSTypes ?? throw new ArgumentNullException(nameof(supportedVFSTypes));
     }
 
     /// <summary>Minimum guest memory in megabytes.</summary>
@@ -99,4 +100,6 @@ public sealed class VirtualBoxSystemProperties
     public IReadOnlyList<string> SupportedPointingHIDTypes { get; }
     /// <summary>Keyboard HID types supported by the installation, using raw release enum names.</summary>
     public IReadOnlyList<string> SupportedKeyboardHIDTypes { get; }
+    /// <summary>Virtual filesystem types supported by the installation, using raw release enum names.</summary>
+    public IReadOnlyList<string> SupportedVFSTypes { get; }
 }

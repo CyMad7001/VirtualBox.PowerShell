@@ -92,6 +92,12 @@ public sealed class VirtualBoxHostSystemPropertiesContractTests
         AssertOutParameter(properties, "SupportedDnDModes", typeof(IntPtr));
         AssertOutParameter(properties, "SupportedPointingHIDTypes", typeof(IntPtr));
         AssertOutParameter(properties, "SupportedKeyboardHIDTypes", typeof(IntPtr));
+        AssertOutParameter(properties, "SupportedVFSTypes", typeof(IntPtr));
+        var vfsType = properties.Assembly.GetType(properties.Namespace + ".VFSType", throwOnError: true)!;
+        AssertEnumValue(vfsType, "File", 1);
+        AssertEnumValue(vfsType, "Cloud", 2);
+        AssertEnumValue(vfsType, "S3", 3);
+        AssertEnumValue(vfsType, "WebDav", 4);
         var pointingHidType = properties.Assembly.GetType(properties.Namespace + ".PointingHIDType", throwOnError: true)!;
         var keyboardHidType = properties.Assembly.GetType(properties.Namespace + ".KeyboardHIDType", throwOnError: true)!;
         AssertEnumValue(pointingHidType, "None", 1);
@@ -179,6 +185,7 @@ public sealed class VirtualBoxHostSystemPropertiesContractTests
         Assert.Equal(typeof(IReadOnlyList<string>), type.GetProperty("SupportedDnDModes")!.PropertyType);
         Assert.Equal(typeof(IReadOnlyList<string>), type.GetProperty("SupportedPointingHIDTypes")!.PropertyType);
         Assert.Equal(typeof(IReadOnlyList<string>), type.GetProperty("SupportedKeyboardHIDTypes")!.PropertyType);
+        Assert.Equal(typeof(IReadOnlyList<string>), type.GetProperty("SupportedVFSTypes")!.PropertyType);
     }
 
     [Fact]
