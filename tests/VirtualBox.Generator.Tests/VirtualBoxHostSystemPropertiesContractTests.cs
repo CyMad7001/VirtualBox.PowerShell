@@ -754,6 +754,107 @@ public sealed class VirtualBoxHostSystemPropertiesContractTests
     [InlineData("7.0.6")]
     [InlineData("7.1.8")]
     [InlineData("7.2.24")]
+    public void LegacySystemPropertiesCapabilitiesMatchTheirReleaseInterface(string release)
+    {
+        var (_, systemProperties) = GetContracts(release);
+        var members = new[]
+        {
+            "RawModeSupported", "ExclusiveHwVirt", "SerialPortCount", "ParallelPortCount", "MaxBootPosition",
+            "SupportedFirmwareTypes", "SupportedUartTypes", "SupportedUSBControllerTypes",
+            "SupportedAudioControllerTypes", "SupportedStorageBuses", "SupportedStorageControllerTypes",
+            "SupportedChipsetTypes"
+        };
+        if (release == "6.1.4" || release == "7.0.6")
+        {
+            AssertOutParameter(systemProperties, "RawModeSupported", typeof(int));
+            AssertOutParameter(systemProperties, "ExclusiveHwVirt", typeof(int));
+            AssertOutParameter(systemProperties, "SerialPortCount", typeof(uint));
+            AssertOutParameter(systemProperties, "ParallelPortCount", typeof(uint));
+            AssertOutParameter(systemProperties, "MaxBootPosition", typeof(uint));
+            foreach (var member in members.Skip(5))
+                AssertOutParameter(systemProperties, member, typeof(IntPtr));
+            var firmware = systemProperties.Assembly.GetType(systemProperties.Namespace + ".FirmwareType", true)!;
+            var uart = systemProperties.Assembly.GetType(systemProperties.Namespace + ".UartType", true)!;
+            var usb = systemProperties.Assembly.GetType(systemProperties.Namespace + ".USBControllerType", true)!;
+            var audio = systemProperties.Assembly.GetType(systemProperties.Namespace + ".AudioControllerType", true)!;
+            var storageBus = systemProperties.Assembly.GetType(systemProperties.Namespace + ".StorageBus", true)!;
+            var storageController = systemProperties.Assembly.GetType(systemProperties.Namespace + ".StorageControllerType", true)!;
+            var chipset = systemProperties.Assembly.GetType(systemProperties.Namespace + ".ChipsetType", true)!;
+            AssertEnumValue(firmware, "BIOS", 1);
+            AssertEnumValue(firmware, "EFIDUAL", 5);
+            AssertEnumValue(uart, "U16450", 0);
+            AssertEnumValue(uart, "U16750", 2);
+            AssertEnumValue(usb, "OHCI", 1);
+            AssertEnumValue(usb, "XHCI", 3);
+            AssertEnumValue(usb, "Last", 4);
+            AssertEnumValue(audio, "AC97", 0);
+            AssertEnumValue(audio, "HDA", 2);
+            Assert.DoesNotContain("VirtioSound", Enum.GetNames(audio));
+            AssertEnumValue(storageBus, "IDE", 1);
+            AssertEnumValue(storageBus, "VirtioSCSI", 8);
+            AssertEnumValue(storageController, "LsiLogic", 1);
+            AssertEnumValue(storageController, "NVMe", 10);
+            AssertEnumValue(storageController, "VirtioSCSI", 11);
+            AssertEnumValue(chipset, "PIIX3", 1);
+            AssertEnumValue(chipset, "ICH9", 2);
+            Assert.DoesNotContain("ARMv8Virtual", Enum.GetNames(chipset));
+            if (release == "7.0.6")
+            {
+                AssertOutParameter(systemProperties, "SupportedIommuTypes", typeof(IntPtr));
+                AssertOutParameter(systemProperties, "SupportedTpmTypes", typeof(IntPtr));
+                var iommu = systemProperties.Assembly.GetType(systemProperties.Namespace + ".IommuType", true)!;
+                var tpm = systemProperties.Assembly.GetType(systemProperties.Namespace + ".TpmType", true)!;
+                AssertEnumValue(iommu, "None", 0);
+                AssertEnumValue(iommu, "Automatic", 1);
+                AssertEnumValue(iommu, "Intel", 3);
+                AssertEnumValue(tpm, "None", 0);
+                AssertEnumValue(tpm, "v1_2", 1);
+                AssertEnumValue(tpm, "Swtpm", 4);
+            }
+            else
+            {
+                Assert.Null(systemProperties.GetMethod("SupportedIommuTypes"));
+                Assert.Null(systemProperties.GetMethod("SupportedTpmTypes"));
+            }
+        }
+        else
+        {
+            foreach (var member in members.Append("SupportedIommuTypes").Append("SupportedTpmTypes"))
+                Assert.Null(systemProperties.GetMethod(member));
+        }
+    }
+
+    [Fact]
+    public void LegacySystemPropertiesModelFieldsAreNullableAndTyped()
+    {
+        var type = typeof(VirtualBoxSystemProperties);
+        foreach (var member in new[]
+        {
+            "RawModeSupported", "ExclusiveHwVirt", "SerialPortCount", "ParallelPortCount", "MaxBootPosition",
+            "SupportedFirmwareTypes", "SupportedUartTypes", "SupportedUSBControllerTypes",
+            "SupportedAudioControllerTypes", "SupportedStorageBuses", "SupportedStorageControllerTypes",
+            "SupportedChipsetTypes", "SupportedIommuTypes", "SupportedTpmTypes"
+        })
+            Assert.NotNull(type.GetProperty(member));
+        Assert.Equal(typeof(bool?), type.GetProperty("RawModeSupported")!.PropertyType);
+        Assert.Equal(typeof(bool?), type.GetProperty("ExclusiveHwVirt")!.PropertyType);
+        Assert.Equal(typeof(uint?), type.GetProperty("SerialPortCount")!.PropertyType);
+        Assert.Equal(typeof(uint?), type.GetProperty("ParallelPortCount")!.PropertyType);
+        Assert.Equal(typeof(uint?), type.GetProperty("MaxBootPosition")!.PropertyType);
+        foreach (var member in new[]
+        {
+            "SupportedFirmwareTypes", "SupportedUartTypes", "SupportedUSBControllerTypes",
+            "SupportedAudioControllerTypes", "SupportedStorageBuses", "SupportedStorageControllerTypes",
+            "SupportedChipsetTypes", "SupportedIommuTypes", "SupportedTpmTypes"
+        })
+            Assert.Equal(typeof(IReadOnlyList<string>), type.GetProperty(member)!.PropertyType);
+    }
+
+    [Theory]
+    [InlineData("6.1.4")]
+    [InlineData("7.0.6")]
+    [InlineData("7.1.8")]
+    [InlineData("7.2.24")]
     public void PlatformPropertiesInterfaceIsExposedOnlyFromVirtualBox71(string release)
     {
         var (_, systemProperties) = GetContracts(release);

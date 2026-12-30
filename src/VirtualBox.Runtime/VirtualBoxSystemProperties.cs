@@ -13,7 +13,7 @@ public sealed class VirtualBoxSystemProperties
         string vrdeAuthLibrary, string webServiceAuthLibrary, string defaultVrdeExtPack,
         string autostartDatabasePath, string defaultAdditionsIso, string defaultFrontend, string proxyUrl,
         string defaultAudioDriver, string proxyMode, string? defaultCryptoExtPack, string? languageId,
-        IReadOnlyList<string> supportedClipboardModes, IReadOnlyList<string> supportedDnDModes, IReadOnlyList<string>? supportedPlatformArchitectures, IReadOnlyList<string> supportedPointingHIDTypes, IReadOnlyList<string> supportedKeyboardHIDTypes, IReadOnlyList<string> supportedVFSTypes, IReadOnlyList<string> supportedImportOptions, IReadOnlyList<string> supportedExportOptions, IReadOnlyList<string> supportedRecordingAudioCodecs, IReadOnlyList<string> supportedRecordingVideoCodecs, IReadOnlyList<string>? supportedRecordingFeatures, IReadOnlyList<string>? supportedGraphicsFeatures, IReadOnlyList<string>? supportedParavirtProviders, IReadOnlyList<string>? supportedNetworkAdapterTypes, IReadOnlyList<string> supportedNetworkAttachmentTypes, VirtualBoxPlatformProperties? platform)
+        IReadOnlyList<string> supportedClipboardModes, IReadOnlyList<string> supportedDnDModes, IReadOnlyList<string>? supportedPlatformArchitectures, IReadOnlyList<string> supportedPointingHIDTypes, IReadOnlyList<string> supportedKeyboardHIDTypes, IReadOnlyList<string> supportedVFSTypes, IReadOnlyList<string> supportedImportOptions, IReadOnlyList<string> supportedExportOptions, IReadOnlyList<string> supportedRecordingAudioCodecs, IReadOnlyList<string> supportedRecordingVideoCodecs, IReadOnlyList<string>? supportedRecordingFeatures, IReadOnlyList<string>? supportedGraphicsFeatures, IReadOnlyList<string>? supportedParavirtProviders, IReadOnlyList<string>? supportedNetworkAdapterTypes, IReadOnlyList<string> supportedNetworkAttachmentTypes, VirtualBoxPlatformProperties? platform, VirtualBoxSystemPropertiesLegacySnapshot? legacy)
     {
         MinGuestRAM = minGuestRam;
         MaxGuestRAM = maxGuestRam;
@@ -58,6 +58,20 @@ public sealed class VirtualBoxSystemProperties
         SupportedNetworkAdapterTypes = supportedNetworkAdapterTypes;
         SupportedNetworkAttachmentTypes = supportedNetworkAttachmentTypes ?? throw new ArgumentNullException(nameof(supportedNetworkAttachmentTypes));
         Platform = platform;
+        RawModeSupported = legacy?.RawModeSupported;
+        ExclusiveHwVirt = legacy?.ExclusiveHwVirt;
+        SerialPortCount = legacy?.SerialPortCount;
+        ParallelPortCount = legacy?.ParallelPortCount;
+        MaxBootPosition = legacy?.MaxBootPosition;
+        SupportedFirmwareTypes = legacy?.SupportedFirmwareTypes;
+        SupportedUartTypes = legacy?.SupportedUartTypes;
+        SupportedUSBControllerTypes = legacy?.SupportedUSBControllerTypes;
+        SupportedAudioControllerTypes = legacy?.SupportedAudioControllerTypes;
+        SupportedStorageBuses = legacy?.SupportedStorageBuses;
+        SupportedStorageControllerTypes = legacy?.SupportedStorageControllerTypes;
+        SupportedChipsetTypes = legacy?.SupportedChipsetTypes;
+        SupportedIommuTypes = legacy?.SupportedIommuTypes;
+        SupportedTpmTypes = legacy?.SupportedTpmTypes;
     }
 
     /// <summary>Minimum guest memory in megabytes.</summary>
@@ -132,4 +146,83 @@ public sealed class VirtualBoxSystemProperties
     public IReadOnlyList<string> SupportedNetworkAttachmentTypes { get; }
     /// <summary>Platform-specific capabilities exposed by IPlatformProperties on VirtualBox 7.1+, or null on earlier releases.</summary>
     public VirtualBoxPlatformProperties? Platform { get; }
+    /// <summary>Legacy system-level raw-mode capability, or null when moved to IPlatformProperties.</summary>
+    public bool? RawModeSupported { get; }
+    /// <summary>Legacy system-level exclusive hardware-virtualization capability.</summary>
+    public bool? ExclusiveHwVirt { get; }
+    /// <summary>Legacy system-level serial port count.</summary>
+    public uint? SerialPortCount { get; }
+    /// <summary>Legacy system-level parallel port count.</summary>
+    public uint? ParallelPortCount { get; }
+    /// <summary>Legacy system-level maximum boot position.</summary>
+    public uint? MaxBootPosition { get; }
+    /// <summary>Legacy system-level supported firmware types.</summary>
+    public IReadOnlyList<string>? SupportedFirmwareTypes { get; }
+    /// <summary>Legacy system-level supported UART types.</summary>
+    public IReadOnlyList<string>? SupportedUartTypes { get; }
+    /// <summary>Legacy system-level supported USB controller types.</summary>
+    public IReadOnlyList<string>? SupportedUSBControllerTypes { get; }
+    /// <summary>Legacy system-level supported audio controller types.</summary>
+    public IReadOnlyList<string>? SupportedAudioControllerTypes { get; }
+    /// <summary>Legacy system-level supported storage buses.</summary>
+    public IReadOnlyList<string>? SupportedStorageBuses { get; }
+    /// <summary>Legacy system-level supported storage controller types.</summary>
+    public IReadOnlyList<string>? SupportedStorageControllerTypes { get; }
+    /// <summary>Legacy system-level supported chipset types.</summary>
+    public IReadOnlyList<string>? SupportedChipsetTypes { get; }
+    /// <summary>Legacy system-level supported IOMMU types, absent in 6.1.4.</summary>
+    public IReadOnlyList<string>? SupportedIommuTypes { get; }
+    /// <summary>Legacy system-level supported TPM types, absent in 6.1.4.</summary>
+    public IReadOnlyList<string>? SupportedTpmTypes { get; }
+}
+
+/// <summary>Copied capabilities that are exposed directly by ISystemProperties in VirtualBox 6.1/7.0.</summary>
+internal sealed class VirtualBoxSystemPropertiesLegacySnapshot
+{
+    internal VirtualBoxSystemPropertiesLegacySnapshot(
+        bool rawModeSupported,
+        bool exclusiveHwVirt,
+        uint serialPortCount,
+        uint parallelPortCount,
+        uint maxBootPosition,
+        IReadOnlyList<string> supportedFirmwareTypes,
+        IReadOnlyList<string> supportedUartTypes,
+        IReadOnlyList<string> supportedUsbControllerTypes,
+        IReadOnlyList<string> supportedAudioControllerTypes,
+        IReadOnlyList<string> supportedStorageBuses,
+        IReadOnlyList<string> supportedStorageControllerTypes,
+        IReadOnlyList<string> supportedChipsetTypes,
+        IReadOnlyList<string>? supportedIommuTypes,
+        IReadOnlyList<string>? supportedTpmTypes)
+    {
+        RawModeSupported = rawModeSupported;
+        ExclusiveHwVirt = exclusiveHwVirt;
+        SerialPortCount = serialPortCount;
+        ParallelPortCount = parallelPortCount;
+        MaxBootPosition = maxBootPosition;
+        SupportedFirmwareTypes = supportedFirmwareTypes ?? throw new ArgumentNullException(nameof(supportedFirmwareTypes));
+        SupportedUartTypes = supportedUartTypes ?? throw new ArgumentNullException(nameof(supportedUartTypes));
+        SupportedUSBControllerTypes = supportedUsbControllerTypes ?? throw new ArgumentNullException(nameof(supportedUsbControllerTypes));
+        SupportedAudioControllerTypes = supportedAudioControllerTypes ?? throw new ArgumentNullException(nameof(supportedAudioControllerTypes));
+        SupportedStorageBuses = supportedStorageBuses ?? throw new ArgumentNullException(nameof(supportedStorageBuses));
+        SupportedStorageControllerTypes = supportedStorageControllerTypes ?? throw new ArgumentNullException(nameof(supportedStorageControllerTypes));
+        SupportedChipsetTypes = supportedChipsetTypes ?? throw new ArgumentNullException(nameof(supportedChipsetTypes));
+        SupportedIommuTypes = supportedIommuTypes;
+        SupportedTpmTypes = supportedTpmTypes;
+    }
+
+    internal bool RawModeSupported { get; }
+    internal bool ExclusiveHwVirt { get; }
+    internal uint SerialPortCount { get; }
+    internal uint ParallelPortCount { get; }
+    internal uint MaxBootPosition { get; }
+    internal IReadOnlyList<string> SupportedFirmwareTypes { get; }
+    internal IReadOnlyList<string> SupportedUartTypes { get; }
+    internal IReadOnlyList<string> SupportedUSBControllerTypes { get; }
+    internal IReadOnlyList<string> SupportedAudioControllerTypes { get; }
+    internal IReadOnlyList<string> SupportedStorageBuses { get; }
+    internal IReadOnlyList<string> SupportedStorageControllerTypes { get; }
+    internal IReadOnlyList<string> SupportedChipsetTypes { get; }
+    internal IReadOnlyList<string>? SupportedIommuTypes { get; }
+    internal IReadOnlyList<string>? SupportedTpmTypes { get; }
 }

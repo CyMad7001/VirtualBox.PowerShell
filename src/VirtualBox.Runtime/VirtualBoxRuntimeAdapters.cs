@@ -1336,7 +1336,28 @@ internal static class VirtualBoxRuntimeAdapterFactory
                   typeof(VirtualBox.Interop.V6_1_4.NetworkAdapterType),
                   (VirtualBox.Interop.V6_1_4.ISystemProperties value, out IntPtr result) => value.SupportedNetworkAttachmentTypes(out result),
                   typeof(VirtualBox.Interop.V6_1_4.NetworkAttachmentType),
-                  null),
+                  null,
+                  value => ReadLegacySystemProperties(value,
+                      (VirtualBox.Interop.V6_1_4.ISystemProperties item, out int result) => item.RawModeSupported(out result),
+                      (VirtualBox.Interop.V6_1_4.ISystemProperties item, out int result) => item.ExclusiveHwVirt(out result),
+                      (VirtualBox.Interop.V6_1_4.ISystemProperties item, out uint result) => item.SerialPortCount(out result),
+                      (VirtualBox.Interop.V6_1_4.ISystemProperties item, out uint result) => item.ParallelPortCount(out result),
+                      (VirtualBox.Interop.V6_1_4.ISystemProperties item, out uint result) => item.MaxBootPosition(out result),
+                      (VirtualBox.Interop.V6_1_4.ISystemProperties item, out IntPtr result) => item.SupportedFirmwareTypes(out result),
+                      typeof(VirtualBox.Interop.V6_1_4.FirmwareType),
+                      (VirtualBox.Interop.V6_1_4.ISystemProperties item, out IntPtr result) => item.SupportedUartTypes(out result),
+                      typeof(VirtualBox.Interop.V6_1_4.UartType),
+                      (VirtualBox.Interop.V6_1_4.ISystemProperties item, out IntPtr result) => item.SupportedUSBControllerTypes(out result),
+                      typeof(VirtualBox.Interop.V6_1_4.USBControllerType),
+                      (VirtualBox.Interop.V6_1_4.ISystemProperties item, out IntPtr result) => item.SupportedAudioControllerTypes(out result),
+                      typeof(VirtualBox.Interop.V6_1_4.AudioControllerType),
+                      (VirtualBox.Interop.V6_1_4.ISystemProperties item, out IntPtr result) => item.SupportedStorageBuses(out result),
+                      typeof(VirtualBox.Interop.V6_1_4.StorageBus),
+                      (VirtualBox.Interop.V6_1_4.ISystemProperties item, out IntPtr result) => item.SupportedStorageControllerTypes(out result),
+                      typeof(VirtualBox.Interop.V6_1_4.StorageControllerType),
+                      (VirtualBox.Interop.V6_1_4.ISystemProperties item, out IntPtr result) => item.SupportedChipsetTypes(out result),
+                      typeof(VirtualBox.Interop.V6_1_4.ChipsetType),
+                      null, null, null, null)),
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IHost>(pointer)),
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.ISystemProperties>(pointer)),
             CreateMachineV61,
@@ -1513,7 +1534,31 @@ internal static class VirtualBoxRuntimeAdapterFactory
                   typeof(VirtualBox.Interop.V7_0_6.NetworkAdapterType),
                   (VirtualBox.Interop.V7_0_6.ISystemProperties value, out IntPtr result) => value.SupportedNetworkAttachmentTypes(out result),
                   typeof(VirtualBox.Interop.V7_0_6.NetworkAttachmentType),
-                  null),
+                  null,
+                  value => ReadLegacySystemProperties(value,
+                      (VirtualBox.Interop.V7_0_6.ISystemProperties item, out int result) => item.RawModeSupported(out result),
+                      (VirtualBox.Interop.V7_0_6.ISystemProperties item, out int result) => item.ExclusiveHwVirt(out result),
+                      (VirtualBox.Interop.V7_0_6.ISystemProperties item, out uint result) => item.SerialPortCount(out result),
+                      (VirtualBox.Interop.V7_0_6.ISystemProperties item, out uint result) => item.ParallelPortCount(out result),
+                      (VirtualBox.Interop.V7_0_6.ISystemProperties item, out uint result) => item.MaxBootPosition(out result),
+                      (VirtualBox.Interop.V7_0_6.ISystemProperties item, out IntPtr result) => item.SupportedFirmwareTypes(out result),
+                      typeof(VirtualBox.Interop.V7_0_6.FirmwareType),
+                      (VirtualBox.Interop.V7_0_6.ISystemProperties item, out IntPtr result) => item.SupportedUartTypes(out result),
+                      typeof(VirtualBox.Interop.V7_0_6.UartType),
+                      (VirtualBox.Interop.V7_0_6.ISystemProperties item, out IntPtr result) => item.SupportedUSBControllerTypes(out result),
+                      typeof(VirtualBox.Interop.V7_0_6.USBControllerType),
+                      (VirtualBox.Interop.V7_0_6.ISystemProperties item, out IntPtr result) => item.SupportedAudioControllerTypes(out result),
+                      typeof(VirtualBox.Interop.V7_0_6.AudioControllerType),
+                      (VirtualBox.Interop.V7_0_6.ISystemProperties item, out IntPtr result) => item.SupportedStorageBuses(out result),
+                      typeof(VirtualBox.Interop.V7_0_6.StorageBus),
+                      (VirtualBox.Interop.V7_0_6.ISystemProperties item, out IntPtr result) => item.SupportedStorageControllerTypes(out result),
+                      typeof(VirtualBox.Interop.V7_0_6.StorageControllerType),
+                      (VirtualBox.Interop.V7_0_6.ISystemProperties item, out IntPtr result) => item.SupportedChipsetTypes(out result),
+                      typeof(VirtualBox.Interop.V7_0_6.ChipsetType),
+                      (VirtualBox.Interop.V7_0_6.ISystemProperties item, out IntPtr result) => item.SupportedIommuTypes(out result),
+                      typeof(VirtualBox.Interop.V7_0_6.IommuType),
+                      (VirtualBox.Interop.V7_0_6.ISystemProperties item, out IntPtr result) => item.SupportedTpmTypes(out result),
+                      typeof(VirtualBox.Interop.V7_0_6.TpmType))),
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IHost>(pointer)),
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.ISystemProperties>(pointer)),
             CreateMachineV70,
@@ -1729,7 +1774,8 @@ internal static class VirtualBoxRuntimeAdapterFactory
                       platform => ReadGuestOsTypes<VirtualBox.Interop.V7_1_8.IPlatformProperties, VirtualBox.Interop.V7_1_8.IGuestOSType>(
                           platform,
                           (VirtualBox.Interop.V7_1_8.IPlatformProperties item, out IntPtr result) => item.SupportedGuestOSTypes(out result),
-                          guest => ReadGuestOsType(guest)))),
+                          guest => ReadGuestOsType(guest))),
+                  null),
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IHost>(pointer)),
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.ISystemProperties>(pointer)),
             CreateMachineV71,
@@ -1945,7 +1991,8 @@ internal static class VirtualBoxRuntimeAdapterFactory
                       platform => ReadGuestOsTypes<VirtualBox.Interop.V7_2_24.IPlatformProperties, VirtualBox.Interop.V7_2_24.IGuestOSType>(
                           platform,
                           (VirtualBox.Interop.V7_2_24.IPlatformProperties item, out IntPtr result) => item.SupportedGuestOSTypes(out result),
-                          guest => ReadGuestOsType(guest)))),
+                          guest => ReadGuestOsType(guest))),
+                  null),
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IHost>(pointer)),
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.ISystemProperties>(pointer)),
             CreateMachineV72,
@@ -4688,6 +4735,50 @@ internal static class VirtualBoxRuntimeAdapterFactory
         }
     }
 
+    private static VirtualBoxSystemPropertiesLegacySnapshot ReadLegacySystemProperties<TProperties>(
+        TProperties properties,
+        IntGetter<TProperties> rawModeSupported,
+        IntGetter<TProperties> exclusiveHwVirt,
+        UIntGetter<TProperties> serialPortCount,
+        UIntGetter<TProperties> parallelPortCount,
+        UIntGetter<TProperties> maxBootPosition,
+        SafeArrayGetter<TProperties> supportedFirmwareTypes,
+        Type firmwareType,
+        SafeArrayGetter<TProperties> supportedUartTypes,
+        Type uartType,
+        SafeArrayGetter<TProperties> supportedUsbControllerTypes,
+        Type usbControllerType,
+        SafeArrayGetter<TProperties> supportedAudioControllerTypes,
+        Type audioControllerType,
+        SafeArrayGetter<TProperties> supportedStorageBuses,
+        Type storageBusType,
+        SafeArrayGetter<TProperties> supportedStorageControllerTypes,
+        Type storageControllerType,
+        SafeArrayGetter<TProperties> supportedChipsetTypes,
+        Type chipsetType,
+        SafeArrayGetter<TProperties>? supportedIommuTypes,
+        Type? iommuType,
+        SafeArrayGetter<TProperties>? supportedTpmTypes,
+        Type? tpmType)
+        where TProperties : class
+    {
+        return new VirtualBoxSystemPropertiesLegacySnapshot(
+            ReadBoolean(properties, rawModeSupported, "ISystemProperties.RawModeSupported"),
+            ReadBoolean(properties, exclusiveHwVirt, "ISystemProperties.ExclusiveHwVirt"),
+            ReadUInt(properties, serialPortCount, "ISystemProperties.SerialPortCount"),
+            ReadUInt(properties, parallelPortCount, "ISystemProperties.ParallelPortCount"),
+            ReadUInt(properties, maxBootPosition, "ISystemProperties.MaxBootPosition"),
+            ReadEnumArray(properties, supportedFirmwareTypes, firmwareType, "ISystemProperties.SupportedFirmwareTypes"),
+            ReadEnumArray(properties, supportedUartTypes, uartType, "ISystemProperties.SupportedUartTypes"),
+            ReadEnumArray(properties, supportedUsbControllerTypes, usbControllerType, "ISystemProperties.SupportedUSBControllerTypes"),
+            ReadEnumArray(properties, supportedAudioControllerTypes, audioControllerType, "ISystemProperties.SupportedAudioControllerTypes"),
+            ReadEnumArray(properties, supportedStorageBuses, storageBusType, "ISystemProperties.SupportedStorageBuses"),
+            ReadEnumArray(properties, supportedStorageControllerTypes, storageControllerType, "ISystemProperties.SupportedStorageControllerTypes"),
+            ReadEnumArray(properties, supportedChipsetTypes, chipsetType, "ISystemProperties.SupportedChipsetTypes"),
+            supportedIommuTypes is null || iommuType is null ? null : ReadEnumArray(properties, supportedIommuTypes, iommuType, "ISystemProperties.SupportedIommuTypes"),
+            supportedTpmTypes is null || tpmType is null ? null : ReadEnumArray(properties, supportedTpmTypes, tpmType, "ISystemProperties.SupportedTpmTypes"));
+    }
+
     private static VirtualBoxSystemProperties ReadSystemProperties<TProperties, TAudioDriver, TProxyMode>(
         InterfaceGetter getter,
         Func<IntPtr, TProperties> create,
@@ -4748,7 +4839,8 @@ internal static class VirtualBoxRuntimeAdapterFactory
         Type? networkAdapterType,
         SafeArrayGetter<TProperties> supportedNetworkAttachmentTypes,
         Type networkAttachmentType,
-        Func<TProperties, VirtualBoxPlatformProperties?>? platformPropertiesReader) where TProperties : class
+        Func<TProperties, VirtualBoxPlatformProperties?>? platformPropertiesReader,
+        Func<TProperties, VirtualBoxSystemPropertiesLegacySnapshot?>? legacyPropertiesReader) where TProperties : class
     {
         HResult.ThrowIfFailed(getter(out var pointer), "IVirtualBox.SystemProperties");
         var properties = create(pointer);
@@ -4802,7 +4894,8 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 supportedNetworkAdapterTypes is null || networkAdapterType is null ? null :
                     ReadEnumArray(properties, supportedNetworkAdapterTypes, networkAdapterType, "ISystemProperties.SupportedNetworkAdapterTypes"),
                 ReadEnumArray(properties, supportedNetworkAttachmentTypes, networkAttachmentType, "ISystemProperties.SupportedNetworkAttachmentTypes"),
-                platformPropertiesReader is null ? null : platformPropertiesReader(properties));
+                platformPropertiesReader is null ? null : platformPropertiesReader(properties),
+                legacyPropertiesReader is null ? null : legacyPropertiesReader(properties));
         }
         finally { ComObjectMarshaller.Release(properties); }
     }

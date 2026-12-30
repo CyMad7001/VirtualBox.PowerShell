@@ -208,6 +208,20 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         Assert.Null(systemPropertiesInfo.SupportedParavirtProviders);
         Assert.Null(systemPropertiesInfo.SupportedNetworkAdapterTypes);
         Assert.NotNull(systemPropertiesInfo.SupportedNetworkAttachmentTypes);
+        Assert.Null(systemPropertiesInfo.RawModeSupported);
+        Assert.Null(systemPropertiesInfo.ExclusiveHwVirt);
+        Assert.Null(systemPropertiesInfo.SerialPortCount);
+        Assert.Null(systemPropertiesInfo.ParallelPortCount);
+        Assert.Null(systemPropertiesInfo.MaxBootPosition);
+        Assert.Null(systemPropertiesInfo.SupportedFirmwareTypes);
+        Assert.Null(systemPropertiesInfo.SupportedUartTypes);
+        Assert.Null(systemPropertiesInfo.SupportedUSBControllerTypes);
+        Assert.Null(systemPropertiesInfo.SupportedAudioControllerTypes);
+        Assert.Null(systemPropertiesInfo.SupportedStorageBuses);
+        Assert.Null(systemPropertiesInfo.SupportedStorageControllerTypes);
+        Assert.Null(systemPropertiesInfo.SupportedChipsetTypes);
+        Assert.Null(systemPropertiesInfo.SupportedIommuTypes);
+        Assert.Null(systemPropertiesInfo.SupportedTpmTypes);
         if (apiVersion!.StartsWith("7.1", StringComparison.Ordinal) || apiVersion.StartsWith("7.2", StringComparison.Ordinal))
         {
             var platform = Assert.IsType<VirtualBoxPlatformProperties>(systemPropertiesInfo.Platform);
