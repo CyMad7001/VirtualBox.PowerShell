@@ -208,6 +208,16 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         Assert.Null(systemPropertiesInfo.SupportedParavirtProviders);
         Assert.Null(systemPropertiesInfo.SupportedNetworkAdapterTypes);
         Assert.NotNull(systemPropertiesInfo.SupportedNetworkAttachmentTypes);
+        Assert.NotNull(systemPropertiesInfo.ScreenShotFormats);
+        Assert.NotNull(systemPropertiesInfo.SupportedRecordingVideoScalingModes);
+        Assert.NotNull(systemPropertiesInfo.SupportedRecordingVideoRateControlModes);
+        Assert.NotNull(systemPropertiesInfo.SupportedRecordingAudioRateControlModes);
+        Assert.Null(systemPropertiesInfo.SupportedGraphicsControllerTypes);
+        Assert.NotNull(systemPropertiesInfo.SupportedCloneOptions);
+        Assert.NotNull(systemPropertiesInfo.SupportedAutostopTypes);
+        Assert.NotNull(systemPropertiesInfo.SupportedVMProcPriorities);
+        Assert.NotNull(systemPropertiesInfo.SupportedPortModes);
+        Assert.NotNull(systemPropertiesInfo.SupportedAudioDriverTypes);
         Assert.Null(systemPropertiesInfo.RawModeSupported);
         Assert.Null(systemPropertiesInfo.ExclusiveHwVirt);
         Assert.Null(systemPropertiesInfo.SerialPortCount);

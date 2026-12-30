@@ -754,6 +754,105 @@ public sealed class VirtualBoxHostSystemPropertiesContractTests
     [InlineData("7.0.6")]
     [InlineData("7.1.8")]
     [InlineData("7.2.24")]
+    public void AdditionalSystemPropertiesEnumArraysMatchReleaseContracts(string release)
+    {
+        var (_, systemProperties) = GetContracts(release);
+        foreach (var member in new[]
+        {
+            "ScreenShotFormats", "SupportedRecordingVRCModes", "SupportedCloneOptions",
+            "SupportedAutostopTypes", "SupportedVMProcPriorities", "SupportedPortModes", "SupportedAudioDriverTypes"
+        })
+            AssertOutParameter(systemProperties, member, typeof(IntPtr));
+        if (release == "6.1.4")
+        {
+            AssertOutParameter(systemProperties, "SupportedRecordingVSMethods", typeof(IntPtr));
+            Assert.Null(systemProperties.GetMethod("SupportedRecordingVSModes"));
+            Assert.Null(systemProperties.GetMethod("SupportedRecordingARCModes"));
+        }
+        else
+        {
+            AssertOutParameter(systemProperties, "SupportedRecordingVSModes", typeof(IntPtr));
+            AssertOutParameter(systemProperties, "SupportedRecordingARCModes", typeof(IntPtr));
+            Assert.Null(systemProperties.GetMethod("SupportedRecordingVSMethods"));
+        }
+        if (release == "6.1.4" || release == "7.0.6")
+            AssertOutParameter(systemProperties, "SupportedGraphicsControllerTypes", typeof(IntPtr));
+        else
+            Assert.Null(systemProperties.GetMethod("SupportedGraphicsControllerTypes"));
+
+        var assembly = systemProperties.Assembly;
+        var ns = systemProperties.Namespace;
+        var bitmap = assembly.GetType(ns + ".BitmapFormat", true)!;
+        var clone = assembly.GetType(ns + ".CloneOptions", true)!;
+        var autostop = assembly.GetType(ns + ".AutostopType", true)!;
+        var priority = assembly.GetType(ns + ".VMProcPriority", true)!;
+        var portMode = assembly.GetType(ns + ".PortMode", true)!;
+        var audioDriver = assembly.GetType(ns + ".AudioDriverType", true)!;
+        AssertEnumValue(bitmap, "Opaque", 0);
+        AssertEnumValue(bitmap, "JPEG", 0x4745504A);
+        AssertEnumValue(clone, "Link", 1);
+        AssertEnumValue(clone, "KeepHwUUIDs", 5);
+        AssertEnumValue(autostop, "Disabled", 1);
+        AssertEnumValue(autostop, "AcpiShutdown", 4);
+        AssertEnumValue(priority, "Invalid", 0);
+        AssertEnumValue(priority, "High", 6);
+        AssertEnumValue(portMode, "Disconnected", 0);
+        AssertEnumValue(portMode, "TCP", 4);
+        if (release == "6.1.4")
+        {
+            var scaling = assembly.GetType(ns + ".RecordingVideoScalingMethod", true)!;
+            var rate = assembly.GetType(ns + ".RecordingVideoRateControlMode", true)!;
+            AssertEnumValue(scaling, "NearestNeighbor", 1);
+            AssertEnumValue(scaling, "Bicubic", 3);
+            AssertEnumValue(rate, "CBR", 0);
+            AssertEnumValue(rate, "VBR", 1);
+            Assert.DoesNotContain("ABR", Enum.GetNames(rate));
+            AssertEnumValue(audioDriver, "Null", 0);
+            AssertEnumValue(audioDriver, "WinMM", 1);
+            AssertEnumValue(audioDriver, "SolAudio", 8);
+            var graphics = assembly.GetType(ns + ".GraphicsControllerType", true)!;
+            AssertEnumValue(graphics, "Null", 0);
+            AssertEnumValue(graphics, "VBoxSVGA", 3);
+        }
+        else
+        {
+            var scaling = assembly.GetType(ns + ".RecordingVideoScalingMode", true)!;
+            var rate = assembly.GetType(ns + ".RecordingRateControlMode", true)!;
+            AssertEnumValue(scaling, "NearestNeighbor", 1);
+            AssertEnumValue(scaling, "Bicubic", 3);
+            AssertEnumValue(rate, "ABR", 0);
+            AssertEnumValue(rate, "CBR", 1);
+            AssertEnumValue(rate, "VBR", 2);
+            AssertEnumValue(audioDriver, "Default", 0);
+            AssertEnumValue(audioDriver, "Null", 1);
+            AssertEnumValue(audioDriver, "WAS", 7);
+            AssertEnumValue(audioDriver, "SolAudio", 10);
+            if (release == "7.0.6")
+            {
+                var graphics = assembly.GetType(ns + ".GraphicsControllerType", true)!;
+                AssertEnumValue(graphics, "Null", 0);
+                AssertEnumValue(graphics, "VBoxSVGA", 3);
+            }
+        }
+    }
+
+    [Fact]
+    public void AdditionalSystemPropertiesEnumArrayModelsAreNullableReadOnlyLists()
+    {
+        foreach (var member in new[]
+        {
+            "ScreenShotFormats", "SupportedRecordingVideoScalingModes", "SupportedRecordingVideoRateControlModes",
+            "SupportedRecordingAudioRateControlModes", "SupportedGraphicsControllerTypes", "SupportedCloneOptions",
+            "SupportedAutostopTypes", "SupportedVMProcPriorities", "SupportedPortModes", "SupportedAudioDriverTypes"
+        })
+            Assert.Equal(typeof(IReadOnlyList<string>), typeof(VirtualBoxSystemProperties).GetProperty(member)!.PropertyType);
+    }
+
+    [Theory]
+    [InlineData("6.1.4")]
+    [InlineData("7.0.6")]
+    [InlineData("7.1.8")]
+    [InlineData("7.2.24")]
     public void LegacySystemPropertiesCapabilitiesMatchTheirReleaseInterface(string release)
     {
         var (_, systemProperties) = GetContracts(release);

@@ -13,7 +13,7 @@ public sealed class VirtualBoxSystemProperties
         string vrdeAuthLibrary, string webServiceAuthLibrary, string defaultVrdeExtPack,
         string autostartDatabasePath, string defaultAdditionsIso, string defaultFrontend, string proxyUrl,
         string defaultAudioDriver, string proxyMode, string? defaultCryptoExtPack, string? languageId,
-        IReadOnlyList<string> supportedClipboardModes, IReadOnlyList<string> supportedDnDModes, IReadOnlyList<string>? supportedPlatformArchitectures, IReadOnlyList<string> supportedPointingHIDTypes, IReadOnlyList<string> supportedKeyboardHIDTypes, IReadOnlyList<string> supportedVFSTypes, IReadOnlyList<string> supportedImportOptions, IReadOnlyList<string> supportedExportOptions, IReadOnlyList<string> supportedRecordingAudioCodecs, IReadOnlyList<string> supportedRecordingVideoCodecs, IReadOnlyList<string>? supportedRecordingFeatures, IReadOnlyList<string>? supportedGraphicsFeatures, IReadOnlyList<string>? supportedParavirtProviders, IReadOnlyList<string>? supportedNetworkAdapterTypes, IReadOnlyList<string> supportedNetworkAttachmentTypes, VirtualBoxPlatformProperties? platform, VirtualBoxSystemPropertiesLegacySnapshot? legacy)
+        IReadOnlyList<string> supportedClipboardModes, IReadOnlyList<string> supportedDnDModes, IReadOnlyList<string>? supportedPlatformArchitectures, IReadOnlyList<string> supportedPointingHIDTypes, IReadOnlyList<string> supportedKeyboardHIDTypes, IReadOnlyList<string> supportedVFSTypes, IReadOnlyList<string> supportedImportOptions, IReadOnlyList<string> supportedExportOptions, IReadOnlyList<string> supportedRecordingAudioCodecs, IReadOnlyList<string> supportedRecordingVideoCodecs, IReadOnlyList<string>? supportedRecordingFeatures, IReadOnlyList<string>? supportedGraphicsFeatures, IReadOnlyList<string>? supportedParavirtProviders, IReadOnlyList<string>? supportedNetworkAdapterTypes, IReadOnlyList<string> supportedNetworkAttachmentTypes, VirtualBoxPlatformProperties? platform, VirtualBoxSystemPropertiesLegacySnapshot? legacy, VirtualBoxSystemPropertiesAdditionalLists? additionalLists)
     {
         MinGuestRAM = minGuestRam;
         MaxGuestRAM = maxGuestRam;
@@ -72,6 +72,16 @@ public sealed class VirtualBoxSystemProperties
         SupportedChipsetTypes = legacy?.SupportedChipsetTypes;
         SupportedIommuTypes = legacy?.SupportedIommuTypes;
         SupportedTpmTypes = legacy?.SupportedTpmTypes;
+        ScreenShotFormats = additionalLists?.ScreenShotFormats;
+        SupportedRecordingVideoScalingModes = additionalLists?.SupportedRecordingVideoScalingModes;
+        SupportedRecordingVideoRateControlModes = additionalLists?.SupportedRecordingVideoRateControlModes;
+        SupportedRecordingAudioRateControlModes = additionalLists?.SupportedRecordingAudioRateControlModes;
+        SupportedGraphicsControllerTypes = additionalLists?.SupportedGraphicsControllerTypes;
+        SupportedCloneOptions = additionalLists?.SupportedCloneOptions;
+        SupportedAutostopTypes = additionalLists?.SupportedAutostopTypes;
+        SupportedVMProcPriorities = additionalLists?.SupportedVMProcPriorities;
+        SupportedPortModes = additionalLists?.SupportedPortModes;
+        SupportedAudioDriverTypes = additionalLists?.SupportedAudioDriverTypes;
     }
 
     /// <summary>Minimum guest memory in megabytes.</summary>
@@ -174,6 +184,26 @@ public sealed class VirtualBoxSystemProperties
     public IReadOnlyList<string>? SupportedIommuTypes { get; }
     /// <summary>Legacy system-level supported TPM types, absent in 6.1.4.</summary>
     public IReadOnlyList<string>? SupportedTpmTypes { get; }
+    /// <summary>Supported screenshot bitmap formats.</summary>
+    public IReadOnlyList<string>? ScreenShotFormats { get; }
+    /// <summary>Supported recording video-scaling modes (the 6.1 API names this list VSMethods).</summary>
+    public IReadOnlyList<string>? SupportedRecordingVideoScalingModes { get; }
+    /// <summary>Supported recording video rate-control modes.</summary>
+    public IReadOnlyList<string>? SupportedRecordingVideoRateControlModes { get; }
+    /// <summary>Supported recording audio rate-control modes, absent in 6.1.4.</summary>
+    public IReadOnlyList<string>? SupportedRecordingAudioRateControlModes { get; }
+    /// <summary>Legacy system-level graphics-controller types, moved to Platform in 7.1+.</summary>
+    public IReadOnlyList<string>? SupportedGraphicsControllerTypes { get; }
+    /// <summary>Supported VM clone options.</summary>
+    public IReadOnlyList<string>? SupportedCloneOptions { get; }
+    /// <summary>Supported VM autostop types.</summary>
+    public IReadOnlyList<string>? SupportedAutostopTypes { get; }
+    /// <summary>Supported VM process priorities.</summary>
+    public IReadOnlyList<string>? SupportedVMProcPriorities { get; }
+    /// <summary>Supported serial/parallel port modes.</summary>
+    public IReadOnlyList<string>? SupportedPortModes { get; }
+    /// <summary>Supported audio driver types.</summary>
+    public IReadOnlyList<string>? SupportedAudioDriverTypes { get; }
 }
 
 /// <summary>Copied capabilities that are exposed directly by ISystemProperties in VirtualBox 6.1/7.0.</summary>
@@ -225,4 +255,43 @@ internal sealed class VirtualBoxSystemPropertiesLegacySnapshot
     internal IReadOnlyList<string> SupportedChipsetTypes { get; }
     internal IReadOnlyList<string>? SupportedIommuTypes { get; }
     internal IReadOnlyList<string>? SupportedTpmTypes { get; }
+}
+
+/// <summary>Additional enum arrays exposed by ISystemProperties across the supported releases.</summary>
+internal sealed class VirtualBoxSystemPropertiesAdditionalLists
+{
+    internal VirtualBoxSystemPropertiesAdditionalLists(
+        IReadOnlyList<string> screenShotFormats,
+        IReadOnlyList<string> supportedRecordingVideoScalingModes,
+        IReadOnlyList<string> supportedRecordingVideoRateControlModes,
+        IReadOnlyList<string>? supportedRecordingAudioRateControlModes,
+        IReadOnlyList<string>? supportedGraphicsControllerTypes,
+        IReadOnlyList<string> supportedCloneOptions,
+        IReadOnlyList<string> supportedAutostopTypes,
+        IReadOnlyList<string> supportedVMProcPriorities,
+        IReadOnlyList<string> supportedPortModes,
+        IReadOnlyList<string> supportedAudioDriverTypes)
+    {
+        ScreenShotFormats = screenShotFormats ?? throw new ArgumentNullException(nameof(screenShotFormats));
+        SupportedRecordingVideoScalingModes = supportedRecordingVideoScalingModes ?? throw new ArgumentNullException(nameof(supportedRecordingVideoScalingModes));
+        SupportedRecordingVideoRateControlModes = supportedRecordingVideoRateControlModes ?? throw new ArgumentNullException(nameof(supportedRecordingVideoRateControlModes));
+        SupportedRecordingAudioRateControlModes = supportedRecordingAudioRateControlModes;
+        SupportedGraphicsControllerTypes = supportedGraphicsControllerTypes;
+        SupportedCloneOptions = supportedCloneOptions ?? throw new ArgumentNullException(nameof(supportedCloneOptions));
+        SupportedAutostopTypes = supportedAutostopTypes ?? throw new ArgumentNullException(nameof(supportedAutostopTypes));
+        SupportedVMProcPriorities = supportedVMProcPriorities ?? throw new ArgumentNullException(nameof(supportedVMProcPriorities));
+        SupportedPortModes = supportedPortModes ?? throw new ArgumentNullException(nameof(supportedPortModes));
+        SupportedAudioDriverTypes = supportedAudioDriverTypes ?? throw new ArgumentNullException(nameof(supportedAudioDriverTypes));
+    }
+
+    internal IReadOnlyList<string> ScreenShotFormats { get; }
+    internal IReadOnlyList<string> SupportedRecordingVideoScalingModes { get; }
+    internal IReadOnlyList<string> SupportedRecordingVideoRateControlModes { get; }
+    internal IReadOnlyList<string>? SupportedRecordingAudioRateControlModes { get; }
+    internal IReadOnlyList<string>? SupportedGraphicsControllerTypes { get; }
+    internal IReadOnlyList<string> SupportedCloneOptions { get; }
+    internal IReadOnlyList<string> SupportedAutostopTypes { get; }
+    internal IReadOnlyList<string> SupportedVMProcPriorities { get; }
+    internal IReadOnlyList<string> SupportedPortModes { get; }
+    internal IReadOnlyList<string> SupportedAudioDriverTypes { get; }
 }

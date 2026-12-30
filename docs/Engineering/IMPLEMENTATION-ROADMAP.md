@@ -16,8 +16,8 @@ This is the durable, rolling checkpoint for implementation work on `feature/v0.1
 ## Current checkpoint (verified 2026-12-30 UTC)
 
 - Branch: `feature/v0.1`.
-- Verified branch HEAD: `d6aa984f85e0199610d0809ae23ff794d60338bc` (`feat(host): snapshot supported guest OS profiles`).
-- Latest CI: [run 52859453209](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/52859453209) completed successfully for exact HEAD `d6aa984f85e0199610d0809ae23ff794d60338bc`. Ubuntu/Windows builds and tests, Windows PowerShell 5.1 smoke, XIDL validation, official multi-version SDK/TLB reconciliation and live VirtualBox runtime integration passed. The separate real COM type-library integration job was skipped; official SDK/TLB reconciliation passed.
+- Verified branch HEAD: `3b02ff05e3e8b624177f26e57e177b6ececa2458` (`feat(host): complete legacy platform property parity`).
+- Latest CI: [run 52860284209](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/52860284209) completed successfully for exact HEAD `3b02ff05e3e8b624177f26e57e177b6ececa2458`. Ubuntu/Windows builds and tests, Windows PowerShell 5.1 smoke, XIDL validation, official multi-version SDK/TLB reconciliation and live VirtualBox runtime integration passed. The separate real COM type-library integration job was skipped; official SDK/TLB reconciliation passed.
 - Latest PowerShell export audit: 263 unique manifest exports and 263 unique root-module exports, exact set equality. The update-agent event lifecycle commands are each declared, implemented and exported exactly once; no export contract was weakened.
 - The host audio property slice remains verified by CI run 52714515457 on `91617de`; its initial generic-constraint compile failure was corrected before verification.
 - `ISystemProperties.SupportedPlatformArchitectures` is now exposed as a nullable immutable string list for 7.1.8/7.2.24 only; 6.1.4/7.0.6 explicitly report null. Official XIDL and generated interop confirm a SAFEARRAY enum getter and stable `PlatformArchitecture` values (None=0, x86=1, ARM=2). ABI/model tests, a live 7.2 runtime assertion and docs passed CI run 52851253597 on exact HEAD `263d1ab067269fdb72ea6182c2cce0b36ea42ff5`.
@@ -27,7 +27,7 @@ This is the durable, rolling checkpoint for implementation work on `feature/v0.1
 - Host update-agent events are CI-verified: commit `ecfae58` introduced typed event payloads and deterministic subscriptions; `dddb2b1` fixed adapter closure syntax and generated member casing. [CI run 52842051734](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/52842051734) passed the full build/test/package/PS 5.1/XIDL/TLB/live runtime matrix. The separate COM TLB integration job was skipped, while the official multi-version SDK/TLB reconciliation job passed.
 - `VirtualBoxSystemProperties` now exposes `DefaultAudioDriver` and `ProxyMode` for all four release families, plus `DefaultCryptoExtPack` and `LanguageId` for 7.x only. Official XIDL/generated interop declarations and ABI/model tests are verified; [CI run 52845778781](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/52845778781) passed on exact HEAD `0a058afa1b3370ecce1aa2a7af835d33de84270d`, including live runtime integration.
 - Verified latest slice: `SupportedClipboardModes` and `SupportedDnDModes` are projected as read-only release-specific enum-name lists from owned SAFEARRAYs across 6.1.4, 7.0.6, 7.1.8 and 7.2.24. Four-release XIDL/interop signatures and stable enum values are checked; ABI/model tests and docs are updated. CI run 52847190198 passed on exact HEAD `84d86e2aaf8e3c58bf56e4bdbcfd88908192a979`, including Windows PowerShell 5.1 smoke, multi-version SDK/TLB reconciliation and live VirtualBox runtime integration.
-- Current staged implementation: the 6.1.4/7.0.6 `ISystemProperties` counterparts for platform scalars and enum lists are being exposed on `VirtualBoxSystemProperties`; the 7.1.8/7.2.24 values remain under `Platform`. IOMMU/TPM are correctly 7.0+ only.
+- Current staged implementation: the remaining screenshot, recording-mode, clone, autostop, VM-priority, port-mode and audio-driver enum lists are being added with release-specific names and values. The complex `MediumFormats` interface array remains a later gap.
 - The global `COMPLETION-CHECKLIST.md` remains open: Main API member inventory, all-release disposition, package/release readiness and independent review are not yet complete. Do not mark the SDK complete based on these vertical slices.
 
 ## Ordered implementation roadmap
@@ -169,11 +169,17 @@ This is the durable, rolling checkpoint for implementation work on `feature/v0.1
 - The initial snapshot passed [CI run 52858538461](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/52858538461) on exact HEAD `53fff464370edea50d625f0f2a8be4dcb4ae596a`, including live VirtualBox integration and official SDK/TLB reconciliation. The separate real COM type-library integration job was skipped.
 - `SupportedGuestOSTypes` is the remaining staged extension: it will capture the 40 7.1 guest-profile fields, represent the 7.2-removed `Recommended2DVideoAcceleration` as nullable, and release every returned interface reference after copying. CI validation for this extension is pending.
 
-### 10l. Legacy ISystemProperties platform-capability parity (implemented; CI pending)
+### 10l. Legacy ISystemProperties platform-capability parity (verified)
 
-- In 6.1.4/7.0.6, `ISystemProperties` still exposes raw-mode/exclusive-HW-virt booleans, serial/parallel port counts, maximum boot position, firmware, UART, USB-controller, audio-controller, storage-bus, storage-controller and chipset arrays. The managed snapshot exposes nullable top-level fields for these values.
+- In 6.1.4/7.0.6, `ISystemProperties` exposes raw-mode/exclusive-HW-virt booleans, serial/parallel port counts, maximum boot position, firmware, UART, USB-controller, audio-controller, storage-bus, storage-controller and chipset arrays. The managed snapshot exposes nullable top-level fields for these values.
 - `SupportedIommuTypes` and `SupportedTpmTypes` exist on 7.0.6 but not 6.1.4. In 7.1.8/7.2.24 these members are exposed through `IPlatformProperties`; the top-level legacy fields are null and the nested platform snapshot carries the values.
-- Four-release ABI gating, enum parity tests, model tests and live 7.2 null/platform assertions are included. CI validation is pending.
+- [CI run 52860284209](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/52860284209) passed on exact HEAD `3b02ff05e3e8b624177f26e57e177b6ececa2458`, including live 7.2 runtime and official SDK/TLB reconciliation.
+
+### 10m. Remaining ISystemProperties enum lists (implemented; CI pending)
+
+- Added screenshot formats, recording video-scaling modes, recording video rate-control modes, recording audio rate-control modes, graphics-controller types, clone options, autostop types, VM process priorities, port modes and audio-driver types as immutable enum-name lists.
+- Normalized the 6.1 `SupportedRecordingVSMethods` and 7.x `SupportedRecordingVSModes` into `SupportedRecordingVideoScalingModes`; normalized the release-specific `SupportedRecordingVRCModes` enum into `SupportedRecordingVideoRateControlModes`. `SupportedRecordingAudioRateControlModes` is 7.0+ only.
+- `SupportedGraphicsControllerTypes` is on ISystemProperties in 6.1/7.0 and moved to `IPlatformProperties.SupportedGfxControllerTypes` in 7.1/7.2. ABI, enum-value, model and live 7.2 tests are included. CI validation is pending.
 
 ### 11. Systematically close remaining Main API coverage gaps
 

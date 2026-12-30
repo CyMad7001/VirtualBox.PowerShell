@@ -52,4 +52,6 @@ Real installed-runtime CI targets: 6.1.50, 7.0.20, 7.1.8 and 7.2.24.
 Do not convert qualitative status into a percentage unless the member-level denominator, excluded members, version applicability and test evidence are generated and reviewable.
 
 
-| Legacy system platform capabilities | Implemented, CI pending | 6.1.4/7.0.6 expose scalars and enum arrays on ISystemProperties; 7.1.8/7.2.24 move them to IPlatformProperties. IOMMU/TPM are 7.0+ only. |
+| Legacy system platform capabilities | Verified | 6.1.4/7.0.6 expose scalars and enum arrays on ISystemProperties; 7.1.8/7.2.24 move them to IPlatformProperties. IOMMU/TPM are 7.0+ only. CI run 52860284209 passed. |
+
+| Additional system-properties enum arrays | Implemented, CI pending | Screenshot, recording scaling/rate control, graphics controllers, clone, autostop, VM priority, port mode and audio driver lists; release-specific enum names and interface moves covered. |
