@@ -371,6 +371,15 @@ The subscription owns its event source and listener references. The directory ow
 
 ## Guest-process event notifications
 
-Every supported SDK release exposes `IProcess.EventSource`. `VirtualBoxGuestProcess.SubscribeEvents()` subscribes to process registration, state changes, standard-input notifications and output notifications by default; callers may supply a non-empty subset of the four `VirtualBoxGuestProcessEventType` categories. `WaitForEvent(timeoutMilliseconds)` returns the event category or `null` on timeout.
+Every supported SDK release exposes `IProcess.EventSource`. `VirtualBoxGuestProcess.SubscribeEvents()` subscribes to process registration, state changes, standard-input notifications and output notifications by default; callers may supply a non-empty subset of the four `VirtualBoxGuestProcessEventType` categories. `WaitForEvent(timeoutMilliseconds)` returns an immutable `VirtualBoxGuestProcessEvent` or `null` on timeout.
 
-The process owns subscriptions created through it and disposes them before releasing its COM process reference. Event listeners are unregistered and their COM pointers/references released deterministically.
+Every event includes `Type` and the guest `ProcessId`. Event-specific fields are populated only for their matching category:
+
+- `OnGuestProcessRegistered`: `Registered`.
+- `OnGuestProcessStateChanged`: raw numeric `Status` and `Error` text.
+- `OnGuestProcessInputNotify`: raw numeric `InputStatus`, I/O `Handle` and byte count `Processed`.
+- `OnGuestProcessOutput`: I/O `Handle`, byte count `Processed` and `Data`.
+
+The raw status values are retained so newer VirtualBox enum values are not lost by an older managed SDK. `Data` returns a defensive byte-array copy; modifying it does not change the event snapshot. The process COM interface pointer carried by the native event is not exposed or retained—the stable process identifier is returned instead. Unknown future event categories retain their category and process identifier without inventing category-specific fields.
+
+The process owns subscriptions created through it and disposes them before releasing its COM process reference. Event listeners are unregistered and their COM pointers/references released deterministically. Payload fields are read before `IEventSource.EventProcessed` acknowledges the native event, and the event's owned COM reference is released after conversion.

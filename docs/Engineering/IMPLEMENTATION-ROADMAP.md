@@ -16,11 +16,11 @@ This is the durable, rolling checkpoint for implementation work on `feature/v0.1
 ## Current checkpoint (verified 2026-12-29 UTC)
 
 - Branch: `feature/v0.1`.
-- HEAD before checkpoint commit: `1e8b371eae6648673866db31a4058b6cac3eea02` (`feat(powershell): expose guest process events`).
-- Latest CI: [run 52638410706](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/52638410706), completed successfully for that exact HEAD. Previous guest-process event runtime commit `775387e70adf9b357b4968b94d8991a8f96cac02` also passed run 52637576752.
+- HEAD before this implementation commit: `138ca376fec4dc1e34b7b70d8ca7c1aba9870b50` (`docs: populate resumable implementation roadmap`).
+- Latest CI before this implementation commit: [run 52639967990](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/52639967990) completed with Windows and Ubuntu build/test jobs successful; the separate live-runtime job failed at the existing VM `PowerDown().WaitForCompletion` path (`VirtualBoxRuntimeIntegrationTests.cs:364`, `E_FAIL`). The preceding full-success run [52638410706](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/52638410706) passed for `1e8b371eae6648673866db31a4058b6cac3eea02`. Re-run live integration after this code slice; do not suppress this failure.
 - Latest recorded PowerShell export audit: 247 unique manifest exports and 247 unique root-module exports, exact set equality. Repeat the audit after any command-surface change.
 - Recent completed vertical slices: guest-process event subscriptions and PowerShell cmdlets; guest-directory event subscriptions and cmdlets; guest process enumeration and guest session file/directory collection snapshots; guest file/directory handles, process streams/status/creation flags/environment; guest-to-guest copy/move; host-only network lifecycle/configuration. See `docs/Engineering/COVERAGE-LEDGER.md` and Git history for evidence.
-- Current event notification models expose only the event `Type`, although ABI contract tests already verify event-specific COM interfaces and accessors. This is the immediate next implementation target, not yet completed.
+- Active slice: guest-process notifications are being upgraded from category-only events to immutable, typed payloads across all four release adapters. Source, tests and runtime documentation are prepared in the current workbench; this slice is not yet committed or CI-verified. Guest-directory and guest-session event-specific payloads remain pending.
 - No dedicated rolling execution checkpoint existed before this file. Existing `COMPLETION-CHECKLIST.md`, `COVERAGE-LEDGER.md` and `PLAYBOOK.md` remain in place.
 
 ## Ordered implementation roadmap

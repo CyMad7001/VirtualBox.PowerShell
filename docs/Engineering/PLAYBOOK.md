@@ -82,7 +82,8 @@ A passing build is necessary, not sufficient. Resolve every material review find
 - PowerShell 5.1/7 compatibility is preserved where applicable.
 - CI passes on the branch commit.
 - Independent review finds no unresolved high-severity issue.
-- Coverage ledger and user-facing docs match actual behavior.
+- Coverage ledger and user-facing docs match actual implementation.
+
 
 ## Resumable implementation checkpoint
 
@@ -98,4 +99,4 @@ Use these focused guides as review and implementation lenses. They are version-c
 - [Test and Verification Engineer](skills/test-verification-engineer.md): test layers, release matrices, negative cases and CI evidence.
 - [Independent Code Reviewer](skills/independent-code-reviewer.md): adversarial review of the final diff and unresolved risks.
 
-For each vertical slice, select the relevant specialist guides, then apply the full six-stage loop above.
+For each vertical slice, select the relevant specialist guides, then apply the full six-stage loop above. A role guide never overrides the operating contract, pinned upstream evidence or the completion checklist.
