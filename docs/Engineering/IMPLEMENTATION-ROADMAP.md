@@ -16,9 +16,9 @@ This is the durable, rolling checkpoint for implementation work on `feature/v0.1
 ## Current checkpoint (verified 2026-12-30 UTC)
 
 - Branch: `feature/v0.1`.
-- Current branch HEAD: `22ec914c0380c1ed3295d723780d2babb98e68df` (`feat(host): add network and USB device finders`); the last fully verified source commit remains `252c90ef142c6234458905dd33d999a2eb0a5749`.
-- The docs-only workflow [run 52717498625](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/52717498625) passed Ubuntu/Windows build and test, Windows PowerShell 5.1 smoke and official multi-release TLB reconciliation, but its live job failed before COM tests because the pinned VirtualBox 7.2.24 MSI installer returned exit code 1603. The previous source commit `252c90e` passed full live integration in run 52716487211. The first workflow for `22ec914` (run 52718722821) was superseded after a pre-CI review found that `HostNetworkInterfaceType.Invalid=0` exists only in 7.2.24, not in 6.1.4/7.0.6/7.1.8. The managed API now rejects this sentinel and accepts only the cross-release `Bridged`/`HostOnly` values; only the corrected follow-up CI run can verify this slice.
-- The previous verified export audit was 252 unique manifest/root-module exports. The network/USB finder slice adds five commands; its precommit audit reports 257 unique exports in each declaration with exact set equality.
+- Verified branch HEAD: `d3cffec92ab5b515e00b0b13211659d960089c88` (`fix(host): reject unsupported network interface type sentinel`), following the network/USB finder implementation in `22ec914`.
+- Latest CI: [run 52719039251](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/52719039251), attempt 1, completed successfully for exact HEAD `d3cffec92ab5b515e00b0b13211659d960089c88`. Ubuntu and Windows build/test suites passed; Windows PowerShell 5.1 smoke and upstream XIDL validation passed; official multi-release COM TLB reconciliation passed; and the dedicated installed-VirtualBox live runtime integration job passed. The first `22ec914` workflow (run 52718722821) caught the 7.2-only `HostNetworkInterfaceType.Invalid=0` sentinel in a cross-release enum parity test. The API now rejects that sentinel and supports only `Bridged`/`HostOnly`; the corrected run 52719039251 passed. The separate docs-only run 52717498625 had an MSI exit 1603 before live COM tests; the corrected source run passed live integration.
+- Latest PowerShell export audit: 257 unique manifest exports and 257 unique root-module exports, exact set equality. All five new network/USB finder commands appear once in each export declaration and have unique implementations/tests.
 - The host audio property slice remains verified by CI run 52714515457 on `91617de`; its initial generic-constraint compile failure was corrected before verification.
 - Recent completed vertical slices: guest-process event subscriptions and PowerShell cmdlets; guest-directory event subscriptions and cmdlets; guest process enumeration and guest session file/directory collection snapshots; guest file/directory handles, process streams/status/creation flags/environment; guest-to-guest copy/move; host-only network lifecycle/configuration. See `docs/Engineering/COVERAGE-LEDGER.md` and Git history for evidence.
 - Completed slice: typed guest-process event payloads are committed in `5a0aa7e` and compiler-fixed in `d98685e`. All four release bridges expose immutable PID/registration/state/input/output payloads; the corrected CI run passed all three jobs, including live runtime integration. Active correction/slice: official XIDL tags v6.1.4, v7.0.6, v7.1.8 and v7.2.24 confirm process/directory state-change `Error` is an `IVirtualBoxErrorInfo` interface, not BSTR. The 7.1.8/7.2.24 `IGuestDirectoryReadEvent.Groups` member is a single `wstring`, not a SAFEARRAY (upstream XIDL has a TODO for future array support); `IGuestProcessInputNotifyEvent` is declared but marked not implemented. Process, directory and guest-session event payloads are committed and CI-verified through `0ce6163`; the next workstream is the remaining Main API coverage audit, starting with the explicit gaps below.
@@ -79,12 +79,18 @@ This is the durable, rolling checkpoint for implementation work on `feature/v0.1
 3. PowerShell exposes `Find-VBoxHostDVDDrive` and `Find-VBoxHostFloppyDrive`. ABI, managed-signature, validation, export-contract and conditional live-runtime tests plus docs are committed in `252c90e`.
 4. [CI run 52716487211](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/52716487211) passed all three jobs on exact HEAD `252c90ef142c6234458905dd33d999a2eb0a5749`, including Windows PowerShell 5.1 smoke, official multi-release TLB reconciliation and live VirtualBox runtime integration.
 
-### 9. Active slice: host network-interface and USB-device finder methods (prepared; CI pending)
+### 9. Host network-interface and USB-device finder methods (verified)
 
-1. The next missing methods confirmed with identical signatures in all four generated COM releases are `FindHostNetworkInterfaceByName(BSTR)`, `FindHostNetworkInterfaceById(BSTR)`, `FindHostNetworkInterfacesOfType(HostNetworkInterfaceType)`, `FindUSBDeviceById(BSTR)` and `FindUSBDeviceByAddress(BSTR)`.
-2. The implementation calls each exact release-specific COM finder, reads only stable IDs/addresses from returned interfaces, maps to existing immutable snapshots, and releases all returned COM interfaces, SAFEARRAYs and BSTRs deterministically. If a device disappears between COM lookup and snapshot read, the single-item methods return null.
-3. Matching PowerShell commands, ABI/enum/signature/validation/export tests, conditional live integration coverage and runtime documentation are committed in `22ec914`. The managed network-interface type finder rejects `Invalid` because that sentinel is absent from three of the four COM releases; only `Bridged` and `HostOnly` are accepted. The precommit export audit reports 257 unique manifest and root-module entries with exact set equality. Corrected commit and CI verification are pending.
-4. The three host update methods (`UpdateHost`, `UpdateExtPack`, `UpdateGuestAdditions`) are present from 7.0.6 onward and should be separately assessed for update-agent/progress ownership; do not conflate them with finder methods.
+1. `IHost.FindHostNetworkInterfaceByName(BSTR)`, `FindHostNetworkInterfaceById(BSTR)`, `FindHostNetworkInterfacesOfType(HostNetworkInterfaceType)`, `FindUSBDeviceById(BSTR)` and `FindUSBDeviceByAddress(BSTR)` are exposed in all four supported releases.
+2. The connection calls the exact release-specific COM finder, reads stable IDs/addresses from returned interfaces, maps to existing immutable snapshots, and releases all returned COM interfaces, SAFEARRAYs and BSTRs deterministically. If a device disappears between COM lookup and snapshot read, single-item methods return null.
+3. PowerShell commands, ABI/enum/signature/validation/export tests, conditional live integration coverage and docs are committed in `22ec914` with the enum compatibility correction in `d3cffec`.
+4. [CI run 52719039251](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/52719039251) passed all jobs on exact HEAD `d3cffec`, including live VirtualBox runtime integration. The 257-export manifest/module exact-match audit passed.
+
+### 10. Next active slice: 7.x host update agents
+
+1. `IHost.UpdateHost`, `UpdateExtPack` and `UpdateGuestAdditions` are IUpdateAgent-valued members present in 7.0.6, 7.1.8 and 7.2.24; they are absent in 6.1.4. No managed `VirtualBoxUpdateAgent` wrapper currently exists.
+2. Inventory the complete `IUpdateAgent` ABI and release differences before implementation. Start with deterministic interface ownership and immutable metadata; then expose `CheckFor`, `Download`, `Install` and `Rollback` with `VirtualBoxProgress` ownership and `ShouldProcess` for mutations.
+3. Add release-specific ABI tests, 6.1 absence/version-gating tests, managed lifecycle/progress tests, PowerShell export-contract tests and conditional live integration where the host update agent is usable.
 
 ### 10. Systematically close remaining Main API coverage gaps
 
@@ -94,13 +100,13 @@ This is the durable, rolling checkpoint for implementation work on `feature/v0.1
 - For each vertical slice: contract -> release adapters -> ABI tests -> runtime/COM tests -> PowerShell surface -> docs -> ledger.
 - Explicitly mark intentionally unsupported, upstream-unimplemented, release-absent and evidence-blocked members.
 
-### 11. Harden generated interop and runtime ownership
+### 12. Harden generated interop and runtime ownership
 
 - Continue adversarial review of vtable layouts, HRESULT signatures, BSTR/SAFEARRAY/VARIANT/native memory, borrowed versus owned interfaces, lock tokens, progress objects and failure cleanup.
 - Keep generated declarations reproducible; change generator/evidence inputs rather than hand-editing generated output.
 - Verify every release profile and avoid ambiguous RCW type matching.
 
-### 12. Complete PowerShell, packaging and release acceptance
+### 13. Complete PowerShell, packaging and release acceptance
 
 - Keep public cmdlets aligned with managed capabilities and PowerShell 5.1/7 behavior. Mutations use `ShouldProcess`; parameter binding, validation, output types, help and examples are tested.
 - Before each module commit, audit duplicate command declarations, manifest exports, module exports and test expectations for exact unique set equality.
