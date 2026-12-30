@@ -1329,7 +1329,13 @@ internal static class VirtualBoxRuntimeAdapterFactory
                   typeof(VirtualBox.Interop.V6_1_4.RecordingAudioCodec),
                   (VirtualBox.Interop.V6_1_4.ISystemProperties value, out IntPtr result) => value.SupportedRecordingVideoCodecs(out result),
                   typeof(VirtualBox.Interop.V6_1_4.RecordingVideoCodec),
-                  null, null, null, null),
+                  null, null, null, null,
+                  (VirtualBox.Interop.V6_1_4.ISystemProperties value, out IntPtr result) => value.SupportedParavirtProviders(out result),
+                  typeof(VirtualBox.Interop.V6_1_4.ParavirtProvider),
+                  (VirtualBox.Interop.V6_1_4.ISystemProperties value, out IntPtr result) => value.SupportedNetworkAdapterTypes(out result),
+                  typeof(VirtualBox.Interop.V6_1_4.NetworkAdapterType),
+                  (VirtualBox.Interop.V6_1_4.ISystemProperties value, out IntPtr result) => value.SupportedNetworkAttachmentTypes(out result),
+                  typeof(VirtualBox.Interop.V6_1_4.NetworkAttachmentType)),
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IHost>(pointer)),
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.ISystemProperties>(pointer)),
             CreateMachineV61,
@@ -1499,7 +1505,13 @@ internal static class VirtualBoxRuntimeAdapterFactory
                   typeof(VirtualBox.Interop.V7_0_6.RecordingVideoCodec),
                   (VirtualBox.Interop.V7_0_6.ISystemProperties value, out IntPtr result) => value.SupportedRecordingFeatures(out result),
                   typeof(VirtualBox.Interop.V7_0_6.RecordingFeature),
-                  null, null),
+                  null, null,
+                  (VirtualBox.Interop.V7_0_6.ISystemProperties value, out IntPtr result) => value.SupportedParavirtProviders(out result),
+                  typeof(VirtualBox.Interop.V7_0_6.ParavirtProvider),
+                  (VirtualBox.Interop.V7_0_6.ISystemProperties value, out IntPtr result) => value.SupportedNetworkAdapterTypes(out result),
+                  typeof(VirtualBox.Interop.V7_0_6.NetworkAdapterType),
+                  (VirtualBox.Interop.V7_0_6.ISystemProperties value, out IntPtr result) => value.SupportedNetworkAttachmentTypes(out result),
+                  typeof(VirtualBox.Interop.V7_0_6.NetworkAttachmentType)),
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IHost>(pointer)),
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.ISystemProperties>(pointer)),
             CreateMachineV70,
@@ -1672,7 +1684,13 @@ internal static class VirtualBoxRuntimeAdapterFactory
                   (VirtualBox.Interop.V7_1_8.ISystemProperties value, out IntPtr result) => value.SupportedRecordingFeatures(out result),
                   typeof(VirtualBox.Interop.V7_1_8.RecordingFeature),
                   (VirtualBox.Interop.V7_1_8.ISystemProperties value, out IntPtr result) => value.SupportedGraphicsFeatures(out result),
-                  typeof(VirtualBox.Interop.V7_1_8.GraphicsFeature)),
+                  typeof(VirtualBox.Interop.V7_1_8.GraphicsFeature),
+                  (VirtualBox.Interop.V7_1_8.ISystemProperties value, out IntPtr result) => value.SupportedParavirtProviders(out result),
+                  typeof(VirtualBox.Interop.V7_1_8.ParavirtProvider),
+                  (VirtualBox.Interop.V7_1_8.ISystemProperties value, out IntPtr result) => value.SupportedNetworkAdapterTypes(out result),
+                  typeof(VirtualBox.Interop.V7_1_8.NetworkAdapterType),
+                  (VirtualBox.Interop.V7_1_8.ISystemProperties value, out IntPtr result) => value.SupportedNetworkAttachmentTypes(out result),
+                  typeof(VirtualBox.Interop.V7_1_8.NetworkAttachmentType)),
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IHost>(pointer)),
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.ISystemProperties>(pointer)),
             CreateMachineV71,
@@ -1845,7 +1863,13 @@ internal static class VirtualBoxRuntimeAdapterFactory
                   (VirtualBox.Interop.V7_2_24.ISystemProperties value, out IntPtr result) => value.SupportedRecordingFeatures(out result),
                   typeof(VirtualBox.Interop.V7_2_24.RecordingFeature),
                   (VirtualBox.Interop.V7_2_24.ISystemProperties value, out IntPtr result) => value.SupportedGraphicsFeatures(out result),
-                  typeof(VirtualBox.Interop.V7_2_24.GraphicsFeature)),
+                  typeof(VirtualBox.Interop.V7_2_24.GraphicsFeature),
+                  (VirtualBox.Interop.V7_2_24.ISystemProperties value, out IntPtr result) => value.SupportedParavirtProviders(out result),
+                  typeof(VirtualBox.Interop.V7_2_24.ParavirtProvider),
+                  (VirtualBox.Interop.V7_2_24.ISystemProperties value, out IntPtr result) => value.SupportedNetworkAdapterTypes(out result),
+                  typeof(VirtualBox.Interop.V7_2_24.NetworkAdapterType),
+                  (VirtualBox.Interop.V7_2_24.ISystemProperties value, out IntPtr result) => value.SupportedNetworkAttachmentTypes(out result),
+                  typeof(VirtualBox.Interop.V7_2_24.NetworkAttachmentType)),
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IHost>(pointer)),
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.ISystemProperties>(pointer)),
             CreateMachineV72,
@@ -4444,7 +4468,13 @@ internal static class VirtualBoxRuntimeAdapterFactory
         SafeArrayGetter<TProperties>? supportedRecordingFeatures,
         Type? recordingFeatureType,
         SafeArrayGetter<TProperties>? supportedGraphicsFeatures,
-        Type? graphicsFeatureType) where TProperties : class
+        Type? graphicsFeatureType,
+        SafeArrayGetter<TProperties> supportedParavirtProviders,
+        Type paravirtProviderType,
+        SafeArrayGetter<TProperties> supportedNetworkAdapterTypes,
+        Type networkAdapterType,
+        SafeArrayGetter<TProperties> supportedNetworkAttachmentTypes,
+        Type networkAttachmentType) where TProperties : class
     {
         HResult.ThrowIfFailed(getter(out var pointer), "IVirtualBox.SystemProperties");
         var properties = create(pointer);
@@ -4492,7 +4522,10 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 supportedRecordingFeatures is null || recordingFeatureType is null ? null :
                     ReadEnumArray(properties, supportedRecordingFeatures, recordingFeatureType, "ISystemProperties.SupportedRecordingFeatures"),
                 supportedGraphicsFeatures is null || graphicsFeatureType is null ? null :
-                    ReadEnumArray(properties, supportedGraphicsFeatures, graphicsFeatureType, "ISystemProperties.SupportedGraphicsFeatures"));
+                    ReadEnumArray(properties, supportedGraphicsFeatures, graphicsFeatureType, "ISystemProperties.SupportedGraphicsFeatures"),
+                ReadEnumArray(properties, supportedParavirtProviders, paravirtProviderType, "ISystemProperties.SupportedParavirtProviders"),
+                ReadEnumArray(properties, supportedNetworkAdapterTypes, networkAdapterType, "ISystemProperties.SupportedNetworkAdapterTypes"),
+                ReadEnumArray(properties, supportedNetworkAttachmentTypes, networkAttachmentType, "ISystemProperties.SupportedNetworkAttachmentTypes"));
         }
         finally { ComObjectMarshaller.Release(properties); }
     }

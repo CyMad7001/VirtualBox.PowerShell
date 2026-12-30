@@ -16,8 +16,8 @@ This is the durable, rolling checkpoint for implementation work on `feature/v0.1
 ## Current checkpoint (verified 2026-12-30 UTC)
 
 - Branch: `feature/v0.1`.
-- Verified branch HEAD: `a1fd4857c61a5c4b24f1f1694fb36c8b2d2de54a` (`feat(host): expose supported recording codecs`).
-- Latest CI: [run 52854569045](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/52854569045) completed successfully for exact HEAD `a1fd4857c61a5c4b24f1f1694fb36c8b2d2de54a`. Ubuntu/Windows builds and tests, module packaging, Windows PowerShell 5.1 smoke, XIDL release-corpus validation, official multi-version SDK/TLB reconciliation and live VirtualBox runtime integration passed. The separate real COM type-library integration step was skipped; official SDK/TLB reconciliation passed.
+- Verified branch HEAD: `182846a3e3c1833c4e6aaf44ef35b3f49142a9f9` (`feat(host): expose supported recording and graphics features`).
+- Latest CI: [run 52855422982](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/52855422982) completed successfully for exact HEAD `182846a3e3c1833c4e6aaf44ef35b3f49142a9f9`. Ubuntu/Windows builds and tests, module packaging, Windows PowerShell 5.1 smoke, XIDL release-corpus validation, official multi-version SDK/TLB reconciliation and live VirtualBox runtime integration passed. The separate real COM type-library integration step was skipped; official SDK/TLB reconciliation passed.
 - Latest PowerShell export audit: 263 unique manifest exports and 263 unique root-module exports, exact set equality. The update-agent event lifecycle commands are each declared, implemented and exported exactly once; no export contract was weakened.
 - The host audio property slice remains verified by CI run 52714515457 on `91617de`; its initial generic-constraint compile failure was corrected before verification.
 - `ISystemProperties.SupportedPlatformArchitectures` is now exposed as a nullable immutable string list for 7.1.8/7.2.24 only; 6.1.4/7.0.6 explicitly report null. Official XIDL and generated interop confirm a SAFEARRAY enum getter and stable `PlatformArchitecture` values (None=0, x86=1, ARM=2). ABI/model tests, a live 7.2 runtime assertion and docs passed CI run 52851253597 on exact HEAD `263d1ab067269fdb72ea6182c2cce0b36ea42ff5`.
@@ -27,7 +27,7 @@ This is the durable, rolling checkpoint for implementation work on `feature/v0.1
 - Host update-agent events are CI-verified: commit `ecfae58` introduced typed event payloads and deterministic subscriptions; `dddb2b1` fixed adapter closure syntax and generated member casing. [CI run 52842051734](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/52842051734) passed the full build/test/package/PS 5.1/XIDL/TLB/live runtime matrix. The separate COM TLB integration job was skipped, while the official multi-version SDK/TLB reconciliation job passed.
 - `VirtualBoxSystemProperties` now exposes `DefaultAudioDriver` and `ProxyMode` for all four release families, plus `DefaultCryptoExtPack` and `LanguageId` for 7.x only. Official XIDL/generated interop declarations and ABI/model tests are verified; [CI run 52845778781](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/52845778781) passed on exact HEAD `0a058afa1b3370ecce1aa2a7af835d33de84270d`, including live runtime integration.
 - Verified latest slice: `SupportedClipboardModes` and `SupportedDnDModes` are projected as read-only release-specific enum-name lists from owned SAFEARRAYs across 6.1.4, 7.0.6, 7.1.8 and 7.2.24. Four-release XIDL/interop signatures and stable enum values are checked; ABI/model tests and docs are updated. CI run 52847190198 passed on exact HEAD `84d86e2aaf8e3c58bf56e4bdbcfd88908192a979`, including Windows PowerShell 5.1 smoke, multi-version SDK/TLB reconciliation and live VirtualBox runtime integration.
-- Current staged implementation: `SupportedRecordingFeatures` (7.0+) and `SupportedGraphicsFeatures` (7.1+) are being added as nullable enum-name lists. The graphics feature set changes in 7.2.24; release-specific ABI/enum tests and live runtime assertions cover both version gates.
+- Current staged implementation: `SupportedParavirtProviders`, `SupportedNetworkAdapterTypes` and `SupportedNetworkAttachmentTypes` are being added as immutable enum-name lists across all four releases. Network adapter enum names vary by release (including `Virtio_1_0` in 6.1.4 and `UsbNet`/`I82583V` in 7.2.24); per-release ABI tests and live runtime assertions cover these differences.
 - The global `COMPLETION-CHECKLIST.md` remains open: Main API member inventory, all-release disposition, package/release readiness and independent review are not yet complete. Do not mark the SDK complete based on these vertical slices.
 
 ## Ordered implementation roadmap
@@ -150,11 +150,17 @@ This is the durable, rolling checkpoint for implementation work on `feature/v0.1
 - The managed snapshot exposes non-null read-only string lists. Each adapter uses the exact generated release enum type, avoiding cross-release numeric assumptions and preserving unknown future values.
 - Four-release ABI/enum tests, live runtime assertions and runtime documentation are included. [CI run 52854569045](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/52854569045) passed on exact HEAD `a1fd4857c61a5c4b24f1f1694fb36c8b2d2de54a`, including Windows PowerShell 5.1 smoke, XIDL validation, official multi-version SDK/TLB reconciliation and live VirtualBox runtime integration. The separate COM type-library integration job was skipped.
 
-### 10i. Supported recording and graphics features (implemented; CI pending)
+### 10i. Supported recording and graphics features (verified)
 
 - `SupportedRecordingFeatures` is present from 7.0.6; 6.1.4 does not define it. `SupportedGraphicsFeatures` is present from 7.1.8; 6.1.4/7.0.6 do not define it.
 - Recording enum values are `None=0`, `Video=1`, `Audio=2`. Graphics features in 7.1.8 are `None=0`, `Acceleration2DVideo=1`, `Acceleration3D=2`; 7.2.24 removes `Acceleration2DVideo` while retaining `None` and `Acceleration3D`.
-- Nullable immutable snapshot lists, release-gated adapters, four-release ABI/enum tests, live runtime assertions and docs are included. CI validation is pending.
+- Nullable immutable snapshot lists, release-gated adapters, four-release ABI/enum tests, live runtime assertions and docs are included. [CI run 52855422982](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/52855422982) passed on exact HEAD `182846a3e3c1833c4e6aaf44ef35b3f49142a9f9`, including Windows PowerShell 5.1 smoke, XIDL validation, official multi-version SDK/TLB reconciliation and live VirtualBox runtime integration. The separate COM type-library integration job was skipped.
+
+### 10j. Supported paravirtualization and network types (implemented; CI pending)
+
+- `SupportedParavirtProviders`, `SupportedNetworkAdapterTypes` and `SupportedNetworkAttachmentTypes` are SAFEARRAY enum getters in all four pinned releases. Paravirtualization provider values are stable; network attachment adds `HostOnlyNetwork=8` from 7.0.6.
+- Network adapter enums are release-specific: 6.1.4 has `Virtio_1_0=8`; 7.0.6/7.1.8 expose NE/WD/ELNK adapter types at 8–13; 7.2.24 adds `UsbNet=14` and `I82583V=15`. The snapshot exposes raw release enum names without imposing a cross-version enum.
+- Four-release ABI/enum tests, live runtime assertions and docs are included. CI validation is pending.
 
 ### 11. Systematically close remaining Main API coverage gaps
 

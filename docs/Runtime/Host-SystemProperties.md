@@ -167,3 +167,9 @@ Both properties are non-null read-only string lists. Owned SAFEARRAYs are copied
 `VirtualBoxSystemProperties.SupportedRecordingFeatures` is available from VirtualBox 7.0.6; it is `null` on 6.1.4. Its supported values are `None=0`, `Video=1` and `Audio=2`. `SupportedGraphicsFeatures` is available from 7.1.8; it is `null` on 6.1.4 and 7.0.6. VirtualBox 7.1.8 reports `None=0`, `Acceleration2DVideo=1` and `Acceleration3D=2`; 7.2.24 removes `Acceleration2DVideo`, retaining `None=0` and `Acceleration3D=2`.
 
 Both properties are nullable immutable read-only string lists. A null value means the release does not expose the API; an empty list means the API is present but the server reports no supported features. Release-specific generated enum types and owned SAFEARRAY handling preserve unknown future numeric values.
+
+## Supported paravirtualization and network types
+
+`VirtualBoxSystemProperties.SupportedParavirtProviders`, `SupportedNetworkAdapterTypes` and `SupportedNetworkAttachmentTypes` expose immutable read-only lists of the corresponding `ISystemProperties` enum arrays in all four supported releases. Each adapter uses the exact release-generated enum type and the shared owned-SAFEARRAY reader, retaining unknown future values as numeric strings.
+
+Paravirtualization provider values are stable (`None=0`, `Default=1`, `Legacy=2`, `Minimal=3`, `HyperV=4`, `KVM=5`). Network attachment adds `HostOnlyNetwork=8` from 7.0.6; 6.1.4 ends at `Cloud=7`. Network adapter types differ: 6.1.4 includes `Virtio_1_0=8`; 7.0.6/7.1.8 instead include the legacy NE/WD/ELNK adapters at 8–13; 7.2.24 adds `UsbNet=14` and `I82583V=15`. The snapshot preserves these release-specific names rather than imposing a synthetic cross-version enum.
