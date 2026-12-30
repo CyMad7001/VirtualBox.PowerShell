@@ -126,3 +126,8 @@ Find-VBoxHostUsbDeviceByAddress -Address $deviceAddress
 ## Additional defaults and proxy settings
 
 The system-properties snapshot also exposes `DefaultAudioDriver` and `ProxyMode` for all supported release families. These enum values are represented by their release-specific raw enum names rather than being coerced into one cross-version numeric enum: VirtualBox 6.1 and 7.x use different `AudioDriverType` numeric assignments. `DefaultCryptoExtPack` and `LanguageId` are available from VirtualBox 7.0 onward and are `null` on 6.1.4, where the corresponding COM attributes do not exist.
+
+
+## Supported clipboard and drag-and-drop modes
+
+`SupportedClipboardModes` and `SupportedDnDModes` expose the modes supported by the running installation. The COM properties are `SAFEARRAY(VT_I4)` enum arrays; the runtime reads them through the owned SAFEARRAY marshaller and returns read-only string lists using the release-specific enum names. The four standard values (`Disabled`, `HostToGuest`, `GuestToHost`, `Bidirectional`) are ABI-verified across VirtualBox 6.1.4, 7.0.6, 7.1.8 and 7.2.24. Unknown future numeric enum values are preserved as numeric strings rather than discarded.

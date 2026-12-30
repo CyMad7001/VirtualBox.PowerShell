@@ -1312,6 +1312,9 @@ internal static class VirtualBoxRuntimeAdapterFactory
                  (VirtualBox.Interop.V6_1_4.ISystemProperties value, out VirtualBox.Interop.V6_1_4.AudioDriverType result) => value.DefaultAudioDriver(out result),
                  (VirtualBox.Interop.V6_1_4.ISystemProperties value, out VirtualBox.Interop.V6_1_4.ProxyMode result) => value.ProxyMode(out result),
                  defaultCryptoExtPack: null, languageId: null),
+                 (VirtualBox.Interop.V6_1_4.ISystemProperties value, out IntPtr result) => value.SupportedClipboardModes(out result),
+                 (VirtualBox.Interop.V6_1_4.ISystemProperties value, out IntPtr result) => value.SupportedDnDModes(out result),
+                 typeof(VirtualBox.Interop.V6_1_4.ClipboardMode), typeof(VirtualBox.Interop.V6_1_4.DnDMode)),
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IHost>(pointer)),
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.ISystemProperties>(pointer)),
             CreateMachineV61,
@@ -1462,6 +1465,9 @@ internal static class VirtualBoxRuntimeAdapterFactory
                  (VirtualBox.Interop.V7_0_6.ISystemProperties value, out VirtualBox.Interop.V7_0_6.ProxyMode result) => value.ProxyMode(out result),
                  (VirtualBox.Interop.V7_0_6.ISystemProperties value, out IntPtr result) => value.DefaultCryptoExtPack(out result),
                  (VirtualBox.Interop.V7_0_6.ISystemProperties value, out IntPtr result) => value.LanguageId(out result)),
+                 (VirtualBox.Interop.V7_0_6.ISystemProperties value, out IntPtr result) => value.SupportedClipboardModes(out result),
+                 (VirtualBox.Interop.V7_0_6.ISystemProperties value, out IntPtr result) => value.SupportedDnDModes(out result),
+                 typeof(VirtualBox.Interop.V7_0_6.ClipboardMode), typeof(VirtualBox.Interop.V7_0_6.DnDMode)),
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IHost>(pointer)),
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.ISystemProperties>(pointer)),
             CreateMachineV70,
@@ -1612,6 +1618,9 @@ internal static class VirtualBoxRuntimeAdapterFactory
                  (VirtualBox.Interop.V7_1_8.ISystemProperties value, out VirtualBox.Interop.V7_1_8.ProxyMode result) => value.ProxyMode(out result),
                  (VirtualBox.Interop.V7_1_8.ISystemProperties value, out IntPtr result) => value.DefaultCryptoExtPack(out result),
                  (VirtualBox.Interop.V7_1_8.ISystemProperties value, out IntPtr result) => value.LanguageId(out result)),
+                 (VirtualBox.Interop.V7_1_8.ISystemProperties value, out IntPtr result) => value.SupportedClipboardModes(out result),
+                 (VirtualBox.Interop.V7_1_8.ISystemProperties value, out IntPtr result) => value.SupportedDnDModes(out result),
+                 typeof(VirtualBox.Interop.V7_1_8.ClipboardMode), typeof(VirtualBox.Interop.V7_1_8.DnDMode)),
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IHost>(pointer)),
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.ISystemProperties>(pointer)),
             CreateMachineV71,
@@ -1762,6 +1771,9 @@ internal static class VirtualBoxRuntimeAdapterFactory
                  (VirtualBox.Interop.V7_2_24.ISystemProperties value, out VirtualBox.Interop.V7_2_24.ProxyMode result) => value.ProxyMode(out result),
                  (VirtualBox.Interop.V7_2_24.ISystemProperties value, out IntPtr result) => value.DefaultCryptoExtPack(out result),
                  (VirtualBox.Interop.V7_2_24.ISystemProperties value, out IntPtr result) => value.LanguageId(out result)),
+                 (VirtualBox.Interop.V7_2_24.ISystemProperties value, out IntPtr result) => value.SupportedClipboardModes(out result),
+                 (VirtualBox.Interop.V7_2_24.ISystemProperties value, out IntPtr result) => value.SupportedDnDModes(out result),
+                 typeof(VirtualBox.Interop.V7_2_24.ClipboardMode), typeof(VirtualBox.Interop.V7_2_24.DnDMode)),
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IHost>(pointer)),
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.ISystemProperties>(pointer)),
             CreateMachineV72,
@@ -4336,7 +4348,11 @@ internal static class VirtualBoxRuntimeAdapterFactory
         EnumGetter<TProperties, TAudioDriver> defaultAudioDriver,
         EnumGetter<TProperties, TProxyMode> proxyMode,
         BstrGetter<TProperties>? defaultCryptoExtPack,
-        BstrGetter<TProperties>? languageId) where TProperties : class
+        BstrGetter<TProperties>? languageId,
+        SafeArrayGetter<TProperties> supportedClipboardModes,
+        SafeArrayGetter<TProperties> supportedDnDModes,
+        Type clipboardModeType,
+        Type dndModeType) where TProperties : class
     {
         HResult.ThrowIfFailed(getter(out var pointer), "IVirtualBox.SystemProperties");
         var properties = create(pointer);
@@ -4369,9 +4385,25 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 ReadEnum(properties, defaultAudioDriver, "ISystemProperties.DefaultAudioDriver").ToString()!,
                 ReadEnum(properties, proxyMode, "ISystemProperties.ProxyMode").ToString()!,
                 defaultCryptoExtPack is null ? null : ReadBstr(properties, defaultCryptoExtPack, "ISystemProperties.DefaultCryptoExtPack"),
-                languageId is null ? null : ReadBstr(properties, languageId, "ISystemProperties.LanguageId"));
+                languageId is null ? null : ReadBstr(properties, languageId, "ISystemProperties.LanguageId"),
+                ReadEnumArray(properties, supportedClipboardModes, clipboardModeType, "ISystemProperties.SupportedClipboardModes"),
+                ReadEnumArray(properties, supportedDnDModes, dndModeType, "ISystemProperties.SupportedDnDModes"));
         }
         finally { ComObjectMarshaller.Release(properties); }
+    }
+
+    private static IReadOnlyList<string> ReadEnumArray<T>(T instance, SafeArrayGetter<T> getter, Type enumType, string operation)
+    {
+        if (enumType is null) throw new ArgumentNullException(nameof(enumType));
+        if (!enumType.IsEnum) throw new ArgumentException("The SAFEARRAY element type must be an enum.", nameof(enumType));
+        var resultCode = getter(instance, out var pointer);
+        using var array = ComSafeArrayHandle.FromOwned(pointer);
+        HResult.ThrowIfFailed(resultCode, operation);
+        var values = ComSafeArrayMarshaller.ReadInt32Array(array);
+        var result = new List<string>(values.Count);
+        foreach (var value in values)
+            result.Add(Enum.ToObject(enumType, value).ToString()!);
+        return result.AsReadOnly();
     }
 
     private static uint ReadUInt<T>(T instance, UIntGetter<T> getter, string operation)

@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+
 namespace VirtualBox.Runtime;
 
 /// <summary>A release-neutral snapshot of VirtualBox system limits and default settings.</summary>
@@ -9,7 +12,8 @@ public sealed class VirtualBoxSystemProperties
         uint maxGuestMonitors, string defaultMachineFolder, string defaultHardDiskFormat, string loggingLevel,
         string vrdeAuthLibrary, string webServiceAuthLibrary, string defaultVrdeExtPack,
         string autostartDatabasePath, string defaultAdditionsIso, string defaultFrontend, string proxyUrl,
-        string defaultAudioDriver, string proxyMode, string? defaultCryptoExtPack, string? languageId)
+        string defaultAudioDriver, string proxyMode, string? defaultCryptoExtPack, string? languageId,
+        IReadOnlyList<string> supportedClipboardModes, IReadOnlyList<string> supportedDnDModes)
     {
         MinGuestRAM = minGuestRam;
         MaxGuestRAM = maxGuestRam;
@@ -38,6 +42,8 @@ public sealed class VirtualBoxSystemProperties
         ProxyMode = proxyMode;
         DefaultCryptoExtPack = defaultCryptoExtPack;
         LanguageId = languageId;
+        SupportedClipboardModes = supportedClipboardModes ?? throw new ArgumentNullException(nameof(supportedClipboardModes));
+        SupportedDnDModes = supportedDnDModes ?? throw new ArgumentNullException(nameof(supportedDnDModes));
     }
 
     /// <summary>Minimum guest memory in megabytes.</summary>
@@ -80,4 +86,8 @@ public sealed class VirtualBoxSystemProperties
     public string? DefaultCryptoExtPack { get; }
     /// <summary>Default language identifier, or null when the release does not expose this property.</summary>
     public string? LanguageId { get; }
+    /// <summary>Clipboard modes supported by the current VirtualBox installation, using raw release enum names.</summary>
+    public IReadOnlyList<string> SupportedClipboardModes { get; }
+    /// <summary>Drag-and-drop modes supported by the current VirtualBox installation, using raw release enum names.</summary>
+    public IReadOnlyList<string> SupportedDnDModes { get; }
 }

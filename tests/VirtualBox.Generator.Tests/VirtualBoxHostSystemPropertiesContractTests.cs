@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -87,6 +88,18 @@ public sealed class VirtualBoxHostSystemPropertiesContractTests
         AssertOutParameter(properties, "DefaultHardDiskFormat", typeof(IntPtr));
         AssertOutParameter(properties, "DefaultAudioDriver", properties.Assembly.GetType(properties.Namespace + ".AudioDriverType", throwOnError: true)!);
         AssertOutParameter(properties, "ProxyMode", properties.Assembly.GetType(properties.Namespace + ".ProxyMode", throwOnError: true)!);
+        AssertOutParameter(properties, "SupportedClipboardModes", typeof(IntPtr));
+        AssertOutParameter(properties, "SupportedDnDModes", typeof(IntPtr));
+        var clipboardMode = properties.Assembly.GetType(properties.Namespace + ".ClipboardMode", throwOnError: true)!;
+        var dndMode = properties.Assembly.GetType(properties.Namespace + ".DnDMode", throwOnError: true)!;
+        AssertEnumValue(clipboardMode, "Disabled", 0);
+        AssertEnumValue(clipboardMode, "HostToGuest", 1);
+        AssertEnumValue(clipboardMode, "GuestToHost", 2);
+        AssertEnumValue(clipboardMode, "Bidirectional", 3);
+        AssertEnumValue(dndMode, "Disabled", 0);
+        AssertEnumValue(dndMode, "HostToGuest", 1);
+        AssertEnumValue(dndMode, "GuestToHost", 2);
+        AssertEnumValue(dndMode, "Bidirectional", 3);
         if (release == "6.1.4")
         {
             Assert.Null(properties.GetMethod("DefaultCryptoExtPack"));
@@ -116,6 +129,8 @@ public sealed class VirtualBoxHostSystemPropertiesContractTests
         Assert.Equal(typeof(string), type.GetProperty("ProxyMode")!.PropertyType);
         Assert.Equal(typeof(string), type.GetProperty("DefaultCryptoExtPack")!.PropertyType);
         Assert.Equal(typeof(string), type.GetProperty("LanguageId")!.PropertyType);
+        Assert.Equal(typeof(IReadOnlyList<string>), type.GetProperty("SupportedClipboardModes")!.PropertyType);
+        Assert.Equal(typeof(IReadOnlyList<string>), type.GetProperty("SupportedDnDModes")!.PropertyType);
     }
 
     [Fact]
