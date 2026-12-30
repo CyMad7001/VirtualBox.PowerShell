@@ -90,6 +90,24 @@ public sealed class VirtualBoxHostSystemPropertiesContractTests
         AssertOutParameter(properties, "ProxyMode", properties.Assembly.GetType(properties.Namespace + ".ProxyMode", throwOnError: true)!);
         AssertOutParameter(properties, "SupportedClipboardModes", typeof(IntPtr));
         AssertOutParameter(properties, "SupportedDnDModes", typeof(IntPtr));
+        AssertOutParameter(properties, "SupportedPointingHIDTypes", typeof(IntPtr));
+        AssertOutParameter(properties, "SupportedKeyboardHIDTypes", typeof(IntPtr));
+        var pointingHidType = properties.Assembly.GetType(properties.Namespace + ".PointingHIDType", throwOnError: true)!;
+        var keyboardHidType = properties.Assembly.GetType(properties.Namespace + ".KeyboardHIDType", throwOnError: true)!;
+        AssertEnumValue(pointingHidType, "None", 1);
+        AssertEnumValue(pointingHidType, "PS2Mouse", 2);
+        AssertEnumValue(pointingHidType, "USBMouse", 3);
+        AssertEnumValue(pointingHidType, "USBTablet", 4);
+        AssertEnumValue(pointingHidType, "ComboMouse", 5);
+        AssertEnumValue(pointingHidType, "USBMultiTouch", 6);
+        AssertEnumValue(keyboardHidType, "None", 1);
+        AssertEnumValue(keyboardHidType, "PS2Keyboard", 2);
+        AssertEnumValue(keyboardHidType, "USBKeyboard", 3);
+        AssertEnumValue(keyboardHidType, "ComboKeyboard", 4);
+        if (release == "6.1.4")
+            Assert.DoesNotContain("USBMultiTouchScreenPlusPad", Enum.GetNames(pointingHidType));
+        else
+            AssertEnumValue(pointingHidType, "USBMultiTouchScreenPlusPad", 7);
         var clipboardMode = properties.Assembly.GetType(properties.Namespace + ".ClipboardMode", throwOnError: true)!;
         var dndMode = properties.Assembly.GetType(properties.Namespace + ".DnDMode", throwOnError: true)!;
         AssertEnumValue(clipboardMode, "Disabled", 0);
@@ -159,6 +177,8 @@ public sealed class VirtualBoxHostSystemPropertiesContractTests
         Assert.Equal(typeof(string), type.GetProperty("LanguageId")!.PropertyType);
         Assert.Equal(typeof(IReadOnlyList<string>), type.GetProperty("SupportedClipboardModes")!.PropertyType);
         Assert.Equal(typeof(IReadOnlyList<string>), type.GetProperty("SupportedDnDModes")!.PropertyType);
+        Assert.Equal(typeof(IReadOnlyList<string>), type.GetProperty("SupportedPointingHIDTypes")!.PropertyType);
+        Assert.Equal(typeof(IReadOnlyList<string>), type.GetProperty("SupportedKeyboardHIDTypes")!.PropertyType);
     }
 
     [Fact]

@@ -13,7 +13,7 @@ public sealed class VirtualBoxSystemProperties
         string vrdeAuthLibrary, string webServiceAuthLibrary, string defaultVrdeExtPack,
         string autostartDatabasePath, string defaultAdditionsIso, string defaultFrontend, string proxyUrl,
         string defaultAudioDriver, string proxyMode, string? defaultCryptoExtPack, string? languageId,
-        IReadOnlyList<string> supportedClipboardModes, IReadOnlyList<string> supportedDnDModes, IReadOnlyList<string>? supportedPlatformArchitectures)
+        IReadOnlyList<string> supportedClipboardModes, IReadOnlyList<string> supportedDnDModes, IReadOnlyList<string>? supportedPlatformArchitectures, IReadOnlyList<string> supportedPointingHIDTypes, IReadOnlyList<string> supportedKeyboardHIDTypes)
     {
         MinGuestRAM = minGuestRam;
         MaxGuestRAM = maxGuestRam;
@@ -45,6 +45,8 @@ public sealed class VirtualBoxSystemProperties
         SupportedClipboardModes = supportedClipboardModes ?? throw new ArgumentNullException(nameof(supportedClipboardModes));
         SupportedDnDModes = supportedDnDModes ?? throw new ArgumentNullException(nameof(supportedDnDModes));
         SupportedPlatformArchitectures = supportedPlatformArchitectures;
+        SupportedPointingHIDTypes = supportedPointingHIDTypes ?? throw new ArgumentNullException(nameof(supportedPointingHIDTypes));
+        SupportedKeyboardHIDTypes = supportedKeyboardHIDTypes ?? throw new ArgumentNullException(nameof(supportedKeyboardHIDTypes));
     }
 
     /// <summary>Minimum guest memory in megabytes.</summary>
@@ -93,4 +95,8 @@ public sealed class VirtualBoxSystemProperties
     public IReadOnlyList<string> SupportedDnDModes { get; }
     /// <summary>Host platform architectures supported for VM creation on VirtualBox 7.1+, or null when the release does not expose this property.</summary>
     public IReadOnlyList<string>? SupportedPlatformArchitectures { get; }
+    /// <summary>Pointing-device HID types supported by the installation, using raw release enum names.</summary>
+    public IReadOnlyList<string> SupportedPointingHIDTypes { get; }
+    /// <summary>Keyboard HID types supported by the installation, using raw release enum names.</summary>
+    public IReadOnlyList<string> SupportedKeyboardHIDTypes { get; }
 }

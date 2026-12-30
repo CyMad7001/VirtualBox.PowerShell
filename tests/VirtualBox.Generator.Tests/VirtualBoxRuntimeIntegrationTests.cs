@@ -198,6 +198,8 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         Assert.False(string.IsNullOrWhiteSpace(systemPropertiesInfo.DefaultHardDiskFormat));
         if (apiVersion!.StartsWith("7.1", StringComparison.Ordinal) || apiVersion.StartsWith("7.2", StringComparison.Ordinal))
             Assert.NotNull(systemPropertiesInfo.SupportedPlatformArchitectures);
+        Assert.NotNull(systemPropertiesInfo.SupportedPointingHIDTypes);
+        Assert.NotNull(systemPropertiesInfo.SupportedKeyboardHIDTypes);
 
         var machines = connection.GetMachines();
         try

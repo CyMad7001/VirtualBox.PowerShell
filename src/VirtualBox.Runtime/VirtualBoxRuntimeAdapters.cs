@@ -1314,7 +1314,11 @@ internal static class VirtualBoxRuntimeAdapterFactory
                  defaultCryptoExtPack: null, languageId: null,
                  (VirtualBox.Interop.V6_1_4.ISystemProperties value, out IntPtr result) => value.SupportedClipboardModes(out result),
                  (VirtualBox.Interop.V6_1_4.ISystemProperties value, out IntPtr result) => value.SupportedDnDModes(out result),
-                 typeof(VirtualBox.Interop.V6_1_4.ClipboardMode), typeof(VirtualBox.Interop.V6_1_4.DnDMode), null, null),
+                 typeof(VirtualBox.Interop.V6_1_4.ClipboardMode), typeof(VirtualBox.Interop.V6_1_4.DnDMode), null, null,
+                  (VirtualBox.Interop.V6_1_4.ISystemProperties value, out IntPtr result) => value.SupportedPointingHIDTypes(out result),
+                  typeof(VirtualBox.Interop.V6_1_4.PointingHIDType),
+                  (VirtualBox.Interop.V6_1_4.ISystemProperties value, out IntPtr result) => value.SupportedKeyboardHIDTypes(out result),
+                  typeof(VirtualBox.Interop.V6_1_4.KeyboardHIDType)),
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IHost>(pointer)),
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.ISystemProperties>(pointer)),
             CreateMachineV61,
@@ -1467,7 +1471,11 @@ internal static class VirtualBoxRuntimeAdapterFactory
                  (VirtualBox.Interop.V7_0_6.ISystemProperties value, out IntPtr result) => value.LanguageId(out result),
                  (VirtualBox.Interop.V7_0_6.ISystemProperties value, out IntPtr result) => value.SupportedClipboardModes(out result),
                  (VirtualBox.Interop.V7_0_6.ISystemProperties value, out IntPtr result) => value.SupportedDnDModes(out result),
-                 typeof(VirtualBox.Interop.V7_0_6.ClipboardMode), typeof(VirtualBox.Interop.V7_0_6.DnDMode), null, null),
+                 typeof(VirtualBox.Interop.V7_0_6.ClipboardMode), typeof(VirtualBox.Interop.V7_0_6.DnDMode), null, null,
+                  (VirtualBox.Interop.V7_0_6.ISystemProperties value, out IntPtr result) => value.SupportedPointingHIDTypes(out result),
+                  typeof(VirtualBox.Interop.V7_0_6.PointingHIDType),
+                  (VirtualBox.Interop.V7_0_6.ISystemProperties value, out IntPtr result) => value.SupportedKeyboardHIDTypes(out result),
+                  typeof(VirtualBox.Interop.V7_0_6.KeyboardHIDType)),
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IHost>(pointer)),
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.ISystemProperties>(pointer)),
             CreateMachineV70,
@@ -1622,7 +1630,11 @@ internal static class VirtualBoxRuntimeAdapterFactory
                  (VirtualBox.Interop.V7_1_8.ISystemProperties value, out IntPtr result) => value.SupportedDnDModes(out result),
                  typeof(VirtualBox.Interop.V7_1_8.ClipboardMode), typeof(VirtualBox.Interop.V7_1_8.DnDMode),
                   (VirtualBox.Interop.V7_1_8.ISystemProperties value, out IntPtr result) => value.SupportedPlatformArchitectures(out result),
-                  typeof(VirtualBox.Interop.V7_1_8.PlatformArchitecture)),
+                  typeof(VirtualBox.Interop.V7_1_8.PlatformArchitecture),
+                  (VirtualBox.Interop.V7_1_8.ISystemProperties value, out IntPtr result) => value.SupportedPointingHIDTypes(out result),
+                  typeof(VirtualBox.Interop.V7_1_8.PointingHIDType),
+                  (VirtualBox.Interop.V7_1_8.ISystemProperties value, out IntPtr result) => value.SupportedKeyboardHIDTypes(out result),
+                  typeof(VirtualBox.Interop.V7_1_8.KeyboardHIDType)),
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IHost>(pointer)),
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.ISystemProperties>(pointer)),
             CreateMachineV71,
@@ -1777,7 +1789,11 @@ internal static class VirtualBoxRuntimeAdapterFactory
                  (VirtualBox.Interop.V7_2_24.ISystemProperties value, out IntPtr result) => value.SupportedDnDModes(out result),
                  typeof(VirtualBox.Interop.V7_2_24.ClipboardMode), typeof(VirtualBox.Interop.V7_2_24.DnDMode),
                   (VirtualBox.Interop.V7_2_24.ISystemProperties value, out IntPtr result) => value.SupportedPlatformArchitectures(out result),
-                  typeof(VirtualBox.Interop.V7_2_24.PlatformArchitecture)),
+                  typeof(VirtualBox.Interop.V7_2_24.PlatformArchitecture),
+                  (VirtualBox.Interop.V7_2_24.ISystemProperties value, out IntPtr result) => value.SupportedPointingHIDTypes(out result),
+                  typeof(VirtualBox.Interop.V7_2_24.PointingHIDType),
+                  (VirtualBox.Interop.V7_2_24.ISystemProperties value, out IntPtr result) => value.SupportedKeyboardHIDTypes(out result),
+                  typeof(VirtualBox.Interop.V7_2_24.KeyboardHIDType)),
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IHost>(pointer)),
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.ISystemProperties>(pointer)),
             CreateMachineV72,
@@ -4358,7 +4374,11 @@ internal static class VirtualBoxRuntimeAdapterFactory
         Type clipboardModeType,
         Type dndModeType,
         SafeArrayGetter<TProperties>? supportedPlatformArchitectures,
-        Type? platformArchitectureType) where TProperties : class
+        Type? platformArchitectureType,
+        SafeArrayGetter<TProperties> supportedPointingHidTypes,
+        Type pointingHidType,
+        SafeArrayGetter<TProperties> supportedKeyboardHidTypes,
+        Type keyboardHidType) where TProperties : class
     {
         HResult.ThrowIfFailed(getter(out var pointer), "IVirtualBox.SystemProperties");
         var properties = create(pointer);
@@ -4395,7 +4415,9 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 ReadEnumArray(properties, supportedClipboardModes, clipboardModeType, "ISystemProperties.SupportedClipboardModes"),
                 ReadEnumArray(properties, supportedDnDModes, dndModeType, "ISystemProperties.SupportedDnDModes"),
                 supportedPlatformArchitectures is null || platformArchitectureType is null ? null :
-                    ReadEnumArray(properties, supportedPlatformArchitectures, platformArchitectureType, "ISystemProperties.SupportedPlatformArchitectures"));
+                    ReadEnumArray(properties, supportedPlatformArchitectures, platformArchitectureType, "ISystemProperties.SupportedPlatformArchitectures"),
+                ReadEnumArray(properties, supportedPointingHidTypes, pointingHidType, "ISystemProperties.SupportedPointingHIDTypes"),
+                ReadEnumArray(properties, supportedKeyboardHidTypes, keyboardHidType, "ISystemProperties.SupportedKeyboardHIDTypes"));
         }
         finally { ComObjectMarshaller.Release(properties); }
     }

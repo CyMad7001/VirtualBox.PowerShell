@@ -137,3 +137,9 @@ The system-properties snapshot also exposes `DefaultAudioDriver` and `ProxyMode`
 `VirtualBoxSystemProperties.SupportedPlatformArchitectures` exposes the immutable supported-platform list from `ISystemProperties.SupportedPlatformArchitectures` on VirtualBox 7.1.8 and 7.2.24. Each SAFEARRAY element is converted using that release's generated `PlatformArchitecture` enum, preserving unknown future numeric values as strings. The supported values in the pinned XIDL contracts are `None` (0), `x86` (1) and `ARM` (2). The SAFEARRAY is treated as owned and released deterministically; no COM pointer is retained.
 
 VirtualBox 6.1.4 and 7.0.6 do not define this member, so the snapshot property is `null` on those releases. An empty non-null list means the API is present and the server reports no supported platform architectures.
+
+## Supported pointing and keyboard HID types
+
+`VirtualBoxSystemProperties.SupportedPointingHIDTypes` and `SupportedKeyboardHIDTypes` expose immutable snapshots of the supported pointing-device and keyboard HID enum arrays in all four release profiles (6.1.4, 7.0.6, 7.1.8 and 7.2.24). The adapters use each release's generated enum type and copy the owned SAFEARRAY values into read-only string lists. Unknown future numeric values remain visible as numeric strings rather than being discarded.
+
+The pinned contracts share the core pointing values (`None`, `PS2Mouse`, `USBMouse`, `USBTablet`, `ComboMouse` and `USBMultiTouch`) and keyboard values (`None`, `PS2Keyboard`, `USBKeyboard` and `ComboKeyboard`). `USBMultiTouchScreenPlusPad` (7) is present from 7.0.6 and absent in 6.1.4. Both lists are non-null; an empty list means the API is present and the server reports no supported types.
