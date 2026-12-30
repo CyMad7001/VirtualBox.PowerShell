@@ -123,6 +123,7 @@
         'Get-VBoxHost',
         'Get-VBoxSystemProperties',
         'Get-VBoxHostInfo',
+        'Get-VBoxHostUpdateAgentInfo',
         'Find-VBoxHostUsbDeviceById',
         'Find-VBoxHostUsbDeviceByAddress',
         'Find-VBoxHostNetworkInterfaceByName',

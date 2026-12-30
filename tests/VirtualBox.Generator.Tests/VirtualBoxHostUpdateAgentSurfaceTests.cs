@@ -50,6 +50,20 @@ public sealed class VirtualBoxHostUpdateAgentSurfaceTests
     }
 
     [Fact]
+    public void UpdateAgentSnapshotCopiesAndProtectsArrayProperties()
+    {
+        var dependencies = new System.Collections.Generic.List<string> { "Host" };
+        var channels = new System.Collections.Generic.List<VirtualBoxUpdateChannel> { VirtualBoxUpdateChannel.Stable };
+        var snapshot = new VirtualBoxUpdateAgentInfo("agent", 1, dependencies, "1.0", "https://download.invalid", "https://web.invalid", "notes", true, false, VirtualBoxUpdateState.Available, 24, VirtualBoxUpdateChannel.Stable, "https://repo.invalid", "2026-01-01T00:00:00Z", 2, true, channels);
+        dependencies.Add("ExtensionPack");
+        channels.Add(VirtualBoxUpdateChannel.WithBetas);
+        Assert.Single(snapshot.DependsOn);
+        Assert.Single(snapshot.SupportedChannels);
+        Assert.Throws<NotSupportedException>(() => ((System.Collections.Generic.IList<string>)snapshot.DependsOn).Add("GuestAdditions"));
+        Assert.Throws<NotSupportedException>(() => ((System.Collections.Generic.IList<VirtualBoxUpdateChannel>)snapshot.SupportedChannels).Add(VirtualBoxUpdateChannel.WithTesting));
+    }
+
+    [Fact]
     public void PublicSnapshotQueryIsExposedAsAnExtensionMethod()
     {
         var method = typeof(VirtualBoxHostUpdateAgentExtensions).GetMethod(nameof(VirtualBoxHostUpdateAgentExtensions.GetHostUpdateAgentInfo));

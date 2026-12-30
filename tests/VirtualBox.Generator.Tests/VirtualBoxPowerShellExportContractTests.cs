@@ -310,6 +310,22 @@ public sealed class VirtualBoxPowerShellExportContractTests
         }
     }
 
+    [Fact]
+    public void HostUpdateAgentMetadataCommandIsUniqueAndDelegatesToRuntimeSnapshot()
+    {
+        var module = File.ReadAllText(Path.Combine(FindModuleRoot(), "VirtualBox.PowerShell.psm1"));
+        const string commandName = "Get-VBoxHostUpdateAgentInfo";
+        var declarations = Regex.Matches(module, "(?im)^function\\s+" + Regex.Escape(commandName) + "\\s*\\{");
+        Assert.Single(declarations);
+        var start = declarations[0].Index;
+        var next = Regex.Match(module.Substring(start + 1), "(?im)^function\\s+[A-Za-z][A-Za-z0-9-]*\\s*\\{");
+        var end = next.Success ? start + 1 + next.Index : module.IndexOf("Export-ModuleMember", start, StringComparison.OrdinalIgnoreCase);
+        Assert.True(end > start);
+        var body = module.Substring(start, end - start);
+        Assert.Contains("[VirtualBox.Runtime.VirtualBoxHostUpdateAgentKind]$Kind", body);
+        Assert.Contains("[VirtualBox.Runtime.VirtualBoxHostUpdateAgentExtensions]::GetHostUpdateAgentInfo($Connection, $Kind)", body);
+    }
+
     private static string FindModuleRoot()
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory);

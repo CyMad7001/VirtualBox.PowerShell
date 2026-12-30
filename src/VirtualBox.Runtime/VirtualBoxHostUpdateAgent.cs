@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.InteropServices;
 
 namespace VirtualBox.Runtime;
@@ -10,13 +12,13 @@ public enum VirtualBoxUpdateChannel { Invalid = 0, Stable = 1, All = 2, WithBeta
 /// <summary>An immutable snapshot of a VirtualBox 7.x update agent.</summary>
 public sealed class VirtualBoxUpdateAgentInfo
 {
-    internal VirtualBoxUpdateAgentInfo(string name, uint order, string dependsOn, string version, string downloadUrl, string webUrl, string releaseNotes, bool enabled, bool hidden, VirtualBoxUpdateState state, uint checkFrequency, VirtualBoxUpdateChannel channel, string repositoryUrl, string lastCheckDate, uint checkCount, bool isCheckNeeded)
+    internal VirtualBoxUpdateAgentInfo(string name, uint order, IReadOnlyList<string> dependsOn, string version, string downloadUrl, string webUrl, string releaseNotes, bool enabled, bool hidden, VirtualBoxUpdateState state, uint checkFrequency, VirtualBoxUpdateChannel channel, string repositoryUrl, string lastCheckDate, uint checkCount, bool isCheckNeeded, IReadOnlyList<VirtualBoxUpdateChannel> supportedChannels)
     {
-        Name=name; Order=order; DependsOn=dependsOn; Version=version; DownloadUrl=downloadUrl; WebUrl=webUrl; ReleaseNotes=releaseNotes; Enabled=enabled; Hidden=hidden; State=state; CheckFrequency=checkFrequency; Channel=channel; RepositoryUrl=repositoryUrl; LastCheckDate=lastCheckDate; CheckCount=checkCount; IsCheckNeeded=isCheckNeeded;
+        Name=name; Order=order; DependsOn=new List<string>(dependsOn).AsReadOnly(); Version=version; DownloadUrl=downloadUrl; WebUrl=webUrl; ReleaseNotes=releaseNotes; Enabled=enabled; Hidden=hidden; State=state; CheckFrequency=checkFrequency; Channel=channel; RepositoryUrl=repositoryUrl; LastCheckDate=lastCheckDate; CheckCount=checkCount; IsCheckNeeded=isCheckNeeded; SupportedChannels = new List<VirtualBoxUpdateChannel>(supportedChannels).AsReadOnly();
     }
     public string Name { get; }
     public uint Order { get; }
-    public string DependsOn { get; }
+    public IReadOnlyList<string> DependsOn { get; }
     public string Version { get; }
     public string DownloadUrl { get; }
     public string WebUrl { get; }
@@ -30,6 +32,7 @@ public sealed class VirtualBoxUpdateAgentInfo
     public string LastCheckDate { get; }
     public uint CheckCount { get; }
     public bool IsCheckNeeded { get; }
+    public IReadOnlyList<VirtualBoxUpdateChannel> SupportedChannels { get; }
 }
 
 /// <summary>Queries host update-agent metadata without retaining COM references.</summary>
@@ -102,12 +105,27 @@ public static class VirtualBoxHostUpdateAgentExtensions
         HResult.ThrowIfFailed(reader(agent, out var value), operation);
         return value;
     }
+    private static IReadOnlyList<string> ReadBstrArray<TAgent>(TAgent agent, ValueReader<TAgent, IntPtr> reader, string operation)
+    {
+        var result = reader(agent, out var pointer);
+        if (result < 0) { if (pointer != IntPtr.Zero) ComSafeArrayHandle.FromOwned(pointer).Dispose(); HResult.ThrowIfFailed(result, operation); }
+        using var array = ComSafeArrayHandle.FromOwned(pointer);
+        return ComSafeArrayMarshaller.ReadBstrArray(array);
+    }
+
+    private static IReadOnlyList<VirtualBoxUpdateChannel> ReadChannelArray<TAgent>(TAgent agent, ValueReader<TAgent, IntPtr> reader, string operation)
+    {
+        var result = reader(agent, out var pointer);
+        if (result < 0) { if (pointer != IntPtr.Zero) ComSafeArrayHandle.FromOwned(pointer).Dispose(); HResult.ThrowIfFailed(result, operation); }
+        using var array = ComSafeArrayHandle.FromOwned(pointer);
+        return ComSafeArrayMarshaller.ReadInt32Array(array).Select(value => (VirtualBoxUpdateChannel)value).ToArray();
+    }
 
     private static VirtualBoxUpdateAgentInfo Snapshot(VirtualBox.Interop.V7_0_6.IUpdateAgent a) => new VirtualBoxUpdateAgentInfo(
 
         ReadBstr(a, (VirtualBox.Interop.V7_0_6.IUpdateAgent x, out IntPtr v) => x.Name(out v), "IUpdateAgent.Name"),
         ReadValue(a, (VirtualBox.Interop.V7_0_6.IUpdateAgent x, out uint v) => x.Order(out v), "IUpdateAgent.Order"),
-        ReadBstr(a, (VirtualBox.Interop.V7_0_6.IUpdateAgent x, out IntPtr v) => x.DependsOn(out v), "IUpdateAgent.DependsOn"),
+        ReadBstrArray(a, (VirtualBox.Interop.V7_0_6.IUpdateAgent x, out IntPtr v) => x.DependsOn(out v), "IUpdateAgent.DependsOn"),
         ReadBstr(a, (VirtualBox.Interop.V7_0_6.IUpdateAgent x, out IntPtr v) => x.Version(out v), "IUpdateAgent.Version"),
         ReadBstr(a, (VirtualBox.Interop.V7_0_6.IUpdateAgent x, out IntPtr v) => x.DownloadUrl(out v), "IUpdateAgent.DownloadUrl"),
         ReadBstr(a, (VirtualBox.Interop.V7_0_6.IUpdateAgent x, out IntPtr v) => x.WebUrl(out v), "IUpdateAgent.WebUrl"),
@@ -120,13 +138,14 @@ public static class VirtualBoxHostUpdateAgentExtensions
         ReadBstr(a, (VirtualBox.Interop.V7_0_6.IUpdateAgent x, out IntPtr v) => x.RepositoryURL(out v), "IUpdateAgent.RepositoryURL"),
         ReadBstr(a, (VirtualBox.Interop.V7_0_6.IUpdateAgent x, out IntPtr v) => x.LastCheckDate(out v), "IUpdateAgent.LastCheckDate"),
         ReadValue(a, (VirtualBox.Interop.V7_0_6.IUpdateAgent x, out uint v) => x.CheckCount(out v), "IUpdateAgent.CheckCount"),
-        ReadValue(a, (VirtualBox.Interop.V7_0_6.IUpdateAgent x, out int v) => x.IsCheckNeeded(out v), "IUpdateAgent.IsCheckNeeded") != 0);
+        ReadValue(a, (VirtualBox.Interop.V7_0_6.IUpdateAgent x, out int v) => x.IsCheckNeeded(out v), "IUpdateAgent.IsCheckNeeded") != 0,
+        ReadChannelArray(a, (VirtualBox.Interop.V7_0_6.IUpdateAgent x, out IntPtr v) => x.SupportedChannels(out v), "IUpdateAgent.SupportedChannels"));
 
     private static VirtualBoxUpdateAgentInfo Snapshot(VirtualBox.Interop.V7_1_8.IUpdateAgent a) => new VirtualBoxUpdateAgentInfo(
 
         ReadBstr(a, (VirtualBox.Interop.V7_1_8.IUpdateAgent x, out IntPtr v) => x.Name(out v), "IUpdateAgent.Name"),
         ReadValue(a, (VirtualBox.Interop.V7_1_8.IUpdateAgent x, out uint v) => x.Order(out v), "IUpdateAgent.Order"),
-        ReadBstr(a, (VirtualBox.Interop.V7_1_8.IUpdateAgent x, out IntPtr v) => x.DependsOn(out v), "IUpdateAgent.DependsOn"),
+        ReadBstrArray(a, (VirtualBox.Interop.V7_1_8.IUpdateAgent x, out IntPtr v) => x.DependsOn(out v), "IUpdateAgent.DependsOn"),
         ReadBstr(a, (VirtualBox.Interop.V7_1_8.IUpdateAgent x, out IntPtr v) => x.Version(out v), "IUpdateAgent.Version"),
         ReadBstr(a, (VirtualBox.Interop.V7_1_8.IUpdateAgent x, out IntPtr v) => x.DownloadUrl(out v), "IUpdateAgent.DownloadUrl"),
         ReadBstr(a, (VirtualBox.Interop.V7_1_8.IUpdateAgent x, out IntPtr v) => x.WebUrl(out v), "IUpdateAgent.WebUrl"),
@@ -139,13 +158,14 @@ public static class VirtualBoxHostUpdateAgentExtensions
         ReadBstr(a, (VirtualBox.Interop.V7_1_8.IUpdateAgent x, out IntPtr v) => x.RepositoryURL(out v), "IUpdateAgent.RepositoryURL"),
         ReadBstr(a, (VirtualBox.Interop.V7_1_8.IUpdateAgent x, out IntPtr v) => x.LastCheckDate(out v), "IUpdateAgent.LastCheckDate"),
         ReadValue(a, (VirtualBox.Interop.V7_1_8.IUpdateAgent x, out uint v) => x.CheckCount(out v), "IUpdateAgent.CheckCount"),
-        ReadValue(a, (VirtualBox.Interop.V7_1_8.IUpdateAgent x, out int v) => x.IsCheckNeeded(out v), "IUpdateAgent.IsCheckNeeded") != 0);
+        ReadValue(a, (VirtualBox.Interop.V7_1_8.IUpdateAgent x, out int v) => x.IsCheckNeeded(out v), "IUpdateAgent.IsCheckNeeded") != 0,
+        ReadChannelArray(a, (VirtualBox.Interop.V7_1_8.IUpdateAgent x, out IntPtr v) => x.SupportedChannels(out v), "IUpdateAgent.SupportedChannels"));
 
     private static VirtualBoxUpdateAgentInfo Snapshot(VirtualBox.Interop.V7_2_24.IUpdateAgent a) => new VirtualBoxUpdateAgentInfo(
 
         ReadBstr(a, (VirtualBox.Interop.V7_2_24.IUpdateAgent x, out IntPtr v) => x.Name(out v), "IUpdateAgent.Name"),
         ReadValue(a, (VirtualBox.Interop.V7_2_24.IUpdateAgent x, out uint v) => x.Order(out v), "IUpdateAgent.Order"),
-        ReadBstr(a, (VirtualBox.Interop.V7_2_24.IUpdateAgent x, out IntPtr v) => x.DependsOn(out v), "IUpdateAgent.DependsOn"),
+        ReadBstrArray(a, (VirtualBox.Interop.V7_2_24.IUpdateAgent x, out IntPtr v) => x.DependsOn(out v), "IUpdateAgent.DependsOn"),
         ReadBstr(a, (VirtualBox.Interop.V7_2_24.IUpdateAgent x, out IntPtr v) => x.Version(out v), "IUpdateAgent.Version"),
         ReadBstr(a, (VirtualBox.Interop.V7_2_24.IUpdateAgent x, out IntPtr v) => x.DownloadUrl(out v), "IUpdateAgent.DownloadUrl"),
         ReadBstr(a, (VirtualBox.Interop.V7_2_24.IUpdateAgent x, out IntPtr v) => x.WebUrl(out v), "IUpdateAgent.WebUrl"),
@@ -158,6 +178,7 @@ public static class VirtualBoxHostUpdateAgentExtensions
         ReadBstr(a, (VirtualBox.Interop.V7_2_24.IUpdateAgent x, out IntPtr v) => x.RepositoryURL(out v), "IUpdateAgent.RepositoryURL"),
         ReadBstr(a, (VirtualBox.Interop.V7_2_24.IUpdateAgent x, out IntPtr v) => x.LastCheckDate(out v), "IUpdateAgent.LastCheckDate"),
         ReadValue(a, (VirtualBox.Interop.V7_2_24.IUpdateAgent x, out uint v) => x.CheckCount(out v), "IUpdateAgent.CheckCount"),
-        ReadValue(a, (VirtualBox.Interop.V7_2_24.IUpdateAgent x, out int v) => x.IsCheckNeeded(out v), "IUpdateAgent.IsCheckNeeded") != 0);
+        ReadValue(a, (VirtualBox.Interop.V7_2_24.IUpdateAgent x, out int v) => x.IsCheckNeeded(out v), "IUpdateAgent.IsCheckNeeded") != 0,
+        ReadChannelArray(a, (VirtualBox.Interop.V7_2_24.IUpdateAgent x, out IntPtr v) => x.SupportedChannels(out v), "IUpdateAgent.SupportedChannels"));
 
 }
