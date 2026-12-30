@@ -118,6 +118,83 @@ public sealed class VirtualBoxHostSystemPropertiesContractTests
     }
 
     [Fact]
+    public void HostPhysicalDriveAndPartitionInterfacesMatchAllSevenReleaseContracts()
+    {
+        Assert.DoesNotContain(typeof(VirtualBox.Interop.V6_1_4.IHost).GetMethods(), method => method.Name == "HostDrives");
+        Assert.Null(typeof(VirtualBox.Interop.V6_1_4.IHost).Assembly.GetType("VirtualBox.Interop.V6_1_4.IHostDrive"));
+        Assert.Null(typeof(VirtualBox.Interop.V6_1_4.IHost).Assembly.GetType("VirtualBox.Interop.V6_1_4.IHostDrivePartition"));
+
+        var driveIid = new Guid("70e2e0c3-332c-4d72-b822-2db16e2cb31b");
+        var partitionIid = new Guid("4f529a14-ace3-407c-9c49-066e8e8027f0");
+        var hosts = new[]
+        {
+            typeof(VirtualBox.Interop.V7_0_6.IHost),
+            typeof(VirtualBox.Interop.V7_1_8.IHost),
+            typeof(VirtualBox.Interop.V7_2_24.IHost)
+        };
+        var drives = new[]
+        {
+            typeof(VirtualBox.Interop.V7_0_6.IHostDrive),
+            typeof(VirtualBox.Interop.V7_1_8.IHostDrive),
+            typeof(VirtualBox.Interop.V7_2_24.IHostDrive)
+        };
+        var partitions = new[]
+        {
+            typeof(VirtualBox.Interop.V7_0_6.IHostDrivePartition),
+            typeof(VirtualBox.Interop.V7_1_8.IHostDrivePartition),
+            typeof(VirtualBox.Interop.V7_2_24.IHostDrivePartition)
+        };
+
+        foreach (var host in hosts)
+            AssertOutParameter(host, "HostDrives", typeof(IntPtr));
+
+        foreach (var drive in drives)
+        {
+            Assert.Equal(driveIid, drive.GUID);
+            AssertOutParameter(drive, "DrivePath", typeof(IntPtr));
+            AssertOutParameter(drive, "PartitioningType", drive.Assembly.GetType(drive.Namespace + ".PartitioningType", throwOnError: true)!);
+            AssertOutParameter(drive, "Uuid", typeof(IntPtr));
+            AssertOutParameter(drive, "SectorSize", typeof(uint));
+            AssertOutParameter(drive, "Size", typeof(long));
+            AssertOutParameter(drive, "Model", typeof(IntPtr));
+            AssertOutParameter(drive, "Partitions", typeof(IntPtr));
+        }
+
+        foreach (var partition in partitions)
+        {
+            Assert.Equal(partitionIid, partition.GUID);
+            AssertOutParameter(partition, "Number", typeof(uint));
+            AssertOutParameter(partition, "Size", typeof(long));
+            AssertOutParameter(partition, "Start", typeof(long));
+            AssertOutParameter(partition, "Type", partition.Assembly.GetType(partition.Namespace + ".PartitionType", throwOnError: true)!);
+            AssertOutParameter(partition, "Active", typeof(int));
+            foreach (var name in new[] { "TypeMBR", "StartCylinder", "StartHead", "StartSector", "EndCylinder", "EndHead", "EndSector" })
+                AssertOutParameter(partition, name, typeof(uint));
+            foreach (var name in new[] { "TypeUuid", "Uuid", "Name" })
+                AssertOutParameter(partition, name, typeof(IntPtr));
+        }
+
+        var partitioningType = drives[0].Assembly.GetType(drives[0].Namespace + ".PartitioningType", throwOnError: true)!;
+        AssertEnumValue(partitioningType, "MBR", 0);
+        AssertEnumValue(partitioningType, "GPT", 1);
+        Assert.Equal(0, (int)VirtualBoxHostDrivePartitioningType.MBR);
+        Assert.Equal(1, (int)VirtualBoxHostDrivePartitioningType.GPT);
+
+        var sourcePartitionTypes = partitions[0].Assembly.GetType(partitions[0].Namespace + ".PartitionType", throwOnError: true)!;
+        var expectedNames = Enum.GetNames(sourcePartitionTypes);
+        Assert.Equal(152, expectedNames.Length);
+        Assert.Equal(expectedNames, Enum.GetNames(typeof(VirtualBoxHostDrivePartitionType)));
+        foreach (var release in partitions)
+        {
+            var releaseEnum = release.Assembly.GetType(release.Namespace + ".PartitionType", throwOnError: true)!;
+            Assert.Equal(expectedNames, Enum.GetNames(releaseEnum));
+            foreach (var name in expectedNames)
+                Assert.Equal(Convert.ToInt32(Enum.Parse(sourcePartitionTypes, name)),
+                    Convert.ToInt32(Enum.Parse(typeof(VirtualBoxHostDrivePartitionType), name)));
+        }
+    }
+
+    [Fact]
     public void HostAudioDeviceInventoryMatchesTheVersionGatedComAbi()
     {
         Assert.DoesNotContain(typeof(VirtualBox.Interop.V6_1_4.IHost).GetMethods(), method => method.Name == "AudioDevices");

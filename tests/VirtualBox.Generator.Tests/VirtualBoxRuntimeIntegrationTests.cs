@@ -66,12 +66,30 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         Assert.NotNull(hostInfo.FloppyDrives);
         if (apiVersion!.StartsWith("6.1", StringComparison.Ordinal))
         {
+            Assert.Null(hostInfo.HostDrives);
             Assert.Null(hostInfo.AudioDevices);
         }
         else
         {
-            Assert.NotNull(hostInfo.AudioDevices);
-            foreach (var device in hostInfo.AudioDevices!)
+            if (hostInfo.HostDrives is not null)
+            foreach (var drive in hostInfo.HostDrives)
+            {
+                Assert.NotNull(drive.DrivePath);
+                Assert.NotNull(drive.Uuid);
+                Assert.NotNull(drive.Model);
+                Assert.True(Enum.IsDefined(typeof(VirtualBoxHostDrivePartitioningType), drive.PartitioningType));
+                Assert.NotNull(drive.Partitions);
+                foreach (var partition in drive.Partitions)
+                {
+                    Assert.True(Enum.IsDefined(typeof(VirtualBoxHostDrivePartitionType), partition.Type));
+                    Assert.NotNull(partition.TypeUuid);
+                    Assert.NotNull(partition.Uuid);
+                    Assert.NotNull(partition.Name);
+                }
+            }
+
+            if (hostInfo.AudioDevices is not null)
+            foreach (var device in hostInfo.AudioDevices)
             {
                 Assert.False(string.IsNullOrWhiteSpace(device.Id));
                 Assert.NotNull(device.Name);

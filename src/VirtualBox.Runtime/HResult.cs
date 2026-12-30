@@ -5,6 +5,8 @@ namespace VirtualBox.Runtime;
 
 public static class HResult
 {
+    internal const int NotImplemented = unchecked((int)0x80004001);
+
     public static bool Failed(int value) => value < 0;
 
     public static void ThrowIfFailed(int value, string operation)

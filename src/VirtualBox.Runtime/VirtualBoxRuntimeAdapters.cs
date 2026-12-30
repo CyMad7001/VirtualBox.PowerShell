@@ -1194,6 +1194,8 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V6_1_4.IHost value, out IntPtr result) => value.OperatingSystem(out result),
                 (VirtualBox.Interop.V6_1_4.IHost value, out IntPtr result) => value.OSVersion(out result),
                 (VirtualBox.Interop.V6_1_4.IHost value, out long result) => value.UTCTime(out result),
+                hostDrives: null,
+                hostDriveSnapshot: null,
                 audioDevices: null,
                 audioDeviceSnapshot: null,
                 videoInputDevices: (VirtualBox.Interop.V6_1_4.IHost value, out IntPtr result) => value.VideoInputDevices(out result),
@@ -1341,6 +1343,8 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_0_6.IHost value, out IntPtr result) => value.OperatingSystem(out result),
                 (VirtualBox.Interop.V7_0_6.IHost value, out IntPtr result) => value.OSVersion(out result),
                 (VirtualBox.Interop.V7_0_6.IHost value, out long result) => value.UTCTime(out result),
+                hostDrives: (VirtualBox.Interop.V7_0_6.IHost value, out IntPtr result) => value.HostDrives(out result),
+                hostDriveSnapshot: rawDrive => ReadHostPhysicalDrive((VirtualBox.Interop.V7_0_6.IHostDrive)rawDrive),
                 audioDevices: (VirtualBox.Interop.V7_0_6.IHost value, out IntPtr result) => value.AudioDevices(out result),
                 audioDeviceSnapshot: rawDevice => ReadHostAudioDevice((VirtualBox.Interop.V7_0_6.IHostAudioDevice)rawDevice),
                 videoInputDevices: (VirtualBox.Interop.V7_0_6.IHost value, out IntPtr result) => value.VideoInputDevices(out result),
@@ -1485,6 +1489,8 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_1_8.IHost value, out IntPtr result) => value.OperatingSystem(out result),
                 (VirtualBox.Interop.V7_1_8.IHost value, out IntPtr result) => value.OSVersion(out result),
                 (VirtualBox.Interop.V7_1_8.IHost value, out long result) => value.UTCTime(out result),
+                hostDrives: (VirtualBox.Interop.V7_1_8.IHost value, out IntPtr result) => value.HostDrives(out result),
+                hostDriveSnapshot: rawDrive => ReadHostPhysicalDrive((VirtualBox.Interop.V7_1_8.IHostDrive)rawDrive),
                 audioDevices: (VirtualBox.Interop.V7_1_8.IHost value, out IntPtr result) => value.AudioDevices(out result),
                 audioDeviceSnapshot: rawDevice => ReadHostAudioDevice((VirtualBox.Interop.V7_1_8.IHostAudioDevice)rawDevice),
                 videoInputDevices: (VirtualBox.Interop.V7_1_8.IHost value, out IntPtr result) => value.VideoInputDevices(out result),
@@ -1629,6 +1635,8 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_2_24.IHost value, out IntPtr result) => value.OperatingSystem(out result),
                 (VirtualBox.Interop.V7_2_24.IHost value, out IntPtr result) => value.OSVersion(out result),
                 (VirtualBox.Interop.V7_2_24.IHost value, out long result) => value.UTCTime(out result),
+                hostDrives: (VirtualBox.Interop.V7_2_24.IHost value, out IntPtr result) => value.HostDrives(out result),
+                hostDriveSnapshot: rawDrive => ReadHostPhysicalDrive((VirtualBox.Interop.V7_2_24.IHostDrive)rawDrive),
                 audioDevices: (VirtualBox.Interop.V7_2_24.IHost value, out IntPtr result) => value.AudioDevices(out result),
                 audioDeviceSnapshot: rawDevice => ReadHostAudioDevice((VirtualBox.Interop.V7_2_24.IHostAudioDevice)rawDevice),
                 videoInputDevices: (VirtualBox.Interop.V7_2_24.IHost value, out IntPtr result) => value.VideoInputDevices(out result),
@@ -3829,6 +3837,8 @@ internal static class VirtualBoxRuntimeAdapterFactory
         BstrGetter<THost> operatingSystem,
         BstrGetter<THost> osVersion,
         LongGetter<THost> utcTime,
+        SafeArrayGetter<THost>? hostDrives,
+        Func<object, VirtualBoxHostPhysicalDrive>? hostDriveSnapshot,
         SafeArrayGetter<THost>? audioDevices,
         Func<object, VirtualBoxHostAudioDevice>? audioDeviceSnapshot,
         SafeArrayGetter<THost> videoInputDevices,
@@ -3853,6 +3863,9 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 ReadBstr(host, operatingSystem, "IHost.OperatingSystem"),
                 ReadBstr(host, osVersion, "IHost.OSVersion"),
                 ReadLong(host, utcTime, "IHost.UTCTime"),
+                hostDrives is null
+                    ? null
+                    : ReadHostPhysicalDriveArray(host, hostDrives, hostDriveSnapshot ?? throw new InvalidOperationException("A host-drive snapshot reader is required when IHost.HostDrives is available."), "IHost.HostDrives"),
                 audioDevices is null
                     ? null
                     : ReadHostAudioDeviceArray(host, audioDevices, audioDeviceSnapshot ?? throw new InvalidOperationException("An audio-device snapshot reader is required when IHost.AudioDevices is available."), "IHost.AudioDevices"),
@@ -3866,7 +3879,150 @@ internal static class VirtualBoxRuntimeAdapterFactory
         finally { ComObjectMarshaller.Release(host); }
     }
 
-    private static IReadOnlyList<VirtualBoxHostAudioDevice> ReadHostAudioDeviceArray<THost>(THost host,
+    private static IReadOnlyList<VirtualBoxHostPhysicalDrive>? ReadHostPhysicalDriveArray<THost>(THost host,
+        SafeArrayGetter<THost> getter, Func<object, VirtualBoxHostPhysicalDrive> snapshotFactory, string operation)
+    {
+        var result = getter(host, out var pointer);
+        if (result == HResult.NotImplemented)
+        {
+            using var unavailableArray = ComSafeArrayHandle.FromOwned(pointer);
+            return null;
+        }
+
+        using var array = ComSafeArrayHandle.FromOwned(pointer);
+        HResult.ThrowIfFailed(result, operation);
+        var rawDrives = ComSafeArrayMarshaller.ReadInterfaceArray<object>(array);
+        var pending = new List<object?>(rawDrives.Count);
+        for (var index = 0; index < rawDrives.Count; index++) pending.Add(rawDrives[index]);
+
+        var snapshots = new List<VirtualBoxHostPhysicalDrive>(pending.Count);
+        try
+        {
+            for (var index = 0; index < pending.Count; index++)
+            {
+                var rawDrive = pending[index];
+                if (rawDrive is null) continue;
+                var snapshot = snapshotFactory(rawDrive);
+                ComObjectMarshaller.Release(rawDrive);
+                pending[index] = null;
+                snapshots.Add(snapshot);
+            }
+            return snapshots.AsReadOnly();
+        }
+        finally
+        {
+            foreach (var rawDrive in pending)
+                if (rawDrive is not null) ComObjectMarshaller.Release(rawDrive);
+        }
+    }
+
+    private static IReadOnlyList<VirtualBoxHostDrivePartition> ReadHostDrivePartitionArray<TDrive>(TDrive drive,
+        SafeArrayGetter<TDrive> getter, Func<object, VirtualBoxHostDrivePartition> snapshotFactory, string operation)
+    {
+        var result = getter(drive, out var pointer);
+        using var array = ComSafeArrayHandle.FromOwned(pointer);
+        HResult.ThrowIfFailed(result, operation);
+        var rawPartitions = ComSafeArrayMarshaller.ReadInterfaceArray<object>(array);
+        var pending = new List<object?>(rawPartitions.Count);
+        for (var index = 0; index < rawPartitions.Count; index++) pending.Add(rawPartitions[index]);
+
+        var snapshots = new List<VirtualBoxHostDrivePartition>(pending.Count);
+        try
+        {
+            for (var index = 0; index < pending.Count; index++)
+            {
+                var rawPartition = pending[index];
+                if (rawPartition is null) continue;
+                var snapshot = snapshotFactory(rawPartition);
+                ComObjectMarshaller.Release(rawPartition);
+                pending[index] = null;
+                snapshots.Add(snapshot);
+            }
+            return snapshots.AsReadOnly();
+        }
+        finally
+        {
+            foreach (var rawPartition in pending)
+                if (rawPartition is not null) ComObjectMarshaller.Release(rawPartition);
+        }
+    }
+
+    private static VirtualBoxHostPhysicalDrive ReadHostPhysicalDrive<TDrive, TPartitioning>(
+        TDrive drive, BstrGetter<TDrive> drivePath, EnumGetter<TDrive, TPartitioning> partitioningType,
+        BstrGetter<TDrive> uuid, UIntGetter<TDrive> sectorSize, LongGetter<TDrive> size, BstrGetter<TDrive> model,
+        SafeArrayGetter<TDrive> partitions, Func<object, VirtualBoxHostDrivePartition> partitionSnapshot)
+        where TPartitioning : struct
+    {
+        return new VirtualBoxHostPhysicalDrive(
+            ReadBstr(drive, drivePath, "IHostDrive.DrivePath"),
+            (VirtualBoxHostDrivePartitioningType)ReadEnumValue(drive, partitioningType, "IHostDrive.PartitioningType"),
+            ReadBstr(drive, uuid, "IHostDrive.Uuid"),
+            ReadUInt(drive, sectorSize, "IHostDrive.SectorSize"),
+            ReadLong(drive, size, "IHostDrive.Size"),
+            ReadBstr(drive, model, "IHostDrive.Model"),
+            ReadHostDrivePartitionArray(drive, partitions, partitionSnapshot, "IHostDrive.Partitions"));
+    }
+
+    private static VirtualBoxHostDrivePartition ReadHostDrivePartition<TPartition, TType>(
+        TPartition partition, UIntGetter<TPartition> number, LongGetter<TPartition> size, LongGetter<TPartition> start,
+        EnumGetter<TPartition, TType> type, IntGetter<TPartition> active, UIntGetter<TPartition> typeMbr,
+        UIntGetter<TPartition> startCylinder, UIntGetter<TPartition> startHead, UIntGetter<TPartition> startSector,
+        UIntGetter<TPartition> endCylinder, UIntGetter<TPartition> endHead, UIntGetter<TPartition> endSector,
+        BstrGetter<TPartition> typeUuid, BstrGetter<TPartition> uuid, BstrGetter<TPartition> name)
+        where TType : struct
+    {
+        return new VirtualBoxHostDrivePartition(
+            ReadUInt(partition, number, "IHostDrivePartition.Number"),
+            ReadLong(partition, size, "IHostDrivePartition.Size"),
+            ReadLong(partition, start, "IHostDrivePartition.Start"),
+            (VirtualBoxHostDrivePartitionType)ReadEnumValue(partition, type, "IHostDrivePartition.Type"),
+            ReadBoolean(partition, active, "IHostDrivePartition.Active"),
+            ReadUInt(partition, typeMbr, "IHostDrivePartition.TypeMBR"),
+            ReadUInt(partition, startCylinder, "IHostDrivePartition.StartCylinder"),
+            ReadUInt(partition, startHead, "IHostDrivePartition.StartHead"),
+            ReadUInt(partition, startSector, "IHostDrivePartition.StartSector"),
+            ReadUInt(partition, endCylinder, "IHostDrivePartition.EndCylinder"),
+            ReadUInt(partition, endHead, "IHostDrivePartition.EndHead"),
+            ReadUInt(partition, endSector, "IHostDrivePartition.EndSector"),
+            ReadBstr(partition, typeUuid, "IHostDrivePartition.TypeUuid"),
+            ReadBstr(partition, uuid, "IHostDrivePartition.Uuid"),
+            ReadBstr(partition, name, "IHostDrivePartition.Name"));
+    }
+
+    private static VirtualBoxHostPhysicalDrive ReadHostPhysicalDrive(VirtualBox.Interop.V7_0_6.IHostDrive drive) =>
+        ReadHostPhysicalDrive(drive,
+            (VirtualBox.Interop.V7_0_6.IHostDrive value, out IntPtr result) => value.DrivePath(out result),
+            (VirtualBox.Interop.V7_0_6.IHostDrive value, out VirtualBox.Interop.V7_0_6.PartitioningType result) => value.PartitioningType(out result),
+            (VirtualBox.Interop.V7_0_6.IHostDrive value, out IntPtr result) => value.Uuid(out result),
+            (VirtualBox.Interop.V7_0_6.IHostDrive value, out uint result) => value.SectorSize(out result),
+            (VirtualBox.Interop.V7_0_6.IHostDrive value, out long result) => value.Size(out result),
+            (VirtualBox.Interop.V7_0_6.IHostDrive value, out IntPtr result) => value.Model(out result),
+            (VirtualBox.Interop.V7_0_6.IHostDrive value, out IntPtr result) => value.Partitions(out result),
+            raw => ReadHostDrivePartition((VirtualBox.Interop.V7_0_6.IHostDrivePartition)raw));
+
+    private static VirtualBoxHostPhysicalDrive ReadHostPhysicalDrive(VirtualBox.Interop.V7_1_8.IHostDrive drive) =>
+        ReadHostPhysicalDrive(drive,
+            (VirtualBox.Interop.V7_1_8.IHostDrive value, out IntPtr result) => value.DrivePath(out result),
+            (VirtualBox.Interop.V7_1_8.IHostDrive value, out VirtualBox.Interop.V7_1_8.PartitioningType result) => value.PartitioningType(out result),
+            (VirtualBox.Interop.V7_1_8.IHostDrive value, out IntPtr result) => value.Uuid(out result),
+            (VirtualBox.Interop.V7_1_8.IHostDrive value, out uint result) => value.SectorSize(out result),
+            (VirtualBox.Interop.V7_1_8.IHostDrive value, out long result) => value.Size(out result),
+            (VirtualBox.Interop.V7_1_8.IHostDrive value, out IntPtr result) => value.Model(out result),
+            (VirtualBox.Interop.V7_1_8.IHostDrive value, out IntPtr result) => value.Partitions(out result),
+            raw => ReadHostDrivePartition((VirtualBox.Interop.V7_1_8.IHostDrivePartition)raw));
+
+    private static VirtualBoxHostPhysicalDrive ReadHostPhysicalDrive(VirtualBox.Interop.V7_2_24.IHostDrive drive) =>
+        ReadHostPhysicalDrive(drive,
+            (VirtualBox.Interop.V7_2_24.IHostDrive value, out IntPtr result) => value.DrivePath(out result),
+            (VirtualBox.Interop.V7_2_24.IHostDrive value, out VirtualBox.Interop.V7_2_24.PartitioningType result) => value.PartitioningType(out result),
+            (VirtualBox.Interop.V7_2_24.IHostDrive value, out IntPtr result) => value.Uuid(out result),
+            (VirtualBox.Interop.V7_2_24.IHostDrive value, out uint result) => value.SectorSize(out result),
+            (VirtualBox.Interop.V7_2_24.IHostDrive value, out long result) => value.Size(out result),
+            (VirtualBox.Interop.V7_2_24.IHostDrive value, out IntPtr result) => value.Model(out result),
+            (VirtualBox.Interop.V7_2_24.IHostDrive value, out IntPtr result) => value.Partitions(out result),
+            raw => ReadHostDrivePartition((VirtualBox.Interop.V7_2_24.IHostDrivePartition)raw));
+
+    private static IReadOnlyList<VirtualBoxHostAudioDevice>? ReadHostAudioDeviceArray<THost>(THost host,
         SafeArrayGetter<THost> getter, Func<object, VirtualBoxHostAudioDevice> snapshotFactory, string operation)
     {
         var result = getter(host, out var pointer);
@@ -3903,6 +4059,60 @@ internal static class VirtualBoxRuntimeAdapterFactory
             }
         }
     }
+
+    private static VirtualBoxHostDrivePartition ReadHostDrivePartition(VirtualBox.Interop.V7_0_6.IHostDrivePartition value) =>
+        ReadHostDrivePartition(value,
+            (VirtualBox.Interop.V7_0_6.IHostDrivePartition v, out uint r) => v.Number(out r),
+            (VirtualBox.Interop.V7_0_6.IHostDrivePartition v, out long r) => v.Size(out r),
+            (VirtualBox.Interop.V7_0_6.IHostDrivePartition v, out long r) => v.Start(out r),
+            (VirtualBox.Interop.V7_0_6.IHostDrivePartition v, out VirtualBox.Interop.V7_0_6.PartitionType r) => v.Type(out r),
+            (VirtualBox.Interop.V7_0_6.IHostDrivePartition v, out int r) => v.Active(out r),
+            (VirtualBox.Interop.V7_0_6.IHostDrivePartition v, out uint r) => v.TypeMBR(out r),
+            (VirtualBox.Interop.V7_0_6.IHostDrivePartition v, out uint r) => v.StartCylinder(out r),
+            (VirtualBox.Interop.V7_0_6.IHostDrivePartition v, out uint r) => v.StartHead(out r),
+            (VirtualBox.Interop.V7_0_6.IHostDrivePartition v, out uint r) => v.StartSector(out r),
+            (VirtualBox.Interop.V7_0_6.IHostDrivePartition v, out uint r) => v.EndCylinder(out r),
+            (VirtualBox.Interop.V7_0_6.IHostDrivePartition v, out uint r) => v.EndHead(out r),
+            (VirtualBox.Interop.V7_0_6.IHostDrivePartition v, out uint r) => v.EndSector(out r),
+            (VirtualBox.Interop.V7_0_6.IHostDrivePartition v, out IntPtr r) => v.TypeUuid(out r),
+            (VirtualBox.Interop.V7_0_6.IHostDrivePartition v, out IntPtr r) => v.Uuid(out r),
+            (VirtualBox.Interop.V7_0_6.IHostDrivePartition v, out IntPtr r) => v.Name(out r));
+
+    private static VirtualBoxHostDrivePartition ReadHostDrivePartition(VirtualBox.Interop.V7_1_8.IHostDrivePartition value) =>
+        ReadHostDrivePartition(value,
+            (VirtualBox.Interop.V7_1_8.IHostDrivePartition v, out uint r) => v.Number(out r),
+            (VirtualBox.Interop.V7_1_8.IHostDrivePartition v, out long r) => v.Size(out r),
+            (VirtualBox.Interop.V7_1_8.IHostDrivePartition v, out long r) => v.Start(out r),
+            (VirtualBox.Interop.V7_1_8.IHostDrivePartition v, out VirtualBox.Interop.V7_1_8.PartitionType r) => v.Type(out r),
+            (VirtualBox.Interop.V7_1_8.IHostDrivePartition v, out int r) => v.Active(out r),
+            (VirtualBox.Interop.V7_1_8.IHostDrivePartition v, out uint r) => v.TypeMBR(out r),
+            (VirtualBox.Interop.V7_1_8.IHostDrivePartition v, out uint r) => v.StartCylinder(out r),
+            (VirtualBox.Interop.V7_1_8.IHostDrivePartition v, out uint r) => v.StartHead(out r),
+            (VirtualBox.Interop.V7_1_8.IHostDrivePartition v, out uint r) => v.StartSector(out r),
+            (VirtualBox.Interop.V7_1_8.IHostDrivePartition v, out uint r) => v.EndCylinder(out r),
+            (VirtualBox.Interop.V7_1_8.IHostDrivePartition v, out uint r) => v.EndHead(out r),
+            (VirtualBox.Interop.V7_1_8.IHostDrivePartition v, out uint r) => v.EndSector(out r),
+            (VirtualBox.Interop.V7_1_8.IHostDrivePartition v, out IntPtr r) => v.TypeUuid(out r),
+            (VirtualBox.Interop.V7_1_8.IHostDrivePartition v, out IntPtr r) => v.Uuid(out r),
+            (VirtualBox.Interop.V7_1_8.IHostDrivePartition v, out IntPtr r) => v.Name(out r));
+
+    private static VirtualBoxHostDrivePartition ReadHostDrivePartition(VirtualBox.Interop.V7_2_24.IHostDrivePartition value) =>
+        ReadHostDrivePartition(value,
+            (VirtualBox.Interop.V7_2_24.IHostDrivePartition v, out uint r) => v.Number(out r),
+            (VirtualBox.Interop.V7_2_24.IHostDrivePartition v, out long r) => v.Size(out r),
+            (VirtualBox.Interop.V7_2_24.IHostDrivePartition v, out long r) => v.Start(out r),
+            (VirtualBox.Interop.V7_2_24.IHostDrivePartition v, out VirtualBox.Interop.V7_2_24.PartitionType r) => v.Type(out r),
+            (VirtualBox.Interop.V7_2_24.IHostDrivePartition v, out int r) => v.Active(out r),
+            (VirtualBox.Interop.V7_2_24.IHostDrivePartition v, out uint r) => v.TypeMBR(out r),
+            (VirtualBox.Interop.V7_2_24.IHostDrivePartition v, out uint r) => v.StartCylinder(out r),
+            (VirtualBox.Interop.V7_2_24.IHostDrivePartition v, out uint r) => v.StartHead(out r),
+            (VirtualBox.Interop.V7_2_24.IHostDrivePartition v, out uint r) => v.StartSector(out r),
+            (VirtualBox.Interop.V7_2_24.IHostDrivePartition v, out uint r) => v.EndCylinder(out r),
+            (VirtualBox.Interop.V7_2_24.IHostDrivePartition v, out uint r) => v.EndHead(out r),
+            (VirtualBox.Interop.V7_2_24.IHostDrivePartition v, out uint r) => v.EndSector(out r),
+            (VirtualBox.Interop.V7_2_24.IHostDrivePartition v, out IntPtr r) => v.TypeUuid(out r),
+            (VirtualBox.Interop.V7_2_24.IHostDrivePartition v, out IntPtr r) => v.Uuid(out r),
+            (VirtualBox.Interop.V7_2_24.IHostDrivePartition v, out IntPtr r) => v.Name(out r));
 
     private static VirtualBoxHostAudioDevice ReadHostAudioDevice<TDevice, TType, TDirection, TState>(
         TDevice device, BstrGetter<TDevice> id, BstrGetter<TDevice> name,
