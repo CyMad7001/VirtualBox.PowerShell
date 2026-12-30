@@ -462,16 +462,6 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         Console.WriteLine($"[RuntimeIntegration] Reset completed; state={machine.State}; {GetMachineSessionDiagnostics(machine, apiVersion!)}");
         Assert.Equal("Running", machine.State.ToString());
 
-        string liveSnapshotId;
-        using (var liveSnapshot = machine.TakeSnapshot(
-            "Runtime live integration snapshot",
-            "Created while the disposable integration VM is running.",
-            pause: false))
-        {
-            liveSnapshot.Progress.WaitForCompletion(120_000);
-            liveSnapshotId = liveSnapshot.SnapshotId;
-        }
-
         using (var powerDown = machine.PowerDown())
             powerDown.WaitForCompletion(120_000);
         Assert.Equal("PoweredOff", machine.State.ToString());
@@ -494,10 +484,22 @@ public sealed class VirtualBoxRuntimeIntegrationTests
 
         Console.WriteLine($"[RuntimeIntegration] Machine session released after power-down in {sessionReleaseTimeout.Elapsed}.");
 
-        // Deleting the snapshot while VBoxHeadless is active can tear down
-        // the RPC channel on some VirtualBox 7.2 builds. Delete it after power-off.
-        using (var deleteLiveProgress = machine.DeleteSnapshot(liveSnapshotId))
-            deleteLiveProgress.WaitForCompletion(120_000);
+        // The hosted Windows/Hyper-V VirtualBox 7.2.24 runner can crash VBoxHeadless
+        // (0xc0000005) when an online snapshot is immediately followed by PowerDown.
+        // Exercise snapshot creation/deletion offline after the owning session releases.
+        string snapshotId;
+        using (var snapshot = machine.TakeSnapshot(
+            "Runtime integration snapshot",
+            "Created after the disposable integration VM is powered off.",
+            pause: false))
+        {
+            snapshot.Progress.WaitForCompletion(120_000);
+            snapshotId = snapshot.SnapshotId;
+        }
+        Assert.Equal(1, machine.Snapshots.Count);
+        Assert.Equal("PoweredOff", machine.State.ToString());
+        using (var deleteSnapshotProgress = machine.DeleteSnapshot(snapshotId))
+            deleteSnapshotProgress.WaitForCompletion(120_000);
     }
 
 
