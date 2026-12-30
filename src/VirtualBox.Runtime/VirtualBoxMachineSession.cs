@@ -2701,35 +2701,35 @@ public sealed class VirtualBoxMachineSession : IDisposable
 
     private static VirtualBoxGuestProcessEvent ReadGuestProcessEventPayloadV6_1_4(ComObjectLease<VirtualBox.Interop.V6_1_4.IEvent> eventLease,int eventType) =>
         ReadGuestProcessEventPayload<VirtualBox.Interop.V6_1_4.IEvent,VirtualBox.Interop.V6_1_4.IGuestProcessEvent,VirtualBox.Interop.V6_1_4.IGuestProcessRegisteredEvent,VirtualBox.Interop.V6_1_4.IGuestProcessStateChangedEvent,VirtualBox.Interop.V6_1_4.IGuestProcessInputNotifyEvent,VirtualBox.Interop.V6_1_4.IGuestProcessOutputEvent>(eventLease,eventType,
-            lease=>lease.QueryInterface<VirtualBox.Interop.V6_1_4.IGuestProcessEvent>(),e=>{var hr=e.Value.PID(out var v);return(hr,v);},
-            lease=>lease.QueryInterface<VirtualBox.Interop.V6_1_4.IGuestProcessRegisteredEvent>(),e=>{var hr=e.Value.Registered(out var v);return(hr,v);},
-            lease=>lease.QueryInterface<VirtualBox.Interop.V6_1_4.IGuestProcessStateChangedEvent>(),e=>{var hr=e.Value.Status(out var v);return(hr,(int)v);},e=>{var hr=e.Value.Error(out var v);return(hr,v);},
-            lease=>lease.QueryInterface<VirtualBox.Interop.V6_1_4.IGuestProcessInputNotifyEvent>(),e=>{var hr=e.Value.Status(out var v);return(hr,(int)v);},e=>{var hr=e.Value.Handle(out var v);return(hr,v);},e=>{var hr=e.Value.Processed(out var v);return(hr,v);},
-            lease=>lease.QueryInterface<VirtualBox.Interop.V6_1_4.IGuestProcessOutputEvent>(),e=>{var hr=e.Value.Handle(out var v);return(hr,v);},e=>{var hr=e.Value.Processed(out var v);return(hr,v);},e=>{var hr=e.Value.Data(out var v);return(hr,v);});
+            lease=>lease.QueryInterface<VirtualBox.Interop.V6_1_4.IGuestProcessEvent>(),e=>{var hr=e.PID(out var v);return(hr,v);},
+            lease=>lease.QueryInterface<VirtualBox.Interop.V6_1_4.IGuestProcessRegisteredEvent>(),e=>{var hr=e.Registered(out var v);return(hr,v);},
+            lease=>lease.QueryInterface<VirtualBox.Interop.V6_1_4.IGuestProcessStateChangedEvent>(),e=>{var hr=e.Status(out var v);return(hr,(int)v);},e=>{var hr=e.Error(out var v);return(hr,v);},
+            lease=>lease.QueryInterface<VirtualBox.Interop.V6_1_4.IGuestProcessInputNotifyEvent>(),e=>{var hr=e.Status(out var v);return(hr,(int)v);},e=>{var hr=e.Handle(out var v);return(hr,v);},e=>{var hr=e.Processed(out var v);return(hr,v);},
+            lease=>lease.QueryInterface<VirtualBox.Interop.V6_1_4.IGuestProcessOutputEvent>(),e=>{var hr=e.Handle(out var v);return(hr,v);},e=>{var hr=e.Processed(out var v);return(hr,v);},e=>{var hr=e.Data(out var v);return(hr,v);});
 
     private static VirtualBoxGuestProcessEvent ReadGuestProcessEventPayloadV7_0_6(ComObjectLease<VirtualBox.Interop.V7_0_6.IEvent> eventLease,int eventType) =>
         ReadGuestProcessEventPayload<VirtualBox.Interop.V7_0_6.IEvent,VirtualBox.Interop.V7_0_6.IGuestProcessEvent,VirtualBox.Interop.V7_0_6.IGuestProcessRegisteredEvent,VirtualBox.Interop.V7_0_6.IGuestProcessStateChangedEvent,VirtualBox.Interop.V7_0_6.IGuestProcessInputNotifyEvent,VirtualBox.Interop.V7_0_6.IGuestProcessOutputEvent>(eventLease,eventType,
-            lease=>lease.QueryInterface<VirtualBox.Interop.V7_0_6.IGuestProcessEvent>(),e=>{var hr=e.Value.PID(out var v);return(hr,v);},
-            lease=>lease.QueryInterface<VirtualBox.Interop.V7_0_6.IGuestProcessRegisteredEvent>(),e=>{var hr=e.Value.Registered(out var v);return(hr,v);},
-            lease=>lease.QueryInterface<VirtualBox.Interop.V7_0_6.IGuestProcessStateChangedEvent>(),e=>{var hr=e.Value.Status(out var v);return(hr,(int)v);},e=>{var hr=e.Value.Error(out var v);return(hr,v);},
-            lease=>lease.QueryInterface<VirtualBox.Interop.V7_0_6.IGuestProcessInputNotifyEvent>(),e=>{var hr=e.Value.Status(out var v);return(hr,(int)v);},e=>{var hr=e.Value.Handle(out var v);return(hr,v);},e=>{var hr=e.Value.Processed(out var v);return(hr,v);},
-            lease=>lease.QueryInterface<VirtualBox.Interop.V7_0_6.IGuestProcessOutputEvent>(),e=>{var hr=e.Value.Handle(out var v);return(hr,v);},e=>{var hr=e.Value.Processed(out var v);return(hr,v);},e=>{var hr=e.Value.Data(out var v);return(hr,v);});
+            lease=>lease.QueryInterface<VirtualBox.Interop.V7_0_6.IGuestProcessEvent>(),e=>{var hr=e.PID(out var v);return(hr,v);},
+            lease=>lease.QueryInterface<VirtualBox.Interop.V7_0_6.IGuestProcessRegisteredEvent>(),e=>{var hr=e.Registered(out var v);return(hr,v);},
+            lease=>lease.QueryInterface<VirtualBox.Interop.V7_0_6.IGuestProcessStateChangedEvent>(),e=>{var hr=e.Status(out var v);return(hr,(int)v);},e=>{var hr=e.Error(out var v);return(hr,v);},
+            lease=>lease.QueryInterface<VirtualBox.Interop.V7_0_6.IGuestProcessInputNotifyEvent>(),e=>{var hr=e.Status(out var v);return(hr,(int)v);},e=>{var hr=e.Handle(out var v);return(hr,v);},e=>{var hr=e.Processed(out var v);return(hr,v);},
+            lease=>lease.QueryInterface<VirtualBox.Interop.V7_0_6.IGuestProcessOutputEvent>(),e=>{var hr=e.Handle(out var v);return(hr,v);},e=>{var hr=e.Processed(out var v);return(hr,v);},e=>{var hr=e.Data(out var v);return(hr,v);});
 
     private static VirtualBoxGuestProcessEvent ReadGuestProcessEventPayloadV7_1_8(ComObjectLease<VirtualBox.Interop.V7_1_8.IEvent> eventLease,int eventType) =>
         ReadGuestProcessEventPayload<VirtualBox.Interop.V7_1_8.IEvent,VirtualBox.Interop.V7_1_8.IGuestProcessEvent,VirtualBox.Interop.V7_1_8.IGuestProcessRegisteredEvent,VirtualBox.Interop.V7_1_8.IGuestProcessStateChangedEvent,VirtualBox.Interop.V7_1_8.IGuestProcessInputNotifyEvent,VirtualBox.Interop.V7_1_8.IGuestProcessOutputEvent>(eventLease,eventType,
-            lease=>lease.QueryInterface<VirtualBox.Interop.V7_1_8.IGuestProcessEvent>(),e=>{var hr=e.Value.PID(out var v);return(hr,v);},
-            lease=>lease.QueryInterface<VirtualBox.Interop.V7_1_8.IGuestProcessRegisteredEvent>(),e=>{var hr=e.Value.Registered(out var v);return(hr,v);},
-            lease=>lease.QueryInterface<VirtualBox.Interop.V7_1_8.IGuestProcessStateChangedEvent>(),e=>{var hr=e.Value.Status(out var v);return(hr,(int)v);},e=>{var hr=e.Value.Error(out var v);return(hr,v);},
-            lease=>lease.QueryInterface<VirtualBox.Interop.V7_1_8.IGuestProcessInputNotifyEvent>(),e=>{var hr=e.Value.Status(out var v);return(hr,(int)v);},e=>{var hr=e.Value.Handle(out var v);return(hr,v);},e=>{var hr=e.Value.Processed(out var v);return(hr,v);},
-            lease=>lease.QueryInterface<VirtualBox.Interop.V7_1_8.IGuestProcessOutputEvent>(),e=>{var hr=e.Value.Handle(out var v);return(hr,v);},e=>{var hr=e.Value.Processed(out var v);return(hr,v);},e=>{var hr=e.Value.Data(out var v);return(hr,v);});
+            lease=>lease.QueryInterface<VirtualBox.Interop.V7_1_8.IGuestProcessEvent>(),e=>{var hr=e.PID(out var v);return(hr,v);},
+            lease=>lease.QueryInterface<VirtualBox.Interop.V7_1_8.IGuestProcessRegisteredEvent>(),e=>{var hr=e.Registered(out var v);return(hr,v);},
+            lease=>lease.QueryInterface<VirtualBox.Interop.V7_1_8.IGuestProcessStateChangedEvent>(),e=>{var hr=e.Status(out var v);return(hr,(int)v);},e=>{var hr=e.Error(out var v);return(hr,v);},
+            lease=>lease.QueryInterface<VirtualBox.Interop.V7_1_8.IGuestProcessInputNotifyEvent>(),e=>{var hr=e.Status(out var v);return(hr,(int)v);},e=>{var hr=e.Handle(out var v);return(hr,v);},e=>{var hr=e.Processed(out var v);return(hr,v);},
+            lease=>lease.QueryInterface<VirtualBox.Interop.V7_1_8.IGuestProcessOutputEvent>(),e=>{var hr=e.Handle(out var v);return(hr,v);},e=>{var hr=e.Processed(out var v);return(hr,v);},e=>{var hr=e.Data(out var v);return(hr,v);});
 
     private static VirtualBoxGuestProcessEvent ReadGuestProcessEventPayloadV7_2_24(ComObjectLease<VirtualBox.Interop.V7_2_24.IEvent> eventLease,int eventType) =>
         ReadGuestProcessEventPayload<VirtualBox.Interop.V7_2_24.IEvent,VirtualBox.Interop.V7_2_24.IGuestProcessEvent,VirtualBox.Interop.V7_2_24.IGuestProcessRegisteredEvent,VirtualBox.Interop.V7_2_24.IGuestProcessStateChangedEvent,VirtualBox.Interop.V7_2_24.IGuestProcessInputNotifyEvent,VirtualBox.Interop.V7_2_24.IGuestProcessOutputEvent>(eventLease,eventType,
-            lease=>lease.QueryInterface<VirtualBox.Interop.V7_2_24.IGuestProcessEvent>(),e=>{var hr=e.Value.PID(out var v);return(hr,v);},
-            lease=>lease.QueryInterface<VirtualBox.Interop.V7_2_24.IGuestProcessRegisteredEvent>(),e=>{var hr=e.Value.Registered(out var v);return(hr,v);},
-            lease=>lease.QueryInterface<VirtualBox.Interop.V7_2_24.IGuestProcessStateChangedEvent>(),e=>{var hr=e.Value.Status(out var v);return(hr,(int)v);},e=>{var hr=e.Value.Error(out var v);return(hr,v);},
-            lease=>lease.QueryInterface<VirtualBox.Interop.V7_2_24.IGuestProcessInputNotifyEvent>(),e=>{var hr=e.Value.Status(out var v);return(hr,(int)v);},e=>{var hr=e.Value.Handle(out var v);return(hr,v);},e=>{var hr=e.Value.Processed(out var v);return(hr,v);},
-            lease=>lease.QueryInterface<VirtualBox.Interop.V7_2_24.IGuestProcessOutputEvent>(),e=>{var hr=e.Value.Handle(out var v);return(hr,v);},e=>{var hr=e.Value.Processed(out var v);return(hr,v);},e=>{var hr=e.Value.Data(out var v);return(hr,v);});
+            lease=>lease.QueryInterface<VirtualBox.Interop.V7_2_24.IGuestProcessEvent>(),e=>{var hr=e.PID(out var v);return(hr,v);},
+            lease=>lease.QueryInterface<VirtualBox.Interop.V7_2_24.IGuestProcessRegisteredEvent>(),e=>{var hr=e.Registered(out var v);return(hr,v);},
+            lease=>lease.QueryInterface<VirtualBox.Interop.V7_2_24.IGuestProcessStateChangedEvent>(),e=>{var hr=e.Status(out var v);return(hr,(int)v);},e=>{var hr=e.Error(out var v);return(hr,v);},
+            lease=>lease.QueryInterface<VirtualBox.Interop.V7_2_24.IGuestProcessInputNotifyEvent>(),e=>{var hr=e.Status(out var v);return(hr,(int)v);},e=>{var hr=e.Handle(out var v);return(hr,v);},e=>{var hr=e.Processed(out var v);return(hr,v);},
+            lease=>lease.QueryInterface<VirtualBox.Interop.V7_2_24.IGuestProcessOutputEvent>(),e=>{var hr=e.Handle(out var v);return(hr,v);},e=>{var hr=e.Processed(out var v);return(hr,v);},e=>{var hr=e.Data(out var v);return(hr,v);});
 
     private static byte[] ReadGuestProcessOutput<TProcess>(TProcess process,
         Func<TProcess,uint,uint,uint,(int Result,IntPtr Data)> read,
