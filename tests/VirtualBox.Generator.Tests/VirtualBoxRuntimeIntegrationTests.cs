@@ -64,6 +64,23 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         Assert.NotNull(hostInfo.SearchStrings);
         Assert.NotNull(hostInfo.DVDDrives);
         Assert.NotNull(hostInfo.FloppyDrives);
+        if (apiVersion!.StartsWith("6.1", StringComparison.Ordinal))
+        {
+            Assert.Null(hostInfo.AudioDevices);
+        }
+        else
+        {
+            Assert.NotNull(hostInfo.AudioDevices);
+            foreach (var device in hostInfo.AudioDevices!)
+            {
+                Assert.False(string.IsNullOrWhiteSpace(device.Id));
+                Assert.NotNull(device.Name);
+                Assert.True(Enum.IsDefined(typeof(VirtualBoxHostAudioDeviceType), device.Type));
+                Assert.True(Enum.IsDefined(typeof(VirtualBoxHostAudioDirection), device.Usage));
+                Assert.True(Enum.IsDefined(typeof(VirtualBoxHostAudioDeviceState), device.State));
+            }
+        }
+
         Assert.NotNull(hostInfo.VideoInputDevices);
         foreach (var device in hostInfo.VideoInputDevices)
         {

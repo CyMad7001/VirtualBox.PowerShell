@@ -14,7 +14,7 @@ public sealed class VirtualBoxManagedHostSurfaceTests
         var nameServers = new List<string> { "1.1.1.1", "8.8.8.8" };
         var searchStrings = new List<string> { "corp.example", "example.test" };
         var host = new VirtualBoxHost(8, 8, 4, 4, 16384, 8192, "Linux", "6.8", 0,
-            Array.Empty<VirtualBoxHostVideoInputDevice>(), Array.Empty<VirtualBoxHostDrive>(), Array.Empty<VirtualBoxHostDrive>(),
+            Array.Empty<VirtualBoxHostAudioDevice>(), Array.Empty<VirtualBoxHostVideoInputDevice>(), Array.Empty<VirtualBoxHostDrive>(), Array.Empty<VirtualBoxHostDrive>(),
             nameServers, "example.test", searchStrings);
 
         nameServers.Add("9.9.9.9");
@@ -34,7 +34,7 @@ public sealed class VirtualBoxManagedHostSurfaceTests
         Assert.Throws<NotSupportedException>(() => searchList.Clear());
 
         var emptyHost = new VirtualBoxHost(2, 2, 1, 1, 4096, 2048, "Windows", "10", 0,
-            Array.Empty<VirtualBoxHostVideoInputDevice>(), Array.Empty<VirtualBoxHostDrive>(), Array.Empty<VirtualBoxHostDrive>(),
+            Array.Empty<VirtualBoxHostAudioDevice>(), Array.Empty<VirtualBoxHostVideoInputDevice>(), Array.Empty<VirtualBoxHostDrive>(), Array.Empty<VirtualBoxHostDrive>(),
             Array.Empty<string>(), string.Empty, Array.Empty<string>());
         Assert.Empty(emptyHost.NameServers);
         Assert.Equal(string.Empty, emptyHost.DomainName);
@@ -51,7 +51,7 @@ public sealed class VirtualBoxManagedHostSurfaceTests
         var dvdDrives = new List<VirtualBoxHostDrive> { dvdDrive };
         var floppyDrives = new List<VirtualBoxHostDrive> { floppyDrive };
         var host = new VirtualBoxHost(8, 8, 4, 4, 16384, 8192, "Linux", "6.8", 0,
-            Array.Empty<VirtualBoxHostVideoInputDevice>(), dvdDrives, floppyDrives,
+            Array.Empty<VirtualBoxHostAudioDevice>(), Array.Empty<VirtualBoxHostVideoInputDevice>(), dvdDrives, floppyDrives,
             Array.Empty<string>(), string.Empty, Array.Empty<string>());
 
         dvdDrives.Clear();
@@ -78,12 +78,46 @@ public sealed class VirtualBoxManagedHostSurfaceTests
     }
 
     [Fact]
+    public void HostAudioDeviceSnapshotsAreCopiedAndPreserveReleaseAbsence()
+    {
+        var device = new VirtualBoxHostAudioDevice("audio-id", "USB headset",
+            VirtualBoxHostAudioDeviceType.ExternalUSB, VirtualBoxHostAudioDirection.Duplex,
+            true, false, true, VirtualBoxHostAudioDeviceState.Active);
+        var devices = new List<VirtualBoxHostAudioDevice> { device };
+        var host = new VirtualBoxHost(8, 8, 4, 4, 16384, 8192, "Linux", "6.8", 0,
+            devices, Array.Empty<VirtualBoxHostVideoInputDevice>(), Array.Empty<VirtualBoxHostDrive>(), Array.Empty<VirtualBoxHostDrive>(),
+            Array.Empty<string>(), string.Empty, Array.Empty<string>());
+
+        devices.Clear();
+
+        Assert.Single(host.AudioDevices!);
+        Assert.Same(device, host.AudioDevices![0]);
+        Assert.Equal("audio-id", host.AudioDevices[0].Id);
+        Assert.Equal("USB headset", host.AudioDevices[0].Name);
+        Assert.Equal(VirtualBoxHostAudioDeviceType.ExternalUSB, host.AudioDevices[0].Type);
+        Assert.Equal(VirtualBoxHostAudioDirection.Duplex, host.AudioDevices[0].Usage);
+        Assert.True(host.AudioDevices[0].DefaultIn);
+        Assert.False(host.AudioDevices[0].DefaultOut);
+        Assert.True(host.AudioDevices[0].IsHotPlug);
+        Assert.Equal(VirtualBoxHostAudioDeviceState.Active, host.AudioDevices[0].State);
+
+        var deviceList = Assert.IsAssignableFrom<IList<VirtualBoxHostAudioDevice>>(host.AudioDevices);
+        Assert.True(deviceList.IsReadOnly);
+        Assert.Throws<NotSupportedException>(() => deviceList.Clear());
+
+        var unsupportedHost = new VirtualBoxHost(2, 2, 1, 1, 4096, 2048, "Windows", "10", 0,
+            null, Array.Empty<VirtualBoxHostVideoInputDevice>(), Array.Empty<VirtualBoxHostDrive>(), Array.Empty<VirtualBoxHostDrive>(),
+            Array.Empty<string>(), string.Empty, Array.Empty<string>());
+        Assert.Null(unsupportedHost.AudioDevices);
+    }
+
+    [Fact]
     public void HostVideoInputDeviceSnapshotsAreCopiedAndImmutable()
     {
         var device = new VirtualBoxHostVideoInputDevice("USB camera", "\\Device\\Video0", "front-camera");
         var devices = new List<VirtualBoxHostVideoInputDevice> { device };
         var host = new VirtualBoxHost(8, 8, 4, 4, 16384, 8192, "Linux", "6.8", 0,
-            devices, Array.Empty<VirtualBoxHostDrive>(), Array.Empty<VirtualBoxHostDrive>(),
+            Array.Empty<VirtualBoxHostAudioDevice>(), devices, Array.Empty<VirtualBoxHostDrive>(), Array.Empty<VirtualBoxHostDrive>(),
             Array.Empty<string>(), string.Empty, Array.Empty<string>());
 
         devices.Clear();
@@ -109,6 +143,7 @@ public sealed class VirtualBoxManagedHostSurfaceTests
         Assert.Contains("DVDDrives", hostProperties);
         Assert.Contains("FloppyDrives", hostProperties);
         Assert.Contains("VideoInputDevices", hostProperties);
+        Assert.Contains("AudioDevices", hostProperties);
         Assert.Contains("SettingsFilePath", properties);
         Assert.Contains("SnapshotFolder", properties);
         Assert.Contains("CPUExecutionCap", properties);

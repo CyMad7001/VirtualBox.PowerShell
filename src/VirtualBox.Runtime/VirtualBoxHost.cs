@@ -7,6 +7,7 @@ public sealed class VirtualBoxHost
 {
     internal VirtualBoxHost(uint processorCount, uint processorOnlineCount, uint processorCoreCount, uint processorOnlineCoreCount,
         uint memorySize, uint memoryAvailable, string operatingSystem, string osVersion, long utcTime,
+        IReadOnlyList<VirtualBoxHostAudioDevice>? audioDevices,
         IReadOnlyList<VirtualBoxHostVideoInputDevice> videoInputDevices,
         IReadOnlyList<VirtualBoxHostDrive> dvdDrives, IReadOnlyList<VirtualBoxHostDrive> floppyDrives,
         IReadOnlyList<string> nameServers, string domainName, IReadOnlyList<string> searchStrings)
@@ -20,6 +21,7 @@ public sealed class VirtualBoxHost
         OperatingSystem = operatingSystem;
         OSVersion = osVersion;
         UTCTime = utcTime;
+        AudioDevices = audioDevices is null ? null : new List<VirtualBoxHostAudioDevice>(audioDevices).AsReadOnly();
         VideoInputDevices = new List<VirtualBoxHostVideoInputDevice>(videoInputDevices).AsReadOnly();
         DVDDrives = new List<VirtualBoxHostDrive>(dvdDrives).AsReadOnly();
         FloppyDrives = new List<VirtualBoxHostDrive>(floppyDrives).AsReadOnly();
@@ -40,6 +42,8 @@ public sealed class VirtualBoxHost
     public string OSVersion { get; }
     /// <summary>Host UTC time in the VirtualBox API's 64-bit timestamp representation.</summary>
     public long UTCTime { get; }
+    /// <summary>Immutable snapshots of host audio devices; null when the connected API release does not expose this member (VirtualBox 6.1).</summary>
+    public IReadOnlyList<VirtualBoxHostAudioDevice>? AudioDevices { get; }
     /// <summary>Immutable snapshots of host video-input devices.</summary>
     public IReadOnlyList<VirtualBoxHostVideoInputDevice> VideoInputDevices { get; }
     /// <summary>Immutable snapshots of host DVD drives.</summary>

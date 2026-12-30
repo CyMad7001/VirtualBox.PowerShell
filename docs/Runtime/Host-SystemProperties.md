@@ -56,3 +56,9 @@ The adapter reads each interface-array element as an independently owned COM ref
 ## Host video-input device inventory
 
 `VirtualBoxHost.VideoInputDevices` exposes an immutable `IReadOnlyList<VirtualBoxHostVideoInputDevice>` snapshot in all four supported release profiles. Each entry copies the read-only `Name`, `Path` and `Alias` BSTR attributes from `IHostVideoInputDevice` (IID `e8c25d4d-ac97-4c16-b3e2-81bd8a57cc27`). The adapter reads the SAFEARRAY interface elements using the matching release-specific interface, copies the three strings, and releases each COM reference. The snapshot retains no COM pointers and is not disposable. An empty list is valid when the host reports no video-input devices.
+
+## Host audio device inventory
+
+`VirtualBoxHost.AudioDevices` exposes immutable `IReadOnlyList<VirtualBoxHostAudioDevice>` snapshots on VirtualBox 7.0.6, 7.1.8 and 7.2.24. Each snapshot copies the device UUID, friendly name, device type, usage direction, default-input/default-output flags, hot-plug flag and current state. The adapter reads each SAFEARRAY interface element through the matching generated release interface, copies all BSTR, enum and BOOL values, and releases each COM reference; no COM pointer is retained.
+
+VirtualBox 6.1.4 does not define `IHost.AudioDevices` or `IHostAudioDevice`. `AudioDevices` is therefore `null` on a 6.1 connection, distinguishing an unavailable API member from a supported release that reports an empty device list. The upstream enum values are preserved, including the XIDL spelling `BuiltLin` for the built-in device type. The per-device `getProperty` method is not represented in this immutable inventory snapshot; it requires a separate live COM-backed query surface.

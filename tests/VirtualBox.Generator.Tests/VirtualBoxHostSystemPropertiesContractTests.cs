@@ -118,6 +118,75 @@ public sealed class VirtualBoxHostSystemPropertiesContractTests
     }
 
     [Fact]
+    public void HostAudioDeviceInventoryMatchesTheVersionGatedComAbi()
+    {
+        Assert.DoesNotContain(typeof(VirtualBox.Interop.V6_1_4.IHost).GetMethods(), method => method.Name == "AudioDevices");
+        Assert.Null(typeof(VirtualBox.Interop.V6_1_4.IHost).Assembly.GetType("VirtualBox.Interop.V6_1_4.IHostAudioDevice"));
+        Assert.Null(typeof(VirtualBox.Interop.V6_1_4.IHost).Assembly.GetType("VirtualBox.Interop.V6_1_4.AudioDeviceType"));
+
+        var expectedIid = new Guid("cfde1265-3140-4048-a81f-a1e280dfbd75");
+        var releases = new[]
+        {
+            typeof(VirtualBox.Interop.V7_0_6.IHostAudioDevice),
+            typeof(VirtualBox.Interop.V7_1_8.IHostAudioDevice),
+            typeof(VirtualBox.Interop.V7_2_24.IHostAudioDevice)
+        };
+        var hosts = new[]
+        {
+            typeof(VirtualBox.Interop.V7_0_6.IHost),
+            typeof(VirtualBox.Interop.V7_1_8.IHost),
+            typeof(VirtualBox.Interop.V7_2_24.IHost)
+        };
+
+        foreach (var host in hosts)
+            AssertOutParameter(host, "AudioDevices", typeof(IntPtr));
+
+        foreach (var release in releases)
+        {
+            Assert.Equal(expectedIid, release.GUID);
+            AssertOutParameter(release, "Id", typeof(IntPtr));
+            AssertOutParameter(release, "Name", typeof(IntPtr));
+            AssertOutParameter(release, "Type", release.Assembly.GetType(release.Namespace + ".AudioDeviceType", throwOnError: true)!);
+            AssertOutParameter(release, "Usage", release.Assembly.GetType(release.Namespace + ".AudioDirection", throwOnError: true)!);
+            AssertOutParameter(release, "DefaultIn", typeof(int));
+            AssertOutParameter(release, "DefaultOut", typeof(int));
+            AssertOutParameter(release, "IsHotPlug", typeof(int));
+            AssertOutParameter(release, "State", release.Assembly.GetType(release.Namespace + ".AudioDeviceState", throwOnError: true)!);
+
+            var deviceType = release.Assembly.GetType(release.Namespace + ".AudioDeviceType", throwOnError: true)!;
+            var direction = release.Assembly.GetType(release.Namespace + ".AudioDirection", throwOnError: true)!;
+            var state = release.Assembly.GetType(release.Namespace + ".AudioDeviceState", throwOnError: true)!;
+            AssertEnumValue(deviceType, "Unknown", 0);
+            AssertEnumValue(deviceType, "BuiltLin", 1);
+            AssertEnumValue(deviceType, "ExternalUSB", 2);
+            AssertEnumValue(deviceType, "ExternalOther", 3);
+            AssertEnumValue(direction, "Unknown", 0);
+            AssertEnumValue(direction, "In", 1);
+            AssertEnumValue(direction, "Out", 2);
+            AssertEnumValue(direction, "Duplex", 3);
+            AssertEnumValue(state, "Unknown", 0);
+            AssertEnumValue(state, "Active", 1);
+            AssertEnumValue(state, "Disabled", 2);
+            AssertEnumValue(state, "NotPresent", 3);
+            AssertEnumValue(state, "Unplugged", 4);
+        }
+
+        Assert.Equal(0, (int)VirtualBoxHostAudioDeviceType.Unknown);
+        Assert.Equal(1, (int)VirtualBoxHostAudioDeviceType.BuiltLin);
+        Assert.Equal(2, (int)VirtualBoxHostAudioDeviceType.ExternalUSB);
+        Assert.Equal(3, (int)VirtualBoxHostAudioDeviceType.ExternalOther);
+        Assert.Equal(0, (int)VirtualBoxHostAudioDirection.Unknown);
+        Assert.Equal(1, (int)VirtualBoxHostAudioDirection.In);
+        Assert.Equal(2, (int)VirtualBoxHostAudioDirection.Out);
+        Assert.Equal(3, (int)VirtualBoxHostAudioDirection.Duplex);
+        Assert.Equal(0, (int)VirtualBoxHostAudioDeviceState.Unknown);
+        Assert.Equal(1, (int)VirtualBoxHostAudioDeviceState.Active);
+        Assert.Equal(2, (int)VirtualBoxHostAudioDeviceState.Disabled);
+        Assert.Equal(3, (int)VirtualBoxHostAudioDeviceState.NotPresent);
+        Assert.Equal(4, (int)VirtualBoxHostAudioDeviceState.Unplugged);
+    }
+
+    [Fact]
     public void HostDriveAndDnsMembersMatchAllSupportedReleaseContracts()
     {
         AssertOutParameter(typeof(VirtualBox.Interop.V6_1_4.IHost), "VideoInputDevices", typeof(IntPtr));

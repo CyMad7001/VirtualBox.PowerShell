@@ -51,12 +51,19 @@ This is the durable, rolling checkpoint for implementation work on `feature/v0.1
 2. Each element is wrapped in `VirtualBoxMedium` with `closeOnDispose: false`; metadata is copied and the borrowed COM reference is released. Never call `IMedium.Close` while enumerating host devices. Empty arrays are valid.
 3. Contract/model tests, live COM assertions and docs passed [CI run 52652495854](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/52652495854), including all three jobs.
 
-### 5. Next active slice: host video-input device inventory
+### 5. Host video-input device inventory (verified)
 
 1. `IHost.VideoInputDevices` is a read-only SAFEARRAY(IHostVideoInputDevice) attribute in all four supported releases. `IHostVideoInputDevice` has the same IID (`e8c25d4d-ac97-4c16-b3e2-81bd8a57cc27`) and three read-only BSTR attributes (`Name`, `Path`, `Alias`) in 6.1.4, 7.0.6, 7.1.8 and 7.2.24.
-2. Add immutable `VirtualBoxHostVideoInputDevice` snapshots to `VirtualBoxHost`. Read each interface-array element using the matching release-specific interface, copy its three BSTR values, then release the RCW; retain no COM pointers.
-3. The local implementation adds immutable `VirtualBoxHostVideoInputDevice` snapshots and release-specific SAFEARRAY readers; ABI/model/live tests, docs and coverage-ledger updates are prepared. The live test tolerates an empty device list. Commit and CI verification are pending.
-4. After this slice, audit `IHost.AudioDevices` and `HostDrives` (present from 7.0.6, absent in 6.1.4) and USB source operations; continue remaining `IHost`/`ISystemProperties` members and the wider Main API coverage matrix.
+2. Commit `e0fc5fa` adds immutable `VirtualBoxHostVideoInputDevice` snapshots and release-specific SAFEARRAY readers. Each interface element is read through its matching release interface, its BSTR values are copied, and its RCW is released; no COM pointers are retained.
+3. ABI/IID, immutable model and live COM tests passed [CI run 52653874334](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/52653874334): Ubuntu build/test, Windows build/test (including PowerShell 5.1 smoke and multi-version TLB reconciliation), and live VirtualBox runtime integration all succeeded.
+
+### 6. Next active slice: host audio device inventory
+
+1. Official upstream XIDL v6.1.4 does not define `IHost.AudioDevices` or `IHostAudioDevice`; v7.0.6, v7.1.8 and v7.2.24 expose `IHost.AudioDevices` as SAFEARRAY(IHostAudioDevice). The device IID is `cfde1265-3140-4048-a81f-a1e280dfbd75` in all three releases.
+2. The common device ABI contains BSTR UUID/name, `AudioDeviceType`, `AudioDirection`, three BOOL properties (`DefaultIn`, `DefaultOut`, `IsHotPlug`) and `AudioDeviceState`. All enum numeric values are identical across 7.x. The managed snapshot preserves the official `BuiltLin` spelling and raw values.
+3. The implementation adds immutable `VirtualBoxHostAudioDevice` snapshots. `VirtualBoxHost.AudioDevices` is null on 6.1 (member absent) and a non-null immutable list on 7.x (possibly empty); each SAFEARRAY element is read with the exact release-specific interface and deterministically released. The per-device `getProperty` method remains a separate live-query gap.
+4. ABI/IID/enum, model immutability/version-gating and live integration tests plus runtime docs are prepared. Commit and CI verification are pending.
+5. After this slice, audit `IHost.HostDrives`/`IHostDrive`/`IHostDrivePartition` (7.0+ only), then USB source operations (`IHost.addUSBDeviceSource`/`removeUSBDeviceSource`, present in 6.1+; there is no `IHostUSBDeviceSource` interface in the pinned XIDL). Continue remaining `IHost`/`ISystemProperties` members and the wider Main API coverage matrix.
 
 ### 6. Systematically close remaining Main API coverage gaps
 

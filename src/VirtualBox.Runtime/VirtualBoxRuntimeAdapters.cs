@@ -1194,6 +1194,8 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V6_1_4.IHost value, out IntPtr result) => value.OperatingSystem(out result),
                 (VirtualBox.Interop.V6_1_4.IHost value, out IntPtr result) => value.OSVersion(out result),
                 (VirtualBox.Interop.V6_1_4.IHost value, out long result) => value.UTCTime(out result),
+                audioDevices: null,
+                audioDeviceSnapshot: null,
                 videoInputDevices: (VirtualBox.Interop.V6_1_4.IHost value, out IntPtr result) => value.VideoInputDevices(out result),
                 videoInputDeviceSnapshot: rawDevice => ReadHostVideoInputDevice((VirtualBox.Interop.V6_1_4.IHostVideoInputDevice)rawDevice),
                 dvdDrives: (VirtualBox.Interop.V6_1_4.IHost value, out IntPtr result) => value.DVDDrives(out result),
@@ -1339,6 +1341,8 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_0_6.IHost value, out IntPtr result) => value.OperatingSystem(out result),
                 (VirtualBox.Interop.V7_0_6.IHost value, out IntPtr result) => value.OSVersion(out result),
                 (VirtualBox.Interop.V7_0_6.IHost value, out long result) => value.UTCTime(out result),
+                audioDevices: (VirtualBox.Interop.V7_0_6.IHost value, out IntPtr result) => value.AudioDevices(out result),
+                audioDeviceSnapshot: rawDevice => ReadHostAudioDevice((VirtualBox.Interop.V7_0_6.IHostAudioDevice)rawDevice),
                 videoInputDevices: (VirtualBox.Interop.V7_0_6.IHost value, out IntPtr result) => value.VideoInputDevices(out result),
                 videoInputDeviceSnapshot: rawDevice => ReadHostVideoInputDevice((VirtualBox.Interop.V7_0_6.IHostVideoInputDevice)rawDevice),
                 dvdDrives: (VirtualBox.Interop.V7_0_6.IHost value, out IntPtr result) => value.DVDDrives(out result),
@@ -1481,6 +1485,8 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_1_8.IHost value, out IntPtr result) => value.OperatingSystem(out result),
                 (VirtualBox.Interop.V7_1_8.IHost value, out IntPtr result) => value.OSVersion(out result),
                 (VirtualBox.Interop.V7_1_8.IHost value, out long result) => value.UTCTime(out result),
+                audioDevices: (VirtualBox.Interop.V7_1_8.IHost value, out IntPtr result) => value.AudioDevices(out result),
+                audioDeviceSnapshot: rawDevice => ReadHostAudioDevice((VirtualBox.Interop.V7_1_8.IHostAudioDevice)rawDevice),
                 videoInputDevices: (VirtualBox.Interop.V7_1_8.IHost value, out IntPtr result) => value.VideoInputDevices(out result),
                 videoInputDeviceSnapshot: rawDevice => ReadHostVideoInputDevice((VirtualBox.Interop.V7_1_8.IHostVideoInputDevice)rawDevice),
                 dvdDrives: (VirtualBox.Interop.V7_1_8.IHost value, out IntPtr result) => value.DVDDrives(out result),
@@ -1623,6 +1629,8 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_2_24.IHost value, out IntPtr result) => value.OperatingSystem(out result),
                 (VirtualBox.Interop.V7_2_24.IHost value, out IntPtr result) => value.OSVersion(out result),
                 (VirtualBox.Interop.V7_2_24.IHost value, out long result) => value.UTCTime(out result),
+                audioDevices: (VirtualBox.Interop.V7_2_24.IHost value, out IntPtr result) => value.AudioDevices(out result),
+                audioDeviceSnapshot: rawDevice => ReadHostAudioDevice((VirtualBox.Interop.V7_2_24.IHostAudioDevice)rawDevice),
                 videoInputDevices: (VirtualBox.Interop.V7_2_24.IHost value, out IntPtr result) => value.VideoInputDevices(out result),
                 videoInputDeviceSnapshot: rawDevice => ReadHostVideoInputDevice((VirtualBox.Interop.V7_2_24.IHostVideoInputDevice)rawDevice),
                 dvdDrives: (VirtualBox.Interop.V7_2_24.IHost value, out IntPtr result) => value.DVDDrives(out result),
@@ -3821,6 +3829,8 @@ internal static class VirtualBoxRuntimeAdapterFactory
         BstrGetter<THost> operatingSystem,
         BstrGetter<THost> osVersion,
         LongGetter<THost> utcTime,
+        SafeArrayGetter<THost>? audioDevices,
+        Func<object, VirtualBoxHostAudioDevice>? audioDeviceSnapshot,
         SafeArrayGetter<THost> videoInputDevices,
         Func<object, VirtualBoxHostVideoInputDevice> videoInputDeviceSnapshot,
         SafeArrayGetter<THost> dvdDrives,
@@ -3843,6 +3853,9 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 ReadBstr(host, operatingSystem, "IHost.OperatingSystem"),
                 ReadBstr(host, osVersion, "IHost.OSVersion"),
                 ReadLong(host, utcTime, "IHost.UTCTime"),
+                audioDevices is null
+                    ? null
+                    : ReadHostAudioDeviceArray(host, audioDevices, audioDeviceSnapshot ?? throw new InvalidOperationException("An audio-device snapshot reader is required when IHost.AudioDevices is available."), "IHost.AudioDevices"),
                 ReadHostVideoInputDeviceArray(host, videoInputDevices, videoInputDeviceSnapshot, "IHost.VideoInputDevices"),
                 ReadHostDriveArray(host, dvdDrives, "IHost.DVDDrives", typeof(THost).Namespace!),
                 ReadHostDriveArray(host, floppyDrives, "IHost.FloppyDrives", typeof(THost).Namespace!),
@@ -3852,6 +3865,94 @@ internal static class VirtualBoxRuntimeAdapterFactory
         }
         finally { ComObjectMarshaller.Release(host); }
     }
+
+    private static IReadOnlyList<VirtualBoxHostAudioDevice> ReadHostAudioDeviceArray<THost>(THost host,
+        SafeArrayGetter<THost> getter, Func<object, VirtualBoxHostAudioDevice> snapshotFactory, string operation)
+    {
+        var result = getter(host, out var pointer);
+        using var array = ComSafeArrayHandle.FromOwned(pointer);
+        HResult.ThrowIfFailed(result, operation);
+        var rawDevices = ComSafeArrayMarshaller.ReadInterfaceArray<object>(array);
+        var pending = new List<object?>(rawDevices.Count);
+        for (var index = 0; index < rawDevices.Count; index++)
+            pending.Add(rawDevices[index]);
+
+        var snapshots = new List<VirtualBoxHostAudioDevice>(pending.Count);
+        try
+        {
+            for (var index = 0; index < pending.Count; index++)
+            {
+                var rawDevice = pending[index];
+                if (rawDevice is null)
+                    continue;
+
+                var snapshot = snapshotFactory(rawDevice);
+                ComObjectMarshaller.Release(rawDevice);
+                pending[index] = null;
+                snapshots.Add(snapshot);
+            }
+
+            return snapshots.AsReadOnly();
+        }
+        finally
+        {
+            foreach (var rawDevice in pending)
+            {
+                if (rawDevice is not null)
+                    ComObjectMarshaller.Release(rawDevice);
+            }
+        }
+    }
+
+    private static VirtualBoxHostAudioDevice ReadHostAudioDevice<TDevice, TType, TDirection, TState>(
+        TDevice device, BstrGetter<TDevice> id, BstrGetter<TDevice> name,
+        EnumGetter<TDevice, TType> type, EnumGetter<TDevice, TDirection> usage,
+        IntGetter<TDevice> defaultIn, IntGetter<TDevice> defaultOut, IntGetter<TDevice> isHotPlug,
+        EnumGetter<TDevice, TState> state)
+    {
+        return new VirtualBoxHostAudioDevice(
+            ReadBstr(device, id, "IHostAudioDevice.Id"),
+            ReadBstr(device, name, "IHostAudioDevice.Name"),
+            (VirtualBoxHostAudioDeviceType)ReadEnumValue(device, type, "IHostAudioDevice.Type"),
+            (VirtualBoxHostAudioDirection)ReadEnumValue(device, usage, "IHostAudioDevice.Usage"),
+            ReadBoolean(device, defaultIn, "IHostAudioDevice.DefaultIn"),
+            ReadBoolean(device, defaultOut, "IHostAudioDevice.DefaultOut"),
+            ReadBoolean(device, isHotPlug, "IHostAudioDevice.IsHotPlug"),
+            (VirtualBoxHostAudioDeviceState)ReadEnumValue(device, state, "IHostAudioDevice.State"));
+    }
+
+    private static VirtualBoxHostAudioDevice ReadHostAudioDevice(VirtualBox.Interop.V7_0_6.IHostAudioDevice device) =>
+        ReadHostAudioDevice(device,
+            (VirtualBox.Interop.V7_0_6.IHostAudioDevice value, out IntPtr result) => value.Id(out result),
+            (VirtualBox.Interop.V7_0_6.IHostAudioDevice value, out IntPtr result) => value.Name(out result),
+            (VirtualBox.Interop.V7_0_6.IHostAudioDevice value, out VirtualBox.Interop.V7_0_6.AudioDeviceType result) => value.Type(out result),
+            (VirtualBox.Interop.V7_0_6.IHostAudioDevice value, out VirtualBox.Interop.V7_0_6.AudioDirection result) => value.Usage(out result),
+            (VirtualBox.Interop.V7_0_6.IHostAudioDevice value, out int result) => value.DefaultIn(out result),
+            (VirtualBox.Interop.V7_0_6.IHostAudioDevice value, out int result) => value.DefaultOut(out result),
+            (VirtualBox.Interop.V7_0_6.IHostAudioDevice value, out int result) => value.IsHotPlug(out result),
+            (VirtualBox.Interop.V7_0_6.IHostAudioDevice value, out VirtualBox.Interop.V7_0_6.AudioDeviceState result) => value.State(out result));
+
+    private static VirtualBoxHostAudioDevice ReadHostAudioDevice(VirtualBox.Interop.V7_1_8.IHostAudioDevice device) =>
+        ReadHostAudioDevice(device,
+            (VirtualBox.Interop.V7_1_8.IHostAudioDevice value, out IntPtr result) => value.Id(out result),
+            (VirtualBox.Interop.V7_1_8.IHostAudioDevice value, out IntPtr result) => value.Name(out result),
+            (VirtualBox.Interop.V7_1_8.IHostAudioDevice value, out VirtualBox.Interop.V7_1_8.AudioDeviceType result) => value.Type(out result),
+            (VirtualBox.Interop.V7_1_8.IHostAudioDevice value, out VirtualBox.Interop.V7_1_8.AudioDirection result) => value.Usage(out result),
+            (VirtualBox.Interop.V7_1_8.IHostAudioDevice value, out int result) => value.DefaultIn(out result),
+            (VirtualBox.Interop.V7_1_8.IHostAudioDevice value, out int result) => value.DefaultOut(out result),
+            (VirtualBox.Interop.V7_1_8.IHostAudioDevice value, out int result) => value.IsHotPlug(out result),
+            (VirtualBox.Interop.V7_1_8.IHostAudioDevice value, out VirtualBox.Interop.V7_1_8.AudioDeviceState result) => value.State(out result));
+
+    private static VirtualBoxHostAudioDevice ReadHostAudioDevice(VirtualBox.Interop.V7_2_24.IHostAudioDevice device) =>
+        ReadHostAudioDevice(device,
+            (VirtualBox.Interop.V7_2_24.IHostAudioDevice value, out IntPtr result) => value.Id(out result),
+            (VirtualBox.Interop.V7_2_24.IHostAudioDevice value, out IntPtr result) => value.Name(out result),
+            (VirtualBox.Interop.V7_2_24.IHostAudioDevice value, out VirtualBox.Interop.V7_2_24.AudioDeviceType result) => value.Type(out result),
+            (VirtualBox.Interop.V7_2_24.IHostAudioDevice value, out VirtualBox.Interop.V7_2_24.AudioDirection result) => value.Usage(out result),
+            (VirtualBox.Interop.V7_2_24.IHostAudioDevice value, out int result) => value.DefaultIn(out result),
+            (VirtualBox.Interop.V7_2_24.IHostAudioDevice value, out int result) => value.DefaultOut(out result),
+            (VirtualBox.Interop.V7_2_24.IHostAudioDevice value, out int result) => value.IsHotPlug(out result),
+            (VirtualBox.Interop.V7_2_24.IHostAudioDevice value, out VirtualBox.Interop.V7_2_24.AudioDeviceState result) => value.State(out result));
 
     private static IReadOnlyList<VirtualBoxHostVideoInputDevice> ReadHostVideoInputDeviceArray<THost>(THost host,
         SafeArrayGetter<THost> getter, Func<object, VirtualBoxHostVideoInputDevice> snapshotFactory, string operation)
