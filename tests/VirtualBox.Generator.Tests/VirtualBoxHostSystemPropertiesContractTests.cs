@@ -93,6 +93,21 @@ public sealed class VirtualBoxHostSystemPropertiesContractTests
         AssertOutParameter(properties, "SupportedPointingHIDTypes", typeof(IntPtr));
         AssertOutParameter(properties, "SupportedKeyboardHIDTypes", typeof(IntPtr));
         AssertOutParameter(properties, "SupportedVFSTypes", typeof(IntPtr));
+        AssertOutParameter(properties, "SupportedImportOptions", typeof(IntPtr));
+        AssertOutParameter(properties, "SupportedExportOptions", typeof(IntPtr));
+        var importOptions = properties.Assembly.GetType(properties.Namespace + ".ImportOptions", throwOnError: true)!;
+        var exportOptions = properties.Assembly.GetType(properties.Namespace + ".ExportOptions", throwOnError: true)!;
+        AssertEnumValue(importOptions, "KeepAllMACs", 1);
+        AssertEnumValue(importOptions, "KeepNATMACs", 2);
+        AssertEnumValue(importOptions, "ImportToVDI", 3);
+        AssertEnumValue(exportOptions, "CreateManifest", 1);
+        AssertEnumValue(exportOptions, "ExportDVDImages", 2);
+        AssertEnumValue(exportOptions, "StripAllMACs", 3);
+        AssertEnumValue(exportOptions, "StripAllNonNATMACs", 4);
+        if (release == "7.2.24")
+            AssertEnumValue(importOptions, "KeepExtraData", 4);
+        else
+            Assert.DoesNotContain("KeepExtraData", Enum.GetNames(importOptions));
         var vfsType = properties.Assembly.GetType(properties.Namespace + ".VFSType", throwOnError: true)!;
         AssertEnumValue(vfsType, "File", 1);
         AssertEnumValue(vfsType, "Cloud", 2);
@@ -186,6 +201,8 @@ public sealed class VirtualBoxHostSystemPropertiesContractTests
         Assert.Equal(typeof(IReadOnlyList<string>), type.GetProperty("SupportedPointingHIDTypes")!.PropertyType);
         Assert.Equal(typeof(IReadOnlyList<string>), type.GetProperty("SupportedKeyboardHIDTypes")!.PropertyType);
         Assert.Equal(typeof(IReadOnlyList<string>), type.GetProperty("SupportedVFSTypes")!.PropertyType);
+        Assert.Equal(typeof(IReadOnlyList<string>), type.GetProperty("SupportedImportOptions")!.PropertyType);
+        Assert.Equal(typeof(IReadOnlyList<string>), type.GetProperty("SupportedExportOptions")!.PropertyType);
     }
 
     [Fact]

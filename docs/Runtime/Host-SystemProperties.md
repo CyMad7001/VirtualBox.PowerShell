@@ -149,3 +149,9 @@ The pinned contracts share the core pointing values (`None`, `PS2Mouse`, `USBMou
 `VirtualBoxSystemProperties.SupportedVFSTypes` exposes the installation's supported virtual filesystem enum values as an immutable read-only string list across VirtualBox 6.1.4, 7.0.6, 7.1.8 and 7.2.24. The matching release-specific `ISystemProperties.SupportedVFSTypes` getter returns an owned SAFEARRAY; the adapter copies its integer values using the release's generated `VFSType` enum and deterministically releases the array. Unknown future numeric values remain visible as numeric strings.
 
 The pinned XIDL contracts agree on `File=1`, `Cloud=2`, `S3=3` and `WebDav=4`. The property is non-null for every supported release; an empty list means the API is present and the server reports no supported filesystem types.
+
+## Supported import and export options
+
+`VirtualBoxSystemProperties.SupportedImportOptions` and `SupportedExportOptions` expose the installation's supported import/export option enum arrays as immutable read-only string lists across all four release profiles. The release adapters call the matching generated `ISystemProperties` SAFEARRAY getters, use the exact release enum types, and deterministically release each owned SAFEARRAY. Unknown future numeric values remain visible as numeric strings.
+
+The pinned contracts share the import values `KeepAllMACs=1`, `KeepNATMACs=2` and `ImportToVDI=3`; VirtualBox 7.2.24 adds `KeepExtraData=4`. Export values are stable: `CreateManifest=1`, `ExportDVDImages=2`, `StripAllMACs=3` and `StripAllNonNATMACs=4`. Both properties are non-null on all supported releases; an empty list means the server reports no supported options.

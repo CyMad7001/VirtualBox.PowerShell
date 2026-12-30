@@ -13,7 +13,7 @@ public sealed class VirtualBoxSystemProperties
         string vrdeAuthLibrary, string webServiceAuthLibrary, string defaultVrdeExtPack,
         string autostartDatabasePath, string defaultAdditionsIso, string defaultFrontend, string proxyUrl,
         string defaultAudioDriver, string proxyMode, string? defaultCryptoExtPack, string? languageId,
-        IReadOnlyList<string> supportedClipboardModes, IReadOnlyList<string> supportedDnDModes, IReadOnlyList<string>? supportedPlatformArchitectures, IReadOnlyList<string> supportedPointingHIDTypes, IReadOnlyList<string> supportedKeyboardHIDTypes, IReadOnlyList<string> supportedVFSTypes)
+        IReadOnlyList<string> supportedClipboardModes, IReadOnlyList<string> supportedDnDModes, IReadOnlyList<string>? supportedPlatformArchitectures, IReadOnlyList<string> supportedPointingHIDTypes, IReadOnlyList<string> supportedKeyboardHIDTypes, IReadOnlyList<string> supportedVFSTypes, IReadOnlyList<string> supportedImportOptions, IReadOnlyList<string> supportedExportOptions)
     {
         MinGuestRAM = minGuestRam;
         MaxGuestRAM = maxGuestRam;
@@ -48,6 +48,8 @@ public sealed class VirtualBoxSystemProperties
         SupportedPointingHIDTypes = supportedPointingHIDTypes ?? throw new ArgumentNullException(nameof(supportedPointingHIDTypes));
         SupportedKeyboardHIDTypes = supportedKeyboardHIDTypes ?? throw new ArgumentNullException(nameof(supportedKeyboardHIDTypes));
         SupportedVFSTypes = supportedVFSTypes ?? throw new ArgumentNullException(nameof(supportedVFSTypes));
+        SupportedImportOptions = supportedImportOptions ?? throw new ArgumentNullException(nameof(supportedImportOptions));
+        SupportedExportOptions = supportedExportOptions ?? throw new ArgumentNullException(nameof(supportedExportOptions));
     }
 
     /// <summary>Minimum guest memory in megabytes.</summary>
@@ -102,4 +104,8 @@ public sealed class VirtualBoxSystemProperties
     public IReadOnlyList<string> SupportedKeyboardHIDTypes { get; }
     /// <summary>Virtual filesystem types supported by the installation, using raw release enum names.</summary>
     public IReadOnlyList<string> SupportedVFSTypes { get; }
+    /// <summary>Import options supported by the installation, using raw release enum names.</summary>
+    public IReadOnlyList<string> SupportedImportOptions { get; }
+    /// <summary>Export options supported by the installation, using raw release enum names.</summary>
+    public IReadOnlyList<string> SupportedExportOptions { get; }
 }
