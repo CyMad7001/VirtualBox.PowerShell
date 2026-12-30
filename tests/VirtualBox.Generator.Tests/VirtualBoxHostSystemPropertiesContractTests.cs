@@ -97,6 +97,33 @@ public sealed class VirtualBoxHostSystemPropertiesContractTests
         AssertOutParameter(properties, "SupportedExportOptions", typeof(IntPtr));
         AssertOutParameter(properties, "SupportedRecordingAudioCodecs", typeof(IntPtr));
         AssertOutParameter(properties, "SupportedRecordingVideoCodecs", typeof(IntPtr));
+        if (release == "6.1.4")
+        {
+            Assert.Null(properties.GetMethod("SupportedRecordingFeatures"));
+        }
+        else
+        {
+            AssertOutParameter(properties, "SupportedRecordingFeatures", typeof(IntPtr));
+            var recordingFeature = properties.Assembly.GetType(properties.Namespace + ".RecordingFeature", throwOnError: true)!;
+            AssertEnumValue(recordingFeature, "None", 0);
+            AssertEnumValue(recordingFeature, "Video", 1);
+            AssertEnumValue(recordingFeature, "Audio", 2);
+        }
+        if (release == "6.1.4" || release == "7.0.6")
+        {
+            Assert.Null(properties.GetMethod("SupportedGraphicsFeatures"));
+        }
+        else
+        {
+            AssertOutParameter(properties, "SupportedGraphicsFeatures", typeof(IntPtr));
+            var graphicsFeature = properties.Assembly.GetType(properties.Namespace + ".GraphicsFeature", throwOnError: true)!;
+            AssertEnumValue(graphicsFeature, "None", 0);
+            AssertEnumValue(graphicsFeature, "Acceleration3D", 2);
+            if (release == "7.1.8")
+                AssertEnumValue(graphicsFeature, "Acceleration2DVideo", 1);
+            else
+                Assert.DoesNotContain("Acceleration2DVideo", Enum.GetNames(graphicsFeature));
+        }
         var recordingAudio = properties.Assembly.GetType(properties.Namespace + ".RecordingAudioCodec", throwOnError: true)!;
         var recordingVideo = properties.Assembly.GetType(properties.Namespace + ".RecordingVideoCodec", throwOnError: true)!;
         AssertEnumValue(recordingAudio, "None", 0);
@@ -237,6 +264,8 @@ public sealed class VirtualBoxHostSystemPropertiesContractTests
         Assert.Equal(typeof(IReadOnlyList<string>), type.GetProperty("SupportedExportOptions")!.PropertyType);
         Assert.Equal(typeof(IReadOnlyList<string>), type.GetProperty("SupportedRecordingAudioCodecs")!.PropertyType);
         Assert.Equal(typeof(IReadOnlyList<string>), type.GetProperty("SupportedRecordingVideoCodecs")!.PropertyType);
+        Assert.Equal(typeof(IReadOnlyList<string>), type.GetProperty("SupportedRecordingFeatures")!.PropertyType);
+        Assert.Equal(typeof(IReadOnlyList<string>), type.GetProperty("SupportedGraphicsFeatures")!.PropertyType);
     }
 
     [Fact]

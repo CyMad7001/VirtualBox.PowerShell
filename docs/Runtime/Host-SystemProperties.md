@@ -161,3 +161,9 @@ The pinned contracts share the import values `KeepAllMACs=1`, `KeepNATMACs=2` an
 `VirtualBoxSystemProperties.SupportedRecordingAudioCodecs` and `SupportedRecordingVideoCodecs` expose immutable snapshots of the supported recording codec enum arrays in all four release profiles. The 6.1.4 codec contracts differ materially from 7.x: 6.1.4 audio exposes `None`, `WavPCM`, `Opus`, while 7.x adds `MP3`, `OggVorbis` and `Other`; 6.1.4 video exposes `None`, `VP8`, `VP9`, `AV1`, while 7.x exposes `MJPEG`, `H262`, `H264`, `H265`, `H266`, `VP8`, `VP9`, `AV1` and `Other`. The adapters use the exact release-generated enum types and never assume numeric parity across release families.
 
 Both properties are non-null read-only string lists. Owned SAFEARRAYs are copied and released deterministically; unknown future numeric values remain visible as numeric strings.
+
+## Supported recording and graphics features
+
+`VirtualBoxSystemProperties.SupportedRecordingFeatures` is available from VirtualBox 7.0.6; it is `null` on 6.1.4. Its supported values are `None=0`, `Video=1` and `Audio=2`. `SupportedGraphicsFeatures` is available from 7.1.8; it is `null` on 6.1.4 and 7.0.6. VirtualBox 7.1.8 reports `None=0`, `Acceleration2DVideo=1` and `Acceleration3D=2`; 7.2.24 removes `Acceleration2DVideo`, retaining `None=0` and `Acceleration3D=2`.
+
+Both properties are nullable immutable read-only string lists. A null value means the release does not expose the API; an empty list means the API is present but the server reports no supported features. Release-specific generated enum types and owned SAFEARRAY handling preserve unknown future numeric values.

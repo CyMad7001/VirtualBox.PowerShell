@@ -205,6 +205,10 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         Assert.NotNull(systemPropertiesInfo.SupportedExportOptions);
         Assert.NotNull(systemPropertiesInfo.SupportedRecordingAudioCodecs);
         Assert.NotNull(systemPropertiesInfo.SupportedRecordingVideoCodecs);
+        if (apiVersion!.StartsWith("7.0", StringComparison.Ordinal) || apiVersion.StartsWith("7.1", StringComparison.Ordinal) || apiVersion.StartsWith("7.2", StringComparison.Ordinal))
+            Assert.NotNull(systemPropertiesInfo.SupportedRecordingFeatures);
+        if (apiVersion.StartsWith("7.1", StringComparison.Ordinal) || apiVersion.StartsWith("7.2", StringComparison.Ordinal))
+            Assert.NotNull(systemPropertiesInfo.SupportedGraphicsFeatures);
 
         var machines = connection.GetMachines();
         try
