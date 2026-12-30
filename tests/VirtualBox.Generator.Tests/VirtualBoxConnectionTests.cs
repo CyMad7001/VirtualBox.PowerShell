@@ -216,6 +216,23 @@ public sealed class VirtualBoxConnectionTests
     }
 
     [Fact]
+    public void HostDvdAndFloppyFindersExposeReleaseNeutralManagedSignatures()
+    {
+        AssertTypedMethod(nameof(VirtualBoxConnection.FindHostDVDDrive), typeof(VirtualBoxMedium), typeof(string));
+        AssertTypedMethod(nameof(VirtualBoxConnection.FindHostFloppyDrive), typeof(VirtualBoxMedium), typeof(string));
+    }
+
+    [Fact]
+    public void HostDvdAndFloppyFindersRejectBlankNamesBeforeComAccess()
+    {
+        var connection = (VirtualBoxConnection)RuntimeHelpers.GetUninitializedObject(typeof(VirtualBoxConnection));
+        Assert.Throws<ArgumentException>(() => connection.FindHostDVDDrive(null!));
+        Assert.Throws<ArgumentException>(() => connection.FindHostDVDDrive(" "));
+        Assert.Throws<ArgumentException>(() => connection.FindHostFloppyDrive(null!));
+        Assert.Throws<ArgumentException>(() => connection.FindHostFloppyDrive(" "));
+    }
+
+    [Fact]
     public void HostAudioDevicePropertyQueryExposesAReleaseNeutralManagedSignature()
     {
         AssertTypedMethod(nameof(VirtualBoxConnection.GetHostAudioDeviceProperty), typeof(string), typeof(string), typeof(string));

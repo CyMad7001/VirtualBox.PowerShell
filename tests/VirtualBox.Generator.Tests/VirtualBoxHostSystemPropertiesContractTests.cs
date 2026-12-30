@@ -324,6 +324,32 @@ public sealed class VirtualBoxHostSystemPropertiesContractTests
         AssertOutParameter(typeof(VirtualBox.Interop.V7_2_24.IHost), "SearchStrings", typeof(IntPtr));
     }
 
+    [Fact]
+    public void HostDvdAndFloppyFindersMatchAllSupportedReleaseComAbis()
+    {
+        var releases = new[]
+        {
+            typeof(VirtualBox.Interop.V6_1_4.IHost),
+            typeof(VirtualBox.Interop.V7_0_6.IHost),
+            typeof(VirtualBox.Interop.V7_1_8.IHost),
+            typeof(VirtualBox.Interop.V7_2_24.IHost)
+        };
+
+        foreach (var release in releases)
+        foreach (var name in new[] { "FindHostDVDDrive", "FindHostFloppyDrive" })
+        {
+            var method = release.GetMethod(name);
+            Assert.NotNull(method);
+            Assert.Equal(typeof(int), method!.ReturnType);
+            var parameters = method.GetParameters();
+            Assert.Equal(2, parameters.Length);
+            Assert.Equal(typeof(IntPtr), parameters[0].ParameterType);
+            Assert.True((parameters[0].Attributes & ParameterAttributes.In) != 0);
+            Assert.Equal(typeof(IntPtr).MakeByRefType(), parameters[1].ParameterType);
+            Assert.True(parameters[1].IsOut);
+        }
+    }
+
     [Theory]
     [InlineData("6.1.4")]
     [InlineData("7.0.6")]

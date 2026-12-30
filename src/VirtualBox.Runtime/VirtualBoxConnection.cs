@@ -570,6 +570,82 @@ public sealed class VirtualBoxConnection : IDisposable
         HResult.ThrowIfFailed(remove(idBstr.DangerousGetHandle()), "IHost.RemoveUSBDeviceSource");
     }
 
+    /// <summary>Finds a host DVD drive by its VirtualBox-reported name.</summary>
+    /// <param name="name">The host DVD drive name, as returned by the host drive snapshot.</param>
+    /// <returns>A release-matched medium handle that releases its COM reference on disposal without closing the host drive.</returns>
+    public VirtualBoxMedium FindHostDVDDrive(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("A host DVD drive name is required.", nameof(name));
+        return _profile.InteropNamespace switch
+        {
+            "VirtualBox.Interop.V6_1_4" => FindHostDrive<VirtualBox.Interop.V6_1_4.IHost, VirtualBox.Interop.V6_1_4.IMedium>(name,
+                (VirtualBox.Interop.V6_1_4.IHost host, IntPtr value, out IntPtr result) => host.FindHostDVDDrive(value, out result), "IHost.FindHostDVDDrive (6.1)"),
+            "VirtualBox.Interop.V7_0_6" => FindHostDrive<VirtualBox.Interop.V7_0_6.IHost, VirtualBox.Interop.V7_0_6.IMedium>(name,
+                (VirtualBox.Interop.V7_0_6.IHost host, IntPtr value, out IntPtr result) => host.FindHostDVDDrive(value, out result), "IHost.FindHostDVDDrive (7.0)"),
+            "VirtualBox.Interop.V7_1_8" => FindHostDrive<VirtualBox.Interop.V7_1_8.IHost, VirtualBox.Interop.V7_1_8.IMedium>(name,
+                (VirtualBox.Interop.V7_1_8.IHost host, IntPtr value, out IntPtr result) => host.FindHostDVDDrive(value, out result), "IHost.FindHostDVDDrive (7.1)"),
+            "VirtualBox.Interop.V7_2_24" => FindHostDrive<VirtualBox.Interop.V7_2_24.IHost, VirtualBox.Interop.V7_2_24.IMedium>(name,
+                (VirtualBox.Interop.V7_2_24.IHost host, IntPtr value, out IntPtr result) => host.FindHostDVDDrive(value, out result), "IHost.FindHostDVDDrive (7.2)"),
+            _ => throw new NotSupportedException($"No host DVD finder is registered for '{_profile.InteropNamespace}'.")
+        };
+    }
+
+    /// <summary>Finds a host floppy drive by its VirtualBox-reported name.</summary>
+    /// <param name="name">The host floppy drive name, as returned by the host drive snapshot.</param>
+    /// <returns>A release-matched medium handle that releases its COM reference on disposal without closing the host drive.</returns>
+    public VirtualBoxMedium FindHostFloppyDrive(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("A host floppy drive name is required.", nameof(name));
+        return _profile.InteropNamespace switch
+        {
+            "VirtualBox.Interop.V6_1_4" => FindHostDrive<VirtualBox.Interop.V6_1_4.IHost, VirtualBox.Interop.V6_1_4.IMedium>(name,
+                (VirtualBox.Interop.V6_1_4.IHost host, IntPtr value, out IntPtr result) => host.FindHostFloppyDrive(value, out result), "IHost.FindHostFloppyDrive (6.1)"),
+            "VirtualBox.Interop.V7_0_6" => FindHostDrive<VirtualBox.Interop.V7_0_6.IHost, VirtualBox.Interop.V7_0_6.IMedium>(name,
+                (VirtualBox.Interop.V7_0_6.IHost host, IntPtr value, out IntPtr result) => host.FindHostFloppyDrive(value, out result), "IHost.FindHostFloppyDrive (7.0)"),
+            "VirtualBox.Interop.V7_1_8" => FindHostDrive<VirtualBox.Interop.V7_1_8.IHost, VirtualBox.Interop.V7_1_8.IMedium>(name,
+                (VirtualBox.Interop.V7_1_8.IHost host, IntPtr value, out IntPtr result) => host.FindHostFloppyDrive(value, out result), "IHost.FindHostFloppyDrive (7.1)"),
+            "VirtualBox.Interop.V7_2_24" => FindHostDrive<VirtualBox.Interop.V7_2_24.IHost, VirtualBox.Interop.V7_2_24.IMedium>(name,
+                (VirtualBox.Interop.V7_2_24.IHost host, IntPtr value, out IntPtr result) => host.FindHostFloppyDrive(value, out result), "IHost.FindHostFloppyDrive (7.2)"),
+            _ => throw new NotSupportedException($"No host floppy finder is registered for '{_profile.InteropNamespace}'.")
+        };
+    }
+
+    private delegate int HostMediumFinder<THost>(THost host, IntPtr name, out IntPtr result);
+
+    private VirtualBoxMedium FindHostDrive<THost, TMedium>(string name, HostMediumFinder<THost> finder, string operation)
+        where THost : class
+        where TMedium : class
+    {
+        using var host = GetHostInterface<THost>();
+        using var nameHandle = BStrHandle.Allocate(name);
+        var result = finder(host.Value, nameHandle.DangerousGetHandle(), out var pointer);
+        return CreateHostDriveMedium<TMedium>(result, pointer, operation);
+    }
+
+    private static VirtualBoxMedium CreateHostDriveMedium<TMedium>(int result, IntPtr pointer, string operation)
+        where TMedium : class
+    {
+        if (result < 0)
+        {
+            if (pointer != IntPtr.Zero)
+                Marshal.Release(pointer);
+            HResult.ThrowIfFailed(result, operation);
+        }
+        if (pointer == IntPtr.Zero)
+            throw new InvalidOperationException(operation + " succeeded without returning an IMedium interface.");
+
+        var medium = ComObjectMarshaller.FromIUnknown<TMedium>(pointer);
+        try
+        {
+            return new VirtualBoxMedium(medium, typeof(TMedium).Namespace ?? throw new InvalidOperationException("The medium interface has no release namespace."), closeOnDispose: false);
+        }
+        catch
+        {
+            ComObjectMarshaller.Release(medium);
+            throw;
+        }
+    }
+
     /// <summary>Gets a backend-specific property value for a host audio device.</summary>
     /// <param name="deviceId">The UUID of the host audio device.</param>
     /// <param name="key">The backend-specific property key.</param>

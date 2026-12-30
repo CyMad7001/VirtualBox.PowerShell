@@ -64,6 +64,18 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         Assert.NotNull(hostInfo.SearchStrings);
         Assert.NotNull(hostInfo.DVDDrives);
         Assert.NotNull(hostInfo.FloppyDrives);
+        if (hostInfo.DVDDrives!.Count > 0)
+        {
+            var expectedDvd = hostInfo.DVDDrives[0];
+            using var foundDvd = connection.FindHostDVDDrive(expectedDvd.Name);
+            Assert.Equal(expectedDvd.Id, foundDvd.Id);
+        }
+        if (hostInfo.FloppyDrives!.Count > 0)
+        {
+            var expectedFloppy = hostInfo.FloppyDrives[0];
+            using var foundFloppy = connection.FindHostFloppyDrive(expectedFloppy.Name);
+            Assert.Equal(expectedFloppy.Id, foundFloppy.Id);
+        }
         if (apiVersion!.StartsWith("6.1", StringComparison.Ordinal))
         {
             Assert.Null(hostInfo.HostDrives);

@@ -80,3 +80,23 @@ Get-VBoxHostAudioDeviceProperty -DeviceId $device.Id -Key 'backend-specific-key'
 ```
 
 The property key must be supported by the active host audio backend. The SDK passes it through unchanged and preserves the COM HRESULT if the backend rejects it.
+
+## Host DVD and floppy drive lookup
+
+`VirtualBoxConnection.FindHostDVDDrive(name)` and `FindHostFloppyDrive(name)` map directly to `IHost.FindHostDVDDrive` and `IHost.FindHostFloppyDrive` in VirtualBox 6.1.4, 7.0.6, 7.1.8 and 7.2.24. The input is the VirtualBox-reported host drive name (available from `GetHostInfo().DVDDrives` or `.FloppyDrives`). A successful COM interface is wrapped in a release-matched `VirtualBoxMedium` with host-owned lifetime semantics: disposing the wrapper releases the interface reference but deliberately does not call `IMedium.Close()` on the host device. COM HRESULTs are preserved, and blank names are rejected before COM access.
+
+PowerShell exposes the same lookup as read-only commands:
+
+```powershell
+$hostInfo = Get-VBoxHostInfo
+if ($hostInfo.DVDDrives.Count -gt 0) {
+    $dvd = Find-VBoxHostDVDDrive -Name $hostInfo.DVDDrives[0].Name
+    try { $dvd.Id; $dvd.Location } finally { $dvd.Dispose() }
+}
+if ($hostInfo.FloppyDrives.Count -gt 0) {
+    $floppy = Find-VBoxHostFloppyDrive -Name $hostInfo.FloppyDrives[0].Name
+    try { $floppy.Id; $floppy.Location } finally { $floppy.Dispose() }
+}
+```
+
+A host may report no DVD or floppy drives. Check the corresponding snapshot collection before attempting a lookup.

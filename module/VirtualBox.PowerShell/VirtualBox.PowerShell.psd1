@@ -123,6 +123,8 @@
         'Get-VBoxHost',
         'Get-VBoxSystemProperties',
         'Get-VBoxHostInfo',
+        'Find-VBoxHostDVDDrive',
+        'Find-VBoxHostFloppyDrive',
         'Get-VBoxHostAudioDeviceProperty',
         'Get-VBoxHostProcessorSpeed',
         'Get-VBoxHostProcessorDescription',
