@@ -1308,7 +1308,10 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V6_1_4.ISystemProperties value, out IntPtr result) => value.AutostartDatabasePath(out result),
                 (VirtualBox.Interop.V6_1_4.ISystemProperties value, out IntPtr result) => value.DefaultAdditionsISO(out result),
                 (VirtualBox.Interop.V6_1_4.ISystemProperties value, out IntPtr result) => value.DefaultFrontend(out result),
-                (VirtualBox.Interop.V6_1_4.ISystemProperties value, out IntPtr result) => value.ProxyURL(out result)),
+                (VirtualBox.Interop.V6_1_4.ISystemProperties value, out IntPtr result) => value.ProxyURL(out result),
+                 (VirtualBox.Interop.V6_1_4.ISystemProperties value, out VirtualBox.Interop.V6_1_4.AudioDriverType result) => value.DefaultAudioDriver(out result),
+                 (VirtualBox.Interop.V6_1_4.ISystemProperties value, out VirtualBox.Interop.V6_1_4.ProxyMode result) => value.ProxyMode(out result),
+                 defaultCryptoExtPack: null, languageId: null),,
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IHost>(pointer)),
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.ISystemProperties>(pointer)),
             CreateMachineV61,
@@ -1454,7 +1457,11 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_0_6.ISystemProperties value, out IntPtr result) => value.AutostartDatabasePath(out result),
                 (VirtualBox.Interop.V7_0_6.ISystemProperties value, out IntPtr result) => value.DefaultAdditionsISO(out result),
                 (VirtualBox.Interop.V7_0_6.ISystemProperties value, out IntPtr result) => value.DefaultFrontend(out result),
-                (VirtualBox.Interop.V7_0_6.ISystemProperties value, out IntPtr result) => value.ProxyURL(out result)),
+                (VirtualBox.Interop.V7_0_6.ISystemProperties value, out IntPtr result) => value.ProxyURL(out result),
+                 (VirtualBox.Interop.V7_0_6.ISystemProperties value, out VirtualBox.Interop.V7_0_6.AudioDriverType result) => value.DefaultAudioDriver(out result),
+                 (VirtualBox.Interop.V7_0_6.ISystemProperties value, out VirtualBox.Interop.V7_0_6.ProxyMode result) => value.ProxyMode(out result),
+                 (VirtualBox.Interop.V7_0_6.ISystemProperties value, out IntPtr result) => value.DefaultCryptoExtPack(out result),
+                 (VirtualBox.Interop.V7_0_6.ISystemProperties value, out IntPtr result) => value.LanguageId(out result)),,
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IHost>(pointer)),
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.ISystemProperties>(pointer)),
             CreateMachineV70,
@@ -1600,7 +1607,11 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_1_8.ISystemProperties value, out IntPtr result) => value.AutostartDatabasePath(out result),
                 (VirtualBox.Interop.V7_1_8.ISystemProperties value, out IntPtr result) => value.DefaultAdditionsISO(out result),
                 (VirtualBox.Interop.V7_1_8.ISystemProperties value, out IntPtr result) => value.DefaultFrontend(out result),
-                (VirtualBox.Interop.V7_1_8.ISystemProperties value, out IntPtr result) => value.ProxyURL(out result)),
+                (VirtualBox.Interop.V7_1_8.ISystemProperties value, out IntPtr result) => value.ProxyURL(out result),
+                 (VirtualBox.Interop.V7_1_8.ISystemProperties value, out VirtualBox.Interop.V7_1_8.AudioDriverType result) => value.DefaultAudioDriver(out result),
+                 (VirtualBox.Interop.V7_1_8.ISystemProperties value, out VirtualBox.Interop.V7_1_8.ProxyMode result) => value.ProxyMode(out result),
+                 (VirtualBox.Interop.V7_1_8.ISystemProperties value, out IntPtr result) => value.DefaultCryptoExtPack(out result),
+                 (VirtualBox.Interop.V7_1_8.ISystemProperties value, out IntPtr result) => value.LanguageId(out result)),,
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IHost>(pointer)),
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.ISystemProperties>(pointer)),
             CreateMachineV71,
@@ -1746,7 +1757,11 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 (VirtualBox.Interop.V7_2_24.ISystemProperties value, out IntPtr result) => value.AutostartDatabasePath(out result),
                 (VirtualBox.Interop.V7_2_24.ISystemProperties value, out IntPtr result) => value.DefaultAdditionsISO(out result),
                 (VirtualBox.Interop.V7_2_24.ISystemProperties value, out IntPtr result) => value.DefaultFrontend(out result),
-                (VirtualBox.Interop.V7_2_24.ISystemProperties value, out IntPtr result) => value.ProxyURL(out result)),
+                (VirtualBox.Interop.V7_2_24.ISystemProperties value, out IntPtr result) => value.ProxyURL(out result),
+                 (VirtualBox.Interop.V7_2_24.ISystemProperties value, out VirtualBox.Interop.V7_2_24.AudioDriverType result) => value.DefaultAudioDriver(out result),
+                 (VirtualBox.Interop.V7_2_24.ISystemProperties value, out VirtualBox.Interop.V7_2_24.ProxyMode result) => value.ProxyMode(out result),
+                 (VirtualBox.Interop.V7_2_24.ISystemProperties value, out IntPtr result) => value.DefaultCryptoExtPack(out result),
+                 (VirtualBox.Interop.V7_2_24.ISystemProperties value, out IntPtr result) => value.LanguageId(out result)),,
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IHost>(pointer)),
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.ISystemProperties>(pointer)),
             CreateMachineV72,
@@ -4292,7 +4307,7 @@ internal static class VirtualBoxRuntimeAdapterFactory
         return ComSafeArrayMarshaller.ReadBstrArray(array);
     }
 
-    private static VirtualBoxSystemProperties ReadSystemProperties<TProperties>(
+    private static VirtualBoxSystemProperties ReadSystemProperties<TProperties, TAudioDriver, TProxyMode>(
         InterfaceGetter getter,
         Func<IntPtr, TProperties> create,
         UIntGetter<TProperties> minGuestRam,
@@ -4317,7 +4332,11 @@ internal static class VirtualBoxRuntimeAdapterFactory
         BstrGetter<TProperties> autostartDatabasePath,
         BstrGetter<TProperties> defaultAdditionsIso,
         BstrGetter<TProperties> defaultFrontend,
-        BstrGetter<TProperties> proxyUrl) where TProperties : class
+        BstrGetter<TProperties> proxyUrl,
+        EnumGetter<TProperties, TAudioDriver> defaultAudioDriver,
+        EnumGetter<TProperties, TProxyMode> proxyMode,
+        BstrGetter<TProperties>? defaultCryptoExtPack,
+        BstrGetter<TProperties>? languageId) where TProperties : class
     {
         HResult.ThrowIfFailed(getter(out var pointer), "IVirtualBox.SystemProperties");
         var properties = create(pointer);
@@ -4346,7 +4365,11 @@ internal static class VirtualBoxRuntimeAdapterFactory
                 ReadBstr(properties, autostartDatabasePath, "ISystemProperties.AutostartDatabasePath"),
                 ReadBstr(properties, defaultAdditionsIso, "ISystemProperties.DefaultAdditionsISO"),
                 ReadBstr(properties, defaultFrontend, "ISystemProperties.DefaultFrontend"),
-                ReadBstr(properties, proxyUrl, "ISystemProperties.ProxyURL"));
+                ReadBstr(properties, proxyUrl, "ISystemProperties.ProxyURL"),
+                ReadEnum(properties, defaultAudioDriver, "ISystemProperties.DefaultAudioDriver").ToString()!,
+                ReadEnum(properties, proxyMode, "ISystemProperties.ProxyMode").ToString()!,
+                defaultCryptoExtPack is null ? null : ReadBstr(properties, defaultCryptoExtPack, "ISystemProperties.DefaultCryptoExtPack"),
+                languageId is null ? null : ReadBstr(properties, languageId, "ISystemProperties.LanguageId"));
         }
         finally { ComObjectMarshaller.Release(properties); }
     }

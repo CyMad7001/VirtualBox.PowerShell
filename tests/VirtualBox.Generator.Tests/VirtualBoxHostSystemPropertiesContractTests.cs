@@ -85,6 +85,18 @@ public sealed class VirtualBoxHostSystemPropertiesContractTests
         AssertOutParameter(properties, "MaxGuestMonitors", typeof(uint));
         AssertOutParameter(properties, "DefaultMachineFolder", typeof(IntPtr));
         AssertOutParameter(properties, "DefaultHardDiskFormat", typeof(IntPtr));
+        AssertOutParameter(properties, "DefaultAudioDriver", properties.Assembly.GetType(properties.Namespace + ".AudioDriverType", throwOnError: true)!);
+        AssertOutParameter(properties, "ProxyMode", properties.Assembly.GetType(properties.Namespace + ".ProxyMode", throwOnError: true)!);
+        if (release == "6.1.4")
+        {
+            Assert.Null(properties.GetMethod("DefaultCryptoExtPack"));
+            Assert.Null(properties.GetMethod("LanguageId"));
+        }
+        else
+        {
+            AssertOutParameter(properties, "DefaultCryptoExtPack", typeof(IntPtr));
+            AssertOutParameter(properties, "LanguageId", typeof(IntPtr));
+        }
     }
 
     [Fact]
@@ -94,6 +106,16 @@ public sealed class VirtualBoxHostSystemPropertiesContractTests
         Assert.Equal(typeof(uint?), typeof(VirtualBox.Runtime.VirtualBoxSystemProperties).GetProperty("FreeDiskSpacePercentWarning")!.PropertyType);
         Assert.Equal(typeof(long?), typeof(VirtualBox.Runtime.VirtualBoxSystemProperties).GetProperty("FreeDiskSpaceError")!.PropertyType);
         Assert.Equal(typeof(uint?), typeof(VirtualBox.Runtime.VirtualBoxSystemProperties).GetProperty("FreeDiskSpacePercentError")!.PropertyType);
+    }
+
+    [Fact]
+    public void SystemPropertiesSnapshotPreservesAudioProxyAndOptionalReleaseDefaults()
+    {
+        var type = typeof(VirtualBoxSystemProperties);
+        Assert.Equal(typeof(string), type.GetProperty("DefaultAudioDriver")!.PropertyType);
+        Assert.Equal(typeof(string), type.GetProperty("ProxyMode")!.PropertyType);
+        Assert.Equal(typeof(string), type.GetProperty("DefaultCryptoExtPack")!.PropertyType);
+        Assert.Equal(typeof(string), type.GetProperty("LanguageId")!.PropertyType);
     }
 
     [Fact]

@@ -121,3 +121,8 @@ Find-VBoxHostNetworkInterfacesOfType -InterfaceType HostOnly
 Find-VBoxHostUsbDeviceById -Id $deviceId
 Find-VBoxHostUsbDeviceByAddress -Address $deviceAddress
 ```
+
+
+## Additional defaults and proxy settings
+
+The system-properties snapshot also exposes `DefaultAudioDriver` and `ProxyMode` for all supported release families. These enum values are represented by their release-specific raw enum names rather than being coerced into one cross-version numeric enum: VirtualBox 6.1 and 7.x use different `AudioDriverType` numeric assignments. `DefaultCryptoExtPack` and `LanguageId` are available from VirtualBox 7.0 onward and are `null` on 6.1.4, where the corresponding COM attributes do not exist.

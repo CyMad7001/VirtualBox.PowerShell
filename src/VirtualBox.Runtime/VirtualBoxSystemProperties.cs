@@ -8,7 +8,8 @@ public sealed class VirtualBoxSystemProperties
         uint? freeDiskSpacePercentError, uint logHistoryCount, uint minGuestCpuCount, uint maxGuestCpuCount,
         uint maxGuestMonitors, string defaultMachineFolder, string defaultHardDiskFormat, string loggingLevel,
         string vrdeAuthLibrary, string webServiceAuthLibrary, string defaultVrdeExtPack,
-        string autostartDatabasePath, string defaultAdditionsIso, string defaultFrontend, string proxyUrl)
+        string autostartDatabasePath, string defaultAdditionsIso, string defaultFrontend, string proxyUrl,
+        string defaultAudioDriver, string proxyMode, string? defaultCryptoExtPack, string? languageId)
     {
         MinGuestRAM = minGuestRam;
         MaxGuestRAM = maxGuestRam;
@@ -33,6 +34,10 @@ public sealed class VirtualBoxSystemProperties
         DefaultAdditionsISO = defaultAdditionsIso;
         DefaultFrontend = defaultFrontend;
         ProxyURL = proxyUrl;
+        DefaultAudioDriver = defaultAudioDriver;
+        ProxyMode = proxyMode;
+        DefaultCryptoExtPack = defaultCryptoExtPack;
+        LanguageId = languageId;
     }
 
     /// <summary>Minimum guest memory in megabytes.</summary>
@@ -67,4 +72,12 @@ public sealed class VirtualBoxSystemProperties
     public string DefaultAdditionsISO { get; }
     public string DefaultFrontend { get; }
     public string ProxyURL { get; }
+    /// <summary>Default audio backend selected by the VirtualBox installation. The raw release enum name is preserved.</summary>
+    public string DefaultAudioDriver { get; }
+    /// <summary>Current proxy mode (System, NoProxy or Manual).</summary>
+    public string ProxyMode { get; }
+    /// <summary>Default cryptographic extension pack, or null when the release does not expose this property.</summary>
+    public string? DefaultCryptoExtPack { get; }
+    /// <summary>Default language identifier, or null when the release does not expose this property.</summary>
+    public string? LanguageId { get; }
 }
