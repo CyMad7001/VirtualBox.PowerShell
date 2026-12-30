@@ -440,6 +440,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 (source,listener,eventPointer)=>source.EventProcessed(listener,eventPointer),
                 (source,listener)=>source.UnregisterListener(listener),
                 eventObject=>{var hr=eventObject.Type(out var type);return(hr,(int)type);},
+                 ReadGuestSessionEventPayloadV6_1_4,
                 eventTypes),
             getFileHandles: session=>ReadGuestFileHandles<VirtualBox.Interop.V6_1_4.IGuestSession,VirtualBox.Interop.V6_1_4.IFile>(session,
                 s=>{var hr=s.Files(out var value);return(hr,value);},
@@ -784,6 +785,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 (source,listener,eventPointer)=>source.EventProcessed(listener,eventPointer),
                 (source,listener)=>source.UnregisterListener(listener),
                 eventObject=>{var hr=eventObject.Type(out var type);return(hr,(int)type);},
+                 ReadGuestSessionEventPayloadV7_0_6,
                 eventTypes),
             getFileHandles: session=>ReadGuestFileHandles<VirtualBox.Interop.V7_0_6.IGuestSession,VirtualBox.Interop.V7_0_6.IFile>(session,
                 s=>{var hr=s.Files(out var value);return(hr,value);},
@@ -1140,6 +1142,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 (source,listener,eventPointer)=>source.EventProcessed(listener,eventPointer),
                 (source,listener)=>source.UnregisterListener(listener),
                 eventObject=>{var hr=eventObject.Type(out var type);return(hr,(int)type);},
+                 ReadGuestSessionEventPayloadV7_1_8,
                 eventTypes),
             getFileHandles: session=>ReadGuestFileHandles<VirtualBox.Interop.V7_1_8.IGuestSession,VirtualBox.Interop.V7_1_8.IFile>(session,
                 s=>{var hr=s.Files(out var value);return(hr,value);},
@@ -1496,6 +1499,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 (source,listener,eventPointer)=>source.EventProcessed(listener,eventPointer),
                 (source,listener)=>source.UnregisterListener(listener),
                 eventObject=>{var hr=eventObject.Type(out var type);return(hr,(int)type);},
+                 ReadGuestSessionEventPayloadV7_2_24,
                 eventTypes),
             getFileHandles: session=>ReadGuestFileHandles<VirtualBox.Interop.V7_2_24.IGuestSession,VirtualBox.Interop.V7_2_24.IFile>(session,
                 s=>{var hr=s.Files(out var value);return(hr,value);},
@@ -1753,6 +1757,76 @@ public sealed class VirtualBoxMachineSession : IDisposable
         HResult.ThrowIfFailed(close(file.Value),"IGuestFile.Close");
     }
 
+    private static VirtualBoxGuestSessionEvent ReadGuestSessionEventPayload<TEvent,TBaseEvent,TRegisteredEvent,TStateChangedEvent,TSession>(
+        ComObjectLease<TEvent> eventLease,int eventType,
+        Func<ComObjectLease<TEvent>,ComObjectLease<TBaseEvent>> queryBaseEvent,
+        Func<TBaseEvent,(int Result,IntPtr Value)> getSession,
+        Func<TSession,(int Result,uint Value)> getSessionId,
+        Func<ComObjectLease<TEvent>,ComObjectLease<TRegisteredEvent>> queryRegisteredEvent,
+        Func<TRegisteredEvent,(int Result,int Value)> getRegistered,
+        Func<ComObjectLease<TEvent>,ComObjectLease<TStateChangedEvent>> queryStateChangedEvent,
+        Func<TStateChangedEvent,(int Result,uint Value)> getStateSessionId,
+        Func<TStateChangedEvent,(int Result,int Value)> getStatus,
+        Func<TStateChangedEvent,(int Result,IntPtr Value)> getError,
+        Func<(int Result,IntPtr Value),VirtualBoxErrorInfo?> readErrorInfo)
+        where TEvent:class where TBaseEvent:class where TRegisteredEvent:class
+        where TStateChangedEvent:class where TSession:class
+    {
+        var type=(VirtualBoxGuestSessionEventType)eventType;
+        switch(type)
+        {
+            case VirtualBoxGuestSessionEventType.OnGuestSessionRegistered:
+                using(var registeredEvent=queryRegisteredEvent(eventLease))
+                using(var baseEvent=queryBaseEvent(eventLease))
+                {
+                    var sessionResult=getSession(baseEvent.Value);
+                    using var session=AdoptGuestInterface<TSession>(sessionResult.Result,sessionResult.Value,"IGuestSessionEvent.Session");
+                    var sessionId=ReadGuestValue(()=>getSessionId(session.Value),"IGuestSession.Id");
+                    var registered=ReadGuestValue(()=>getRegistered(registeredEvent.Value),"IGuestSessionRegisteredEvent.Registered");
+                    return new VirtualBoxGuestSessionEvent(type,sessionId:sessionId,registered:registered!=0);
+                }
+            case VirtualBoxGuestSessionEventType.OnGuestSessionStateChanged:
+                using(var stateEvent=queryStateChangedEvent(eventLease))
+                {
+                    var sessionId=ReadGuestValue(()=>getStateSessionId(stateEvent.Value),"IGuestSessionStateChangedEvent.Id");
+                    var status=ReadGuestValue(()=>getStatus(stateEvent.Value),"IGuestSessionStateChangedEvent.Status");
+                    var errorResult=getError(stateEvent.Value);
+                    var error=readErrorInfo(errorResult);
+                    return new VirtualBoxGuestSessionEvent(type,sessionId:sessionId,status:status,error:error);
+                }
+            default:
+                return new VirtualBoxGuestSessionEvent(type);
+        }
+    }
+
+    private static VirtualBoxGuestSessionEvent ReadGuestSessionEventPayloadV6_1_4(ComObjectLease<VirtualBox.Interop.V6_1_4.IEvent> eventLease,int eventType) =>
+        ReadGuestSessionEventPayload<VirtualBox.Interop.V6_1_4.IEvent,VirtualBox.Interop.V6_1_4.IGuestSessionEvent,VirtualBox.Interop.V6_1_4.IGuestSessionRegisteredEvent,VirtualBox.Interop.V6_1_4.IGuestSessionStateChangedEvent,VirtualBox.Interop.V6_1_4.IGuestSession>(
+            eventLease,eventType,
+            lease=>lease.QueryInterface<VirtualBox.Interop.V6_1_4.IGuestSessionEvent>(),e=>{var hr=e.Session(out var v);return(hr,v);},s=>{var hr=s.Id(out var v);return(hr,v);},
+            lease=>lease.QueryInterface<VirtualBox.Interop.V6_1_4.IGuestSessionRegisteredEvent>(),e=>{var hr=e.Registered(out var v);return(hr,v);},
+            lease=>lease.QueryInterface<VirtualBox.Interop.V6_1_4.IGuestSessionStateChangedEvent>(),e=>{var hr=e.Id(out var v);return(hr,v);},e=>{var hr=e.Status(out var v);return(hr,(int)v);},e=>{var hr=e.Error(out var v);return(hr,v);},ReadGuestErrorInfoV6_1_4);
+
+    private static VirtualBoxGuestSessionEvent ReadGuestSessionEventPayloadV7_0_6(ComObjectLease<VirtualBox.Interop.V7_0_6.IEvent> eventLease,int eventType) =>
+        ReadGuestSessionEventPayload<VirtualBox.Interop.V7_0_6.IEvent,VirtualBox.Interop.V7_0_6.IGuestSessionEvent,VirtualBox.Interop.V7_0_6.IGuestSessionRegisteredEvent,VirtualBox.Interop.V7_0_6.IGuestSessionStateChangedEvent,VirtualBox.Interop.V7_0_6.IGuestSession>(
+            eventLease,eventType,
+            lease=>lease.QueryInterface<VirtualBox.Interop.V7_0_6.IGuestSessionEvent>(),e=>{var hr=e.Session(out var v);return(hr,v);},s=>{var hr=s.Id(out var v);return(hr,v);},
+            lease=>lease.QueryInterface<VirtualBox.Interop.V7_0_6.IGuestSessionRegisteredEvent>(),e=>{var hr=e.Registered(out var v);return(hr,v);},
+            lease=>lease.QueryInterface<VirtualBox.Interop.V7_0_6.IGuestSessionStateChangedEvent>(),e=>{var hr=e.Id(out var v);return(hr,v);},e=>{var hr=e.Status(out var v);return(hr,(int)v);},e=>{var hr=e.Error(out var v);return(hr,v);},ReadGuestErrorInfoV7_0_6);
+
+    private static VirtualBoxGuestSessionEvent ReadGuestSessionEventPayloadV7_1_8(ComObjectLease<VirtualBox.Interop.V7_1_8.IEvent> eventLease,int eventType) =>
+        ReadGuestSessionEventPayload<VirtualBox.Interop.V7_1_8.IEvent,VirtualBox.Interop.V7_1_8.IGuestSessionEvent,VirtualBox.Interop.V7_1_8.IGuestSessionRegisteredEvent,VirtualBox.Interop.V7_1_8.IGuestSessionStateChangedEvent,VirtualBox.Interop.V7_1_8.IGuestSession>(
+            eventLease,eventType,
+            lease=>lease.QueryInterface<VirtualBox.Interop.V7_1_8.IGuestSessionEvent>(),e=>{var hr=e.Session(out var v);return(hr,v);},s=>{var hr=s.Id(out var v);return(hr,v);},
+            lease=>lease.QueryInterface<VirtualBox.Interop.V7_1_8.IGuestSessionRegisteredEvent>(),e=>{var hr=e.Registered(out var v);return(hr,v);},
+            lease=>lease.QueryInterface<VirtualBox.Interop.V7_1_8.IGuestSessionStateChangedEvent>(),e=>{var hr=e.Id(out var v);return(hr,v);},e=>{var hr=e.Status(out var v);return(hr,(int)v);},e=>{var hr=e.Error(out var v);return(hr,v);},ReadGuestErrorInfoV7_1_8);
+
+    private static VirtualBoxGuestSessionEvent ReadGuestSessionEventPayloadV7_2_24(ComObjectLease<VirtualBox.Interop.V7_2_24.IEvent> eventLease,int eventType) =>
+        ReadGuestSessionEventPayload<VirtualBox.Interop.V7_2_24.IEvent,VirtualBox.Interop.V7_2_24.IGuestSessionEvent,VirtualBox.Interop.V7_2_24.IGuestSessionRegisteredEvent,VirtualBox.Interop.V7_2_24.IGuestSessionStateChangedEvent,VirtualBox.Interop.V7_2_24.IGuestSession>(
+            eventLease,eventType,
+            lease=>lease.QueryInterface<VirtualBox.Interop.V7_2_24.IGuestSessionEvent>(),e=>{var hr=e.Session(out var v);return(hr,v);},s=>{var hr=s.Id(out var v);return(hr,v);},
+            lease=>lease.QueryInterface<VirtualBox.Interop.V7_2_24.IGuestSessionRegisteredEvent>(),e=>{var hr=e.Registered(out var v);return(hr,v);},
+            lease=>lease.QueryInterface<VirtualBox.Interop.V7_2_24.IGuestSessionStateChangedEvent>(),e=>{var hr=e.Id(out var v);return(hr,v);},e=>{var hr=e.Status(out var v);return(hr,(int)v);},e=>{var hr=e.Error(out var v);return(hr,v);},ReadGuestErrorInfoV7_2_24);
+
     private static VirtualBoxGuestSessionEventSubscription CreateGuestSessionEventSubscription<TSession,TEventSource,TListener,TEvent>(
         TSession session,Func<TSession,(int Result,IntPtr Pointer)> getEventSource,
         Func<TEventSource,(int Result,IntPtr Pointer)> createListener,
@@ -1761,6 +1835,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
         Func<TEventSource,IntPtr,IntPtr,int> eventProcessed,
         Func<TEventSource,IntPtr,int> unregisterListener,
         Func<TEvent,(int Result,int Type)> getEventType,
+        Func<ComObjectLease<TEvent>,int,VirtualBoxGuestSessionEvent> getEventPayload,
         IReadOnlyCollection<VirtualBoxGuestSessionEventType> eventTypes)
         where TSession:class where TEventSource:class where TListener:class where TEvent:class
     {
@@ -1794,12 +1869,13 @@ public sealed class VirtualBoxMachineSession : IDisposable
                 using(eventLease)
                 using(var eventPointer=ComInterfacePointerHandle.Adopt(Marshal.GetComInterfaceForObject(eventLease.Value,typeof(TEvent))))
                 {
-                    Exception? failure=null; int eventType=0;
+                    Exception? failure=null; int eventType=0; VirtualBoxGuestSessionEvent? guestEvent=null;
                     try
                     {
                         var typeResult=getEventType(eventLease.Value);
                         HResult.ThrowIfFailed(typeResult.Result,"IEvent.Type");
                         eventType=typeResult.Type;
+                        guestEvent=getEventPayload(eventLease,eventType);
                     }
                     catch(Exception ex) { failure=ex; }
                     try
@@ -1808,7 +1884,7 @@ public sealed class VirtualBoxMachineSession : IDisposable
                     }
                     catch(Exception ex) { failure ??= ex; }
                     if(failure is not null) throw failure;
-                    return new VirtualBoxGuestSessionEvent((VirtualBoxGuestSessionEventType)eventType);
+                    return guestEvent ?? throw new InvalidOperationException("The guest-session event payload reader returned null.");
                 }
             },()=>HResult.ThrowIfFailed(unregisterListener(source.Value,ownedPointer.DangerousGetHandle()),"IEventSource.UnregisterListener"));
         }

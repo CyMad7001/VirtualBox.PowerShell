@@ -491,10 +491,7 @@ public sealed class VirtualBoxGuestSession : IDisposable
             if (eventTypes is null)
             {
                 selected.Add(VirtualBoxGuestSessionEventType.OnGuestSessionStateChanged);
-                selected.Add(VirtualBoxGuestSessionEventType.OnGuestProcessRegistered);
-                selected.Add(VirtualBoxGuestSessionEventType.OnGuestProcessStateChanged);
-                selected.Add(VirtualBoxGuestSessionEventType.OnGuestProcessInputNotify);
-                selected.Add(VirtualBoxGuestSessionEventType.OnGuestProcessOutput);
+                selected.Add(VirtualBoxGuestSessionEventType.OnGuestSessionRegistered);
             }
             else
             {

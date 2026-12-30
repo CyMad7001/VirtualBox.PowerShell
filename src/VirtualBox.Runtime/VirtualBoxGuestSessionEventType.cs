@@ -4,8 +4,5 @@ namespace VirtualBox.Runtime;
 public enum VirtualBoxGuestSessionEventType
 {
     OnGuestSessionStateChanged = 80,
-    OnGuestProcessRegistered = 82,
-    OnGuestProcessStateChanged = 83,
-    OnGuestProcessInputNotify = 84,
-    OnGuestProcessOutput = 85
+    OnGuestSessionRegistered = 81
 }
