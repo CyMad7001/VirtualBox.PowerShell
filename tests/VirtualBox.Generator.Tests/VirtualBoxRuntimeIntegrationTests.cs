@@ -76,6 +76,33 @@ public sealed class VirtualBoxRuntimeIntegrationTests
             using var foundFloppy = connection.FindHostFloppyDrive(expectedFloppy.Name);
             Assert.Equal(expectedFloppy.Id, foundFloppy.Id);
         }
+        var networkInterfaces = connection.GetHostNetworkInterfaces();
+        foreach (var expectedInterface in networkInterfaces)
+        {
+            var foundByName = connection.FindHostNetworkInterfaceByName(expectedInterface.Name);
+            Assert.NotNull(foundByName);
+            Assert.Equal(expectedInterface.Id, foundByName!.Id);
+            var foundById = connection.FindHostNetworkInterfaceById(expectedInterface.Id);
+            Assert.NotNull(foundById);
+            Assert.Equal(expectedInterface.Id, foundById!.Id);
+        }
+        foreach (var interfaceType in new[] { VirtualBoxHostNetworkInterfaceType.Bridged, VirtualBoxHostNetworkInterfaceType.HostOnly })
+        {
+            var typedInterfaces = connection.FindHostNetworkInterfacesOfType(interfaceType);
+            Assert.All(typedInterfaces, item => Assert.Equal(interfaceType, item.InterfaceType));
+        }
+        foreach (var expectedUsbDevice in connection.GetHostUsbDevices())
+        {
+            var foundById = connection.FindHostUsbDeviceById(expectedUsbDevice.Id);
+            Assert.NotNull(foundById);
+            Assert.Equal(expectedUsbDevice.Id, foundById!.Id);
+            if (!string.IsNullOrWhiteSpace(expectedUsbDevice.Address))
+            {
+                var foundByAddress = connection.FindHostUsbDeviceByAddress(expectedUsbDevice.Address);
+                Assert.NotNull(foundByAddress);
+                Assert.Equal(expectedUsbDevice.Id, foundByAddress!.Id);
+            }
+        }
         if (apiVersion!.StartsWith("6.1", StringComparison.Ordinal))
         {
             Assert.Null(hostInfo.HostDrives);

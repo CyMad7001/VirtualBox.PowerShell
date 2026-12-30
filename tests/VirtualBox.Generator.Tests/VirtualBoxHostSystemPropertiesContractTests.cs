@@ -325,6 +325,70 @@ public sealed class VirtualBoxHostSystemPropertiesContractTests
     }
 
     [Fact]
+    public void HostNetworkInterfaceFindersMatchAllSupportedReleaseComAbis()
+    {
+        var releases = new[]
+        {
+            typeof(VirtualBox.Interop.V6_1_4.IHost),
+            typeof(VirtualBox.Interop.V7_0_6.IHost),
+            typeof(VirtualBox.Interop.V7_1_8.IHost),
+            typeof(VirtualBox.Interop.V7_2_24.IHost)
+        };
+
+        foreach (var release in releases)
+        {
+            foreach (var name in new[] { "FindHostNetworkInterfaceByName", "FindHostNetworkInterfaceById" })
+            {
+                var method = release.GetMethod(name);
+                Assert.NotNull(method);
+                var parameters = method!.GetParameters();
+                Assert.Equal(2, parameters.Length);
+                Assert.Equal(typeof(IntPtr), parameters[0].ParameterType);
+                Assert.True((parameters[0].Attributes & ParameterAttributes.In) != 0);
+                Assert.Equal(typeof(IntPtr).MakeByRefType(), parameters[1].ParameterType);
+                Assert.True(parameters[1].IsOut);
+            }
+
+            var typedMethod = release.GetMethod("FindHostNetworkInterfacesOfType");
+            Assert.NotNull(typedMethod);
+            var typedParameters = typedMethod!.GetParameters();
+            Assert.Equal(2, typedParameters.Length);
+            Assert.Equal(release.Assembly.GetType(release.Namespace + ".HostNetworkInterfaceType", throwOnError: true), typedParameters[0].ParameterType);
+            Assert.True((typedParameters[0].Attributes & ParameterAttributes.In) != 0);
+            Assert.Equal(typeof(IntPtr).MakeByRefType(), typedParameters[1].ParameterType);
+            Assert.True(typedParameters[1].IsOut);
+            var comEnum = release.Assembly.GetType(release.Namespace + ".HostNetworkInterfaceType", throwOnError: true)!;
+            foreach (var value in new[] { VirtualBoxHostNetworkInterfaceType.Invalid, VirtualBoxHostNetworkInterfaceType.Bridged, VirtualBoxHostNetworkInterfaceType.HostOnly })
+                Assert.Equal((int)value, Convert.ToInt32(Enum.Parse(comEnum, value.ToString())));
+        }
+    }
+
+    [Fact]
+    public void HostUsbDeviceFindersMatchAllSupportedReleaseComAbis()
+    {
+        var releases = new[]
+        {
+            typeof(VirtualBox.Interop.V6_1_4.IHost),
+            typeof(VirtualBox.Interop.V7_0_6.IHost),
+            typeof(VirtualBox.Interop.V7_1_8.IHost),
+            typeof(VirtualBox.Interop.V7_2_24.IHost)
+        };
+
+        foreach (var release in releases)
+        foreach (var name in new[] { "FindUSBDeviceById", "FindUSBDeviceByAddress" })
+        {
+            var method = release.GetMethod(name);
+            Assert.NotNull(method);
+            var parameters = method!.GetParameters();
+            Assert.Equal(2, parameters.Length);
+            Assert.Equal(typeof(IntPtr), parameters[0].ParameterType);
+            Assert.True((parameters[0].Attributes & ParameterAttributes.In) != 0);
+            Assert.Equal(typeof(IntPtr).MakeByRefType(), parameters[1].ParameterType);
+            Assert.True(parameters[1].IsOut);
+        }
+    }
+
+    [Fact]
     public void HostDvdAndFloppyFindersMatchAllSupportedReleaseComAbis()
     {
         var releases = new[]

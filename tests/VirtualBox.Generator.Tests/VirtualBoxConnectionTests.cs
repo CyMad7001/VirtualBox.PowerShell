@@ -216,6 +216,42 @@ public sealed class VirtualBoxConnectionTests
     }
 
     [Fact]
+    public void HostUsbDeviceFindersExposeReleaseNeutralManagedSignatures()
+    {
+        AssertTypedMethod(nameof(VirtualBoxConnection.FindHostUsbDeviceById), typeof(VirtualBoxHostUsbDevice), typeof(string));
+        AssertTypedMethod(nameof(VirtualBoxConnection.FindHostUsbDeviceByAddress), typeof(VirtualBoxHostUsbDevice), typeof(string));
+    }
+
+    [Fact]
+    public void HostUsbDeviceFindersRejectBlankKeysBeforeComAccess()
+    {
+        var connection = (VirtualBoxConnection)RuntimeHelpers.GetUninitializedObject(typeof(VirtualBoxConnection));
+        Assert.Throws<ArgumentException>(() => connection.FindHostUsbDeviceById(null!));
+        Assert.Throws<ArgumentException>(() => connection.FindHostUsbDeviceById(" "));
+        Assert.Throws<ArgumentException>(() => connection.FindHostUsbDeviceByAddress(null!));
+        Assert.Throws<ArgumentException>(() => connection.FindHostUsbDeviceByAddress(" "));
+    }
+
+    [Fact]
+    public void HostNetworkInterfaceFindersExposeReleaseNeutralManagedSignatures()
+    {
+        AssertTypedMethod(nameof(VirtualBoxConnection.FindHostNetworkInterfaceByName), typeof(VirtualBoxHostNetworkInterface), typeof(string));
+        AssertTypedMethod(nameof(VirtualBoxConnection.FindHostNetworkInterfaceById), typeof(VirtualBoxHostNetworkInterface), typeof(string));
+        AssertTypedMethod(nameof(VirtualBoxConnection.FindHostNetworkInterfacesOfType), typeof(IReadOnlyList<VirtualBoxHostNetworkInterface>), typeof(VirtualBoxHostNetworkInterfaceType));
+    }
+
+    [Fact]
+    public void HostNetworkInterfaceFindersRejectInvalidArgumentsBeforeComAccess()
+    {
+        var connection = (VirtualBoxConnection)RuntimeHelpers.GetUninitializedObject(typeof(VirtualBoxConnection));
+        Assert.Throws<ArgumentException>(() => connection.FindHostNetworkInterfaceByName(null!));
+        Assert.Throws<ArgumentException>(() => connection.FindHostNetworkInterfaceByName(" "));
+        Assert.Throws<ArgumentException>(() => connection.FindHostNetworkInterfaceById(null!));
+        Assert.Throws<ArgumentException>(() => connection.FindHostNetworkInterfaceById(" "));
+        Assert.Throws<ArgumentOutOfRangeException>(() => connection.FindHostNetworkInterfacesOfType((VirtualBoxHostNetworkInterfaceType)99));
+    }
+
+    [Fact]
     public void HostDvdAndFloppyFindersExposeReleaseNeutralManagedSignatures()
     {
         AssertTypedMethod(nameof(VirtualBoxConnection.FindHostDVDDrive), typeof(VirtualBoxMedium), typeof(string));

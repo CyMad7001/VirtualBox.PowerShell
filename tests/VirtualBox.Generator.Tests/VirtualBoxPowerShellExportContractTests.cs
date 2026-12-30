@@ -63,6 +63,59 @@ public sealed class VirtualBoxPowerShellExportContractTests
     }
 
     [Fact]
+    public void HostUsbFinderCommandsAreUniqueAndDelegateToRuntime()
+    {
+        var module = File.ReadAllText(Path.Combine(FindModuleRoot(), "VirtualBox.PowerShell.psm1"));
+        var expected = new[]
+        {
+            (Name: "Find-VBoxHostUsbDeviceById", Method: "FindHostUsbDeviceById", Argument: "$Id"),
+            (Name: "Find-VBoxHostUsbDeviceByAddress", Method: "FindHostUsbDeviceByAddress", Argument: "$Address")
+        };
+
+        foreach (var command in expected)
+        {
+            var declarations = Regex.Matches(module,
+                @"(?im)^function\s+" + Regex.Escape(command.Name) + @"\s*\{",
+                RegexOptions.CultureInvariant);
+            Assert.Single(declarations);
+            var start = declarations[0].Index;
+            var next = Regex.Match(module.Substring(start + 1), @"(?im)^function\s+[A-Za-z][A-Za-z0-9-]*\s*\{",
+                RegexOptions.CultureInvariant);
+            var end = next.Success ? start + 1 + next.Index : module.IndexOf("Export-ModuleMember", start, StringComparison.OrdinalIgnoreCase);
+            Assert.True(end > start);
+            var body = module.Substring(start, end - start);
+            Assert.Contains("$Connection." + command.Method + "(" + command.Argument + ")", body);
+        }
+    }
+
+    [Fact]
+    public void HostNetworkFinderCommandsAreUniqueAndDelegateToRuntime()
+    {
+        var module = File.ReadAllText(Path.Combine(FindModuleRoot(), "VirtualBox.PowerShell.psm1"));
+        var expected = new[]
+        {
+            (Name: "Find-VBoxHostNetworkInterfaceByName", Method: "FindHostNetworkInterfaceByName", Argument: "$Name"),
+            (Name: "Find-VBoxHostNetworkInterfaceById", Method: "FindHostNetworkInterfaceById", Argument: "$Id"),
+            (Name: "Find-VBoxHostNetworkInterfacesOfType", Method: "FindHostNetworkInterfacesOfType", Argument: "$InterfaceType")
+        };
+
+        foreach (var command in expected)
+        {
+            var declarations = Regex.Matches(module,
+                @"(?im)^function\s+" + Regex.Escape(command.Name) + @"\s*\{",
+                RegexOptions.CultureInvariant);
+            Assert.Single(declarations);
+            var start = declarations[0].Index;
+            var next = Regex.Match(module.Substring(start + 1), @"(?im)^function\s+[A-Za-z][A-Za-z0-9-]*\s*\{",
+                RegexOptions.CultureInvariant);
+            var end = next.Success ? start + 1 + next.Index : module.IndexOf("Export-ModuleMember", start, StringComparison.OrdinalIgnoreCase);
+            Assert.True(end > start);
+            var body = module.Substring(start, end - start);
+            Assert.Contains("$Connection." + command.Method + "(" + command.Argument + ")", body);
+        }
+    }
+
+    [Fact]
     public void HostDriveFinderCommandsAreUniqueAndDelegateToRuntime()
     {
         var module = File.ReadAllText(Path.Combine(FindModuleRoot(), "VirtualBox.PowerShell.psm1"));

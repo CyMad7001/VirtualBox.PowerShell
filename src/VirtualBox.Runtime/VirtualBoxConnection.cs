@@ -1004,6 +1004,262 @@ public sealed class VirtualBoxConnection : IDisposable
         return value.ToManagedString();
     }
 
+    /// <summary>Finds a host network interface by its reported name.</summary>
+    /// <returns>The immutable interface snapshot, or null if it disappeared before the snapshot was read.</returns>
+    public VirtualBoxHostNetworkInterface? FindHostNetworkInterfaceByName(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("A host network interface name is required.", nameof(name));
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4":
+                using (var host = GetHostInterface<VirtualBox.Interop.V6_1_4.IHost>())
+                    return FindHostNetworkInterfaceCore(host.Value, name,
+                        (VirtualBox.Interop.V6_1_4.IHost value, IntPtr key, out IntPtr result) => value.FindHostNetworkInterfaceByName(key, out result),
+                        (VirtualBox.Interop.V6_1_4.IHostNetworkInterface value, out IntPtr result) => value.Id(out result), "IHost.FindHostNetworkInterfaceByName");
+            case "VirtualBox.Interop.V7_0_6":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_0_6.IHost>())
+                    return FindHostNetworkInterfaceCore(host.Value, name,
+                        (VirtualBox.Interop.V7_0_6.IHost value, IntPtr key, out IntPtr result) => value.FindHostNetworkInterfaceByName(key, out result),
+                        (VirtualBox.Interop.V7_0_6.IHostNetworkInterface value, out IntPtr result) => value.Id(out result), "IHost.FindHostNetworkInterfaceByName");
+            case "VirtualBox.Interop.V7_1_8":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_1_8.IHost>())
+                    return FindHostNetworkInterfaceCore(host.Value, name,
+                        (VirtualBox.Interop.V7_1_8.IHost value, IntPtr key, out IntPtr result) => value.FindHostNetworkInterfaceByName(key, out result),
+                        (VirtualBox.Interop.V7_1_8.IHostNetworkInterface value, out IntPtr result) => value.Id(out result), "IHost.FindHostNetworkInterfaceByName");
+            case "VirtualBox.Interop.V7_2_24":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_2_24.IHost>())
+                    return FindHostNetworkInterfaceCore(host.Value, name,
+                        (VirtualBox.Interop.V7_2_24.IHost value, IntPtr key, out IntPtr result) => value.FindHostNetworkInterfaceByName(key, out result),
+                        (VirtualBox.Interop.V7_2_24.IHostNetworkInterface value, out IntPtr result) => value.Id(out result), "IHost.FindHostNetworkInterfaceByName");
+            default:
+                throw new NotSupportedException($"No host network interface finder is registered for '{_profile.InteropNamespace}'.");
+        }
+    }
+
+    /// <summary>Finds a host network interface by its stable VirtualBox identifier.</summary>
+    /// <returns>The immutable interface snapshot, or null if it disappeared before the snapshot was read.</returns>
+    public VirtualBoxHostNetworkInterface? FindHostNetworkInterfaceById(string id)
+    {
+        if (string.IsNullOrWhiteSpace(id)) throw new ArgumentException("A host network interface ID is required.", nameof(id));
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4":
+                using (var host = GetHostInterface<VirtualBox.Interop.V6_1_4.IHost>())
+                    return FindHostNetworkInterfaceCore(host.Value, id,
+                        (VirtualBox.Interop.V6_1_4.IHost value, IntPtr key, out IntPtr result) => value.FindHostNetworkInterfaceById(key, out result),
+                        (VirtualBox.Interop.V6_1_4.IHostNetworkInterface value, out IntPtr result) => value.Id(out result), "IHost.FindHostNetworkInterfaceById");
+            case "VirtualBox.Interop.V7_0_6":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_0_6.IHost>())
+                    return FindHostNetworkInterfaceCore(host.Value, id,
+                        (VirtualBox.Interop.V7_0_6.IHost value, IntPtr key, out IntPtr result) => value.FindHostNetworkInterfaceById(key, out result),
+                        (VirtualBox.Interop.V7_0_6.IHostNetworkInterface value, out IntPtr result) => value.Id(out result), "IHost.FindHostNetworkInterfaceById");
+            case "VirtualBox.Interop.V7_1_8":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_1_8.IHost>())
+                    return FindHostNetworkInterfaceCore(host.Value, id,
+                        (VirtualBox.Interop.V7_1_8.IHost value, IntPtr key, out IntPtr result) => value.FindHostNetworkInterfaceById(key, out result),
+                        (VirtualBox.Interop.V7_1_8.IHostNetworkInterface value, out IntPtr result) => value.Id(out result), "IHost.FindHostNetworkInterfaceById");
+            case "VirtualBox.Interop.V7_2_24":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_2_24.IHost>())
+                    return FindHostNetworkInterfaceCore(host.Value, id,
+                        (VirtualBox.Interop.V7_2_24.IHost value, IntPtr key, out IntPtr result) => value.FindHostNetworkInterfaceById(key, out result),
+                        (VirtualBox.Interop.V7_2_24.IHostNetworkInterface value, out IntPtr result) => value.Id(out result), "IHost.FindHostNetworkInterfaceById");
+            default:
+                throw new NotSupportedException($"No host network interface finder is registered for '{_profile.InteropNamespace}'.");
+        }
+    }
+
+    /// <summary>Finds all host network interfaces of the specified medium type.</summary>
+    public IReadOnlyList<VirtualBoxHostNetworkInterface> FindHostNetworkInterfacesOfType(VirtualBoxHostNetworkInterfaceType interfaceType)
+    {
+        if (!Enum.IsDefined(typeof(VirtualBoxHostNetworkInterfaceType), interfaceType))
+            throw new ArgumentOutOfRangeException(nameof(interfaceType), interfaceType, "The host network interface type is not defined.");
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4":
+                using (var host = GetHostInterface<VirtualBox.Interop.V6_1_4.IHost>())
+                    return FindHostNetworkInterfacesOfTypeCore(host.Value, (VirtualBox.Interop.V6_1_4.HostNetworkInterfaceType)(int)interfaceType,
+                        (VirtualBox.Interop.V6_1_4.IHost value, VirtualBox.Interop.V6_1_4.HostNetworkInterfaceType type, out IntPtr result) => value.FindHostNetworkInterfacesOfType(type, out result),
+                        (VirtualBox.Interop.V6_1_4.IHostNetworkInterface value, out IntPtr result) => value.Id(out result), "IHost.FindHostNetworkInterfacesOfType");
+            case "VirtualBox.Interop.V7_0_6":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_0_6.IHost>())
+                    return FindHostNetworkInterfacesOfTypeCore(host.Value, (VirtualBox.Interop.V7_0_6.HostNetworkInterfaceType)(int)interfaceType,
+                        (VirtualBox.Interop.V7_0_6.IHost value, VirtualBox.Interop.V7_0_6.HostNetworkInterfaceType type, out IntPtr result) => value.FindHostNetworkInterfacesOfType(type, out result),
+                        (VirtualBox.Interop.V7_0_6.IHostNetworkInterface value, out IntPtr result) => value.Id(out result), "IHost.FindHostNetworkInterfacesOfType");
+            case "VirtualBox.Interop.V7_1_8":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_1_8.IHost>())
+                    return FindHostNetworkInterfacesOfTypeCore(host.Value, (VirtualBox.Interop.V7_1_8.HostNetworkInterfaceType)(int)interfaceType,
+                        (VirtualBox.Interop.V7_1_8.IHost value, VirtualBox.Interop.V7_1_8.HostNetworkInterfaceType type, out IntPtr result) => value.FindHostNetworkInterfacesOfType(type, out result),
+                        (VirtualBox.Interop.V7_1_8.IHostNetworkInterface value, out IntPtr result) => value.Id(out result), "IHost.FindHostNetworkInterfacesOfType");
+            case "VirtualBox.Interop.V7_2_24":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_2_24.IHost>())
+                    return FindHostNetworkInterfacesOfTypeCore(host.Value, (VirtualBox.Interop.V7_2_24.HostNetworkInterfaceType)(int)interfaceType,
+                        (VirtualBox.Interop.V7_2_24.IHost value, VirtualBox.Interop.V7_2_24.HostNetworkInterfaceType type, out IntPtr result) => value.FindHostNetworkInterfacesOfType(type, out result),
+                        (VirtualBox.Interop.V7_2_24.IHostNetworkInterface value, out IntPtr result) => value.Id(out result), "IHost.FindHostNetworkInterfacesOfType");
+            default:
+                throw new NotSupportedException($"No host network interface finder is registered for '{_profile.InteropNamespace}'.");
+        }
+    }
+
+    private delegate int HostNetworkInterfaceFinder<THost>(THost host, IntPtr key, out IntPtr result);
+    private delegate int HostNetworkInterfaceIdGetter<TInterface>(TInterface value, out IntPtr result);
+    private delegate int HostNetworkInterfaceTypeFinder<THost, TType>(THost host, TType type, out IntPtr result);
+
+    private VirtualBoxHostNetworkInterface? FindHostNetworkInterfaceCore<THost, TInterface>(THost host, string key,
+        HostNetworkInterfaceFinder<THost> finder, HostNetworkInterfaceIdGetter<TInterface> getId, string operation)
+        where THost : class
+        where TInterface : class
+    {
+        using var keyHandle = BStrHandle.Allocate(key);
+        var result = finder(host, keyHandle.DangerousGetHandle(), out var pointer);
+        var networkInterface = CreateReturnedHostInterface<TInterface>(result, pointer, operation);
+        try
+        {
+            var idResult = getId(networkInterface, out var idPointer);
+            var id = ReadOwnedHostBstr(idResult, idPointer, operation + ".Id");
+            foreach (var snapshot in GetHostNetworkInterfaces())
+                if (string.Equals(snapshot.Id, id, StringComparison.Ordinal)) return snapshot;
+            return null;
+        }
+        finally { ComObjectMarshaller.Release(networkInterface); }
+    }
+
+    private IReadOnlyList<VirtualBoxHostNetworkInterface> FindHostNetworkInterfacesOfTypeCore<THost, TInterface, TType>(
+        THost host, TType type, HostNetworkInterfaceTypeFinder<THost, TType> finder,
+        HostNetworkInterfaceIdGetter<TInterface> getId, string operation)
+        where THost : class
+        where TInterface : class
+        where TType : struct
+    {
+        var result = finder(host, type, out var arrayPointer);
+        using var array = ComSafeArrayHandle.FromOwned(arrayPointer);
+        HResult.ThrowIfFailed(result, operation);
+        IReadOnlyList<TInterface> interfaces = arrayPointer == IntPtr.Zero
+            ? Array.Empty<TInterface>()
+            : ComSafeArrayMarshaller.ReadInterfaceArray<TInterface>(array);
+        try
+        {
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var networkInterface in interfaces)
+            {
+                var idResult = getId(networkInterface, out var idPointer);
+                ids.Add(ReadOwnedHostBstr(idResult, idPointer, operation + ".Id"));
+            }
+
+            var snapshots = GetHostNetworkInterfaces();
+            var matches = new List<VirtualBoxHostNetworkInterface>(ids.Count);
+            foreach (var snapshot in snapshots)
+                if (ids.Contains(snapshot.Id)) matches.Add(snapshot);
+            return matches.AsReadOnly();
+        }
+        finally
+        {
+            foreach (var networkInterface in interfaces)
+                ComObjectMarshaller.Release(networkInterface);
+        }
+    }
+
+    private static TInterface CreateReturnedHostInterface<TInterface>(int result, IntPtr pointer, string operation)
+        where TInterface : class
+    {
+        if (result < 0)
+        {
+            if (pointer != IntPtr.Zero) Marshal.Release(pointer);
+            HResult.ThrowIfFailed(result, operation);
+        }
+        if (pointer == IntPtr.Zero)
+            throw new InvalidOperationException(operation + " succeeded without returning an interface.");
+        return ComObjectMarshaller.FromIUnknown<TInterface>(pointer);
+    }
+
+    /// <summary>Finds a host USB device by its stable VirtualBox identifier.</summary>
+    /// <returns>The immutable host USB snapshot, or null if the device disappeared before the snapshot was read.</returns>
+    public VirtualBoxHostUsbDevice? FindHostUsbDeviceById(string id)
+    {
+        if (string.IsNullOrWhiteSpace(id)) throw new ArgumentException("A host USB device ID is required.", nameof(id));
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4":
+                using (var host = GetHostInterface<VirtualBox.Interop.V6_1_4.IHost>())
+                    return FindHostUsbDeviceCore(host.Value, id,
+                        (VirtualBox.Interop.V6_1_4.IHost value, IntPtr key, out IntPtr result) => value.FindUSBDeviceById(key, out result),
+                        (VirtualBox.Interop.V6_1_4.IUSBDevice value, out IntPtr result) => value.Id(out result), false, "IHost.FindUSBDeviceById");
+            case "VirtualBox.Interop.V7_0_6":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_0_6.IHost>())
+                    return FindHostUsbDeviceCore(host.Value, id,
+                        (VirtualBox.Interop.V7_0_6.IHost value, IntPtr key, out IntPtr result) => value.FindUSBDeviceById(key, out result),
+                        (VirtualBox.Interop.V7_0_6.IUSBDevice value, out IntPtr result) => value.Id(out result), false, "IHost.FindUSBDeviceById");
+            case "VirtualBox.Interop.V7_1_8":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_1_8.IHost>())
+                    return FindHostUsbDeviceCore(host.Value, id,
+                        (VirtualBox.Interop.V7_1_8.IHost value, IntPtr key, out IntPtr result) => value.FindUSBDeviceById(key, out result),
+                        (VirtualBox.Interop.V7_1_8.IUSBDevice value, out IntPtr result) => value.Id(out result), false, "IHost.FindUSBDeviceById");
+            case "VirtualBox.Interop.V7_2_24":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_2_24.IHost>())
+                    return FindHostUsbDeviceCore(host.Value, id,
+                        (VirtualBox.Interop.V7_2_24.IHost value, IntPtr key, out IntPtr result) => value.FindUSBDeviceById(key, out result),
+                        (VirtualBox.Interop.V7_2_24.IUSBDevice value, out IntPtr result) => value.Id(out result), false, "IHost.FindUSBDeviceById");
+            default:
+                throw new NotSupportedException($"No host USB device finder is registered for '{_profile.InteropNamespace}'.");
+        }
+    }
+
+    /// <summary>Finds a host USB device by its current address.</summary>
+    /// <returns>The immutable host USB snapshot, or null if the device disappeared before the snapshot was read.</returns>
+    public VirtualBoxHostUsbDevice? FindHostUsbDeviceByAddress(string address)
+    {
+        if (string.IsNullOrWhiteSpace(address)) throw new ArgumentException("A host USB device address is required.", nameof(address));
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4":
+                using (var host = GetHostInterface<VirtualBox.Interop.V6_1_4.IHost>())
+                    return FindHostUsbDeviceCore(host.Value, address,
+                        (VirtualBox.Interop.V6_1_4.IHost value, IntPtr key, out IntPtr result) => value.FindUSBDeviceByAddress(key, out result),
+                        (VirtualBox.Interop.V6_1_4.IUSBDevice value, out IntPtr result) => value.Address(out result), true, "IHost.FindUSBDeviceByAddress");
+            case "VirtualBox.Interop.V7_0_6":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_0_6.IHost>())
+                    return FindHostUsbDeviceCore(host.Value, address,
+                        (VirtualBox.Interop.V7_0_6.IHost value, IntPtr key, out IntPtr result) => value.FindUSBDeviceByAddress(key, out result),
+                        (VirtualBox.Interop.V7_0_6.IUSBDevice value, out IntPtr result) => value.Address(out result), true, "IHost.FindUSBDeviceByAddress");
+            case "VirtualBox.Interop.V7_1_8":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_1_8.IHost>())
+                    return FindHostUsbDeviceCore(host.Value, address,
+                        (VirtualBox.Interop.V7_1_8.IHost value, IntPtr key, out IntPtr result) => value.FindUSBDeviceByAddress(key, out result),
+                        (VirtualBox.Interop.V7_1_8.IUSBDevice value, out IntPtr result) => value.Address(out result), true, "IHost.FindUSBDeviceByAddress");
+            case "VirtualBox.Interop.V7_2_24":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_2_24.IHost>())
+                    return FindHostUsbDeviceCore(host.Value, address,
+                        (VirtualBox.Interop.V7_2_24.IHost value, IntPtr key, out IntPtr result) => value.FindUSBDeviceByAddress(key, out result),
+                        (VirtualBox.Interop.V7_2_24.IUSBDevice value, out IntPtr result) => value.Address(out result), true, "IHost.FindUSBDeviceByAddress");
+            default:
+                throw new NotSupportedException($"No host USB device finder is registered for '{_profile.InteropNamespace}'.");
+        }
+    }
+
+    private delegate int HostUsbDeviceFinder<THost>(THost host, IntPtr key, out IntPtr result);
+    private delegate int HostUsbDevicePropertyGetter<TDevice>(TDevice value, out IntPtr result);
+
+    private VirtualBoxHostUsbDevice? FindHostUsbDeviceCore<THost, TDevice>(THost host, string key,
+        HostUsbDeviceFinder<THost> finder, HostUsbDevicePropertyGetter<TDevice> getProperty, bool matchAddress, string operation)
+        where THost : class
+        where TDevice : class
+    {
+        using var keyHandle = BStrHandle.Allocate(key);
+        var result = finder(host, keyHandle.DangerousGetHandle(), out var pointer);
+        var device = CreateReturnedHostInterface<TDevice>(result, pointer, operation);
+        try
+        {
+            var propertyResult = getProperty(device, out var propertyPointer);
+            var value = ReadOwnedHostBstr(propertyResult, propertyPointer, operation + ".Identity");
+            foreach (var snapshot in GetHostUsbDevices())
+            {
+                var candidate = matchAddress ? snapshot.Address : snapshot.Id;
+                if (string.Equals(candidate, value, StringComparison.Ordinal)) return snapshot;
+            }
+            return null;
+        }
+        finally { ComObjectMarshaller.Release(device); }
+    }
+
     /// <summary>Gets immutable, release-neutral metadata for the host network interfaces.</summary>
     public IReadOnlyList<VirtualBoxHostNetworkInterface> GetHostNetworkInterfaces() => Adapter.GetHostNetworkInterfaces();
 
