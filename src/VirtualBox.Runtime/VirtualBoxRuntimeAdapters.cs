@@ -3909,6 +3909,9 @@ internal static class VirtualBoxRuntimeAdapterFactory
         EnumGetter<TDevice, TType> type, EnumGetter<TDevice, TDirection> usage,
         IntGetter<TDevice> defaultIn, IntGetter<TDevice> defaultOut, IntGetter<TDevice> isHotPlug,
         EnumGetter<TDevice, TState> state)
+        where TType : struct
+        where TDirection : struct
+        where TState : struct
     {
         return new VirtualBoxHostAudioDevice(
             ReadBstr(device, id, "IHostAudioDevice.Id"),
