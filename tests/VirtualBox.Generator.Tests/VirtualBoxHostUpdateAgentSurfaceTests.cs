@@ -29,25 +29,21 @@ public sealed class VirtualBoxHostUpdateAgentSurfaceTests
     }
 
     [Fact]
-    public void ManagedUpdateEnumsMatchTheGeneratedSevenAbi()
+    public void ManagedUpdateEnumsMatchEveryGeneratedSevenAbi()
     {
-        Assert.Equal(0, (int)VirtualBoxUpdateState.Invalid);
-        Assert.Equal(1, (int)VirtualBoxUpdateState.Available);
-        Assert.Equal(2, (int)VirtualBoxUpdateState.NotAvailable);
-        Assert.Equal(3, (int)VirtualBoxUpdateState.Downloading);
-        Assert.Equal(4, (int)VirtualBoxUpdateState.Downloaded);
-        Assert.Equal(5, (int)VirtualBoxUpdateState.Installing);
-        Assert.Equal(6, (int)VirtualBoxUpdateState.Installed);
-        Assert.Equal(7, (int)VirtualBoxUpdateState.UserInteraction);
-        Assert.Equal(8, (int)VirtualBoxUpdateState.Canceled);
-        Assert.Equal(9, (int)VirtualBoxUpdateState.Maintenance);
-        Assert.Equal(10, (int)VirtualBoxUpdateState.Error);
-        Assert.Equal(0, (int)VirtualBoxUpdateChannel.Invalid);
-        Assert.Equal(1, (int)VirtualBoxUpdateChannel.Stable);
-        Assert.Equal(2, (int)VirtualBoxUpdateChannel.All);
-        Assert.Equal(3, (int)VirtualBoxUpdateChannel.WithBetas);
-        Assert.Equal(4, (int)VirtualBoxUpdateChannel.WithTesting);
+        var managedStates = GetEnumValues(typeof(VirtualBoxUpdateState));
+        var managedChannels = GetEnumValues(typeof(VirtualBoxUpdateChannel));
+        Assert.Equal(GetEnumValues(typeof(VirtualBox.Interop.V7_0_6.UpdateState)), managedStates);
+        Assert.Equal(GetEnumValues(typeof(VirtualBox.Interop.V7_1_8.UpdateState)), managedStates);
+        Assert.Equal(GetEnumValues(typeof(VirtualBox.Interop.V7_2_24.UpdateState)), managedStates);
+        Assert.Equal(GetEnumValues(typeof(VirtualBox.Interop.V7_0_6.UpdateChannel)), managedChannels);
+        Assert.Equal(GetEnumValues(typeof(VirtualBox.Interop.V7_1_8.UpdateChannel)), managedChannels);
+        Assert.Equal(GetEnumValues(typeof(VirtualBox.Interop.V7_2_24.UpdateChannel)), managedChannels);
+        Assert.Equal(new[] { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 }, managedStates);
+        Assert.Equal(new[] { 0, 1, 2, 3, 4 }, managedChannels);
     }
+
+    private static int[] GetEnumValues(Type enumType) => Enum.GetValues(enumType).Cast<object>().Select(value => Convert.ToInt32(value)).ToArray();
 
     [Fact]
     public void UpdateAgentSnapshotCopiesAndProtectsArrayProperties()

@@ -6,4 +6,12 @@ The managed `VirtualBoxConnection.GetHostUpdateAgentInfo(kind)` extension return
 
 The managed state and channel enums preserve the generated VirtualBox 7.x numeric values. The adapter dispatches using the negotiated connection version and matching generated COM namespace. A 6.1 connection, unknown version, invalid agent kind or unsupported release is rejected explicitly.
 
+Example:
+
+```powershell
+Get-VBoxHostUpdateAgentInfo -Kind Host
+Get-VBoxHostUpdateAgentInfo -Kind ExtensionPack
+Get-VBoxHostUpdateAgentInfo -Kind GuestAdditions
+```
+
 This is the metadata-read slice only. Event-source subscriptions, mutable settings (`Enabled`, `CheckFrequency`, `Channel`, `RepositoryURL`) and update operations (`CheckFor`, `Download`, `Install`, `Rollback`) remain separate coverage work. In particular, no update is started by reading metadata. The PowerShell `Get-VBoxHostUpdateAgentInfo -Kind Host|ExtensionPack|GuestAdditions` command exposes the same read-only snapshot.

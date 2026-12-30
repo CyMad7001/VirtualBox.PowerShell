@@ -62,6 +62,22 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         Assert.NotNull(hostInfo.NameServers);
         Assert.NotNull(hostInfo.DomainName);
         Assert.NotNull(hostInfo.SearchStrings);
+        if (apiVersion!.StartsWith("6.1", StringComparison.Ordinal))
+        {
+            Assert.Throws<NotSupportedException>(() => connection.GetHostUpdateAgentInfo(VirtualBoxHostUpdateAgentKind.Host));
+        }
+        else
+        {
+            foreach (VirtualBoxHostUpdateAgentKind kind in Enum.GetValues(typeof(VirtualBoxHostUpdateAgentKind)))
+            {
+                var updateAgent = connection.GetHostUpdateAgentInfo(kind);
+                Assert.False(string.IsNullOrWhiteSpace(updateAgent.Name));
+                Assert.NotNull(updateAgent.DependsOn);
+                Assert.NotNull(updateAgent.SupportedChannels);
+                Assert.True(Enum.IsDefined(typeof(VirtualBoxUpdateState), updateAgent.State));
+                Assert.True(Enum.IsDefined(typeof(VirtualBoxUpdateChannel), updateAgent.Channel));
+            }
+        }
         Assert.NotNull(hostInfo.DVDDrives);
         Assert.NotNull(hostInfo.FloppyDrives);
         if (hostInfo.DVDDrives!.Count > 0)
