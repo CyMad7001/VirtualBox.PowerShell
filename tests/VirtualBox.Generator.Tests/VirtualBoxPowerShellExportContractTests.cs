@@ -63,7 +63,7 @@ public sealed class VirtualBoxPowerShellExportContractTests
     }
 
     [Fact]
-    public void HostOnlyInterfaceMutationCommandsAreUniqueAndRequireShouldProcess()
+    public void HostMutationCommandsAreUniqueAndRequireShouldProcess()
     {
         var module = File.ReadAllText(Path.Combine(FindModuleRoot(), "VirtualBox.PowerShell.psm1"));
         var commands = new[]
@@ -73,7 +73,9 @@ public sealed class VirtualBoxPowerShellExportContractTests
             "Enable-VBoxHostOnlyNetworkInterfaceDHCP",
             "Invoke-VBoxHostOnlyNetworkInterfaceDHCPRediscovery",
             "New-VBoxHostOnlyNetworkInterface",
-            "Remove-VBoxHostOnlyNetworkInterface"
+            "Remove-VBoxHostOnlyNetworkInterface",
+            "Add-VBoxHostUsbDeviceSource",
+            "Remove-VBoxHostUsbDeviceSource"
         };
 
         foreach (var command in commands)
@@ -90,6 +92,33 @@ public sealed class VirtualBoxPowerShellExportContractTests
             var body = module.Substring(start, end - start);
             Assert.Contains("SupportsShouldProcess=$true", body, StringComparison.OrdinalIgnoreCase);
             Assert.Contains("$PSCmdlet.ShouldProcess", body, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    [Fact]
+    public void HostUsbDeviceSourceCommandsCallTheMatchingConnectionMethods()
+    {
+        var module = File.ReadAllText(Path.Combine(FindModuleRoot(), "VirtualBox.PowerShell.psm1"));
+        var expected = new[]
+        {
+            (Name: "Add-VBoxHostUsbDeviceSource", Method: "AddHostUSBDeviceSource"),
+            (Name: "Remove-VBoxHostUsbDeviceSource", Method: "RemoveHostUSBDeviceSource")
+        };
+
+        foreach (var command in expected)
+        {
+            var declarations = Regex.Matches(module,
+                @"(?im)^function\s+" + Regex.Escape(command.Name) + @"\s*\{",
+                RegexOptions.CultureInvariant);
+            Assert.Single(declarations);
+            var start = declarations[0].Index;
+            var next = Regex.Match(module.Substring(start + 1), @"(?im)^function\s+[A-Za-z][A-Za-z0-9-]*\s*\{",
+                RegexOptions.CultureInvariant);
+            var end = next.Success ? start + 1 + next.Index : module.IndexOf("Export-ModuleMember", start, StringComparison.OrdinalIgnoreCase);
+            Assert.True(end > start);
+            var body = module.Substring(start, end - start);
+            Assert.Contains("$Connection." + command.Method, body);
+            Assert.Contains("$PSCmdlet.ShouldProcess", body);
         }
     }
 

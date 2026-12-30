@@ -4026,6 +4026,12 @@ internal static class VirtualBoxRuntimeAdapterFactory
         SafeArrayGetter<THost> getter, Func<object, VirtualBoxHostAudioDevice> snapshotFactory, string operation)
     {
         var result = getter(host, out var pointer);
+        if (result == HResult.NotImplemented)
+        {
+            using var unavailableArray = ComSafeArrayHandle.FromOwned(pointer);
+            return null;
+        }
+
         using var array = ComSafeArrayHandle.FromOwned(pointer);
         HResult.ThrowIfFailed(result, operation);
         var rawDevices = ComSafeArrayMarshaller.ReadInterfaceArray<object>(array);

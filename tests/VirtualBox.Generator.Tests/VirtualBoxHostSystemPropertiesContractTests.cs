@@ -118,6 +118,26 @@ public sealed class VirtualBoxHostSystemPropertiesContractTests
     }
 
     [Fact]
+    public void HostUsbDeviceSourceMethodsMatchAllSupportedReleaseContracts()
+    {
+        var hosts = new[]
+        {
+            typeof(VirtualBox.Interop.V6_1_4.IHost),
+            typeof(VirtualBox.Interop.V7_0_6.IHost),
+            typeof(VirtualBox.Interop.V7_1_8.IHost),
+            typeof(VirtualBox.Interop.V7_2_24.IHost)
+        };
+
+        foreach (var host in hosts)
+        {
+            AssertMethodParameters(host, "AddUSBDeviceSource",
+                typeof(IntPtr), typeof(IntPtr), typeof(IntPtr), typeof(IntPtr), typeof(IntPtr));
+            AssertMethodParameters(host, "RemoveUSBDeviceSource", typeof(IntPtr));
+            Assert.Null(host.Assembly.GetType(host.Namespace + ".IHostUSBDeviceSource"));
+        }
+    }
+
+    [Fact]
     public void HostPhysicalDriveAndPartitionInterfacesMatchAllSevenReleaseContracts()
     {
         Assert.DoesNotContain(typeof(VirtualBox.Interop.V6_1_4.IHost).GetMethods(), method => method.Name == "HostDrives");

@@ -83,6 +83,8 @@
         'Get-VBoxSnapshot',
         'Restore-VBoxSnapshot',
         'Get-VBoxHostUsbDevice',
+        'Add-VBoxHostUsbDeviceSource',
+        'Remove-VBoxHostUsbDeviceSource',
         'Set-VBoxHostOnlyNetworkInterfaceIPv4',
         'Set-VBoxHostOnlyNetworkInterfaceIPv6',
         'Enable-VBoxHostOnlyNetworkInterfaceDHCP',

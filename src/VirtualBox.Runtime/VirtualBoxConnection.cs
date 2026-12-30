@@ -473,6 +473,103 @@ public sealed class VirtualBoxConnection : IDisposable
         }
     }
 
+    private delegate int AddUSBDeviceSourceCall(IntPtr backend, IntPtr id, IntPtr address,
+        IntPtr propertyNames, IntPtr propertyValues);
+    private delegate int RemoveUSBDeviceSourceCall(IntPtr id);
+
+    /// <summary>Adds a USB device source to the host.</summary>
+    /// <param name="backend">Backend identifier used to connect to the source.</param>
+    /// <param name="id">Unique identifier used to remove the source later.</param>
+    /// <param name="address">Backend-specific source address.</param>
+    /// <param name="propertyNames">Optional property names. VirtualBox currently documents these as unused.</param>
+    /// <param name="propertyValues">Optional property values corresponding one-to-one with property names.</param>
+    public void AddHostUSBDeviceSource(string backend, string id, string address,
+        IReadOnlyList<string>? propertyNames = null, IReadOnlyList<string>? propertyValues = null)
+    {
+        if (string.IsNullOrWhiteSpace(backend)) throw new ArgumentException("A USB source backend is required.", nameof(backend));
+        if (string.IsNullOrWhiteSpace(id)) throw new ArgumentException("A unique USB source identifier is required.", nameof(id));
+        if (address is null) throw new ArgumentNullException(nameof(address));
+
+        var names = propertyNames ?? Array.Empty<string>();
+        var values = propertyValues ?? Array.Empty<string>();
+        if (names.Count != values.Count)
+            throw new ArgumentException("USB source property names and values must contain the same number of entries.", nameof(propertyValues));
+        if (names.Any(string.IsNullOrWhiteSpace))
+            throw new ArgumentException("USB source property names cannot be null, empty or whitespace.", nameof(propertyNames));
+        if (values.Any(value => value is null))
+            throw new ArgumentException("USB source property values cannot contain null entries.", nameof(propertyValues));
+
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4":
+                using (var host = GetHostInterface<VirtualBox.Interop.V6_1_4.IHost>())
+                    AddHostUSBDeviceSourceCore((b, i, a, n, v) => host.Value.AddUSBDeviceSource(b, i, a, n, v), backend, id, address, names, values);
+                return;
+            case "VirtualBox.Interop.V7_0_6":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_0_6.IHost>())
+                    AddHostUSBDeviceSourceCore((b, i, a, n, v) => host.Value.AddUSBDeviceSource(b, i, a, n, v), backend, id, address, names, values);
+                return;
+            case "VirtualBox.Interop.V7_1_8":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_1_8.IHost>())
+                    AddHostUSBDeviceSourceCore((b, i, a, n, v) => host.Value.AddUSBDeviceSource(b, i, a, n, v), backend, id, address, names, values);
+                return;
+            case "VirtualBox.Interop.V7_2_24":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_2_24.IHost>())
+                    AddHostUSBDeviceSourceCore((b, i, a, n, v) => host.Value.AddUSBDeviceSource(b, i, a, n, v), backend, id, address, names, values);
+                return;
+            default:
+                throw new NotSupportedException($"USB device sources are not supported by '{_profile.InteropNamespace}'.");
+        }
+    }
+
+    private static void AddHostUSBDeviceSourceCore(AddUSBDeviceSourceCall add, string backend, string id,
+        string address, IReadOnlyList<string> propertyNames, IReadOnlyList<string> propertyValues)
+    {
+        using var backendBstr = BStrHandle.Allocate(backend);
+        using var idBstr = BStrHandle.Allocate(id);
+        using var addressBstr = BStrHandle.Allocate(address);
+        using var namesArray = ComSafeArrayMarshaller.CreateBstrArray(propertyNames);
+        using var valuesArray = ComSafeArrayMarshaller.CreateBstrArray(propertyValues);
+        HResult.ThrowIfFailed(add(backendBstr.DangerousGetHandle(), idBstr.DangerousGetHandle(),
+            addressBstr.DangerousGetHandle(), namesArray.DangerousGetHandle(), valuesArray.DangerousGetHandle()),
+            "IHost.AddUSBDeviceSource");
+    }
+
+    /// <summary>Removes a USB device source previously added to the host.</summary>
+    /// <param name="id">Identifier supplied to AddHostUSBDeviceSource.</param>
+    public void RemoveHostUSBDeviceSource(string id)
+    {
+        if (string.IsNullOrWhiteSpace(id)) throw new ArgumentException("A USB source identifier is required.", nameof(id));
+
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4":
+                using (var host = GetHostInterface<VirtualBox.Interop.V6_1_4.IHost>())
+                    RemoveHostUSBDeviceSourceCore(value => host.Value.RemoveUSBDeviceSource(value), id);
+                return;
+            case "VirtualBox.Interop.V7_0_6":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_0_6.IHost>())
+                    RemoveHostUSBDeviceSourceCore(value => host.Value.RemoveUSBDeviceSource(value), id);
+                return;
+            case "VirtualBox.Interop.V7_1_8":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_1_8.IHost>())
+                    RemoveHostUSBDeviceSourceCore(value => host.Value.RemoveUSBDeviceSource(value), id);
+                return;
+            case "VirtualBox.Interop.V7_2_24":
+                using (var host = GetHostInterface<VirtualBox.Interop.V7_2_24.IHost>())
+                    RemoveHostUSBDeviceSourceCore(value => host.Value.RemoveUSBDeviceSource(value), id);
+                return;
+            default:
+                throw new NotSupportedException($"USB device sources are not supported by '{_profile.InteropNamespace}'.");
+        }
+    }
+
+    private static void RemoveHostUSBDeviceSourceCore(RemoveUSBDeviceSourceCall remove, string id)
+    {
+        using var idBstr = BStrHandle.Allocate(id);
+        HResult.ThrowIfFailed(remove(idBstr.DangerousGetHandle()), "IHost.RemoveUSBDeviceSource");
+    }
+
     /// <summary>Gets a release-neutral snapshot of host hardware and operating-system information.</summary>
     public VirtualBoxHost GetHostInfo() => Adapter.GetHost();
 
