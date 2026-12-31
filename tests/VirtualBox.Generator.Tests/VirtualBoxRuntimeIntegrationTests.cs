@@ -229,6 +229,16 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         Assert.True(connection.GetMaxNetworkAdapters(VirtualBoxChipsetType.ICH9) > 0);
         Assert.True(connection.GetMaxNetworkAdaptersOfType(VirtualBoxChipsetType.ICH9, VirtualBoxNetworkAttachmentType.NAT) > 0);
         Assert.True(connection.GetMaxInstancesOfUsbControllerType(VirtualBoxChipsetType.ICH9, VirtualBoxUsbControllerType.XHCI) > 0);
+        Assert.True(connection.GetMaxDevicesPerPortForStorageBus(VirtualBoxStorageBus.SATA) > 0);
+        var minimumSataPorts = connection.GetMinPortCountForStorageBus(VirtualBoxStorageBus.SATA);
+        var maximumSataPorts = connection.GetMaxPortCountForStorageBus(VirtualBoxStorageBus.SATA);
+        Assert.True(minimumSataPorts <= maximumSataPorts);
+        Assert.True(connection.GetMaxInstancesOfStorageBus(VirtualBoxChipsetType.ICH9, VirtualBoxStorageBus.SATA) > 0);
+        Assert.Contains(VirtualBoxDeviceType.HardDisk, connection.GetDeviceTypesForStorageBus(VirtualBoxStorageBus.SATA));
+        _ = connection.GetDefaultIoCacheSettingForStorageController(VirtualBoxStorageControllerType.IntelAhci);
+        _ = connection.GetStorageControllerHotplugCapable(VirtualBoxStorageControllerType.IntelAhci);
+        Assert.Throws<NotSupportedException>(() => connection.GetStorageBusForStorageControllerType(VirtualBoxStorageControllerType.IntelAhci));
+        Assert.Throws<NotSupportedException>(() => connection.GetStorageControllerTypesForStorageBus(VirtualBoxStorageBus.SATA));
         Assert.Null(systemPropertiesInfo.RawModeSupported);
         Assert.Null(systemPropertiesInfo.ExclusiveHwVirt);
         Assert.Null(systemPropertiesInfo.SerialPortCount);

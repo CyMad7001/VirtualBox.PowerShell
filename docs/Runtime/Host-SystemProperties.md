@@ -206,3 +206,9 @@ The system snapshot also exposes screenshot formats, recording video-scaling mod
 
 `VirtualBoxChipsetType.ARMv8Virtual` is supported only by 7.1 and later. `VirtualBoxNetworkAttachmentType.HostOnlyNetwork` is supported from 7.0 onward. Requests using values absent from the selected release fail explicitly with `NotSupportedException` rather than passing mismatched enum values to COM.
 
+## Storage bus and controller capability queries
+
+`VirtualBoxConnection` exposes storage-bus limits (`GetMaxDevicesPerPortForStorageBus`, `GetMinPortCountForStorageBus`, `GetMaxPortCountForStorageBus`, `GetMaxInstancesOfStorageBus`), supported device types, default I/O cache behavior and controller hotplug capability. Bus limits, device-type enumeration and hotplug queries use `ISystemProperties` in 6.1/7.0 and `IPlatformProperties` in 7.1/7.2. `GetDefaultIoCacheSettingForStorageController` remains on `ISystemProperties` in all four release families.
+
+The legacy mapping methods `GetStorageBusForStorageControllerType` and `GetStorageControllerTypesForStorageBus` exist in 6.1/7.0 but were removed from the 7.1/7.2 Main API contracts. Calls on later releases throw `NotSupportedException`; the SDK does not infer or fabricate a mapping. Enum-array results are copied into read-only managed snapshots, with the owned SAFEARRAY released by the connection helper.
+

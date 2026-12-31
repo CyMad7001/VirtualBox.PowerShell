@@ -334,6 +334,46 @@ public sealed class VirtualBoxConnectionTests
         Assert.Throws<NotSupportedException>(() => connection.GetMaxNetworkAdaptersOfType(VirtualBoxChipsetType.ICH9, VirtualBoxNetworkAttachmentType.HostOnlyNetwork));
     }
 
+    [Fact]
+    public void StorageCapabilityQueriesExposeReleaseNeutralManagedSignatures()
+    {
+        AssertTypedMethod(nameof(VirtualBoxConnection.GetMaxDevicesPerPortForStorageBus), typeof(uint), typeof(VirtualBoxStorageBus));
+        AssertTypedMethod(nameof(VirtualBoxConnection.GetMinPortCountForStorageBus), typeof(uint), typeof(VirtualBoxStorageBus));
+        AssertTypedMethod(nameof(VirtualBoxConnection.GetMaxPortCountForStorageBus), typeof(uint), typeof(VirtualBoxStorageBus));
+        AssertTypedMethod(nameof(VirtualBoxConnection.GetMaxInstancesOfStorageBus), typeof(uint), typeof(VirtualBoxChipsetType), typeof(VirtualBoxStorageBus));
+        AssertTypedMethod(nameof(VirtualBoxConnection.GetDeviceTypesForStorageBus), typeof(IReadOnlyList<VirtualBoxDeviceType>), typeof(VirtualBoxStorageBus));
+        AssertTypedMethod(nameof(VirtualBoxConnection.GetStorageBusForStorageControllerType), typeof(VirtualBoxStorageBus), typeof(VirtualBoxStorageControllerType));
+        AssertTypedMethod(nameof(VirtualBoxConnection.GetStorageControllerTypesForStorageBus), typeof(IReadOnlyList<VirtualBoxStorageControllerType>), typeof(VirtualBoxStorageBus));
+        AssertTypedMethod(nameof(VirtualBoxConnection.GetDefaultIoCacheSettingForStorageController), typeof(bool), typeof(VirtualBoxStorageControllerType));
+        AssertTypedMethod(nameof(VirtualBoxConnection.GetStorageControllerHotplugCapable), typeof(bool), typeof(VirtualBoxStorageControllerType));
+    }
+
+    [Fact]
+    public void StorageCapabilityQueriesRejectUnknownEnumValuesBeforeComAccess()
+    {
+        var connection = (VirtualBoxConnection)RuntimeHelpers.GetUninitializedObject(typeof(VirtualBoxConnection));
+        Assert.Throws<ArgumentOutOfRangeException>(() => connection.GetMaxDevicesPerPortForStorageBus((VirtualBoxStorageBus)999));
+        Assert.Throws<ArgumentOutOfRangeException>(() => connection.GetMinPortCountForStorageBus((VirtualBoxStorageBus)999));
+        Assert.Throws<ArgumentOutOfRangeException>(() => connection.GetMaxPortCountForStorageBus((VirtualBoxStorageBus)999));
+        Assert.Throws<ArgumentOutOfRangeException>(() => connection.GetMaxInstancesOfStorageBus(VirtualBoxChipsetType.ICH9, (VirtualBoxStorageBus)999));
+        Assert.Throws<ArgumentOutOfRangeException>(() => connection.GetMaxInstancesOfStorageBus((VirtualBoxChipsetType)999, VirtualBoxStorageBus.SATA));
+        Assert.Throws<ArgumentOutOfRangeException>(() => connection.GetDeviceTypesForStorageBus((VirtualBoxStorageBus)999));
+        Assert.Throws<ArgumentOutOfRangeException>(() => connection.GetStorageBusForStorageControllerType((VirtualBoxStorageControllerType)999));
+        Assert.Throws<ArgumentOutOfRangeException>(() => connection.GetStorageControllerTypesForStorageBus((VirtualBoxStorageBus)999));
+        Assert.Throws<ArgumentOutOfRangeException>(() => connection.GetDefaultIoCacheSettingForStorageController((VirtualBoxStorageControllerType)999));
+        Assert.Throws<ArgumentOutOfRangeException>(() => connection.GetStorageControllerHotplugCapable((VirtualBoxStorageControllerType)999));
+    }
+
+    [Theory]
+    [InlineData("7.1.8")]
+    [InlineData("7.2.24")]
+    public void RemovedStorageBusMappingQueriesThrowNotSupportedOnLaterReleases(string version)
+    {
+        var connection = CreateUninitializedConnection(version);
+        Assert.Throws<NotSupportedException>(() => connection.GetStorageBusForStorageControllerType(VirtualBoxStorageControllerType.IntelAhci));
+        Assert.Throws<NotSupportedException>(() => connection.GetStorageControllerTypesForStorageBus(VirtualBoxStorageBus.SATA));
+    }
+
     private static VirtualBoxConnection CreateUninitializedConnection(string version)
     {
         var connection = (VirtualBoxConnection)RuntimeHelpers.GetUninitializedObject(typeof(VirtualBoxConnection));

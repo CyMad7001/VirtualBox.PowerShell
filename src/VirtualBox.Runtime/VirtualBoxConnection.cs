@@ -3282,6 +3282,272 @@ public sealed class VirtualBoxConnection : IDisposable
         }
     }
 
+    /// <summary>Gets the maximum number of devices supported per port on a storage bus.</summary>
+    public uint GetMaxDevicesPerPortForStorageBus(VirtualBoxStorageBus bus)
+    {
+        ValidateStorageBus(bus);
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4":
+            {
+                using var properties = GetSystemPropertiesInterface<VirtualBox.Interop.V6_1_4.ISystemProperties>();
+                return InvokeUInt32(properties.Value, item => { var result = item.GetMaxDevicesPerPortForStorageBus((VirtualBox.Interop.V6_1_4.StorageBus)(int)bus, out var value); return (result, value); }, "ISystemProperties.GetMaxDevicesPerPortForStorageBus");
+            }
+            case "VirtualBox.Interop.V7_0_6":
+            {
+                using var properties = GetSystemPropertiesInterface<VirtualBox.Interop.V7_0_6.ISystemProperties>();
+                return InvokeUInt32(properties.Value, item => { var result = item.GetMaxDevicesPerPortForStorageBus((VirtualBox.Interop.V7_0_6.StorageBus)(int)bus, out var value); return (result, value); }, "ISystemProperties.GetMaxDevicesPerPortForStorageBus");
+            }
+            case "VirtualBox.Interop.V7_1_8":
+            {
+                using var properties = GetPlatformPropertiesInterface<VirtualBox.Interop.V7_1_8.ISystemProperties, VirtualBox.Interop.V7_1_8.IPlatformProperties>(item => { var result = item.Platform(out var pointer); return (result, pointer); }, "ISystemProperties.Platform");
+                return InvokeUInt32(properties.Value, item => { var result = item.GetMaxDevicesPerPortForStorageBus((VirtualBox.Interop.V7_1_8.StorageBus)(int)bus, out var value); return (result, value); }, "IPlatformProperties.GetMaxDevicesPerPortForStorageBus");
+            }
+            case "VirtualBox.Interop.V7_2_24":
+            {
+                using var properties = GetPlatformPropertiesInterface<VirtualBox.Interop.V7_2_24.ISystemProperties, VirtualBox.Interop.V7_2_24.IPlatformProperties>(item => { var result = item.Platform(out var pointer); return (result, pointer); }, "ISystemProperties.Platform");
+                return InvokeUInt32(properties.Value, item => { var result = item.GetMaxDevicesPerPortForStorageBus((VirtualBox.Interop.V7_2_24.StorageBus)(int)bus, out var value); return (result, value); }, "IPlatformProperties.GetMaxDevicesPerPortForStorageBus");
+            }
+            default: throw new NotSupportedException($"Storage bus capability queries are not supported by {_profile.InteropNamespace}.");
+        }
+    }
+
+    /// <summary>Gets the minimum port count supported by a storage bus.</summary>
+    public uint GetMinPortCountForStorageBus(VirtualBoxStorageBus bus)
+    {
+        ValidateStorageBus(bus);
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4":
+            {
+                using var properties = GetSystemPropertiesInterface<VirtualBox.Interop.V6_1_4.ISystemProperties>();
+                return InvokeUInt32(properties.Value, item => { var result = item.GetMinPortCountForStorageBus((VirtualBox.Interop.V6_1_4.StorageBus)(int)bus, out var value); return (result, value); }, "ISystemProperties.GetMinPortCountForStorageBus");
+            }
+            case "VirtualBox.Interop.V7_0_6":
+            {
+                using var properties = GetSystemPropertiesInterface<VirtualBox.Interop.V7_0_6.ISystemProperties>();
+                return InvokeUInt32(properties.Value, item => { var result = item.GetMinPortCountForStorageBus((VirtualBox.Interop.V7_0_6.StorageBus)(int)bus, out var value); return (result, value); }, "ISystemProperties.GetMinPortCountForStorageBus");
+            }
+            case "VirtualBox.Interop.V7_1_8":
+            {
+                using var properties = GetPlatformPropertiesInterface<VirtualBox.Interop.V7_1_8.ISystemProperties, VirtualBox.Interop.V7_1_8.IPlatformProperties>(item => { var result = item.Platform(out var pointer); return (result, pointer); }, "ISystemProperties.Platform");
+                return InvokeUInt32(properties.Value, item => { var result = item.GetMinPortCountForStorageBus((VirtualBox.Interop.V7_1_8.StorageBus)(int)bus, out var value); return (result, value); }, "IPlatformProperties.GetMinPortCountForStorageBus");
+            }
+            case "VirtualBox.Interop.V7_2_24":
+            {
+                using var properties = GetPlatformPropertiesInterface<VirtualBox.Interop.V7_2_24.ISystemProperties, VirtualBox.Interop.V7_2_24.IPlatformProperties>(item => { var result = item.Platform(out var pointer); return (result, pointer); }, "ISystemProperties.Platform");
+                return InvokeUInt32(properties.Value, item => { var result = item.GetMinPortCountForStorageBus((VirtualBox.Interop.V7_2_24.StorageBus)(int)bus, out var value); return (result, value); }, "IPlatformProperties.GetMinPortCountForStorageBus");
+            }
+            default: throw new NotSupportedException($"Storage bus capability queries are not supported by {_profile.InteropNamespace}.");
+        }
+    }
+
+    /// <summary>Gets the maximum port count supported by a storage bus.</summary>
+    public uint GetMaxPortCountForStorageBus(VirtualBoxStorageBus bus)
+    {
+        ValidateStorageBus(bus);
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4":
+            {
+                using var properties = GetSystemPropertiesInterface<VirtualBox.Interop.V6_1_4.ISystemProperties>();
+                return InvokeUInt32(properties.Value, item => { var result = item.GetMaxPortCountForStorageBus((VirtualBox.Interop.V6_1_4.StorageBus)(int)bus, out var value); return (result, value); }, "ISystemProperties.GetMaxPortCountForStorageBus");
+            }
+            case "VirtualBox.Interop.V7_0_6":
+            {
+                using var properties = GetSystemPropertiesInterface<VirtualBox.Interop.V7_0_6.ISystemProperties>();
+                return InvokeUInt32(properties.Value, item => { var result = item.GetMaxPortCountForStorageBus((VirtualBox.Interop.V7_0_6.StorageBus)(int)bus, out var value); return (result, value); }, "ISystemProperties.GetMaxPortCountForStorageBus");
+            }
+            case "VirtualBox.Interop.V7_1_8":
+            {
+                using var properties = GetPlatformPropertiesInterface<VirtualBox.Interop.V7_1_8.ISystemProperties, VirtualBox.Interop.V7_1_8.IPlatformProperties>(item => { var result = item.Platform(out var pointer); return (result, pointer); }, "ISystemProperties.Platform");
+                return InvokeUInt32(properties.Value, item => { var result = item.GetMaxPortCountForStorageBus((VirtualBox.Interop.V7_1_8.StorageBus)(int)bus, out var value); return (result, value); }, "IPlatformProperties.GetMaxPortCountForStorageBus");
+            }
+            case "VirtualBox.Interop.V7_2_24":
+            {
+                using var properties = GetPlatformPropertiesInterface<VirtualBox.Interop.V7_2_24.ISystemProperties, VirtualBox.Interop.V7_2_24.IPlatformProperties>(item => { var result = item.Platform(out var pointer); return (result, pointer); }, "ISystemProperties.Platform");
+                return InvokeUInt32(properties.Value, item => { var result = item.GetMaxPortCountForStorageBus((VirtualBox.Interop.V7_2_24.StorageBus)(int)bus, out var value); return (result, value); }, "IPlatformProperties.GetMaxPortCountForStorageBus");
+            }
+            default: throw new NotSupportedException($"Storage bus capability queries are not supported by {_profile.InteropNamespace}.");
+        }
+    }
+
+    /// <summary>Gets the maximum number of instances of a storage bus supported by a chipset.</summary>
+    public uint GetMaxInstancesOfStorageBus(VirtualBoxChipsetType chipset, VirtualBoxStorageBus bus)
+    {
+        ValidateChipsetType(chipset);
+        ValidateStorageBus(bus);
+        EnsureChipsetSupported(chipset);
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4":
+            {
+                using var properties = GetSystemPropertiesInterface<VirtualBox.Interop.V6_1_4.ISystemProperties>();
+                return InvokeUInt32(properties.Value, item => { var result = item.GetMaxInstancesOfStorageBus((VirtualBox.Interop.V6_1_4.ChipsetType)(int)chipset, (VirtualBox.Interop.V6_1_4.StorageBus)(int)bus, out var value); return (result, value); }, "ISystemProperties.GetMaxInstancesOfStorageBus");
+            }
+            case "VirtualBox.Interop.V7_0_6":
+            {
+                using var properties = GetSystemPropertiesInterface<VirtualBox.Interop.V7_0_6.ISystemProperties>();
+                return InvokeUInt32(properties.Value, item => { var result = item.GetMaxInstancesOfStorageBus((VirtualBox.Interop.V7_0_6.ChipsetType)(int)chipset, (VirtualBox.Interop.V7_0_6.StorageBus)(int)bus, out var value); return (result, value); }, "ISystemProperties.GetMaxInstancesOfStorageBus");
+            }
+            case "VirtualBox.Interop.V7_1_8":
+            {
+                using var properties = GetPlatformPropertiesInterface<VirtualBox.Interop.V7_1_8.ISystemProperties, VirtualBox.Interop.V7_1_8.IPlatformProperties>(item => { var result = item.Platform(out var pointer); return (result, pointer); }, "ISystemProperties.Platform");
+                return InvokeUInt32(properties.Value, item => { var result = item.GetMaxInstancesOfStorageBus((VirtualBox.Interop.V7_1_8.ChipsetType)(int)chipset, (VirtualBox.Interop.V7_1_8.StorageBus)(int)bus, out var value); return (result, value); }, "IPlatformProperties.GetMaxInstancesOfStorageBus");
+            }
+            case "VirtualBox.Interop.V7_2_24":
+            {
+                using var properties = GetPlatformPropertiesInterface<VirtualBox.Interop.V7_2_24.ISystemProperties, VirtualBox.Interop.V7_2_24.IPlatformProperties>(item => { var result = item.Platform(out var pointer); return (result, pointer); }, "ISystemProperties.Platform");
+                return InvokeUInt32(properties.Value, item => { var result = item.GetMaxInstancesOfStorageBus((VirtualBox.Interop.V7_2_24.ChipsetType)(int)chipset, (VirtualBox.Interop.V7_2_24.StorageBus)(int)bus, out var value); return (result, value); }, "IPlatformProperties.GetMaxInstancesOfStorageBus");
+            }
+            default: throw new NotSupportedException($"Storage bus capability queries are not supported by {_profile.InteropNamespace}.");
+        }
+    }
+
+    /// <summary>Gets the device types supported by a storage bus.</summary>
+    public IReadOnlyList<VirtualBoxDeviceType> GetDeviceTypesForStorageBus(VirtualBoxStorageBus bus)
+    {
+        ValidateStorageBus(bus);
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4":
+            {
+                using var properties = GetSystemPropertiesInterface<VirtualBox.Interop.V6_1_4.ISystemProperties>();
+                var result = properties.Value.GetDeviceTypesForStorageBus((VirtualBox.Interop.V6_1_4.StorageBus)(int)bus, out var pointer);
+                return ReadOwnedEnumArray<VirtualBoxDeviceType>(result, pointer, "ISystemProperties.GetDeviceTypesForStorageBus");
+            }
+            case "VirtualBox.Interop.V7_0_6":
+            {
+                using var properties = GetSystemPropertiesInterface<VirtualBox.Interop.V7_0_6.ISystemProperties>();
+                var result = properties.Value.GetDeviceTypesForStorageBus((VirtualBox.Interop.V7_0_6.StorageBus)(int)bus, out var pointer);
+                return ReadOwnedEnumArray<VirtualBoxDeviceType>(result, pointer, "ISystemProperties.GetDeviceTypesForStorageBus");
+            }
+            case "VirtualBox.Interop.V7_1_8":
+            {
+                using var properties = GetPlatformPropertiesInterface<VirtualBox.Interop.V7_1_8.ISystemProperties, VirtualBox.Interop.V7_1_8.IPlatformProperties>(item => { var result = item.Platform(out var platformPointer); return (result, platformPointer); }, "ISystemProperties.Platform");
+                var result = properties.Value.GetDeviceTypesForStorageBus((VirtualBox.Interop.V7_1_8.StorageBus)(int)bus, out var pointer);
+                return ReadOwnedEnumArray<VirtualBoxDeviceType>(result, pointer, "IPlatformProperties.GetDeviceTypesForStorageBus");
+            }
+            case "VirtualBox.Interop.V7_2_24":
+            {
+                using var properties = GetPlatformPropertiesInterface<VirtualBox.Interop.V7_2_24.ISystemProperties, VirtualBox.Interop.V7_2_24.IPlatformProperties>(item => { var result = item.Platform(out var platformPointer); return (result, platformPointer); }, "ISystemProperties.Platform");
+                var result = properties.Value.GetDeviceTypesForStorageBus((VirtualBox.Interop.V7_2_24.StorageBus)(int)bus, out var pointer);
+                return ReadOwnedEnumArray<VirtualBoxDeviceType>(result, pointer, "IPlatformProperties.GetDeviceTypesForStorageBus");
+            }
+            default: throw new NotSupportedException($"Storage bus capability queries are not supported by {_profile.InteropNamespace}.");
+        }
+    }
+
+    /// <summary>Gets the storage bus associated with a storage controller type (VirtualBox 6.1 and 7.0).</summary>
+    public VirtualBoxStorageBus GetStorageBusForStorageControllerType(VirtualBoxStorageControllerType controllerType)
+    {
+        ValidateStorageControllerType(controllerType);
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4":
+            {
+                using var properties = GetSystemPropertiesInterface<VirtualBox.Interop.V6_1_4.ISystemProperties>();
+                var value = InvokeInt32(properties.Value, item => { var result = item.GetStorageBusForStorageControllerType((VirtualBox.Interop.V6_1_4.StorageControllerType)(int)controllerType, out var bus); return (result, (int)bus); }, "ISystemProperties.GetStorageBusForStorageControllerType");
+                return (VirtualBoxStorageBus)value;
+            }
+            case "VirtualBox.Interop.V7_0_6":
+            {
+                using var properties = GetSystemPropertiesInterface<VirtualBox.Interop.V7_0_6.ISystemProperties>();
+                var value = InvokeInt32(properties.Value, item => { var result = item.GetStorageBusForStorageControllerType((VirtualBox.Interop.V7_0_6.StorageControllerType)(int)controllerType, out var bus); return (result, (int)bus); }, "ISystemProperties.GetStorageBusForStorageControllerType");
+                return (VirtualBoxStorageBus)value;
+            }
+            case "VirtualBox.Interop.V7_1_8":
+            case "VirtualBox.Interop.V7_2_24":
+                throw new NotSupportedException("GetStorageBusForStorageControllerType is not present in the VirtualBox 7.1/7.2 Main API contracts.");
+            default: throw new NotSupportedException($"Storage controller-to-bus mapping is not supported by {_profile.InteropNamespace}.");
+        }
+    }
+
+    /// <summary>Gets the storage controller types supported by a bus (VirtualBox 6.1 and 7.0).</summary>
+    public IReadOnlyList<VirtualBoxStorageControllerType> GetStorageControllerTypesForStorageBus(VirtualBoxStorageBus bus)
+    {
+        ValidateStorageBus(bus);
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4":
+            {
+                using var properties = GetSystemPropertiesInterface<VirtualBox.Interop.V6_1_4.ISystemProperties>();
+                var result = properties.Value.GetStorageControllerTypesForStorageBus((VirtualBox.Interop.V6_1_4.StorageBus)(int)bus, out var pointer);
+                return ReadOwnedEnumArray<VirtualBoxStorageControllerType>(result, pointer, "ISystemProperties.GetStorageControllerTypesForStorageBus");
+            }
+            case "VirtualBox.Interop.V7_0_6":
+            {
+                using var properties = GetSystemPropertiesInterface<VirtualBox.Interop.V7_0_6.ISystemProperties>();
+                var result = properties.Value.GetStorageControllerTypesForStorageBus((VirtualBox.Interop.V7_0_6.StorageBus)(int)bus, out var pointer);
+                return ReadOwnedEnumArray<VirtualBoxStorageControllerType>(result, pointer, "ISystemProperties.GetStorageControllerTypesForStorageBus");
+            }
+            case "VirtualBox.Interop.V7_1_8":
+            case "VirtualBox.Interop.V7_2_24":
+                throw new NotSupportedException("GetStorageControllerTypesForStorageBus is not present in the VirtualBox 7.1/7.2 Main API contracts.");
+            default: throw new NotSupportedException($"Storage controller type enumeration is not supported by {_profile.InteropNamespace}.");
+        }
+    }
+
+    /// <summary>Gets the default I/O cache setting for a storage controller type.</summary>
+    public bool GetDefaultIoCacheSettingForStorageController(VirtualBoxStorageControllerType controllerType)
+    {
+        ValidateStorageControllerType(controllerType);
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4":
+            {
+                using var properties = GetSystemPropertiesInterface<VirtualBox.Interop.V6_1_4.ISystemProperties>();
+                return InvokeInt32(properties.Value, item => { var result = item.GetDefaultIoCacheSettingForStorageController((VirtualBox.Interop.V6_1_4.StorageControllerType)(int)controllerType, out var enabled); return (result, enabled); }, "ISystemProperties.GetDefaultIoCacheSettingForStorageController") != 0;
+            }
+            case "VirtualBox.Interop.V7_0_6":
+            {
+                using var properties = GetSystemPropertiesInterface<VirtualBox.Interop.V7_0_6.ISystemProperties>();
+                return InvokeInt32(properties.Value, item => { var result = item.GetDefaultIoCacheSettingForStorageController((VirtualBox.Interop.V7_0_6.StorageControllerType)(int)controllerType, out var enabled); return (result, enabled); }, "ISystemProperties.GetDefaultIoCacheSettingForStorageController") != 0;
+            }
+            case "VirtualBox.Interop.V7_1_8":
+            {
+                using var properties = GetSystemPropertiesInterface<VirtualBox.Interop.V7_1_8.ISystemProperties>();
+                return InvokeInt32(properties.Value, item => { var result = item.GetDefaultIoCacheSettingForStorageController((VirtualBox.Interop.V7_1_8.StorageControllerType)(int)controllerType, out var enabled); return (result, enabled); }, "ISystemProperties.GetDefaultIoCacheSettingForStorageController") != 0;
+            }
+            case "VirtualBox.Interop.V7_2_24":
+            {
+                using var properties = GetSystemPropertiesInterface<VirtualBox.Interop.V7_2_24.ISystemProperties>();
+                return InvokeInt32(properties.Value, item => { var result = item.GetDefaultIoCacheSettingForStorageController((VirtualBox.Interop.V7_2_24.StorageControllerType)(int)controllerType, out var enabled); return (result, enabled); }, "ISystemProperties.GetDefaultIoCacheSettingForStorageController") != 0;
+            }
+            default: throw new NotSupportedException($"Default storage I/O cache queries are not supported by {_profile.InteropNamespace}.");
+        }
+    }
+
+    /// <summary>Gets whether a storage controller type supports hotplug.</summary>
+    public bool GetStorageControllerHotplugCapable(VirtualBoxStorageControllerType controllerType)
+    {
+        ValidateStorageControllerType(controllerType);
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4":
+            {
+                using var properties = GetSystemPropertiesInterface<VirtualBox.Interop.V6_1_4.ISystemProperties>();
+                return InvokeInt32(properties.Value, item => { var result = item.GetStorageControllerHotplugCapable((VirtualBox.Interop.V6_1_4.StorageControllerType)(int)controllerType, out var capable); return (result, capable); }, "ISystemProperties.GetStorageControllerHotplugCapable") != 0;
+            }
+            case "VirtualBox.Interop.V7_0_6":
+            {
+                using var properties = GetSystemPropertiesInterface<VirtualBox.Interop.V7_0_6.ISystemProperties>();
+                return InvokeInt32(properties.Value, item => { var result = item.GetStorageControllerHotplugCapable((VirtualBox.Interop.V7_0_6.StorageControllerType)(int)controllerType, out var capable); return (result, capable); }, "ISystemProperties.GetStorageControllerHotplugCapable") != 0;
+            }
+            case "VirtualBox.Interop.V7_1_8":
+            {
+                using var properties = GetPlatformPropertiesInterface<VirtualBox.Interop.V7_1_8.ISystemProperties, VirtualBox.Interop.V7_1_8.IPlatformProperties>(item => { var result = item.Platform(out var pointer); return (result, pointer); }, "ISystemProperties.Platform");
+                return InvokeInt32(properties.Value, item => { var result = item.GetStorageControllerHotplugCapable((VirtualBox.Interop.V7_1_8.StorageControllerType)(int)controllerType, out var capable); return (result, capable); }, "IPlatformProperties.GetStorageControllerHotplugCapable") != 0;
+            }
+            case "VirtualBox.Interop.V7_2_24":
+            {
+                using var properties = GetPlatformPropertiesInterface<VirtualBox.Interop.V7_2_24.ISystemProperties, VirtualBox.Interop.V7_2_24.IPlatformProperties>(item => { var result = item.Platform(out var pointer); return (result, pointer); }, "ISystemProperties.Platform");
+                return InvokeInt32(properties.Value, item => { var result = item.GetStorageControllerHotplugCapable((VirtualBox.Interop.V7_2_24.StorageControllerType)(int)controllerType, out var capable); return (result, capable); }, "IPlatformProperties.GetStorageControllerHotplugCapable") != 0;
+            }
+            default: throw new NotSupportedException($"Storage controller hotplug queries are not supported by {_profile.InteropNamespace}.");
+        }
+    }
+
     /// <summary>Gets a release-neutral snapshot of guest limits and VirtualBox defaults.</summary>
     public VirtualBoxSystemProperties GetSystemPropertiesInfo() => Adapter.GetSystemProperties();
 
@@ -3316,6 +3582,40 @@ public sealed class VirtualBoxConnection : IDisposable
             throw new InvalidOperationException($"{operation} succeeded without returning a platform-properties interface.");
 
         return ComObjectLease<TPlatform>.FromOwnedIUnknown(result.Pointer);
+    }
+
+    private static int InvokeInt32<TInterface>(
+        TInterface instance,
+        Func<TInterface, (int ResultCode, int Value)> invoke,
+        string operation)
+    {
+        var result = invoke(instance);
+        HResult.ThrowIfFailed(result.ResultCode, operation);
+        return result.Value;
+    }
+
+    private static IReadOnlyList<TEnum> ReadOwnedEnumArray<TEnum>(int resultCode, IntPtr pointer, string operation)
+        where TEnum : struct, Enum
+    {
+        using var array = ComSafeArrayHandle.FromOwned(pointer);
+        HResult.ThrowIfFailed(resultCode, operation);
+        var values = ComSafeArrayMarshaller.ReadInt32Array(array);
+        var result = new List<TEnum>(values.Count);
+        foreach (var value in values)
+            result.Add((TEnum)Enum.ToObject(typeof(TEnum), value));
+        return result.AsReadOnly();
+    }
+
+    private static void ValidateStorageBus(VirtualBoxStorageBus bus)
+    {
+        if (!Enum.IsDefined(typeof(VirtualBoxStorageBus), bus))
+            throw new ArgumentOutOfRangeException(nameof(bus));
+    }
+
+    private static void ValidateStorageControllerType(VirtualBoxStorageControllerType controllerType)
+    {
+        if (!Enum.IsDefined(typeof(VirtualBoxStorageControllerType), controllerType))
+            throw new ArgumentOutOfRangeException(nameof(controllerType));
     }
 
     private static uint InvokeUInt32<TInterface>(

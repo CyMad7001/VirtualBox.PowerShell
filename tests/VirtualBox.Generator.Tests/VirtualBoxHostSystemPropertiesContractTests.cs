@@ -888,6 +888,79 @@ public sealed class VirtualBoxHostSystemPropertiesContractTests
     [InlineData("7.0.6")]
     [InlineData("7.1.8")]
     [InlineData("7.2.24")]
+    public void StorageCapabilityQueriesMatchReleaseContracts(string release)
+    {
+        var (_, systemProperties) = GetContracts(release);
+        var assembly = systemProperties.Assembly;
+        var queryContract = release == "7.1.8" || release == "7.2.24"
+            ? assembly.GetType(systemProperties.Namespace + ".IPlatformProperties", throwOnError: true)!
+            : systemProperties;
+        var storageBus = assembly.GetType(systemProperties.Namespace + ".StorageBus", throwOnError: true)!;
+        var storageController = assembly.GetType(systemProperties.Namespace + ".StorageControllerType", throwOnError: true)!;
+        var chipset = assembly.GetType(systemProperties.Namespace + ".ChipsetType", throwOnError: true)!;
+        var deviceType = assembly.GetType(systemProperties.Namespace + ".DeviceType", throwOnError: true)!;
+
+        AssertQueryMethod(queryContract, "GetMaxDevicesPerPortForStorageBus", storageBus);
+        AssertQueryMethod(queryContract, "GetMinPortCountForStorageBus", storageBus);
+        AssertQueryMethod(queryContract, "GetMaxPortCountForStorageBus", storageBus);
+        AssertQueryMethod(queryContract, "GetMaxInstancesOfStorageBus", chipset, storageBus);
+        AssertQueryMethodWithOutput(queryContract, "GetDeviceTypesForStorageBus", typeof(IntPtr), storageBus);
+        AssertQueryMethodWithOutput(queryContract, "GetStorageControllerHotplugCapable", typeof(int), storageController);
+        AssertQueryMethodWithOutput(systemProperties, "GetDefaultIoCacheSettingForStorageController", typeof(int), storageController);
+
+        if (release == "6.1.4" || release == "7.0.6")
+        {
+            AssertQueryMethodWithOutput(systemProperties, "GetStorageBusForStorageControllerType", storageBus, storageController);
+            AssertQueryMethodWithOutput(systemProperties, "GetStorageControllerTypesForStorageBus", typeof(IntPtr), storageBus);
+        }
+        else
+        {
+            Assert.Null(systemProperties.GetMethod("GetStorageBusForStorageControllerType"));
+            Assert.Null(systemProperties.GetMethod("GetStorageControllerTypesForStorageBus"));
+            Assert.Null(queryContract.GetMethod("GetStorageBusForStorageControllerType"));
+            Assert.Null(queryContract.GetMethod("GetStorageControllerTypesForStorageBus"));
+        }
+
+        AssertEnumValue(storageBus, "IDE", 1);
+        AssertEnumValue(storageBus, "SATA", 2);
+        AssertEnumValue(storageBus, "SCSI", 3);
+        AssertEnumValue(storageBus, "Floppy", 4);
+        AssertEnumValue(storageBus, "SAS", 5);
+        AssertEnumValue(storageBus, "USB", 6);
+        AssertEnumValue(storageBus, "PCIe", 7);
+        AssertEnumValue(storageBus, "VirtioSCSI", 8);
+
+        AssertEnumValue(storageController, "LsiLogic", 1);
+        AssertEnumValue(storageController, "BusLogic", 2);
+        AssertEnumValue(storageController, "IntelAhci", 3);
+        AssertEnumValue(storageController, "PIIX3", 4);
+        AssertEnumValue(storageController, "PIIX4", 5);
+        AssertEnumValue(storageController, "ICH6", 6);
+        AssertEnumValue(storageController, "I82078", 7);
+        AssertEnumValue(storageController, "LsiLogicSas", 8);
+        AssertEnumValue(storageController, "USB", 9);
+        AssertEnumValue(storageController, "NVMe", 10);
+        AssertEnumValue(storageController, "VirtioSCSI", 11);
+
+        AssertEnumValue(deviceType, "Null", 0);
+        AssertEnumValue(deviceType, "Floppy", 1);
+        AssertEnumValue(deviceType, "DVD", 2);
+        AssertEnumValue(deviceType, "HardDisk", 3);
+        AssertEnumValue(deviceType, "Network", 4);
+        AssertEnumValue(deviceType, "USB", 5);
+        AssertEnumValue(deviceType, "SharedFolder", 6);
+        AssertEnumValue(deviceType, "Graphics3D", 7);
+
+        Assert.Equal(2, (int)VirtualBoxStorageBus.SATA);
+        Assert.Equal(3, (int)VirtualBoxStorageControllerType.IntelAhci);
+        Assert.Equal(3, (int)VirtualBoxDeviceType.HardDisk);
+    }
+
+    [Theory]
+    [InlineData("6.1.4")]
+    [InlineData("7.0.6")]
+    [InlineData("7.1.8")]
+    [InlineData("7.2.24")]
     public void MediumFormatsInterfaceArrayMatchesReleaseContracts(string release)
     {
         var (_, properties) = GetContracts(release);
@@ -1196,7 +1269,10 @@ public sealed class VirtualBoxHostSystemPropertiesContractTests
         _ => throw new ArgumentOutOfRangeException(nameof(release), release, "Unknown test release.")
     };
 
-    private static void AssertQueryMethod(Type contract, string methodName, params Type[] inputParameterTypes)
+    private static void AssertQueryMethod(Type contract, string methodName, params Type[] inputParameterTypes) =>
+        AssertQueryMethodWithOutput(contract, methodName, typeof(uint), inputParameterTypes);
+
+    private static void AssertQueryMethodWithOutput(Type contract, string methodName, Type outputParameterType, params Type[] inputParameterTypes)
     {
         var method = contract.GetMethod(methodName, BindingFlags.Instance | BindingFlags.Public);
         Assert.NotNull(method);
@@ -1206,7 +1282,7 @@ public sealed class VirtualBoxHostSystemPropertiesContractTests
         for (var index = 0; index < inputParameterTypes.Length; index++)
             Assert.Equal(inputParameterTypes[index], parameters[index].ParameterType);
         Assert.True(parameters[^1].IsOut);
-        Assert.Equal(typeof(uint), parameters[^1].ParameterType.GetElementType());
+        Assert.Equal(outputParameterType, parameters[^1].ParameterType.GetElementType());
     }
 
     private static void AssertOutParameter(Type contract, string methodName, Type parameterType)
