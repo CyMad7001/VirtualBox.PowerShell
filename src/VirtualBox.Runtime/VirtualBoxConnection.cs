@@ -3548,6 +3548,69 @@ public sealed class VirtualBoxConnection : IDisposable
         }
     }
 
+    /// <summary>Gets CPU profiles for an architecture, using simple '*' and '?' wildcard matching on profile names.</summary>
+    /// <param name="architecture">The CPU architecture to query.</param>
+    /// <param name="namePattern">A simple wildcard name pattern; defaults to all profiles.</param>
+    public IReadOnlyList<VirtualBoxCpuProfile> GetCpuProfiles(VirtualBoxCpuArchitecture architecture, string namePattern = "*")
+    {
+        ValidateCpuArchitecture(architecture);
+        if (namePattern is null)
+            throw new ArgumentNullException(nameof(namePattern));
+        if (_profile.InteropNamespace == "VirtualBox.Interop.V6_1_4")
+            throw new NotSupportedException("CPU profile queries are not available in the VirtualBox 6.1.4 Main API contract.");
+        if (_profile.InteropNamespace == "VirtualBox.Interop.V7_0_6" &&
+            (architecture == VirtualBoxCpuArchitecture.ARMv8_32 || architecture == VirtualBoxCpuArchitecture.ARMv8_64))
+            throw new NotSupportedException("ARM CPU architectures are not defined by the VirtualBox 7.0.6 CPU profile contract.");
+
+        using var pattern = BStrHandle.Allocate(namePattern);
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V7_0_6":
+            {
+                using var properties = GetSystemPropertiesInterface<VirtualBox.Interop.V7_0_6.ISystemProperties>();
+                var result = properties.Value.GetCPUProfiles((VirtualBox.Interop.V7_0_6.CPUArchitecture)(int)architecture, pattern.DangerousGetHandle(), out var pointer);
+                return ReadCpuProfiles<VirtualBox.Interop.V7_0_6.ICPUProfile>(result, pointer, ReadCpuProfile, "ISystemProperties.GetCPUProfiles");
+            }
+            case "VirtualBox.Interop.V7_1_8":
+            {
+                using var properties = GetSystemPropertiesInterface<VirtualBox.Interop.V7_1_8.ISystemProperties>();
+                var result = properties.Value.GetCPUProfiles((VirtualBox.Interop.V7_1_8.CPUArchitecture)(int)architecture, pattern.DangerousGetHandle(), out var pointer);
+                return ReadCpuProfiles<VirtualBox.Interop.V7_1_8.ICPUProfile>(result, pointer, ReadCpuProfile, "ISystemProperties.GetCPUProfiles");
+            }
+            case "VirtualBox.Interop.V7_2_24":
+            {
+                using var properties = GetSystemPropertiesInterface<VirtualBox.Interop.V7_2_24.ISystemProperties>();
+                var result = properties.Value.GetCPUProfiles((VirtualBox.Interop.V7_2_24.CPUArchitecture)(int)architecture, pattern.DangerousGetHandle(), out var pointer);
+                return ReadCpuProfiles<VirtualBox.Interop.V7_2_24.ICPUProfile>(result, pointer, ReadCpuProfile, "ISystemProperties.GetCPUProfiles");
+            }
+            default:
+                throw new NotSupportedException($"CPU profile queries are not supported by {_profile.InteropNamespace}.");
+        }
+    }
+
+    /// <summary>Gets the valid execution engines for a VM CPU architecture (VirtualBox 7.1 and later).</summary>
+    public IReadOnlyList<VirtualBoxVmExecutionEngine> GetExecutionEnginesForVmCpuArchitecture(VirtualBoxCpuArchitecture architecture)
+    {
+        ValidateCpuArchitecture(architecture);
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V7_1_8":
+            {
+                using var properties = GetSystemPropertiesInterface<VirtualBox.Interop.V7_1_8.ISystemProperties>();
+                var result = properties.Value.GetExecutionEnginesForVmCpuArchitecture((VirtualBox.Interop.V7_1_8.CPUArchitecture)(int)architecture, out var pointer);
+                return ReadOwnedEnumArray<VirtualBoxVmExecutionEngine>(result, pointer, "ISystemProperties.GetExecutionEnginesForVmCpuArchitecture");
+            }
+            case "VirtualBox.Interop.V7_2_24":
+            {
+                using var properties = GetSystemPropertiesInterface<VirtualBox.Interop.V7_2_24.ISystemProperties>();
+                var result = properties.Value.GetExecutionEnginesForVmCpuArchitecture((VirtualBox.Interop.V7_2_24.CPUArchitecture)(int)architecture, out var pointer);
+                return ReadOwnedEnumArray<VirtualBoxVmExecutionEngine>(result, pointer, "ISystemProperties.GetExecutionEnginesForVmCpuArchitecture");
+            }
+            default:
+                throw new NotSupportedException("Execution-engine enumeration by VM CPU architecture is available from VirtualBox 7.1.8.");
+        }
+    }
+
     /// <summary>Gets a release-neutral snapshot of guest limits and VirtualBox defaults.</summary>
     public VirtualBoxSystemProperties GetSystemPropertiesInfo() => Adapter.GetSystemProperties();
 
@@ -3592,6 +3655,63 @@ public sealed class VirtualBoxConnection : IDisposable
         var result = invoke(instance);
         HResult.ThrowIfFailed(result.ResultCode, operation);
         return result.Value;
+    }
+
+    private static IReadOnlyList<VirtualBoxCpuProfile> ReadCpuProfiles<TProfile>(
+        int resultCode,
+        IntPtr pointer,
+        Func<TProfile, VirtualBoxCpuProfile> readProfile,
+        string operation)
+        where TProfile : class
+    {
+        using var array = ComSafeArrayHandle.FromOwned(pointer);
+        HResult.ThrowIfFailed(resultCode, operation);
+        var profiles = ComSafeArrayMarshaller.ReadInterfaceArray<TProfile>(array);
+        try
+        {
+            var snapshots = new List<VirtualBoxCpuProfile>(profiles.Count);
+            foreach (var profile in profiles)
+                snapshots.Add(readProfile(profile));
+            return snapshots.AsReadOnly();
+        }
+        finally
+        {
+            foreach (var profile in profiles)
+                ComObjectMarshaller.Release(profile);
+        }
+    }
+
+    private static VirtualBoxCpuProfile ReadCpuProfile(VirtualBox.Interop.V7_0_6.ICPUProfile profile)
+    {
+        var name = ReadOwnedHostBstr(profile.Name(out var namePointer), namePointer, "ICPUProfile.Name");
+        var fullName = ReadOwnedHostBstr(profile.FullName(out var fullNamePointer), fullNamePointer, "ICPUProfile.FullName");
+        var result = profile.Architecture(out var architecture);
+        HResult.ThrowIfFailed(result, "ICPUProfile.Architecture");
+        return new VirtualBoxCpuProfile(name, fullName, (VirtualBoxCpuArchitecture)(int)architecture);
+    }
+
+    private static VirtualBoxCpuProfile ReadCpuProfile(VirtualBox.Interop.V7_1_8.ICPUProfile profile)
+    {
+        var name = ReadOwnedHostBstr(profile.Name(out var namePointer), namePointer, "ICPUProfile.Name");
+        var fullName = ReadOwnedHostBstr(profile.FullName(out var fullNamePointer), fullNamePointer, "ICPUProfile.FullName");
+        var result = profile.Architecture(out var architecture);
+        HResult.ThrowIfFailed(result, "ICPUProfile.Architecture");
+        return new VirtualBoxCpuProfile(name, fullName, (VirtualBoxCpuArchitecture)(int)architecture);
+    }
+
+    private static VirtualBoxCpuProfile ReadCpuProfile(VirtualBox.Interop.V7_2_24.ICPUProfile profile)
+    {
+        var name = ReadOwnedHostBstr(profile.Name(out var namePointer), namePointer, "ICPUProfile.Name");
+        var fullName = ReadOwnedHostBstr(profile.FullName(out var fullNamePointer), fullNamePointer, "ICPUProfile.FullName");
+        var result = profile.Architecture(out var architecture);
+        HResult.ThrowIfFailed(result, "ICPUProfile.Architecture");
+        return new VirtualBoxCpuProfile(name, fullName, (VirtualBoxCpuArchitecture)(int)architecture);
+    }
+
+    private static void ValidateCpuArchitecture(VirtualBoxCpuArchitecture architecture)
+    {
+        if (!Enum.IsDefined(typeof(VirtualBoxCpuArchitecture), architecture))
+            throw new ArgumentOutOfRangeException(nameof(architecture));
     }
 
     private static IReadOnlyList<TEnum> ReadOwnedEnumArray<TEnum>(int resultCode, IntPtr pointer, string operation)

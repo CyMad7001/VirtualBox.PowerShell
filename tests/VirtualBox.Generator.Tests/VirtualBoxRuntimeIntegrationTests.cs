@@ -239,6 +239,15 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         _ = connection.GetStorageControllerHotplugCapable(VirtualBoxStorageControllerType.IntelAhci);
         Assert.Throws<NotSupportedException>(() => connection.GetStorageBusForStorageControllerType(VirtualBoxStorageControllerType.IntelAhci));
         Assert.Throws<NotSupportedException>(() => connection.GetStorageControllerTypesForStorageBus(VirtualBoxStorageBus.SATA));
+        var cpuProfiles = connection.GetCpuProfiles(VirtualBoxCpuArchitecture.AMD64);
+        Assert.NotEmpty(cpuProfiles);
+        Assert.All(cpuProfiles, profile =>
+        {
+            Assert.False(string.IsNullOrWhiteSpace(profile.Name));
+            Assert.False(string.IsNullOrWhiteSpace(profile.FullName));
+            Assert.Equal(VirtualBoxCpuArchitecture.AMD64, profile.Architecture);
+        });
+        Assert.NotEmpty(connection.GetExecutionEnginesForVmCpuArchitecture(VirtualBoxCpuArchitecture.AMD64));
         Assert.Null(systemPropertiesInfo.RawModeSupported);
         Assert.Null(systemPropertiesInfo.ExclusiveHwVirt);
         Assert.Null(systemPropertiesInfo.SerialPortCount);

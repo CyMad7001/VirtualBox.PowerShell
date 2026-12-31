@@ -21,7 +21,7 @@ public enum VirtualBoxHostPlatformArchitecture
     ARM = 2
 }
 
-/// <summary>CPU architectures accepted by IHost.IsExecutionEngineSupported in VirtualBox 7.1.8 and later.</summary>
+/// <summary>CPU architectures used by CPU profile queries (7.0.6+) and host execution-engine queries (7.1.8+).</summary>
 public enum VirtualBoxCpuArchitecture
 {
     Any = 0,

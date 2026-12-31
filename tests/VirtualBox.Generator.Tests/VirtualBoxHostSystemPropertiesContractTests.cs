@@ -961,6 +961,74 @@ public sealed class VirtualBoxHostSystemPropertiesContractTests
     [InlineData("7.0.6")]
     [InlineData("7.1.8")]
     [InlineData("7.2.24")]
+    public void CpuProfileAndExecutionEngineQueriesMatchReleaseContracts(string release)
+    {
+        var (_, systemProperties) = GetContracts(release);
+        var assembly = systemProperties.Assembly;
+        var cpuProfile = assembly.GetType(systemProperties.Namespace + ".ICPUProfile");
+        if (release == "6.1.4")
+        {
+            Assert.Null(cpuProfile);
+            Assert.Null(systemProperties.GetMethod("GetCPUProfiles"));
+            Assert.Null(systemProperties.GetMethod("GetExecutionEnginesForVmCpuArchitecture"));
+            return;
+        }
+
+        Assert.NotNull(cpuProfile);
+        var cpuArchitecture = assembly.GetType(systemProperties.Namespace + ".CPUArchitecture", throwOnError: true)!;
+        AssertQueryMethodWithOutput(systemProperties, "GetCPUProfiles", typeof(IntPtr), cpuArchitecture, typeof(IntPtr));
+        AssertOutParameter(cpuProfile!, "Name", typeof(IntPtr));
+        AssertOutParameter(cpuProfile!, "FullName", typeof(IntPtr));
+        AssertOutParameter(cpuProfile!, "Architecture", cpuArchitecture);
+
+        AssertEnumValue(cpuArchitecture, "Any", 0);
+        AssertEnumValue(cpuArchitecture, "x86", 1);
+        AssertEnumValue(cpuArchitecture, "AMD64", 2);
+        if (release == "7.0.6")
+        {
+            Assert.DoesNotContain("ARMv8_32", Enum.GetNames(cpuArchitecture));
+            Assert.DoesNotContain("ARMv8_64", Enum.GetNames(cpuArchitecture));
+            Assert.Null(systemProperties.GetMethod("GetExecutionEnginesForVmCpuArchitecture"));
+        }
+        else
+        {
+            AssertEnumValue(cpuArchitecture, "ARMv8_32", 3);
+            AssertEnumValue(cpuArchitecture, "ARMv8_64", 4);
+            AssertQueryMethodWithOutput(systemProperties, "GetExecutionEnginesForVmCpuArchitecture", typeof(IntPtr), cpuArchitecture);
+            var executionEngine = assembly.GetType(systemProperties.Namespace + ".VMExecutionEngine", throwOnError: true)!;
+            AssertEnumValue(executionEngine, "NotSet", 0);
+            AssertEnumValue(executionEngine, "Default", 1);
+            AssertEnumValue(executionEngine, "HwVirt", 2);
+            AssertEnumValue(executionEngine, "NativeApi", 3);
+            AssertEnumValue(executionEngine, "Interpreter", 4);
+            AssertEnumValue(executionEngine, "Recompiler", 5);
+        }
+
+        Assert.Equal(1, (int)VirtualBoxCpuArchitecture.X86);
+        Assert.Equal(2, (int)VirtualBoxCpuArchitecture.AMD64);
+        Assert.Equal(3, (int)VirtualBoxCpuArchitecture.ARMv8_32);
+        Assert.Equal(4, (int)VirtualBoxCpuArchitecture.ARMv8_64);
+        Assert.Equal(1, (int)VirtualBoxVmExecutionEngine.Default);
+        Assert.Equal(5, (int)VirtualBoxVmExecutionEngine.Recompiler);
+    }
+
+    [Fact]
+    public void CpuProfileSnapshotExposesImmutableProperties()
+    {
+        var profile = new VirtualBoxCpuProfile("host", "Host CPU", VirtualBoxCpuArchitecture.AMD64);
+        Assert.Equal("host", profile.Name);
+        Assert.Equal("Host CPU", profile.FullName);
+        Assert.Equal(VirtualBoxCpuArchitecture.AMD64, profile.Architecture);
+        var properties = typeof(VirtualBoxCpuProfile).GetProperties(BindingFlags.Instance | BindingFlags.Public);
+        Assert.Equal(3, properties.Length);
+        Assert.All(properties, property => Assert.Null(property.SetMethod));
+    }
+
+    [Theory]
+    [InlineData("6.1.4")]
+    [InlineData("7.0.6")]
+    [InlineData("7.1.8")]
+    [InlineData("7.2.24")]
     public void MediumFormatsInterfaceArrayMatchesReleaseContracts(string release)
     {
         var (_, properties) = GetContracts(release);

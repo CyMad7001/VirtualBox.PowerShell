@@ -212,3 +212,9 @@ The system snapshot also exposes screenshot formats, recording video-scaling mod
 
 The legacy mapping methods `GetStorageBusForStorageControllerType` and `GetStorageControllerTypesForStorageBus` exist in 6.1/7.0 but were removed from the 7.1/7.2 Main API contracts. Calls on later releases throw `NotSupportedException`; the SDK does not infer or fabricate a mapping. Enum-array results are copied into read-only managed snapshots, with the owned SAFEARRAY released by the connection helper.
 
+## CPU profiles and execution engines
+
+`VirtualBoxConnection.GetCpuProfiles` is available from VirtualBox 7.0 and returns immutable `VirtualBoxCpuProfile` snapshots containing the profile name, full name and CPU architecture. The optional name filter uses simple wildcard matching (`*` and `?`) and defaults to `*`. CPU profile queries are absent in 6.1; the 7.0 contract does not define ARM CPU architectures, while 7.1/7.2 do.
+
+`VirtualBoxConnection.GetExecutionEnginesForVmCpuArchitecture` is available from VirtualBox 7.1 and returns the release-neutral `VirtualBoxVmExecutionEngine` values valid for the requested architecture. Both queries remain on `ISystemProperties` in the releases that expose them; they do not use the 7.1/7.2 `IPlatformProperties` relocation. CPU profile interface RCWs and owned SAFEARRAYs are released after immutable snapshots are created.
+

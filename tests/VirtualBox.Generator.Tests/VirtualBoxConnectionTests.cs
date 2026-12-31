@@ -374,6 +374,47 @@ public sealed class VirtualBoxConnectionTests
         Assert.Throws<NotSupportedException>(() => connection.GetStorageControllerTypesForStorageBus(VirtualBoxStorageBus.SATA));
     }
 
+    [Fact]
+    public void CpuProfileAndExecutionEngineQueriesExposeReleaseNeutralManagedSignatures()
+    {
+        AssertTypedMethod(nameof(VirtualBoxConnection.GetCpuProfiles), typeof(IReadOnlyList<VirtualBoxCpuProfile>), typeof(VirtualBoxCpuArchitecture), typeof(string));
+        AssertTypedMethod(nameof(VirtualBoxConnection.GetExecutionEnginesForVmCpuArchitecture), typeof(IReadOnlyList<VirtualBoxVmExecutionEngine>), typeof(VirtualBoxCpuArchitecture));
+        var method = typeof(VirtualBoxConnection).GetMethod(nameof(VirtualBoxConnection.GetCpuProfiles))!;
+        Assert.Equal("*", method.GetParameters()[1].DefaultValue);
+    }
+
+    [Fact]
+    public void CpuProfileAndExecutionEngineQueriesRejectUnknownArchitecturesBeforeComAccess()
+    {
+        var connection = (VirtualBoxConnection)RuntimeHelpers.GetUninitializedObject(typeof(VirtualBoxConnection));
+        Assert.Throws<ArgumentOutOfRangeException>(() => connection.GetCpuProfiles((VirtualBoxCpuArchitecture)999));
+        Assert.Throws<ArgumentOutOfRangeException>(() => connection.GetExecutionEnginesForVmCpuArchitecture((VirtualBoxCpuArchitecture)999));
+        Assert.Throws<ArgumentNullException>(() => connection.GetCpuProfiles(VirtualBoxCpuArchitecture.AMD64, null!));
+    }
+
+    [Fact]
+    public void CpuProfileQueriesAreUnavailableInVirtualBox61()
+    {
+        var connection = CreateUninitializedConnection("6.1.4");
+        Assert.Throws<NotSupportedException>(() => connection.GetCpuProfiles(VirtualBoxCpuArchitecture.Any));
+    }
+
+    [Fact]
+    public void ArmCpuProfilesAreUnavailableInVirtualBox70()
+    {
+        var connection = CreateUninitializedConnection("7.0.6");
+        Assert.Throws<NotSupportedException>(() => connection.GetCpuProfiles(VirtualBoxCpuArchitecture.ARMv8_64));
+    }
+
+    [Theory]
+    [InlineData("6.1.4")]
+    [InlineData("7.0.6")]
+    public void ExecutionEngineEnumerationByArchitectureIsUnavailableBeforeVirtualBox71(string version)
+    {
+        var connection = CreateUninitializedConnection(version);
+        Assert.Throws<NotSupportedException>(() => connection.GetExecutionEnginesForVmCpuArchitecture(VirtualBoxCpuArchitecture.AMD64));
+    }
+
     private static VirtualBoxConnection CreateUninitializedConnection(string version)
     {
         var connection = (VirtualBoxConnection)RuntimeHelpers.GetUninitializedObject(typeof(VirtualBoxConnection));
