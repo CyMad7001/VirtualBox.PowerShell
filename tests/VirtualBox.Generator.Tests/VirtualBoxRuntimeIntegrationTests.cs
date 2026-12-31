@@ -226,6 +226,9 @@ public sealed class VirtualBoxRuntimeIntegrationTests
             Assert.False(string.IsNullOrWhiteSpace(format.Name));
             Assert.NotNull(format.Capabilities);
         });
+        Assert.True(connection.GetMaxNetworkAdapters(VirtualBoxChipsetType.ICH9) > 0);
+        Assert.True(connection.GetMaxNetworkAdaptersOfType(VirtualBoxChipsetType.ICH9, VirtualBoxNetworkAttachmentType.NAT) > 0);
+        Assert.True(connection.GetMaxInstancesOfUsbControllerType(VirtualBoxChipsetType.ICH9, VirtualBoxUsbControllerType.XHCI) > 0);
         Assert.Null(systemPropertiesInfo.RawModeSupported);
         Assert.Null(systemPropertiesInfo.ExclusiveHwVirt);
         Assert.Null(systemPropertiesInfo.SerialPortCount);

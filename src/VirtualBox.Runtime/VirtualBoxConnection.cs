@@ -3117,6 +3117,171 @@ public sealed class VirtualBoxConnection : IDisposable
         }
     }
 
+    /// <summary>Gets the maximum number of network adapters supported by a chipset.</summary>
+    public uint GetMaxNetworkAdapters(VirtualBoxChipsetType chipset)
+    {
+        ValidateChipsetType(chipset);
+        EnsureChipsetSupported(chipset);
+
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4":
+            {
+                using var properties = GetSystemPropertiesInterface<VirtualBox.Interop.V6_1_4.ISystemProperties>();
+                return InvokeUInt32(properties.Value, item =>
+                {
+                    var result = item.GetMaxNetworkAdapters((VirtualBox.Interop.V6_1_4.ChipsetType)(int)chipset, out var value);
+                    return (result, value);
+                }, "ISystemProperties.GetMaxNetworkAdapters");
+            }
+            case "VirtualBox.Interop.V7_0_6":
+            {
+                using var properties = GetSystemPropertiesInterface<VirtualBox.Interop.V7_0_6.ISystemProperties>();
+                return InvokeUInt32(properties.Value, item =>
+                {
+                    var result = item.GetMaxNetworkAdapters((VirtualBox.Interop.V7_0_6.ChipsetType)(int)chipset, out var value);
+                    return (result, value);
+                }, "ISystemProperties.GetMaxNetworkAdapters");
+            }
+            case "VirtualBox.Interop.V7_1_8":
+            {
+                using var properties = GetPlatformPropertiesInterface<VirtualBox.Interop.V7_1_8.ISystemProperties, VirtualBox.Interop.V7_1_8.IPlatformProperties>(
+                    item => { var result = item.Platform(out var pointer); return (result, pointer); },
+                    "ISystemProperties.Platform");
+                return InvokeUInt32(properties.Value, item =>
+                {
+                    var result = item.GetMaxNetworkAdapters((VirtualBox.Interop.V7_1_8.ChipsetType)(int)chipset, out var value);
+                    return (result, value);
+                }, "IPlatformProperties.GetMaxNetworkAdapters");
+            }
+            case "VirtualBox.Interop.V7_2_24":
+            {
+                using var properties = GetPlatformPropertiesInterface<VirtualBox.Interop.V7_2_24.ISystemProperties, VirtualBox.Interop.V7_2_24.IPlatformProperties>(
+                    item => { var result = item.Platform(out var pointer); return (result, pointer); },
+                    "ISystemProperties.Platform");
+                return InvokeUInt32(properties.Value, item =>
+                {
+                    var result = item.GetMaxNetworkAdapters((VirtualBox.Interop.V7_2_24.ChipsetType)(int)chipset, out var value);
+                    return (result, value);
+                }, "IPlatformProperties.GetMaxNetworkAdapters");
+            }
+            default:
+                throw new NotSupportedException($"Network adapter capability queries are not supported by {_profile.InteropNamespace}.");
+        }
+    }
+
+    /// <summary>Gets the maximum number of network adapters of a given attachment type supported by a chipset.</summary>
+    public uint GetMaxNetworkAdaptersOfType(VirtualBoxChipsetType chipset, VirtualBoxNetworkAttachmentType attachmentType)
+    {
+        ValidateChipsetType(chipset);
+        ValidateNetworkAttachmentType(attachmentType);
+        EnsureChipsetSupported(chipset);
+        if (string.Equals(_profile.InteropNamespace, "VirtualBox.Interop.V6_1_4", StringComparison.Ordinal) &&
+            attachmentType == VirtualBoxNetworkAttachmentType.HostOnlyNetwork)
+            throw new NotSupportedException("The HostOnlyNetwork attachment type is not defined by the VirtualBox 6.1.4 contract.");
+
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4":
+            {
+                using var properties = GetSystemPropertiesInterface<VirtualBox.Interop.V6_1_4.ISystemProperties>();
+                return InvokeUInt32(properties.Value, item =>
+                {
+                    var result = item.GetMaxNetworkAdaptersOfType((VirtualBox.Interop.V6_1_4.ChipsetType)(int)chipset, (VirtualBox.Interop.V6_1_4.NetworkAttachmentType)(int)attachmentType, out var value);
+                    return (result, value);
+                }, "ISystemProperties.GetMaxNetworkAdaptersOfType");
+            }
+            case "VirtualBox.Interop.V7_0_6":
+            {
+                using var properties = GetSystemPropertiesInterface<VirtualBox.Interop.V7_0_6.ISystemProperties>();
+                return InvokeUInt32(properties.Value, item =>
+                {
+                    var result = item.GetMaxNetworkAdaptersOfType((VirtualBox.Interop.V7_0_6.ChipsetType)(int)chipset, (VirtualBox.Interop.V7_0_6.NetworkAttachmentType)(int)attachmentType, out var value);
+                    return (result, value);
+                }, "ISystemProperties.GetMaxNetworkAdaptersOfType");
+            }
+            case "VirtualBox.Interop.V7_1_8":
+            {
+                using var properties = GetPlatformPropertiesInterface<VirtualBox.Interop.V7_1_8.ISystemProperties, VirtualBox.Interop.V7_1_8.IPlatformProperties>(
+                    item => { var result = item.Platform(out var pointer); return (result, pointer); },
+                    "ISystemProperties.Platform");
+                return InvokeUInt32(properties.Value, item =>
+                {
+                    var result = item.GetMaxNetworkAdaptersOfType((VirtualBox.Interop.V7_1_8.ChipsetType)(int)chipset, (VirtualBox.Interop.V7_1_8.NetworkAttachmentType)(int)attachmentType, out var value);
+                    return (result, value);
+                }, "IPlatformProperties.GetMaxNetworkAdaptersOfType");
+            }
+            case "VirtualBox.Interop.V7_2_24":
+            {
+                using var properties = GetPlatformPropertiesInterface<VirtualBox.Interop.V7_2_24.ISystemProperties, VirtualBox.Interop.V7_2_24.IPlatformProperties>(
+                    item => { var result = item.Platform(out var pointer); return (result, pointer); },
+                    "ISystemProperties.Platform");
+                return InvokeUInt32(properties.Value, item =>
+                {
+                    var result = item.GetMaxNetworkAdaptersOfType((VirtualBox.Interop.V7_2_24.ChipsetType)(int)chipset, (VirtualBox.Interop.V7_2_24.NetworkAttachmentType)(int)attachmentType, out var value);
+                    return (result, value);
+                }, "IPlatformProperties.GetMaxNetworkAdaptersOfType");
+            }
+            default:
+                throw new NotSupportedException($"Network adapter capability queries are not supported by {_profile.InteropNamespace}.");
+        }
+    }
+
+    /// <summary>Gets the maximum number of USB controllers of a given type supported by a chipset.</summary>
+    public uint GetMaxInstancesOfUsbControllerType(VirtualBoxChipsetType chipset, VirtualBoxUsbControllerType controllerType)
+    {
+        ValidateChipsetType(chipset);
+        if (!Enum.IsDefined(typeof(VirtualBoxUsbControllerType), controllerType))
+            throw new ArgumentOutOfRangeException(nameof(controllerType));
+        EnsureChipsetSupported(chipset);
+
+        switch (_profile.InteropNamespace)
+        {
+            case "VirtualBox.Interop.V6_1_4":
+            {
+                using var properties = GetSystemPropertiesInterface<VirtualBox.Interop.V6_1_4.ISystemProperties>();
+                return InvokeUInt32(properties.Value, item =>
+                {
+                    var result = item.GetMaxInstancesOfUSBControllerType((VirtualBox.Interop.V6_1_4.ChipsetType)(int)chipset, (VirtualBox.Interop.V6_1_4.USBControllerType)(int)controllerType, out var value);
+                    return (result, value);
+                }, "ISystemProperties.GetMaxInstancesOfUSBControllerType");
+            }
+            case "VirtualBox.Interop.V7_0_6":
+            {
+                using var properties = GetSystemPropertiesInterface<VirtualBox.Interop.V7_0_6.ISystemProperties>();
+                return InvokeUInt32(properties.Value, item =>
+                {
+                    var result = item.GetMaxInstancesOfUSBControllerType((VirtualBox.Interop.V7_0_6.ChipsetType)(int)chipset, (VirtualBox.Interop.V7_0_6.USBControllerType)(int)controllerType, out var value);
+                    return (result, value);
+                }, "ISystemProperties.GetMaxInstancesOfUSBControllerType");
+            }
+            case "VirtualBox.Interop.V7_1_8":
+            {
+                using var properties = GetPlatformPropertiesInterface<VirtualBox.Interop.V7_1_8.ISystemProperties, VirtualBox.Interop.V7_1_8.IPlatformProperties>(
+                    item => { var result = item.Platform(out var pointer); return (result, pointer); },
+                    "ISystemProperties.Platform");
+                return InvokeUInt32(properties.Value, item =>
+                {
+                    var result = item.GetMaxInstancesOfUSBControllerType((VirtualBox.Interop.V7_1_8.ChipsetType)(int)chipset, (VirtualBox.Interop.V7_1_8.USBControllerType)(int)controllerType, out var value);
+                    return (result, value);
+                }, "IPlatformProperties.GetMaxInstancesOfUSBControllerType");
+            }
+            case "VirtualBox.Interop.V7_2_24":
+            {
+                using var properties = GetPlatformPropertiesInterface<VirtualBox.Interop.V7_2_24.ISystemProperties, VirtualBox.Interop.V7_2_24.IPlatformProperties>(
+                    item => { var result = item.Platform(out var pointer); return (result, pointer); },
+                    "ISystemProperties.Platform");
+                return InvokeUInt32(properties.Value, item =>
+                {
+                    var result = item.GetMaxInstancesOfUSBControllerType((VirtualBox.Interop.V7_2_24.ChipsetType)(int)chipset, (VirtualBox.Interop.V7_2_24.USBControllerType)(int)controllerType, out var value);
+                    return (result, value);
+                }, "IPlatformProperties.GetMaxInstancesOfUSBControllerType");
+            }
+            default:
+                throw new NotSupportedException($"USB controller capability queries are not supported by {_profile.InteropNamespace}.");
+        }
+    }
+
     /// <summary>Gets a release-neutral snapshot of guest limits and VirtualBox defaults.</summary>
     public VirtualBoxSystemProperties GetSystemPropertiesInfo() => Adapter.GetSystemProperties();
 
@@ -3130,6 +3295,56 @@ public sealed class VirtualBoxConnection : IDisposable
         }
 
         adapter?.Dispose();
+    }
+
+    private ComObjectLease<TPlatform> GetPlatformPropertiesInterface<TSystem, TPlatform>(
+        Func<TSystem, (int ResultCode, IntPtr Pointer)> getPlatform,
+        string operation)
+        where TSystem : class
+        where TPlatform : class
+    {
+        using var systemProperties = GetSystemPropertiesInterface<TSystem>();
+        var result = getPlatform(systemProperties.Value);
+        if (result.ResultCode < 0)
+        {
+            if (result.Pointer != IntPtr.Zero)
+                ComObjectLease<TPlatform>.FromOwnedIUnknown(result.Pointer).Dispose();
+            HResult.ThrowIfFailed(result.ResultCode, operation);
+        }
+
+        if (result.Pointer == IntPtr.Zero)
+            throw new InvalidOperationException($"{operation} succeeded without returning a platform-properties interface.");
+
+        return ComObjectLease<TPlatform>.FromOwnedIUnknown(result.Pointer);
+    }
+
+    private static uint InvokeUInt32<TInterface>(
+        TInterface instance,
+        Func<TInterface, (int ResultCode, uint Value)> invoke,
+        string operation)
+    {
+        var result = invoke(instance);
+        HResult.ThrowIfFailed(result.ResultCode, operation);
+        return result.Value;
+    }
+
+    private void EnsureChipsetSupported(VirtualBoxChipsetType chipset)
+    {
+        if (chipset == VirtualBoxChipsetType.ARMv8Virtual &&
+            (_profile.InteropNamespace == "VirtualBox.Interop.V6_1_4" || _profile.InteropNamespace == "VirtualBox.Interop.V7_0_6"))
+            throw new NotSupportedException("The ARMv8Virtual chipset is available only in VirtualBox 7.1 and later.");
+    }
+
+    private static void ValidateChipsetType(VirtualBoxChipsetType chipset)
+    {
+        if (!Enum.IsDefined(typeof(VirtualBoxChipsetType), chipset))
+            throw new ArgumentOutOfRangeException(nameof(chipset));
+    }
+
+    private static void ValidateNetworkAttachmentType(VirtualBoxNetworkAttachmentType attachmentType)
+    {
+        if (!Enum.IsDefined(typeof(VirtualBoxNetworkAttachmentType), attachmentType))
+            throw new ArgumentOutOfRangeException(nameof(attachmentType));
     }
 
     private static void AddHostUsbDeviceFilterCore<THost, TFilter>(

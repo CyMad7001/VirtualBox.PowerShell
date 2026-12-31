@@ -300,6 +300,48 @@ public sealed class VirtualBoxConnectionTests
         Assert.Throws<ArgumentOutOfRangeException>(() => connection.IsHostExecutionEngineSupported(VirtualBoxCpuArchitecture.Any, (VirtualBoxVmExecutionEngine)999));
     }
 
+    [Fact]
+    public void NetworkAndUsbCapabilityQueriesExposeReleaseNeutralManagedSignatures()
+    {
+        AssertTypedMethod(nameof(VirtualBoxConnection.GetMaxNetworkAdapters), typeof(uint), typeof(VirtualBoxChipsetType));
+        AssertTypedMethod(nameof(VirtualBoxConnection.GetMaxNetworkAdaptersOfType), typeof(uint), typeof(VirtualBoxChipsetType), typeof(VirtualBoxNetworkAttachmentType));
+        AssertTypedMethod(nameof(VirtualBoxConnection.GetMaxInstancesOfUsbControllerType), typeof(uint), typeof(VirtualBoxChipsetType), typeof(VirtualBoxUsbControllerType));
+    }
+
+    [Fact]
+    public void NetworkAndUsbCapabilityQueriesRejectUnknownValuesBeforeComAccess()
+    {
+        var connection = (VirtualBoxConnection)RuntimeHelpers.GetUninitializedObject(typeof(VirtualBoxConnection));
+        Assert.Throws<ArgumentOutOfRangeException>(() => connection.GetMaxNetworkAdapters((VirtualBoxChipsetType)999));
+        Assert.Throws<ArgumentOutOfRangeException>(() => connection.GetMaxNetworkAdaptersOfType(VirtualBoxChipsetType.ICH9, (VirtualBoxNetworkAttachmentType)999));
+        Assert.Throws<ArgumentOutOfRangeException>(() => connection.GetMaxInstancesOfUsbControllerType(VirtualBoxChipsetType.ICH9, (VirtualBoxUsbControllerType)999));
+    }
+
+    [Theory]
+    [InlineData("6.1.4")]
+    [InlineData("7.0.6")]
+    public void ArmChipsetCapabilityQueriesRejectLegacyReleaseFamilies(string version)
+    {
+        var connection = CreateUninitializedConnection(version);
+        Assert.Throws<NotSupportedException>(() => connection.GetMaxNetworkAdapters(VirtualBoxChipsetType.ARMv8Virtual));
+        Assert.Throws<NotSupportedException>(() => connection.GetMaxInstancesOfUsbControllerType(VirtualBoxChipsetType.ARMv8Virtual, VirtualBoxUsbControllerType.XHCI));
+    }
+
+    [Fact]
+    public void HostOnlyNetworkAttachmentQueryRejectsVirtualBox61BeforeComAccess()
+    {
+        var connection = CreateUninitializedConnection("6.1.4");
+        Assert.Throws<NotSupportedException>(() => connection.GetMaxNetworkAdaptersOfType(VirtualBoxChipsetType.ICH9, VirtualBoxNetworkAttachmentType.HostOnlyNetwork));
+    }
+
+    private static VirtualBoxConnection CreateUninitializedConnection(string version)
+    {
+        var connection = (VirtualBoxConnection)RuntimeHelpers.GetUninitializedObject(typeof(VirtualBoxConnection));
+        typeof(VirtualBoxConnection).GetField("_profile", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(connection, VirtualBoxReleaseProfile.Resolve(version));
+        return connection;
+    }
+
     private static void AssertTypedMethod(string name, Type returnType, params Type[] parameterTypes)
     {
         var method = typeof(VirtualBoxConnection).GetMethod(name);

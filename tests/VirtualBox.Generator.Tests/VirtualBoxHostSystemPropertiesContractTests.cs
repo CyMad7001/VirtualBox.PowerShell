@@ -842,6 +842,52 @@ public sealed class VirtualBoxHostSystemPropertiesContractTests
     [InlineData("7.0.6")]
     [InlineData("7.1.8")]
     [InlineData("7.2.24")]
+    public void NetworkAndUsbCapabilityQueriesMatchReleaseContracts(string release)
+    {
+        var (_, systemProperties) = GetContracts(release);
+        var assembly = systemProperties.Assembly;
+        var queryContract = release == "7.1.8" || release == "7.2.24"
+            ? assembly.GetType(systemProperties.Namespace + ".IPlatformProperties", throwOnError: true)!
+            : systemProperties;
+        var chipset = assembly.GetType(systemProperties.Namespace + ".ChipsetType", throwOnError: true)!;
+        var attachment = assembly.GetType(systemProperties.Namespace + ".NetworkAttachmentType", throwOnError: true)!;
+        var usbController = assembly.GetType(systemProperties.Namespace + ".USBControllerType", throwOnError: true)!;
+
+        AssertQueryMethod(queryContract, "GetMaxNetworkAdapters", chipset);
+        AssertQueryMethod(queryContract, "GetMaxNetworkAdaptersOfType", chipset, attachment);
+        AssertQueryMethod(queryContract, "GetMaxInstancesOfUSBControllerType", chipset, usbController);
+
+        AssertEnumValue(chipset, "Null", 0);
+        AssertEnumValue(chipset, "PIIX3", 1);
+        AssertEnumValue(chipset, "ICH9", 2);
+        if (release == "7.1.8" || release == "7.2.24")
+            AssertEnumValue(chipset, "ARMv8Virtual", 3);
+        else
+            Assert.DoesNotContain("ARMv8Virtual", Enum.GetNames(chipset));
+
+        AssertEnumValue(attachment, "NAT", 1);
+        AssertEnumValue(attachment, "Cloud", 7);
+        if (release == "6.1.4")
+            Assert.DoesNotContain("HostOnlyNetwork", Enum.GetNames(attachment));
+        else
+            AssertEnumValue(attachment, "HostOnlyNetwork", 8);
+
+        AssertEnumValue(usbController, "OHCI", 1);
+        AssertEnumValue(usbController, "EHCI", 2);
+        AssertEnumValue(usbController, "XHCI", 3);
+
+        Assert.Equal(1, (int)VirtualBoxChipsetType.PIIX3);
+        Assert.Equal(2, (int)VirtualBoxChipsetType.ICH9);
+        Assert.Equal(3, (int)VirtualBoxChipsetType.ARMv8Virtual);
+        Assert.Equal(1, (int)VirtualBoxNetworkAttachmentType.NAT);
+        Assert.Equal(8, (int)VirtualBoxNetworkAttachmentType.HostOnlyNetwork);
+    }
+
+    [Theory]
+    [InlineData("6.1.4")]
+    [InlineData("7.0.6")]
+    [InlineData("7.1.8")]
+    [InlineData("7.2.24")]
     public void MediumFormatsInterfaceArrayMatchesReleaseContracts(string release)
     {
         var (_, properties) = GetContracts(release);
@@ -1149,6 +1195,19 @@ public sealed class VirtualBoxHostSystemPropertiesContractTests
         "7.2.24" => (typeof(VirtualBox.Interop.V7_2_24.IHost), typeof(VirtualBox.Interop.V7_2_24.ISystemProperties)),
         _ => throw new ArgumentOutOfRangeException(nameof(release), release, "Unknown test release.")
     };
+
+    private static void AssertQueryMethod(Type contract, string methodName, params Type[] inputParameterTypes)
+    {
+        var method = contract.GetMethod(methodName, BindingFlags.Instance | BindingFlags.Public);
+        Assert.NotNull(method);
+        Assert.Equal(typeof(int), method!.ReturnType);
+        var parameters = method.GetParameters();
+        Assert.Equal(inputParameterTypes.Length + 1, parameters.Length);
+        for (var index = 0; index < inputParameterTypes.Length; index++)
+            Assert.Equal(inputParameterTypes[index], parameters[index].ParameterType);
+        Assert.True(parameters[^1].IsOut);
+        Assert.Equal(typeof(uint), parameters[^1].ParameterType.GetElementType());
+    }
 
     private static void AssertOutParameter(Type contract, string methodName, Type parameterType)
     {

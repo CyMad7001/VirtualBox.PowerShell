@@ -200,3 +200,9 @@ The system snapshot also exposes screenshot formats, recording video-scaling mod
 
 `VirtualBoxSystemProperties.MediumFormats` exposes the disk image formats returned by `ISystemProperties.MediumFormats` on all four supported release families. Each `VirtualBoxMediumFormat` is an immutable snapshot containing the format `Id`, display `Name` and `Capabilities` as raw release enum names. The capability list is copied into a read-only collection; no COM interface or SAFEARRAY ownership escapes the runtime adapter.
 
+## Network and USB capability queries
+
+`VirtualBoxConnection` exposes `GetMaxNetworkAdapters`, `GetMaxNetworkAdaptersOfType` and `GetMaxInstancesOfUsbControllerType` using release-neutral managed enums. VirtualBox 6.1 and 7.0 route these calls through `ISystemProperties`; 7.1 and 7.2 route them through the `IPlatformProperties` interface returned by `ISystemProperties.Platform`. The returned COM interface is held by an independent disposable lease and released after each query.
+
+`VirtualBoxChipsetType.ARMv8Virtual` is supported only by 7.1 and later. `VirtualBoxNetworkAttachmentType.HostOnlyNetwork` is supported from 7.0 onward. Requests using values absent from the selected release fail explicitly with `NotSupportedException` rather than passing mismatched enum values to COM.
+
