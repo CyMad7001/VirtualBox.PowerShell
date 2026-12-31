@@ -16,8 +16,8 @@ This is the durable, rolling checkpoint for implementation work on `feature/v0.1
 ## Current checkpoint (verified 2026-12-31 UTC)
 
 - Branch: `feature/v0.1`.
-- Current branch head before the next query slice: `55fd1947cefa943f3ad22c0415ef385edc08475d` (`docs: record verified medium formats coverage`). Re-read `feature/v0.1` before resuming.
-- Latest CI: [run 52874706261](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/52874706261) completed successfully for docs checkpoint `55fd194`. The latest implementation validation is [run 52873831016](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/52873831016), which passed for `f9d84e17fb5d60c7c5487668688d48da1ff85d4e`: Ubuntu and Windows build/test, Windows PowerShell 5.1 smoke, XIDL validation, official multi-version SDK/TLB reconciliation, and installed VirtualBox live runtime integration all passed. The separate real COM type-library integration step was skipped. Previous source run [52861079314](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/52861079314) also passed for `706b29e05dc75e025fa1bf84e44913fb592a43ea`.
+- Current branch head before the next query slice: `1b17751a667d2ba7ec0ea46ed25a9d923cfdc514` (`feat(host): add network and USB capability queries`). Re-read `feature/v0.1` before resuming.
+- Latest CI: [run 52876379391](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/52876379391) completed successfully for exact commit `1b17751a667d2ba7ec0ea46ed25a9d923cfdc514`: Ubuntu and Windows build/test, Windows PowerShell 5.1 smoke, XIDL validation, official multi-version SDK/TLB reconciliation and installed VirtualBox live runtime integration all passed. The separate real COM type-library integration step was skipped. Previous implementation [run 52873831016](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/52873831016) passed for `f9d84e17fb5d60c7c5487668688d48da1ff85d4e`; docs checkpoint [run 52874706261](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/52874706261) also passed.
 - Latest PowerShell export audit: 263 unique manifest exports and 263 unique root-module exports, exact set equality. The update-agent event lifecycle commands are each declared, implemented and exported exactly once; no export contract was weakened.
 - The host audio property slice remains verified by CI run 52714515457 on `91617de`; its initial generic-constraint compile failure was corrected before verification.
 - `ISystemProperties.SupportedPlatformArchitectures` is now exposed as a nullable immutable string list for 7.1.8/7.2.24 only; 6.1.4/7.0.6 explicitly report null. Official XIDL and generated interop confirm a SAFEARRAY enum getter and stable `PlatformArchitecture` values (None=0, x86=1, ARM=2). ABI/model tests, a live 7.2 runtime assertion and docs passed CI run 52851253597 on exact HEAD `263d1ab067269fdb72ea6182c2cce0b36ea42ff5`.
@@ -187,11 +187,17 @@ This is the durable, rolling checkpoint for implementation work on `feature/v0.1
 - The managed snapshot exposes `VirtualBoxSystemProperties.MediumFormats` as immutable `VirtualBoxMediumFormat` descriptors. The adapter owns/destroys the SAFEARRAY, consumes each interface pointer into an RCW, copies BSTR and capability values, and releases every RCW in a `finally` block.
 - Four-release ABI/enum tests, defensive-copy model tests, an empty interface-SAFEARRAY regression test, a live VirtualBox runtime assertion and host-system-properties documentation are included. [CI run 52873831016](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/52873831016) passed on the exact implementation commit, including official four-release SDK/TLB reconciliation and live VirtualBox runtime integration. The separate real COM type-library integration step was skipped.
 
-### 10o. Network and USB capability query methods (implementation in progress)
+### 10o. Network and USB capability query methods (verified in 1b17751)
 
 - `GetMaxNetworkAdapters`, `GetMaxNetworkAdaptersOfType` and `GetMaxInstancesOfUSBControllerType` are on `ISystemProperties` in 6.1/7.0 and moved to `IPlatformProperties` in 7.1/7.2. The platform interface is obtained from `ISystemProperties.Platform` and must be independently leased/released.
 - Release-neutral `VirtualBoxChipsetType` and `VirtualBoxNetworkAttachmentType` enums preserve the stable numeric ABI. `ARMv8Virtual` is 7.1+; `HostOnlyNetwork` is 7.0+. Unsupported values fail before COM access.
-- `VirtualBoxConnection` wrappers, four-release ABI/enum tests, invalid-value/version-gating tests, live runtime assertions and host-system-properties documentation are prepared. CI validation is pending for the implementation commit.
+- `VirtualBoxConnection` wrappers, four-release ABI/enum tests, invalid-value/version-gating tests, live runtime assertions and host-system-properties documentation are included. [CI run 52876379391](https://github.com/CyMad7001/VirtualBox.PowerShell/actions/runs/52876379391) passed, including the installed VirtualBox 7.2.24 live runtime integration. The separate real COM type-library integration step was skipped.
+
+### 10p. Storage bus and controller capability queries (implementation in progress)
+
+- Storage bus limits, device-type lists and hotplug capability moved from `ISystemProperties` in 6.1/7.0 to `IPlatformProperties` in 7.1/7.2. `GetDefaultIoCacheSettingForStorageController` remains on `ISystemProperties` in all four releases.
+- `GetStorageBusForStorageControllerType` and `GetStorageControllerTypesForStorageBus` are present only in 6.1/7.0; later releases must report explicit `NotSupportedException` rather than fabricate a mapping.
+- The next slice will expose typed storage bus/controller/device results with owned SAFEARRAY cleanup, four-release ABI tests and live 7.2 runtime assertions.
 
 ### 11. Systematically close remaining Main API coverage gaps
 
