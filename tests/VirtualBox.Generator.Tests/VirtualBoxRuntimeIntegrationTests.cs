@@ -218,6 +218,14 @@ public sealed class VirtualBoxRuntimeIntegrationTests
         Assert.NotNull(systemPropertiesInfo.SupportedVMProcPriorities);
         Assert.NotNull(systemPropertiesInfo.SupportedPortModes);
         Assert.NotNull(systemPropertiesInfo.SupportedAudioDriverTypes);
+        Assert.NotNull(systemPropertiesInfo.MediumFormats);
+        Assert.NotEmpty(systemPropertiesInfo.MediumFormats!);
+        Assert.All(systemPropertiesInfo.MediumFormats!, format =>
+        {
+            Assert.False(string.IsNullOrWhiteSpace(format.Id));
+            Assert.False(string.IsNullOrWhiteSpace(format.Name));
+            Assert.NotNull(format.Capabilities);
+        });
         Assert.Null(systemPropertiesInfo.RawModeSupported);
         Assert.Null(systemPropertiesInfo.ExclusiveHwVirt);
         Assert.Null(systemPropertiesInfo.SerialPortCount);

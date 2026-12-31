@@ -46,6 +46,15 @@ public sealed class ComSafeArrayMarshallerTests
     }
 
     [Fact]
+    public void InterfaceArrayReaderHandlesEmptyArrays()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+
+        using var safeArray = ComSafeArrayMarshaller.CreateInterfaceArray(Array.Empty<ITestComObject>());
+        Assert.Empty(ComSafeArrayMarshaller.ReadInterfaceArray<ITestComObject>(safeArray));
+    }
+
+    [Fact]
     public void InterfaceArrayRejectsNullElements()
     {
         if (!OperatingSystem.IsWindows()) return;

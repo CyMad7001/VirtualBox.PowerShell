@@ -195,3 +195,8 @@ For VirtualBox 6.1.4 and 7.0.6, `VirtualBoxSystemProperties` also exposes the le
 The system snapshot also exposes screenshot formats, recording video-scaling modes, recording video rate-control modes, recording audio rate-control modes, clone options, autostop types, VM process priorities, port modes and audio-driver types as immutable enum-name lists. `SupportedRecordingVideoScalingModes` normalizes the 6.1 `SupportedRecordingVSMethods` and the 7.x `SupportedRecordingVSModes` members; `SupportedRecordingVideoRateControlModes` normalizes the `SupportedRecordingVRCModes` enum whose values changed from `CBR/VBR` in 6.1 to `ABR/CBR/VBR` in 7.x. Audio rate-control modes are available from 7.0 through `SupportedRecordingARCModes`.
 
 `SupportedGraphicsControllerTypes` is exposed on `VirtualBoxSystemProperties` for 6.1.4/7.0.6. VirtualBox moved this list to `IPlatformProperties.SupportedGfxControllerTypes` in 7.1.8/7.2.24, so the legacy top-level property is null on those releases and the nested `Platform` list is authoritative. Audio-driver enum names and numeric values are also release-specific; raw release names are preserved.
+
+## Medium formats
+
+`VirtualBoxSystemProperties.MediumFormats` exposes the disk image formats returned by `ISystemProperties.MediumFormats` on all four supported release families. Each `VirtualBoxMediumFormat` is an immutable snapshot containing the format `Id`, display `Name` and `Capabilities` as raw release enum names. The capability list is copied into a read-only collection; no COM interface or SAFEARRAY ownership escapes the runtime adapter.
+

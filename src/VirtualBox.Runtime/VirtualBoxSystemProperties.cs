@@ -82,6 +82,7 @@ public sealed class VirtualBoxSystemProperties
         SupportedVMProcPriorities = additionalLists?.SupportedVMProcPriorities;
         SupportedPortModes = additionalLists?.SupportedPortModes;
         SupportedAudioDriverTypes = additionalLists?.SupportedAudioDriverTypes;
+        MediumFormats = additionalLists?.MediumFormats;
     }
 
     /// <summary>Minimum guest memory in megabytes.</summary>
@@ -204,6 +205,8 @@ public sealed class VirtualBoxSystemProperties
     public IReadOnlyList<string>? SupportedPortModes { get; }
     /// <summary>Supported audio driver types.</summary>
     public IReadOnlyList<string>? SupportedAudioDriverTypes { get; }
+    /// <summary>Disk image formats supported by the installation, with immutable capability-name snapshots.</summary>
+    public IReadOnlyList<VirtualBoxMediumFormat>? MediumFormats { get; }
 }
 
 /// <summary>Copied capabilities that are exposed directly by ISystemProperties in VirtualBox 6.1/7.0.</summary>
@@ -257,7 +260,7 @@ internal sealed class VirtualBoxSystemPropertiesLegacySnapshot
     internal IReadOnlyList<string>? SupportedTpmTypes { get; }
 }
 
-/// <summary>Additional enum arrays exposed by ISystemProperties across the supported releases.</summary>
+/// <summary>Additional lists exposed by ISystemProperties across the supported releases.</summary>
 internal sealed class VirtualBoxSystemPropertiesAdditionalLists
 {
     internal VirtualBoxSystemPropertiesAdditionalLists(
@@ -270,7 +273,8 @@ internal sealed class VirtualBoxSystemPropertiesAdditionalLists
         IReadOnlyList<string> supportedAutostopTypes,
         IReadOnlyList<string> supportedVMProcPriorities,
         IReadOnlyList<string> supportedPortModes,
-        IReadOnlyList<string> supportedAudioDriverTypes)
+        IReadOnlyList<string> supportedAudioDriverTypes,
+        IReadOnlyList<VirtualBoxMediumFormat> mediumFormats)
     {
         ScreenShotFormats = screenShotFormats ?? throw new ArgumentNullException(nameof(screenShotFormats));
         SupportedRecordingVideoScalingModes = supportedRecordingVideoScalingModes ?? throw new ArgumentNullException(nameof(supportedRecordingVideoScalingModes));
@@ -282,6 +286,7 @@ internal sealed class VirtualBoxSystemPropertiesAdditionalLists
         SupportedVMProcPriorities = supportedVMProcPriorities ?? throw new ArgumentNullException(nameof(supportedVMProcPriorities));
         SupportedPortModes = supportedPortModes ?? throw new ArgumentNullException(nameof(supportedPortModes));
         SupportedAudioDriverTypes = supportedAudioDriverTypes ?? throw new ArgumentNullException(nameof(supportedAudioDriverTypes));
+        MediumFormats = mediumFormats ?? throw new ArgumentNullException(nameof(mediumFormats));
     }
 
     internal IReadOnlyList<string> ScreenShotFormats { get; }
@@ -294,4 +299,5 @@ internal sealed class VirtualBoxSystemPropertiesAdditionalLists
     internal IReadOnlyList<string> SupportedVMProcPriorities { get; }
     internal IReadOnlyList<string> SupportedPortModes { get; }
     internal IReadOnlyList<string> SupportedAudioDriverTypes { get; }
+    internal IReadOnlyList<VirtualBoxMediumFormat> MediumFormats { get; }
 }

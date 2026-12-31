@@ -1378,7 +1378,9 @@ internal static class VirtualBoxRuntimeAdapterFactory
                       (VirtualBox.Interop.V6_1_4.ISystemProperties item, out IntPtr result) => item.SupportedPortModes(out result),
                       typeof(VirtualBox.Interop.V6_1_4.PortMode),
                       (VirtualBox.Interop.V6_1_4.ISystemProperties item, out IntPtr result) => item.SupportedAudioDriverTypes(out result),
-                      typeof(VirtualBox.Interop.V6_1_4.AudioDriverType))),
+                      typeof(VirtualBox.Interop.V6_1_4.AudioDriverType),
+                      (VirtualBox.Interop.V6_1_4.ISystemProperties item, out IntPtr result) => item.MediumFormats(out result),
+                      (VirtualBox.Interop.V6_1_4.IMediumFormat item) => ReadMediumFormat(item))),
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.IHost>(pointer)),
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V6_1_4.ISystemProperties>(pointer)),
             CreateMachineV61,
@@ -1600,7 +1602,9 @@ internal static class VirtualBoxRuntimeAdapterFactory
                       (VirtualBox.Interop.V7_0_6.ISystemProperties item, out IntPtr result) => item.SupportedPortModes(out result),
                       typeof(VirtualBox.Interop.V7_0_6.PortMode),
                       (VirtualBox.Interop.V7_0_6.ISystemProperties item, out IntPtr result) => item.SupportedAudioDriverTypes(out result),
-                      typeof(VirtualBox.Interop.V7_0_6.AudioDriverType))),
+                      typeof(VirtualBox.Interop.V7_0_6.AudioDriverType),
+                      (VirtualBox.Interop.V7_0_6.ISystemProperties item, out IntPtr result) => item.MediumFormats(out result),
+                      (VirtualBox.Interop.V7_0_6.IMediumFormat item) => ReadMediumFormat(item))),
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.IHost>(pointer)),
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_0_6.ISystemProperties>(pointer)),
             CreateMachineV70,
@@ -1837,7 +1841,9 @@ internal static class VirtualBoxRuntimeAdapterFactory
                       (VirtualBox.Interop.V7_1_8.ISystemProperties item, out IntPtr result) => item.SupportedPortModes(out result),
                       typeof(VirtualBox.Interop.V7_1_8.PortMode),
                       (VirtualBox.Interop.V7_1_8.ISystemProperties item, out IntPtr result) => item.SupportedAudioDriverTypes(out result),
-                      typeof(VirtualBox.Interop.V7_1_8.AudioDriverType))),
+                      typeof(VirtualBox.Interop.V7_1_8.AudioDriverType),
+                      (VirtualBox.Interop.V7_1_8.ISystemProperties item, out IntPtr result) => item.MediumFormats(out result),
+                      (VirtualBox.Interop.V7_1_8.IMediumFormat item) => ReadMediumFormat(item))),
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.IHost>(pointer)),
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_1_8.ISystemProperties>(pointer)),
             CreateMachineV71,
@@ -2074,7 +2080,9 @@ internal static class VirtualBoxRuntimeAdapterFactory
                       (VirtualBox.Interop.V7_2_24.ISystemProperties item, out IntPtr result) => item.SupportedPortModes(out result),
                       typeof(VirtualBox.Interop.V7_2_24.PortMode),
                       (VirtualBox.Interop.V7_2_24.ISystemProperties item, out IntPtr result) => item.SupportedAudioDriverTypes(out result),
-                      typeof(VirtualBox.Interop.V7_2_24.AudioDriverType))),
+                      typeof(VirtualBox.Interop.V7_2_24.AudioDriverType),
+                      (VirtualBox.Interop.V7_2_24.ISystemProperties item, out IntPtr result) => item.MediumFormats(out result),
+                      (VirtualBox.Interop.V7_2_24.IMediumFormat item) => ReadMediumFormat(item))),
             virtualBox => GetInterface(virtualBox.Host, "IVirtualBox.Host", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.IHost>(pointer)),
             virtualBox => GetInterface(virtualBox.SystemProperties, "IVirtualBox.SystemProperties", pointer => ComObjectMarshaller.FromIUnknown<VirtualBox.Interop.V7_2_24.ISystemProperties>(pointer)),
             CreateMachineV72,
@@ -4861,7 +4869,72 @@ internal static class VirtualBoxRuntimeAdapterFactory
             supportedTpmTypes is null || tpmType is null ? null : ReadEnumArray(properties, supportedTpmTypes, tpmType, "ISystemProperties.SupportedTpmTypes"));
     }
 
-    private static VirtualBoxSystemPropertiesAdditionalLists ReadAdditionalSystemProperties<TProperties>(
+    private static IReadOnlyList<VirtualBoxMediumFormat> ReadMediumFormats<TProperties, TMediumFormat>(
+        TProperties properties,
+        InterfaceGetter<TProperties> mediumFormats,
+        Func<TMediumFormat, VirtualBoxMediumFormat> readMediumFormat)
+        where TProperties : class
+        where TMediumFormat : class
+    {
+        var resultCode = mediumFormats(properties, out var pointer);
+        using var array = ComSafeArrayHandle.FromOwned(pointer);
+        HResult.ThrowIfFailed(resultCode, "ISystemProperties.MediumFormats");
+        var formats = ComSafeArrayMarshaller.ReadInterfaceArray<TMediumFormat>(array);
+        try
+        {
+            var snapshots = new List<VirtualBoxMediumFormat>(formats.Count);
+            foreach (var format in formats)
+                snapshots.Add(readMediumFormat(format));
+            return snapshots.AsReadOnly();
+        }
+        finally
+        {
+            foreach (var format in formats)
+                ComObjectMarshaller.Release(format);
+        }
+    }
+
+    private static VirtualBoxMediumFormat ReadMediumFormat(VirtualBox.Interop.V6_1_4.IMediumFormat format) =>
+        ReadMediumFormat(format,
+            (VirtualBox.Interop.V6_1_4.IMediumFormat item, out IntPtr result) => item.Id(out result),
+            (VirtualBox.Interop.V6_1_4.IMediumFormat item, out IntPtr result) => item.Name(out result),
+            (VirtualBox.Interop.V6_1_4.IMediumFormat item, out IntPtr result) => item.Capabilities(out result),
+            typeof(VirtualBox.Interop.V6_1_4.MediumFormatCapabilities));
+
+    private static VirtualBoxMediumFormat ReadMediumFormat(VirtualBox.Interop.V7_0_6.IMediumFormat format) =>
+        ReadMediumFormat(format,
+            (VirtualBox.Interop.V7_0_6.IMediumFormat item, out IntPtr result) => item.Id(out result),
+            (VirtualBox.Interop.V7_0_6.IMediumFormat item, out IntPtr result) => item.Name(out result),
+            (VirtualBox.Interop.V7_0_6.IMediumFormat item, out IntPtr result) => item.Capabilities(out result),
+            typeof(VirtualBox.Interop.V7_0_6.MediumFormatCapabilities));
+
+    private static VirtualBoxMediumFormat ReadMediumFormat(VirtualBox.Interop.V7_1_8.IMediumFormat format) =>
+        ReadMediumFormat(format,
+            (VirtualBox.Interop.V7_1_8.IMediumFormat item, out IntPtr result) => item.Id(out result),
+            (VirtualBox.Interop.V7_1_8.IMediumFormat item, out IntPtr result) => item.Name(out result),
+            (VirtualBox.Interop.V7_1_8.IMediumFormat item, out IntPtr result) => item.Capabilities(out result),
+            typeof(VirtualBox.Interop.V7_1_8.MediumFormatCapabilities));
+
+    private static VirtualBoxMediumFormat ReadMediumFormat(VirtualBox.Interop.V7_2_24.IMediumFormat format) =>
+        ReadMediumFormat(format,
+            (VirtualBox.Interop.V7_2_24.IMediumFormat item, out IntPtr result) => item.Id(out result),
+            (VirtualBox.Interop.V7_2_24.IMediumFormat item, out IntPtr result) => item.Name(out result),
+            (VirtualBox.Interop.V7_2_24.IMediumFormat item, out IntPtr result) => item.Capabilities(out result),
+            typeof(VirtualBox.Interop.V7_2_24.MediumFormatCapabilities));
+
+    private static VirtualBoxMediumFormat ReadMediumFormat<TMediumFormat>(
+        TMediumFormat format,
+        BstrGetter<TMediumFormat> id,
+        BstrGetter<TMediumFormat> name,
+        SafeArrayGetter<TMediumFormat> capabilities,
+        Type capabilitiesType)
+        where TMediumFormat : class =>
+        new VirtualBoxMediumFormat(
+            ReadBstr(format, id, "IMediumFormat.Id"),
+            ReadBstr(format, name, "IMediumFormat.Name"),
+            ReadEnumArray(format, capabilities, capabilitiesType, "IMediumFormat.Capabilities"));
+
+    private static VirtualBoxSystemPropertiesAdditionalLists ReadAdditionalSystemProperties<TProperties, TMediumFormat>(
         TProperties properties,
         SafeArrayGetter<TProperties> screenShotFormats,
         Type bitmapFormatType,
@@ -4882,8 +4955,11 @@ internal static class VirtualBoxRuntimeAdapterFactory
         SafeArrayGetter<TProperties> supportedPortModes,
         Type portModeType,
         SafeArrayGetter<TProperties> supportedAudioDriverTypes,
-        Type audioDriverType)
+        Type audioDriverType,
+        InterfaceGetter<TProperties> mediumFormats,
+        Func<TMediumFormat, VirtualBoxMediumFormat> readMediumFormat)
         where TProperties : class
+        where TMediumFormat : class
     {
         return new VirtualBoxSystemPropertiesAdditionalLists(
             ReadEnumArray(properties, screenShotFormats, bitmapFormatType, "ISystemProperties.ScreenShotFormats"),
@@ -4895,7 +4971,8 @@ internal static class VirtualBoxRuntimeAdapterFactory
             ReadEnumArray(properties, supportedAutostopTypes, autostopType, "ISystemProperties.SupportedAutostopTypes"),
             ReadEnumArray(properties, supportedVMProcPriorities, vmProcPriorityType, "ISystemProperties.SupportedVMProcPriorities"),
             ReadEnumArray(properties, supportedPortModes, portModeType, "ISystemProperties.SupportedPortModes"),
-            ReadEnumArray(properties, supportedAudioDriverTypes, audioDriverType, "ISystemProperties.SupportedAudioDriverTypes"));
+            ReadEnumArray(properties, supportedAudioDriverTypes, audioDriverType, "ISystemProperties.SupportedAudioDriverTypes"),
+            ReadMediumFormats(properties, mediumFormats, readMediumFormat));
     }
 
     private static VirtualBoxSystemProperties ReadSystemProperties<TProperties, TAudioDriver, TProxyMode>(

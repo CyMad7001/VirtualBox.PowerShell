@@ -74,6 +74,7 @@ public sealed class VirtualBoxHostSystemPropertiesContractTests
         AssertOutParameter(properties, "FreeDiskSpacePercentError", typeof(uint));
         AssertOutParameter(properties, "LogHistoryCount", typeof(uint));
         AssertOutParameter(properties, "LoggingLevel", typeof(IntPtr));
+        AssertOutParameter(properties, "MediumFormats", typeof(IntPtr));
         AssertOutParameter(properties, "VRDEAuthLibrary", typeof(IntPtr));
         AssertOutParameter(properties, "WebServiceAuthLibrary", typeof(IntPtr));
         AssertOutParameter(properties, "DefaultVRDEExtPack", typeof(IntPtr));
@@ -834,6 +835,64 @@ public sealed class VirtualBoxHostSystemPropertiesContractTests
                 AssertEnumValue(graphics, "VBoxSVGA", 3);
             }
         }
+    }
+
+    [Theory]
+    [InlineData("6.1.4")]
+    [InlineData("7.0.6")]
+    [InlineData("7.1.8")]
+    [InlineData("7.2.24")]
+    public void MediumFormatsInterfaceArrayMatchesReleaseContracts(string release)
+    {
+        var (_, properties) = GetContracts(release);
+        AssertOutParameter(properties, "MediumFormats", typeof(IntPtr));
+
+        var mediumFormat = properties.Assembly.GetType(properties.Namespace + ".IMediumFormat", throwOnError: true)!;
+        Assert.True(mediumFormat.IsInterface);
+        Assert.Equal(new Guid("11be93c7-a862-4dc9-8c89-bf4ba74a886a"), mediumFormat.GUID);
+        Assert.NotNull(mediumFormat.GetCustomAttribute<ComImportAttribute>());
+        AssertOutParameter(mediumFormat, "Id", typeof(IntPtr));
+        AssertOutParameter(mediumFormat, "Name", typeof(IntPtr));
+        AssertOutParameter(mediumFormat, "Capabilities", typeof(IntPtr));
+
+        var capabilities = properties.Assembly.GetType(properties.Namespace + ".MediumFormatCapabilities", throwOnError: true)!;
+        AssertEnumValue(capabilities, "Uuid", 0x001);
+        AssertEnumValue(capabilities, "CreateFixed", 0x002);
+        AssertEnumValue(capabilities, "CreateDynamic", 0x004);
+        AssertEnumValue(capabilities, "CreateSplit2G", 0x008);
+        AssertEnumValue(capabilities, "Differencing", 0x010);
+        AssertEnumValue(capabilities, "Asynchronous", 0x020);
+        AssertEnumValue(capabilities, "File", 0x040);
+        AssertEnumValue(capabilities, "Properties", 0x080);
+        AssertEnumValue(capabilities, "TcpNetworking", 0x100);
+        AssertEnumValue(capabilities, "VFS", 0x200);
+        AssertEnumValue(capabilities, "Discard", 0x400);
+        AssertEnumValue(capabilities, "Preferred", 0x800);
+        AssertEnumValue(capabilities, "CapabilityMask", 0xFFF);
+    }
+
+    [Fact]
+    public void MediumFormatSnapshotExposesImmutableProperties()
+    {
+        Assert.Equal(typeof(string), typeof(VirtualBoxMediumFormat).GetProperty(nameof(VirtualBoxMediumFormat.Id))!.PropertyType);
+        Assert.Equal(typeof(string), typeof(VirtualBoxMediumFormat).GetProperty(nameof(VirtualBoxMediumFormat.Name))!.PropertyType);
+        var capabilitiesProperty = typeof(VirtualBoxMediumFormat).GetProperty(nameof(VirtualBoxMediumFormat.Capabilities))!;
+        Assert.Equal(typeof(IReadOnlyList<string>), capabilitiesProperty.PropertyType);
+        Assert.Null(capabilitiesProperty.GetSetMethod(nonPublic: true));
+        Assert.Equal(typeof(IReadOnlyList<VirtualBoxMediumFormat>), typeof(VirtualBoxSystemProperties).GetProperty("MediumFormats")!.PropertyType);
+
+        var constructor = typeof(VirtualBoxMediumFormat).GetConstructor(
+            BindingFlags.Instance | BindingFlags.NonPublic,
+            binder: null,
+            types: new[] { typeof(string), typeof(string), typeof(IReadOnlyList<string>) },
+            modifiers: null);
+        Assert.NotNull(constructor);
+        var sourceCapabilities = new List<string> { "Uuid" };
+        var snapshot = (VirtualBoxMediumFormat)constructor!.Invoke(new object[] { "VDI", "VirtualBox Disk Image", sourceCapabilities });
+        sourceCapabilities.Add("CreateFixed");
+        Assert.Equal(new[] { "Uuid" }, snapshot.Capabilities);
+        var readOnlyCapabilities = Assert.IsAssignableFrom<IList<string>>(snapshot.Capabilities);
+        Assert.Throws<NotSupportedException>(() => readOnlyCapabilities.Add("CreateDynamic"));
     }
 
     [Fact]
